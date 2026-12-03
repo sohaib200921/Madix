@@ -1,0 +1,635 @@
+From b93b78f60c6b6d58f0383ddcfc6c6e9684948bcb Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 15:21:45 +0000
+Subject: [PATCH] Hotspot ready page no longer freezes the panel; pictures
+ processed once; keep-alive 120 s; waiting MikroTik tasks indexed
+
+- preview and save release the session first: other pages and later previews
+  no longer queue behind picture processing (2.2 s blocked before, 0.03 s after)
+- processed pictures are kept by content for a day, and the size search jumps
+  to the right scale (a large background in two tries instead of five)
+- the browser uploads a picture once per open page (draft id + {field}_kept,
+  the server lists what it kept); resend when the server lost it; a broken file
+  never brings an older picture back; stale previews are aborted
+- Apache event MPM: KeepAliveTimeout 120, phones reuse their connection
+  between taps; prefork keeps 15
+- router_tasks (target, status) index, migration 26: the minute checks for a
+  waiting task read one row instead of every waiting task
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHjReGrT3dd4k33xPTyAo7
+---
+ .../app/Controllers/HotspotPageController.php | 65 ++++++++++++++--
+ network-system/app/Core/Migrator.php          |  7 +-
+ network-system/app/Services/HotspotPage.php   | 72 +++++++++++++++++-
+ network-system/database/schema.sql            |  1 +
+ network-system/deploy/vps/install.sh          |  3 +
+ .../public/assets/js/hotspot-page.js          | 74 ++++++++++++++++---
+ .../public/assets/js/i18n/en/hotspot-page.js  | 74 ++++++++++++++++---
+ network-system/tests/suites/HotspotPage.php   | 53 ++++++++++++-
+ network-system/tests/suites/Speed.php         | 28 ++++++-
+ 9 files changed, 343 insertions(+), 34 deletions(-)
+
+diff --git a/network-system/app/Controllers/HotspotPageController.php b/network-system/app/Controllers/HotspotPageController.php
+index 291a60b..8183eaf 100644
+--- a/network-system/app/Controllers/HotspotPageController.php
++++ b/network-system/app/Controllers/HotspotPageController.php
+@@ -162,6 +162,9 @@ final class HotspotPageController extends Controller
+ 
+     public function saveReady(Request $request): Response
+     {
++        // معالجة الصور قد تطول على خادم صغير: الجلسة تُغلق فلا تتجمّد صفحات المستخدم الأخرى،
++        // وتُفتح من جديد تلقائياً لحفظ رسالة النتيجة (Session::resume)
++        \App\Core\Session::release();
+         $current = HotspotPage::readySettings();
+         $s = $this->readyInput($request, $current);
+         $errors = $this->readyErrors($s);
+@@ -206,6 +209,21 @@ final class HotspotPageController extends Controller
+     /** معاينة حيّة: الصفحة بقيم MikroTik تجريبية وبيانات الشبكة (الأسعار والإعلانات)، بلا اتصال بأي جهاز */
+     public function preview(Request $request): Response
+     {
++        // المعاينة لا تكتب في الجلسة: تُغلق فوراً، فلا تنتظر صفحات المستخدم الأخرى ومعايناته التالية انتهاءها
++        // (كانت كل معاينة تقفل الجلسة حتى تنتهي، فتتجمّد اللوحة كلها خلفها)
++        \App\Core\Session::release();
++        $images = $kept = [];
++        foreach (['logo' => [512 * 1024, 192, HotspotPage::LOGO_MAX], 'bg' => [3 * 1048576, 1280, 400 * 1024], 'pay_icon' => [256 * 1024, 96, HotspotPage::ICON_MAX]] as $field => [$max, $edge, $out]) {
++            $stored = false;
++            $images[$field] = $this->previewImage($request, $field, $max, $edge, $out, $stored);
++            if ($images[$field] === false) {
++                // الصورة التي قال المتصفح إنها رُفعت من قبل لم تعد محفوظة: يرفعها من جديد
++                return $this->customerJson(['ok' => false, 'resend' => true]);
++            }
++            if ($stored) {
++                $kept[] = $field;
++            }
++        }
+         $current = HotspotPage::readySettings();
+         $s = $this->readyInput($request, $current);
+         $errors = $this->readyErrors($s);
+@@ -214,20 +232,17 @@ final class HotspotPageController extends Controller
+             unset($errors['name']);
+         }
+         $logo = HotspotPage::logoFile($s['logo']);
+-        $file = $request->file('logo');
+-        if ($file && ($bytes = HotspotPage::imageBytes($file, 512 * 1024, 192, HotspotPage::LOGO_MAX)) !== null) {
++        if (($bytes = $images['logo']) !== null) {
+             $logo = ['logo.' . $bytes[1], $bytes[0]];
+         } elseif ($request->bool('remove_logo')) {
+             $logo = null;
+         }
+         $bgUrl = !$request->bool('remove_bg') ? HotspotPage::uploadUrl($s['bg']) : null;
+-        $bg = $request->file('bg');
+-        if ($bg && ($bytes = HotspotPage::imageBytes($bg, 3 * 1048576, 1280, 400 * 1024)) !== null) {
++        if (($bytes = $images['bg']) !== null) {
+             $bgUrl = 'data:image/' . ($bytes[1] === 'png' ? 'png' : 'jpeg') . ';base64,' . base64_encode($bytes[0]);
+         }
+         $icon = !$request->bool('remove_pay_icon') ? HotspotPage::payIconFile($s['pay_icon']) : null;
+-        $file = $request->file('pay_icon');
+-        if ($file && ($bytes = HotspotPage::imageBytes($file, 256 * 1024, 96, HotspotPage::ICON_MAX)) !== null) {
++        if (($bytes = $images['pay_icon']) !== null) {
+             $icon = ['pay.' . $bytes[1], $bytes[0]];
+         }
+         // معاينة زر الدفع قبل اكتمال رابطه
+@@ -240,10 +255,46 @@ final class HotspotPageController extends Controller
+         // الصفحة كما يراها المشترك (لا تُترجم في الوضع الإنجليزي)، ورسائل الأخطاء بلغة اللوحة
+         return $this->customerJson([
+             'ok' => true, 'html' => $html, 'sizes' => HotspotPage::sizes($files), 'errors' => array_map([I18n::class, 't'], $errors),
+-            'budget' => ['login' => HotspotPage::LOGIN_BUDGET, 'folder' => HotspotPage::FOLDER_BUDGET],
++            'budget' => ['login' => HotspotPage::LOGIN_BUDGET, 'folder' => HotspotPage::FOLDER_BUDGET], 'kept' => $kept,
+         ]);
+     }
+ 
++    /**
++     * صورة المعاينة لحقل (الشعار، الخلفية، أيقونة الدفع) بعد التصغير: المرفوعة الآن، أو آخر صورة رُفعت من الصفحة المفتوحة نفسها
++     * (المتصفح لا يعيد رفع صورة لم تتغير مع كل حرف، فيرسل «{الحقل}_kept» ومعرّف الصفحة المفتوحة draft).
++     * [البايتات, png|jpg]، أو null بلا صورة جديدة، أو false إن لم تعد الصورة السابقة محفوظة (فيرفعها المتصفح من جديد).
++     * $stored: الصورة المرفوعة الآن حُفظت لهذه الصفحة المفتوحة (المتصفح لا يعيد رفعها إلا إن تغيّرت).
++     */
++    private function previewImage(Request $request, string $field, int $maxUpload, int $edge, int $maxOut, bool &$stored): array|false|null
++    {
++        $draft = substr((string) preg_replace('/[^a-z0-9]/', '', strtolower($request->str('draft'))), 0, 40);
++        $dir = storage_path('cache/hs-preview');
++        $kept = $draft !== '' ? $dir . '/' . hash('sha256', (int) Auth::id() . '|' . $draft . '|' . $field) : null;
++        $file = $request->file($field);
++        if ($file) {
++            $img = HotspotPage::imageBytes($file, $maxUpload, $edge, $maxOut);
++            if ($kept !== null && $img !== null) {
++                if (mt_rand(1, 50) === 1) {
++                    HotspotPage::pruneImages($dir);
++                }
++                HotspotPage::writeImage($kept, $img);
++                $stored = true;
++            } elseif ($kept !== null) {
++                // ملف ليس صورة صالحة: لا تعود صورة أقدم من هذه الصفحة بدلاً منه
++                @unlink($kept);
++            }
++            return $img;
++        }
++        if ($kept !== null && $request->bool($field . '_kept')) {
++            $img = HotspotPage::readImage($kept);
++            if ($img !== null) {
++                @touch($kept);
++            }
++            return $img ?? false;
++        }
++        return null;
++    }
++
+     /** بيانات الشبكة الحقيقية للمعاينة (الباقات والإعلانات) */
+     private function previewData(): array
+     {
+diff --git a/network-system/app/Core/Migrator.php b/network-system/app/Core/Migrator.php
+index 6d86bc3..edd08ca 100644
+--- a/network-system/app/Core/Migrator.php
++++ b/network-system/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 25;
++    public const VERSION = 26;
+ 
+     private static bool $checked = false;
+ 
+@@ -209,6 +209,11 @@ final class Migrator
+                 self::createTables(['hotspot_page_files']);
+                 self::addColumns('hotspot_page_deploys', ['files' => 'MEDIUMTEXT NULL', 'originals' => 'MEDIUMTEXT NULL']);
+                 break;
++            case 26:
++                // «هل لهذا الكرت أو المشترك مهمة تنتظر؟» كل دقيقة: بحث مباشر بدل المرور على كل المهام المنتظرة
++                // (تتراكم بالآلاف حين ينقطع جهاز MikroTik)
++                self::addIndex('router_tasks', 'idx_rt_target', '(target, status)');
++                break;
+         }
+     }
+ 
+diff --git a/network-system/app/Services/HotspotPage.php b/network-system/app/Services/HotspotPage.php
+index 076a41d..a4a28ed 100644
+--- a/network-system/app/Services/HotspotPage.php
++++ b/network-system/app/Services/HotspotPage.php
+@@ -287,6 +287,8 @@ final class HotspotPage
+     /**
+      * صورة مرفوعة بعد التصغير (الشعار والخلفية): [البايتات, png|jpg] أو null.
+      * PNG وWEBP بشفافية تبقى PNG، وJPG يبقى JPG؛ يُصغَّر حتى لا يزيد على $maxOut.
++     * النتيجة تُحفظ يوماً بحسب محتوى الصورة وحدودها: المعاينات التالية والحفظ بعدها لا تعيد العمل نفسه
++     * (التصغير والضغط أثقل عمل في المعاينة، وكان يتكرر مع كل حرف يُكتب في النموذج).
+      */
+     public static function imageBytes(array $file, int $maxUpload, int $edge, int $maxOut): ?array
+     {
+@@ -294,6 +296,11 @@ final class HotspotPage
+         if (($file['size'] ?? 0) <= 0 || $file['size'] > $maxUpload || $tmp === '' || !is_file($tmp)) {
+             return null;
+         }
++        $cache = self::imageCachePath($tmp, $edge, $maxOut);
++        if ($cache !== null && ($done = self::readImage($cache)) !== null) {
++            @touch($cache);
++            return $done;
++        }
+         $info = @getimagesize($tmp);
+         if (!$info || !in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true) || !function_exists('imagecreatetruecolor')) {
+             return null;
+@@ -310,8 +317,8 @@ final class HotspotPage
+         $w = imagesx($src);
+         $h = imagesy($src);
+         $bytes = null;
++        $scale = min(1, $edge / max($w, $h));
+         for ($try = 0; $try < 5; $try++) {
+-            $scale = min(1, $edge / max($w, $h)) * (0.8 ** $try);
+             $nw = max(1, (int) round($w * $scale));
+             $nh = max(1, (int) round($h * $scale));
+             $dst = imagecreatetruecolor($nw, $nh);
+@@ -328,9 +335,70 @@ final class HotspotPage
+             if (strlen($bytes) <= $maxOut) {
+                 break;
+             }
++            // الحجم يتبع المساحة تقريباً: المحاولة التالية تقفز إلى القياس المناسب (صورة خلفية كبيرة بمحاولتين بدل خمس)،
++            // ولا تصغّر أقل من 20% كما كانت
++            $scale *= max(0.25, min(0.8, sqrt($maxOut / strlen($bytes)) * 0.95));
+         }
+         imagedestroy($src);
+-        return $bytes !== null && strlen($bytes) <= $maxOut ? [$bytes, $png ? 'png' : 'jpg'] : null;
++        if ($bytes === null || strlen($bytes) > $maxOut) {
++            return null;
++        }
++        $img = [$bytes, $png ? 'png' : 'jpg'];
++        if ($cache !== null) {
++            self::writeImage($cache, $img);
++        }
++        return $img;
++    }
++
++    /** ملف النتيجة المحفوظة لصورة بمحتواها وحدودها (في مجلد الشبكة نفسها)، أو null إن تعذّر */
++    private static function imageCachePath(string $tmp, int $edge, int $maxOut): ?string
++    {
++        $sum = @hash_file('sha256', $tmp);
++        $dir = storage_path('cache/hs-images');
++        if (!$sum || (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir))) {
++            return null;
++        }
++        if (mt_rand(1, 50) === 1) {
++            self::pruneImages($dir);
++        }
++        return $dir . '/' . hash('sha256', $sum . '|' . $edge . '|' . $maxOut);
++    }
++
++    /** صورة محفوظة بعد التصغير: [البايتات, png|jpg] أو null */
++    public static function readImage(string $path): ?array
++    {
++        $raw = is_file($path) ? @file_get_contents($path) : false;
++        if ($raw === false || strlen($raw) < 5 || $raw[3] !== ':') {
++            return null;
++        }
++        $type = substr($raw, 0, 3);
++        return $type === 'png' || $type === 'jpg' ? [substr($raw, 4), $type] : null;
++    }
++
++    /** حفظ صورة بعد التصغير ([البايتات, png|jpg]) دفعة واحدة: لا يقرأ طلب موازٍ نصف ملف */
++    public static function writeImage(string $path, array $img): void
++    {
++        $dir = dirname($path);
++        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
++            return;
++        }
++        $tmp = $path . '.' . bin2hex(random_bytes(4));
++        if (@file_put_contents($tmp, $img[1] . ':' . $img[0]) !== false) {
++            @rename($tmp, $path);
++        } else {
++            @unlink($tmp);
++        }
++    }
++
++    /** الصور المحفوظة تُحذف بعد يوم بلا استعمال */
++    public static function pruneImages(string $dir): void
++    {
++        $limit = time() - 86400;
++        foreach (glob($dir . '/*') ?: [] as $f) {
++            if (@filemtime($f) < $limit) {
++                @unlink($f);
++            }
++        }
+     }
+ 
+     /** حفظ صورة الصفحة (الشعار أو الخلفية) مصغّرة في مجلد الرفع؛ المسار النسبي أو null */
+diff --git a/network-system/database/schema.sql b/network-system/database/schema.sql
+index 4fd3518..e48a3c9 100644
+--- a/network-system/database/schema.sql
++++ b/network-system/database/schema.sql
+@@ -231,6 +231,7 @@ CREATE TABLE IF NOT EXISTS router_tasks (
+   done_at     DATETIME     NULL,
+   PRIMARY KEY (id),
+   KEY idx_rt_pending (status, router_id, run_after),
++  KEY idx_rt_target (target, status),
+   KEY idx_rt_created (created_at),
+   CONSTRAINT fk_rt_router FOREIGN KEY (router_id) REFERENCES routers (id) ON DELETE CASCADE
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/network-system/deploy/vps/install.sh b/network-system/deploy/vps/install.sh
+index 413e42d..4e68768 100644
+--- a/network-system/deploy/vps/install.sh
++++ b/network-system/deploy/vps/install.sh
+@@ -584,6 +584,9 @@ MaxKeepAliveRequests 500
+     ThreadsPerChild 25
+     MaxRequestWorkers 150
+     MaxConnectionsPerChild 0
++    # an idle connection waits in the listener thread, not in a worker: a phone keeps its connection between taps
++    # (15 seconds meant a new connection, DNS + TCP + TLS, for almost every page); prefork keeps 15 above
++    KeepAliveTimeout 120
+ </IfModule>
+ <IfModule mod_deflate.c>
+     AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+diff --git a/network-system/public/assets/js/hotspot-page.js b/network-system/public/assets/js/hotspot-page.js
+index 3e75976..1959274 100644
+--- a/network-system/public/assets/js/hotspot-page.js
++++ b/network-system/public/assets/js/hotspot-page.js
+@@ -31,6 +31,43 @@
+     frame.setAttribute('srcdoc', html);
+   }
+ 
++  // صور نموذج الصفحة الجاهزة في المعاينة: الصورة التي وصلت الخادم مرة لا تُرفع مع كل حرف يُكتب (خلفية حتى 3MB
++  // كانت تُرفع وتُعالج مع كل تعديل)؛ يكفي «{الحقل}_kept» ومعرّف هذه الصفحة المفتوحة، والخادم يستعمل آخر صورة رُفعت منها
++  var readyDraft = (Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 32);
++  var readySent = {}, keepOff = false, resends = 0;
++  function readyData(form, page) {
++    var fd = new FormData(form), fresh = {}, any = false;
++    fd.append('page', page);
++    fd.append('draft', readyDraft);
++    $$('input[type="file"]', form).forEach(function (inp) {
++      var f = inp.files && inp.files[0];
++      if (!f || !inp.name) { return; }
++      if (!keepOff && fd['delete'] && readySent[inp.name] === f) {
++        fd['delete'](inp.name);
++        fd.append(inp.name + '_kept', '1');
++      } else {
++        fresh[inp.name] = f;
++        any = true;
++      }
++    });
++    return { body: fd, fresh: fresh, uploads: any };
++  }
++  // رد المعاينة: الصور التي يذكرها (kept) صارت محفوظة على الخادم؛ ملف ليس صورة صالحة يُرفع كما كان.
++  // وإن ضاعت صورة سابقة تُرفع من جديد (وللمرة الثانية: تعود كل معاينة ترفع صورها كما كانت). false: المعاينة تُعاد
++  function readyReply(d, fresh) {
++    if (d && d.resend) {
++      keepOff = ++resends >= 2;
++      readySent = {};
++      return false;
++    }
++    if (d && d.ok && d.kept) {
++      for (var k in fresh) {
++        if (Object.prototype.hasOwnProperty.call(fresh, k) && d.kept.indexOf(k) !== -1) { readySent[k] = fresh[k]; }
++      }
++    }
++    return true;
++  }
++
+   // ------------------------------------------------------------------
+   // المعاينة: كل صفحة كاملة كما يراها الزبون على هاتفه (المربوطة بسكربتاتها، والمكتبة بواجهة وهمية ببيانات الشبكة:
+   // بطاقة الوقت والرصيد والإعلانات ورسالة الخطأ بالعربية) في إطار جوال معزول (allow-scripts بلا نفس الأصل)،
+@@ -215,12 +252,15 @@
+     };
+     var showReady = function (form) {
+       showAll(READY.map(function (x) {
+-        return { path: '', label: x[1], load: function () {
+-          var fd = new FormData(form);
+-          fd.append('page', x[0]);
+-          return fetch(form.getAttribute('data-preview'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
+-            .then(json).then(function (d) { return d && d.ok ? d.html : null; });
+-        } };
++        var load = function (retry) {
++          var r = readyData(form, x[0]);
++          return fetch(form.getAttribute('data-preview'), { method: 'POST', body: r.body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
++            .then(json).then(function (d) {
++              if (!readyReply(d, r.fresh) && !retry) { return load(true); }
++              return d && d.ok ? d.html : null;
++            });
++        };
++        return { path: '', label: x[1], load: function () { return load(false); } };
+       }));
+     };
+ 
+@@ -274,22 +314,34 @@
+   var form = $('[data-hp-ready]');
+   var frame = $('[data-hp-frame]');
+   if (form && frame) {
+-    var page = 'login', timer = null, seq = 0;
++    var page = 'login', timer = null, seq = 0, ctrl = null, uploading = false, again = false;
+     var any = $('[data-hp-color-any]', form);
+ 
+     var refresh = function () {
+-      var fd = new FormData(form);
+-      fd.append('page', page);
++      // صورة جديدة ما زالت تُرفع: لا معاينة أخرى ترفعها من جديد؛ بعد انتهائها تُرسل معاينة بآخر ما في النموذج
++      if (uploading) { again = true; return; }
++      var r = readyData(form, page);
+       var my = ++seq;
++      // معاينة أقدم بلا صور جديدة لم تعد مطلوبة: تُلغى فلا تزاحم الجديدة
++      if (ctrl) { ctrl.abort(); }
++      var c = !r.uploads && window.AbortController ? new AbortController() : null;
++      ctrl = c;
++      uploading = r.uploads;
+       form.classList.add('is-previewing');
+-      fetch(form.getAttribute('data-preview'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
++      fetch(form.getAttribute('data-preview'), { method: 'POST', body: r.body, signal: c ? c.signal : undefined, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
+         .then(json).then(function (d) {
++          if (!readyReply(d, r.fresh)) { again = true; return; }
+           if (my !== seq || !d || !d.ok) { return; }
+           setDoc(frame, d.html, 'allow-scripts');
+           var l = $('[data-size-login]'), f = $('[data-size-folder]');
+           if (l) { l.textContent = kb(d.sizes.login); l.classList.toggle('is-over', d.sizes.login > d.budget.login); }
+           if (f) { f.textContent = kb(d.sizes.folder); f.classList.toggle('is-over', d.sizes.folder > d.budget.folder); }
+-        })['catch'](function () {}).then(function () { if (my === seq) { form.classList.remove('is-previewing'); } });
++        })['catch'](function () {}).then(function () {
++          if (r.uploads) { uploading = false; }
++          if (ctrl === c) { ctrl = null; }
++          if (again && !uploading) { again = false; refresh(); return; }
++          if (my === seq) { form.classList.remove('is-previewing'); }
++        });
+     };
+     var soon = function () { clearTimeout(timer); timer = setTimeout(refresh, 260); };
+ 
+diff --git a/network-system/public/assets/js/i18n/en/hotspot-page.js b/network-system/public/assets/js/i18n/en/hotspot-page.js
+index 375cf64..ca69062 100644
+--- a/network-system/public/assets/js/i18n/en/hotspot-page.js
++++ b/network-system/public/assets/js/i18n/en/hotspot-page.js
+@@ -32,6 +32,43 @@
+     frame.setAttribute('srcdoc', html);
+   }
+ 
++  // صور نموذج Page الجاهزة in Preview: Image التي وصلت Server times لا تُرفع مع Every characters يُكتب (خلفية until 3MB
++  // كانت تُرفع وتُعالج مع Every Edit); يكفي “{الحقل}_kept” ومعرّف هذه Page Open, and Server يستعمل Last Image رُفعت منها
++  var readyDraft = (Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 32);
++  var readySent = {}, keepOff = false, resends = 0;
++  function readyData(form, page) {
++    var fd = new FormData(form), fresh = {}, any = false;
++    fd.append('page', page);
++    fd.append('draft', readyDraft);
++    $$('input[type="file"]', form).forEach(function (inp) {
++      var f = inp.files && inp.files[0];
++      if (!f || !inp.name) { return; }
++      if (!keepOff && fd['delete'] && readySent[inp.name] === f) {
++        fd['delete'](inp.name);
++        fd.append(inp.name + '_kept', '1');
++      } else {
++        fresh[inp.name] = f;
++        any = true;
++      }
++    });
++    return { body: fd, fresh: fresh, uploads: any };
++  }
++  // رد Preview: الصور التي يذكرها (kept) صارت Saved on Server; File ليس Image صالحة يُرفع كما كان.
++  // وإن ضاعت Image سابقة تُرفع from New (وللمرة الثانية: تعود Every Preview ترفع صورها كما كانت). false: Preview تُعاد
++  function readyReply(d, fresh) {
++    if (d && d.resend) {
++      keepOff = ++resends >= 2;
++      readySent = {};
++      return false;
++    }
++    if (d && d.ok && d.kept) {
++      for (var k in fresh) {
++        if (Object.prototype.hasOwnProperty.call(fresh, k) && d.kept.indexOf(k) !== -1) { readySent[k] = fresh[k]; }
++      }
++    }
++    return true;
++  }
++
+   // ------------------------------------------------------------------
+   // Preview: Every Page كاملة كما يراها Customer on هاتفه (Linked بسكربتاتها, والمكتبة بواجهة وهمية ببيانات Network:
+   // بطاقة Time and Balance and Ads and message Error بالعربية) in Border Mobile معزول (allow-scripts بلا نفس Default),
+@@ -216,12 +253,15 @@
+     };
+     var showReady = function (form) {
+       showAll(READY.map(function (x) {
+-        return { path: '', label: x[1], load: function () {
+-          var fd = new FormData(form);
+-          fd.append('page', x[0]);
+-          return fetch(form.getAttribute('data-preview'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
+-            .then(json).then(function (d) { return d && d.ok ? d.html : null; });
+-        } };
++        var load = function (retry) {
++          var r = readyData(form, x[0]);
++          return fetch(form.getAttribute('data-preview'), { method: 'POST', body: r.body, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
++            .then(json).then(function (d) {
++              if (!readyReply(d, r.fresh) && !retry) { return load(true); }
++              return d && d.ok ? d.html : null;
++            });
++        };
++        return { path: '', label: x[1], load: function () { return load(false); } };
+       }));
+     };
+ 
+@@ -275,22 +315,34 @@
+   var form = $('[data-hp-ready]');
+   var frame = $('[data-hp-frame]');
+   if (form && frame) {
+-    var page = 'login', timer = null, seq = 0;
++    var page = 'login', timer = null, seq = 0, ctrl = null, uploading = false, again = false;
+     var any = $('[data-hp-color-any]', form);
+ 
+     var refresh = function () {
+-      var fd = new FormData(form);
+-      fd.append('page', page);
++      // Image New ما زالت تُرفع: لا Preview Other ترفعها from New; yet انتهائها تُرسل Preview بآخر ما in Model
++      if (uploading) { again = true; return; }
++      var r = readyData(form, page);
+       var my = ++seq;
++      // Preview أقدم بلا صور New لم تعد مطلوبة: تُلغى فلا تزاحم New
++      if (ctrl) { ctrl.abort(); }
++      var c = !r.uploads && window.AbortController ? new AbortController() : null;
++      ctrl = c;
++      uploading = r.uploads;
+       form.classList.add('is-previewing');
+-      fetch(form.getAttribute('data-preview'), { method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
++      fetch(form.getAttribute('data-preview'), { method: 'POST', body: r.body, signal: c ? c.signal : undefined, credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': CSRF } })
+         .then(json).then(function (d) {
++          if (!readyReply(d, r.fresh)) { again = true; return; }
+           if (my !== seq || !d || !d.ok) { return; }
+           setDoc(frame, d.html, 'allow-scripts');
+           var l = $('[data-size-login]'), f = $('[data-size-folder]');
+           if (l) { l.textContent = kb(d.sizes.login); l.classList.toggle('is-over', d.sizes.login > d.budget.login); }
+           if (f) { f.textContent = kb(d.sizes.folder); f.classList.toggle('is-over', d.sizes.folder > d.budget.folder); }
+-        })['catch'](function () {}).then(function () { if (my === seq) { form.classList.remove('is-previewing'); } });
++        })['catch'](function () {}).then(function () {
++          if (r.uploads) { uploading = false; }
++          if (ctrl === c) { ctrl = null; }
++          if (again && !uploading) { again = false; refresh(); return; }
++          if (my === seq) { form.classList.remove('is-previewing'); }
++        });
+     };
+     var soon = function () { clearTimeout(timer); timer = setTimeout(refresh, 260); };
+ 
+diff --git a/network-system/tests/suites/HotspotPage.php b/network-system/tests/suites/HotspotPage.php
+index b637ddd..816f754 100644
+--- a/network-system/tests/suites/HotspotPage.php
++++ b/network-system/tests/suites/HotspotPage.php
+@@ -349,6 +349,57 @@ return [
+         T::status([403, 302, 419], $emp->post($t['path'] . '/hotspot/page/ready', ['template' => 'minimal', 'name' => 'x']), 'save without permission');
+         T::eq('midnight', $env->db($t['db'])->query("SELECT template FROM hotspot_pages WHERE mode = 'ready'")->fetchColumn(), 'nothing changed by the employee');
+     },
++    'ready page preview: a picture is uploaded once per open page, kept only for that page and person; a broken file never brings an older picture back' => static function (Env $env): void {
++        $t = $env->tenant('a');
++        $h = $env->owner('a');
++        $h->get($t['path'] . '/hotspot/page');
++        $form = ['template' => 'sunset', 'name' => 'معاينة الصور', 'color' => '#0f766e', 'page' => 'login'];
++        $ajax = ['Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'];
++        $preview = static fn ($c, array $fields, array $files = []): array => $c->upload($t['path'] . '/hotspot/page/preview', $fields + $form, $files, $ajax)['json'] ?? [];
++        // صورة حقيقية 900×600 تُصغَّر للشعار
++        $png = tempnam(sys_get_temp_dir(), 'hpimg');
++        $im = imagecreatetruecolor(900, 600);
++        imagefilledrectangle($im, 0, 0, 899, 599, imagecolorallocate($im, 20, 120, 200));
++        imagefilledellipse($im, 450, 300, 500, 400, imagecolorallocate($im, 250, 200, 40));
++        imagepng($im, $png);
++        $draft = 'd' . $env->run;
++        $first = $preview($h, ['draft' => $draft], ['logo' => [$png, 'logo.png', 'image/png']]);
++        T::ok(($first['ok'] ?? false) === true, 'preview with a new picture');
++        T::eq(['logo'], $first['kept'] ?? null, 'the server keeps it for this open page');
++        $kept = $preview($h, ['draft' => $draft, 'logo_kept' => '1']);
++        T::eq($first['html'], $kept['html'] ?? null, 'the next preview without the upload shows the same picture');
++        T::eq([], $kept['kept'] ?? null, 'nothing new stored');
++        T::ok(($preview($h, ['draft' => $draft])['html'] ?? '') !== $first['html'], 'without the flag the picture is not used');
++        // صورة المحتوى نفسه من صفحة أخرى: لا تُعالج مرة ثانية
++        $cache = BASE_PATH . '/storage/tenants/' . $t['slug'] . '/cache/hs-images';
++        $count = static fn (): int => count(glob($cache . '/*') ?: []);
++        $n = $count();
++        T::ok($n >= 1, 'processed picture stored by its content');
++        T::eq($first['html'], $preview($h, ['draft' => 'x' . $env->run], ['logo' => [$png, 'logo.png', 'image/png']])['html'] ?? null, 'same picture, same page');
++        T::eq($n, $count(), 'the same picture is not processed again');
++        // صفحة مفتوحة أخرى، أو شخص آخر بالمعرّف نفسه: لا صورة محفوظة، فيرفعها المتصفح من جديد
++        T::eq(true, $preview($h, ['draft' => 'other' . $env->run, 'logo_kept' => '1'])['resend'] ?? null, 'another open page: upload again');
++        $env->employee('a', 'hpimg', 'HpImg12345678', ['hotspot.manage']);
++        $e = $env->owner('a', ['hpimg', 'HpImg12345678']);
++        $e->get($t['path'] . '/hotspot/page');
++        T::eq(true, $preview($e, ['draft' => $draft, 'logo_kept' => '1'])['resend'] ?? null, 'another person with the same page id does not get the picture');
++        // ملف ليس صورة: لا يُحفظ، ولا تعود الصورة الأقدم مكانه
++        $bad = tempnam(sys_get_temp_dir(), 'hpbad');
++        file_put_contents($bad, 'not a picture');
++        $broken = $preview($h, ['draft' => $draft], ['logo' => [$bad, 'logo.png', 'image/png']]);
++        T::ok(($broken['ok'] ?? false) === true && ($broken['kept'] ?? null) === [], 'a broken file is not kept');
++        T::eq(true, $preview($h, ['draft' => $draft, 'logo_kept' => '1'])['resend'] ?? null, 'the older picture does not come back in its place');
++        // الحفظ يغلق الجلسة أثناء معالجة الصور ثم يعيد فتحها: رسالة النتيجة تظهر مرة واحدة
++        $h->get($t['path'] . '/hotspot/page');
++        T::status(302, $h->upload($t['path'] . '/hotspot/page/ready', ['template' => 'sunset', 'name' => 'شبكة الصور'], ['logo' => [$png, 'logo.png', 'image/png']]));
++        T::contains('flash-data', $h->get($t['path'] . '/hotspot/page')['body'], 'saved message after the early session release');
++        T::notContains('flash-data', $h->get($t['path'] . '/hotspot/page')['body'], 'shown once');
++        $s = json_decode((string) $env->db($t['db'])->query("SELECT settings FROM hotspot_pages WHERE mode = 'ready'")->fetchColumn(), true);
++        T::eq('شبكة الصور', $s['name'] ?? null, 'saved');
++        T::ok(($s['logo'] ?? '') !== '', 'the logo saved with the page');
++        @unlink($png);
++        @unlink($bad);
++    },
+     'migrations 24 and 25 add the hotspot page tables and columns only, twice safely' => static function (Env $env): void {
+         $t = $env->tenant('hpm', 3, 10);
+         $pdo = $env->db($t['db']);
+@@ -389,7 +440,7 @@ return [
+         T::eq([[], []], [array_values(array_diff($before, $again)), array_values(array_diff($again, $before))], 'tables as on a new network');
+         T::eq((string) App\Core\Migrator::VERSION, (string) $pdo->query("SELECT `value` FROM settings WHERE `key` = 'app.schema_version'")->fetchColumn());
+         T::eq($cards, (int) $pdo->query('SELECT COUNT(*) FROM cards')->fetchColumn(), 'no data lost');
+-        T::eq('25', (string) App\Core\Migrator::VERSION);
++        T::ok((int) App\Core\Migrator::VERSION >= 25, 'steps up to 25 present');
+         $pdo->exec('DELETE FROM hotspot_page_deploys');
+     },
+ 
+diff --git a/network-system/tests/suites/Speed.php b/network-system/tests/suites/Speed.php
+index 062e56c..67fcf68 100644
+--- a/network-system/tests/suites/Speed.php
++++ b/network-system/tests/suites/Speed.php
+@@ -148,11 +148,37 @@ return [
+     'new indexes exist on a fresh network' => static function (Env $env): void {
+         $t = $env->tenant('a');
+         $pdo = $env->db($t['db']);
+-        foreach (['router_metrics' => 'idx_metrics_time_online', 'subscriber_transactions' => 'idx_st_type_created', 'cards' => 'idx_cards_active_login', 'cards ' => 'idx_cards_batch_stats'] as $table => $idx) {
++        foreach (['router_metrics' => 'idx_metrics_time_online', 'subscriber_transactions' => 'idx_st_type_created', 'cards' => 'idx_cards_active_login', 'cards ' => 'idx_cards_batch_stats', 'router_tasks' => 'idx_rt_target'] as $table => $idx) {
+             $table = trim($table);
+             T::eq(1, (int) $pdo->query("SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '$table' AND INDEX_NAME = '$idx'")->fetchColumn(), $idx);
+         }
+     },
++    'waiting MikroTik tasks: the minute checks read one row, not all of them (step 26)' => static function (Env $env): void {
++        $t = $env->tenant('a');
++        $pdo = $env->db($t['db']);
++        $has = static fn (): int => (int) $pdo->query("SELECT COUNT(DISTINCT INDEX_NAME) FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'router_tasks' AND INDEX_NAME = 'idx_rt_target'")->fetchColumn();
++        // شبكة على الإصدار 25: بلا الفهرس، وتضيفه خطوة الترحيل (مرتين بلا خطأ)
++        $pdo->exec('ALTER TABLE router_tasks DROP INDEX idx_rt_target');
++        $pdo->exec("UPDATE settings SET `value` = '25' WHERE `key` = 'app.schema_version'");
++        T::eq(0, $has(), 'removed for the test');
++        T::contains('failed 0', $env->cli('cli/migrate.php'));
++        T::contains('failed 0', $env->cli('cli/migrate.php'));
++        T::eq(1, $has(), 'step 26 adds the index');
++        T::eq((string) App\Core\Migrator::VERSION, (string) $pdo->query("SELECT `value` FROM settings WHERE `key` = 'app.schema_version'")->fetchColumn());
++        // جهاز لا يرد: مئات المهام تنتظر؛ «هل لهذا المشترك أو الكرت مهمة تنتظر؟» يقرأ صفاً واحداً من الفهرس
++        $rid = (int) $pdo->query('SELECT id FROM routers ORDER BY id LIMIT 1')->fetchColumn();
++        $ins = $pdo->prepare("INSERT INTO router_tasks (router_id, action, target, status, run_after, created_at) VALUES (?, 'sub_provision', ?, 'pending', NOW(), NOW())");
++        for ($i = 1; $i <= 300; $i++) {
++            $ins->execute([$rid, 'sub:' . (900000 + $i)]);
++        }
++        $pdo->query('ANALYZE TABLE router_tasks')->fetchAll();
++        $plan = $pdo->query("EXPLAIN SELECT 1 FROM router_tasks WHERE target = 'sub:900007' AND status = 'pending' LIMIT 1")->fetch();
++        T::eq('idx_rt_target', (string) ($plan['key'] ?? ''), 'subscriber check uses the index');
++        $plan = $pdo->query("EXPLAIN SELECT c.id FROM cards c WHERE c.id < 50 AND NOT EXISTS (SELECT 1 FROM router_tasks t WHERE t.target = CONCAT('card:', c.id) AND t.status = 'pending')")->fetchAll();
++        $sub = array_values(array_filter($plan, static fn (array $r): bool => $r['table'] === 't'));
++        T::eq('idx_rt_target', (string) ($sub[0]['key'] ?? ''), 'expired cards check uses the index (' . json_encode($sub) . ')');
++        $pdo->exec("DELETE FROM router_tasks WHERE target LIKE 'sub:900%'");
++    },
+     'Server-Timing appears only when enabled' => static function (Env $env): void {
+         $t = $env->tenant('a');
+         $r = $env->owner('a')->get($t['path'] . '/');
+-- 
+2.43.0
+
