@@ -1,7 +1,7 @@
 From b93b78f60c6b6d58f0383ddcfc6c6e9684948bcb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 3 Dec 2026 15:21:45 +0000
-Subject: [PATCH] Hotspot ready page no longer freezes the panel; pictures
+Subject: [PATCH 1/2] Hotspot ready page no longer freezes the panel; pictures
  processed once; keep-alive 120 s; waiting MikroTik tasks indexed
 
 - preview and save release the session first: other pages and later previews
@@ -630,6 +630,576 @@ index 062e56c..67fcf68 100644
      'Server-Timing appears only when enabled' => static function (Env $env): void {
          $t = $env->tenant('a');
          $r = $env->owner('a')->get($t['path'] . '/');
+-- 
+2.43.0
+
+
+From dfb5129a793f705f5f3c02bcffdf9bb33ec15b9e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 3 Dec 2026 21:19:18 +0000
+Subject: [PATCH 2/2] Phone pages draw lighter: a menu hidden off screen sleeps
+ until first opened
+
+- the side menu hidden off screen (phones, and "hide the side menu", the
+  default on computers) is no longer styled and laid out with every page:
+  content-visibility: hidden while it is closed and not yet opened
+  (is-asleep, set by partials/nav-restore before the first paint)
+- woken once, from the first touch of the menu button (before the click),
+  Ctrl K, or a window widened past the phone width: the saved scroll
+  position, the current page link in view and the edge shadows are set then,
+  exactly as on page load before; the current page bar shows already grown
+- an asleep menu is never measured and keeps the position saved by the last
+  page where it was opened
+- style + layout of the phone pages about a quarter lighter; everything a
+  person sees or that is kept between pages unchanged (tests/browser/menu.js)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHjReGrT3dd4k33xPTyAo7
+---
+ .../app/Views/partials/nav-restore.php        |   9 +-
+ network-system/public/assets/css/app.css      |   6 +
+ network-system/public/assets/js/app.js        |  58 +++++-
+ .../public/assets/js/i18n/en/app.js           |  58 +++++-
+ network-system/tests/browser/menu.js          | 179 ++++++++++++++++++
+ network-system/tests/suites/Frontend.php      |  45 +++++
+ 6 files changed, 333 insertions(+), 22 deletions(-)
+ create mode 100644 network-system/tests/browser/menu.js
+
+diff --git a/network-system/app/Views/partials/nav-restore.php b/network-system/app/Views/partials/nav-restore.php
+index 7c46b46..4048320 100644
+--- a/network-system/app/Views/partials/nav-restore.php
++++ b/network-system/app/Views/partials/nav-restore.php
+@@ -1,9 +1,14 @@
+-<?php /* يُنفَّذ فور رسم القائمة وقبل ظهور الصفحة: يستعيد الأقسام المطوية وموضع التمرير، فلا تقفز القائمة عند كل تنقل */ ?>
++<?php /* يُنفَّذ فور رسم القائمة وقبل ظهور الصفحة: يستعيد الأقسام المطوية وموضع التمرير، فلا تقفز القائمة عند كل تنقل.
++   القائمة المخفية خارج الشاشة (الجوال، أو «إخفاء القائمة الجانبية») تبقى «نائمة» حتى أول فتح (is-asleep في css/app.css):
++   لا يُحسب تنسيقها وتخطيطها مع كل صفحة، وموضع تمريرها يستعيده js/app.js عند إيقاظها لأن ضبطه هنا يفرض حسابها.
++   960px هو حد الجوال نفسه في css/app.css وjs/app.js */ ?>
+ <script>
+ (function () {
+   try {
+     var side = document.querySelector('.sidebar[data-nav]'), nav = side && side.querySelector('[data-nav-scroll]');
+     if (!nav) { return; }
++    var asleep = document.body.classList.contains('sidebar-hidden') || !!(window.matchMedia && window.matchMedia('(max-width: 960px)').matches);
++    if (asleep) { side.classList.add('is-asleep'); }
+     var key = 'sn-nav-' + side.getAttribute('data-nav');
+     var closed = JSON.parse(localStorage.getItem(key) || '[]');
+     if (Array.isArray(closed) && closed.length) {
+@@ -16,7 +21,7 @@
+       });
+     }
+     var y = sessionStorage.getItem(key + '-y');
+-    if (y !== null) { nav.scrollTop = parseInt(y, 10) || 0; }
++    if (y !== null && !asleep) { nav.scrollTop = parseInt(y, 10) || 0; }
+   } catch (e) { /* التخزين غير متاح: تبقى القائمة بحالتها الافتراضية */ }
+ })();
+ </script>
+diff --git a/network-system/public/assets/css/app.css b/network-system/public/assets/css/app.css
+index 04e6135..fc34988 100644
+--- a/network-system/public/assets/css/app.css
++++ b/network-system/public/assets/css/app.css
+@@ -357,6 +357,9 @@ html { -webkit-tap-highlight-color: transparent; }
+ .sidebar-hidden .sidebar { transform: translateX(100%); box-shadow: var(--shadow-lg); visibility: hidden; will-change: transform; transition: transform var(--dur-6) cubic-bezier(.32, .72, 0, 1), visibility 0s linear var(--dur-6); }
+ [dir="ltr"] .sidebar-hidden .sidebar { transform: translateX(-100%); }
+ .sidebar-hidden.sidebar-open .sidebar { transform: none; visibility: visible; transition: transform var(--dur-6) cubic-bezier(.32, .72, 0, 1), visibility 0s; }
++/* وتبقى «نائمة» حتى أول فتح (partials/nav-restore يضيف is-asleep وjs/app.js يزيله): لا يحسب المتصفح تنسيق محتواها
++   وتخطيطه مع كل صفحة. وفتحها يُظهر محتواها في كل الأحوال (ومثلها على الجوال أدناه) */
++.sidebar-hidden:not(.sidebar-open) .sidebar.is-asleep { content-visibility: hidden; }
+ body.sidebar-open { overflow: hidden; }
+ .sidebar-hidden .main { margin-inline-start: 0; }
+ .sidebar-hidden .menu-toggle { display: inline-grid; }
+@@ -1186,6 +1189,7 @@ tr.is-leaving, li.is-leaving, [data-instant-row].is-leaving { opacity: 0; transf
+   .sidebar { transform: translateX(100%); box-shadow: var(--shadow-lg); visibility: hidden; will-change: transform; transition: transform var(--dur-6) cubic-bezier(.32, .72, 0, 1), visibility 0s linear var(--dur-6); }
+   [dir="ltr"] .sidebar { transform: translateX(-100%); }
+   .sidebar-open .sidebar { transform: none; visibility: visible; transition: transform var(--dur-6) cubic-bezier(.32, .72, 0, 1), visibility 0s; }
++  body:not(.sidebar-open) .sidebar.is-asleep { content-visibility: hidden; }
+   .main { margin-inline-start: 0; }
+   .menu-toggle { display: inline-grid; }
+   .sidebar-open .backdrop { display: block; position: fixed; inset: 0; background: rgba(8, 13, 28, .5); z-index: var(--z-backdrop); }
+@@ -1910,6 +1914,8 @@ dialog.modal::backdrop { animation: fade-in var(--dur-4) ease; }
+   animation: nav-bar-in var(--dur-5) var(--ease-out);
+ }
+ @keyframes nav-bar-in { from { transform: scaleY(0); } }
++/* القائمة التي كانت نائمة يُحسب محتواها أول مرة عند فتحها: الشريط يظهر ممتداً كما كان (حركة فتح الصفحة جرت وهي مخفية) */
++.sidebar.was-asleep .nav-link.is-active::before { animation-duration: 0s; }
+ .nav-badge { margin-inline-start: auto; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 11px; font-weight: 700; flex: none; }
+ .nav-badge.is-danger { background: linear-gradient(135deg, #f43f5e, var(--danger)); color: #fff; box-shadow: 0 4px 10px -4px var(--danger); }
+ mark.nav-hit { padding: 0 1px; border-radius: 3px; color: inherit; background: color-mix(in srgb, var(--warning) 32%, transparent); }
+diff --git a/network-system/public/assets/js/app.js b/network-system/public/assets/js/app.js
+index b437f3f..cf0d5e3 100644
+--- a/network-system/public/assets/js/app.js
++++ b/network-system/public/assets/js/app.js
+@@ -301,16 +301,21 @@
+   // ------------------------------------------------------------------------
+   // القائمة الجانبية على الجوال
+   // ------------------------------------------------------------------------
+-  // إظهار الرابط النشط داخل القائمة بتمرير القائمة وحدها، دون تحريك الصفحة
++  // إظهار الرابط النشط داخل القائمة بتمرير القائمة وحدها، دون تحريك الصفحة.
++  // القائمة النائمة (partials/nav-restore) لا تُقاس: قياسها يفرض حساب كل عناصرها؛ يُضبط رابطها عند إيقاظها
+   function revealActiveNav() {
+     var nav = $('.sidebar-nav'), act = nav && $('.nav-link.is-active', nav);
+-    if (!act) { return; }
++    if (!act || nav.closest('.is-asleep')) { return; }
+     var n = nav.getBoundingClientRect(), a = act.getBoundingClientRect();
+     if (a.top < n.top || a.bottom > n.bottom) {
+       nav.scrollTop += (a.top - n.top) - (nav.clientHeight - a.height) / 2;
+     }
+   }
++  // إيقاظ القائمة النائمة قبل فتحها (تُعرَّف مع القائمة أدناه). يبدأ من لمس الزر، فيكون محتواها جاهزاً عند النقر
++  var wakeNav = function () {};
++  on(doc, 'pointerdown', '[data-sidebar-toggle]', function () { wakeNav(); });
+   on(doc, 'click', '[data-sidebar-toggle]', function () {
++    wakeNav();
+     if (doc.body.classList.toggle('sidebar-open')) { revealActiveNav(); }
+   });
+   on(doc, 'click', '.backdrop', function () { doc.body.classList.remove('sidebar-open'); });
+@@ -331,6 +336,8 @@
+ 
+     // ظلّا حافتي التمرير على الغلاف (لا على حاوية التمرير): يُحدَّثان مرة لكل إطار وعند التغيّر فقط
+     var shell = nav.closest('[data-nav-body]') || nav, fadeNow = '', fadeQueued = false, lastY = 0, scrollable = null;
++    // القائمة النائمة لا يُقرأ منها شيء (لا ظلال ولا موضع تمرير) حتى تُوقَظ
++    var asleep = side.classList.contains('is-asleep');
+     function fadeApply() {
+       fadeQueued = false;
+       lastY = nav.scrollTop;
+@@ -344,7 +351,7 @@
+       if (v) { shell.setAttribute('data-fade', v.trim()); } else { shell.removeAttribute('data-fade'); }
+     }
+     function fade() {
+-      if (fadeQueued) { return; }
++      if (fadeQueued || asleep) { return; }
+       fadeQueued = true;
+       requestAnimationFrame(fadeApply);
+     }
+@@ -352,6 +359,8 @@
+     // يُقرأ أثناء التمرير (في إطار الرسم) لا عند مغادرة الصفحة: القراءة عند المغادرة تفرض حساب التخطيط وتؤخر فتح الصفحة التالية
+     var saveTimer = null;
+     function savePos() {
++      // لم تُفتح القائمة النائمة في هذه الصفحة: يبقى الموضع المحفوظ من الصفحة السابقة كما هو
++      if (asleep) { return; }
+       try { sessionStorage.setItem(store + '-y', String(Math.round(lastY))); } catch (err) {}
+     }
+     function savePosSoon() {
+@@ -370,18 +379,46 @@
+       var name = g.getAttribute('data-nav-group');
+       return name && closed.indexOf(name) !== -1 && !$('.nav-link.is-active', g) && !g.classList.contains('is-collapsed');
+     });
++    // (النائمة لم يُحسب شكلها بعد فلا حركة تُوقَف، ويُحسب عند إيقاظها وهي مطوية)
+     if (pending.length) {
+       nav.classList.add('no-anim');
+       pending.forEach(function (g) { setGroup(g, true); });
+-      void nav.offsetHeight;
++      if (!asleep) { void nav.offsetHeight; }
+       nav.classList.remove('no-anim');
+     }
+-    revealActiveNav();
+-    // ظلّا الحافتين يُضبطان فوراً عند فتح الصفحة بلا حركة تلاشٍ (الحركة للتمرير فقط)
+-    shell.classList.add('is-init');
+-    fadeApply();
+-    void shell.offsetHeight;
+-    requestAnimationFrame(function () { shell.classList.remove('is-init'); });
++    // الرابط النشط ظاهر، وظلّا الحافتين يُضبطان فوراً بلا حركة تلاشٍ (الحركة للتمرير فقط)
++    function settle() {
++      revealActiveNav();
++      shell.classList.add('is-init');
++      fadeApply();
++      void shell.offsetHeight;
++      requestAnimationFrame(function () { shell.classList.remove('is-init'); });
++    }
++    // الإيقاظ مرة واحدة: عند أول فتح، أو حين تظهر القائمة دون فتح (اتساع النافذة فوق حد الجوال).
++    // was-asleep: شريط الصفحة الحالية لا يعيد حركة فتح الصفحة (css/app.css)
++    function wake() {
++      if (!asleep) { return; }
++      asleep = false;
++      side.classList.remove('is-asleep');
++      side.classList.add('was-asleep');
++      if (!nav.classList.contains('is-searching')) {
++        try {
++          var y = sessionStorage.getItem(store + '-y');
++          if (y !== null) { nav.scrollTop = parseInt(y, 10) || 0; }
++        } catch (err) {}
++      }
++      settle();
++    }
++    wakeNav = wake;
++    if (!asleep) {
++      settle();
++    } else if (!doc.body.classList.contains('sidebar-hidden') && window.matchMedia) {
++      // 960px هو حد الجوال نفسه في css/app.css وpartials/nav-restore
++      var narrow = window.matchMedia('(max-width: 960px)');
++      var widen = function () { if (!narrow.matches) { wake(); } };
++      if (narrow.addEventListener) { narrow.addEventListener('change', widen); } else if (narrow.addListener) { narrow.addListener(widen); }
++      widen();
++    }
+     nav.addEventListener('scroll', function () { fade(); savePosSoon(); }, { passive: true });
+     window.addEventListener('resize', fade);
+     window.addEventListener('pagehide', savePos);
+@@ -473,6 +510,7 @@
+       // لوحة الأوامر (إن وُجدت) تتولى Ctrl K
+       if (doc.querySelector('meta[name="palette-src"]')) { return; }
+       e.preventDefault();
++      wake();
+       if (getComputedStyle(side).visibility === 'hidden') { doc.body.classList.add('sidebar-open'); }
+       requestAnimationFrame(function () { search.focus(); search.select(); });
+     });
+diff --git a/network-system/public/assets/js/i18n/en/app.js b/network-system/public/assets/js/i18n/en/app.js
+index afb9b4e..ef7a161 100644
+--- a/network-system/public/assets/js/i18n/en/app.js
++++ b/network-system/public/assets/js/i18n/en/app.js
+@@ -302,16 +302,21 @@
+   // ------------------------------------------------------------------------
+   // Sidebar on Mobile
+   // ------------------------------------------------------------------------
+-  // Show Link Active داخل Menu بتمرير Menu وحدها, دون Move Page
++  // Show Link Active داخل Menu بتمرير Menu وحدها, دون Move Page.
++  // Menu النائمة (partials/nav-restore) لا تُقاس: قياسها يفرض Account Every عناصرها; يُضبط رابطها عند إيقاظها
+   function revealActiveNav() {
+     var nav = $('.sidebar-nav'), act = nav && $('.nav-link.is-active', nav);
+-    if (!act) { return; }
++    if (!act || nav.closest('.is-asleep')) { return; }
+     var n = nav.getBoundingClientRect(), a = act.getBoundingClientRect();
+     if (a.top < n.top || a.bottom > n.bottom) {
+       nav.scrollTop += (a.top - n.top) - (nav.clientHeight - a.height) / 2;
+     }
+   }
++  // إيقاظ Menu النائمة before opened it (تُعرَّف مع Menu أدناه). Starts from لمس الزر, فيكون محتواها جاهزاً عند النقر
++  var wakeNav = function () {};
++  on(doc, 'pointerdown', '[data-sidebar-toggle]', function () { wakeNav(); });
+   on(doc, 'click', '[data-sidebar-toggle]', function () {
++    wakeNav();
+     if (doc.body.classList.toggle('sidebar-open')) { revealActiveNav(); }
+   });
+   on(doc, 'click', '.backdrop', function () { doc.body.classList.remove('sidebar-open'); });
+@@ -332,6 +337,8 @@
+ 
+     // ظلّا حافتي التمرير on الغلاف (لا on حاوية التمرير): يُحدَّثان times لكل Border وعند التغيّر only
+     var shell = nav.closest('[data-nav-body]') || nav, fadeNow = '', fadeQueued = false, lastY = 0, scrollable = null;
++    // Menu النائمة لا يُقرأ منها شيء (لا ظلال and no موضع تمرير) until تُوقَظ
++    var asleep = side.classList.contains('is-asleep');
+     function fadeApply() {
+       fadeQueued = false;
+       lastY = nav.scrollTop;
+@@ -345,7 +352,7 @@
+       if (v) { shell.setAttribute('data-fade', v.trim()); } else { shell.removeAttribute('data-fade'); }
+     }
+     function fade() {
+-      if (fadeQueued) { return; }
++      if (fadeQueued || asleep) { return; }
+       fadeQueued = true;
+       requestAnimationFrame(fadeApply);
+     }
+@@ -353,6 +360,8 @@
+     // يُقرأ أثناء التمرير (in Border الرسم) لا عند مغادرة Page: القراءة عند المغادرة تفرض Account التخطيط وتؤخر Open Page التالية
+     var saveTimer = null;
+     function savePos() {
++      // لم تُفتح Menu النائمة in هذه Page: يبقى الموضع المحفوظ from Page السابقة كما هو
++      if (asleep) { return; }
+       try { sessionStorage.setItem(store + '-y', String(Math.round(lastY))); } catch (err) {}
+     }
+     function savePosSoon() {
+@@ -371,18 +380,46 @@
+       var name = g.getAttribute('data-nav-group');
+       return name && closed.indexOf(name) !== -1 && !$('.nav-link.is-active', g) && !g.classList.contains('is-collapsed');
+     });
++    // (النائمة لم يُحسب شكلها yet فلا حركة تُوقَف, ويُحسب عند إيقاظها وهي مطوية)
+     if (pending.length) {
+       nav.classList.add('no-anim');
+       pending.forEach(function (g) { setGroup(g, true); });
+-      void nav.offsetHeight;
++      if (!asleep) { void nav.offsetHeight; }
+       nav.classList.remove('no-anim');
+     }
+-    revealActiveNav();
+-    // ظلّا الحافتين يُضبطان فوراً عند Open Page بلا حركة تلاشٍ (Movement للتمرير only)
+-    shell.classList.add('is-init');
+-    fadeApply();
+-    void shell.offsetHeight;
+-    requestAnimationFrame(function () { shell.classList.remove('is-init'); });
++    // Link Active Shown, وظلّا الحافتين يُضبطان فوراً بلا حركة تلاشٍ (Movement للتمرير only)
++    function settle() {
++      revealActiveNav();
++      shell.classList.add('is-init');
++      fadeApply();
++      void shell.offsetHeight;
++      requestAnimationFrame(function () { shell.classList.remove('is-init'); });
++    }
++    // الإيقاظ once: عند أول Open, or حين Shown Menu دون Open (اتساع النافذة فوق limit Mobile).
++    // was-asleep: شريط Page الحالية لا يعيد حركة Open Page (css/app.css)
++    function wake() {
++      if (!asleep) { return; }
++      asleep = false;
++      side.classList.remove('is-asleep');
++      side.classList.add('was-asleep');
++      if (!nav.classList.contains('is-searching')) {
++        try {
++          var y = sessionStorage.getItem(store + '-y');
++          if (y !== null) { nav.scrollTop = parseInt(y, 10) || 0; }
++        } catch (err) {}
++      }
++      settle();
++    }
++    wakeNav = wake;
++    if (!asleep) {
++      settle();
++    } else if (!doc.body.classList.contains('sidebar-hidden') && window.matchMedia) {
++      // 960px هو limit Mobile نفسه in css/app.css وpartials/nav-restore
++      var narrow = window.matchMedia('(max-width: 960px)');
++      var widen = function () { if (!narrow.matches) { wake(); } };
++      if (narrow.addEventListener) { narrow.addEventListener('change', widen); } else if (narrow.addListener) { narrow.addListener(widen); }
++      widen();
++    }
+     nav.addEventListener('scroll', function () { fade(); savePosSoon(); }, { passive: true });
+     window.addEventListener('resize', fade);
+     window.addEventListener('pagehide', savePos);
+@@ -474,6 +511,7 @@
+       // panel Commands (إن found) تتولى Ctrl K
+       if (doc.querySelector('meta[name="palette-src"]')) { return; }
+       e.preventDefault();
++      wake();
+       if (getComputedStyle(side).visibility === 'hidden') { doc.body.classList.add('sidebar-open'); }
+       requestAnimationFrame(function () { search.focus(); search.select(); });
+     });
+diff --git a/network-system/tests/browser/menu.js b/network-system/tests/browser/menu.js
+new file mode 100644
+index 0000000..d10a398
+--- /dev/null
++++ b/network-system/tests/browser/menu.js
+@@ -0,0 +1,179 @@
++#!/usr/bin/env node
++/*
++ * القائمة الجانبية المخفية «نائمة» حتى أول فتح (أخف رسم للصفحات على الهاتف):
++ *   node tests/browser/menu.js http://127.0.0.1:8090
++ * بيانات الدخول: MNX_TENANT (اسم الحساب)، MNX_USER/MNX_PASS (مالك الشبكة)، MNX_ADMIN/MNX_ADMIN_PASS (مسؤول المنصة).
++ *
++ * الهاتف (390، لمس): القائمة لا تُحسب مع الصفحة (content-visibility: hidden)، ولمس الزر يوقظها ويفتحها والصفحة الحالية
++ *   ظاهرة فيها بلا حركة جديدة؛ موضع تمريرها والأقسام المطوية تنتقل بين الصفحات، والصفحة التي لا تُفتح فيها لا تمحو الموضع؛
++ *   Escape وزر الإغلاق والخلفية تغلقها.
++ * الكمبيوتر (1280): مخفية بالإعداد الافتراضي فتنام وتُفتح بالزر؛ قائمة المسؤول الظاهرة لا تنام، والنائمة على عرض الهاتف
++ *   تستيقظ حين تتسع النافذة. ولا أخطاء JavaScript.
++ */
++'use strict';
++
++const { chromium } = require('playwright');
++
++const argv = process.argv.slice(2);
++const BASE = (argv.find((a) => /^https?:/.test(a)) || 'http://127.0.0.1:8090').replace(/\/$/, '');
++const TENANT = process.env.MNX_TENANT || 'demo';
++const USER = process.env.MNX_USER || 'owner';
++const PASS = process.env.MNX_PASS || 'OwnerPass123';
++const ADMIN = process.env.MNX_ADMIN || 'admin';
++const ADMIN_PASS = process.env.MNX_ADMIN_PASS || 'AdminPass123';
++
++let failed = 0;
++function ok(cond, msg) {
++  console.log((cond ? '  ✔ ' : '  ✘ ') + msg);
++  if (!cond) { failed++; }
++}
++
++// حالة القائمة؛ التخطيط لا يُقرأ إلا من قائمة مستيقظة (قراءته من نائمة تحسبها للاختبار وحده)
++const menu = (page) => page.evaluate(() => {
++  const side = document.querySelector('.sidebar[data-nav]');
++  const nav = side.querySelector('[data-nav-scroll]');
++  const cs = getComputedStyle(side);
++  const s = {
++    open: document.body.classList.contains('sidebar-open'), shown: cs.visibility === 'visible', cv: cs.contentVisibility,
++    asleep: side.classList.contains('is-asleep'), was: side.classList.contains('was-asleep'),
++    stored: sessionStorage.getItem('sn-nav-' + side.getAttribute('data-nav') + '-y'),
++    collapsed: [...nav.querySelectorAll('.nav-group.is-collapsed')].map((g) => g.getAttribute('data-nav-group')),
++  };
++  if (!s.asleep) {
++    const act = nav.querySelector('.nav-link.is-active');
++    const n = nav.getBoundingClientRect();
++    const a = act ? act.getBoundingClientRect() : null;
++    s.top = Math.round(nav.scrollTop);
++    s.activeInView = !!a && a.top >= n.top - 1 && a.bottom <= n.bottom + 1;
++    s.fade = (nav.closest('[data-nav-body]') || nav).getAttribute('data-fade') || '';
++    s.running = document.getAnimations().filter((x) => x.effect && x.effect.target && x.effect.target !== side && side.contains(x.effect.target) && x.playState === 'running').length;
++    s.bar = act ? getComputedStyle(act, '::before').animationName : '';
++  }
++  return s;
++});
++
++async function login(page, admin) {
++  await page.goto(BASE + (admin ? '/admin/login' : '/' + TENANT + '/login'));
++  await page.fill('input[name=username]', admin ? ADMIN : USER);
++  await page.fill('input[name=password]', admin ? ADMIN_PASS : PASS);
++  await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
++}
++// نقر رابط من الصفحة نفسها كما يفعل الشخص: pagehide يعمل والصفحة التالية تستعيد ما حفظته القائمة
++async function go(page, path) {
++  await Promise.all([
++    page.waitForNavigation({ waitUntil: 'load' }),
++    page.evaluate((href) => { const a = document.createElement('a'); a.href = href; document.body.appendChild(a); a.click(); }, BASE + path),
++  ]);
++  await page.waitForTimeout(600);
++}
++const settle = (page) => page.waitForTimeout(650);
++
++(async () => {
++  const browser = await chromium.launch({ args: ['--no-proxy-server'] });
++  const errors = [];
++  const watch = (page) => page.on('pageerror', (e) => errors.push(String(e.message || e)));
++  const T = '/' + TENANT;
++
++  console.log('هاتف 390');
++  {
++    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'ar', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
++    const page = await ctx.newPage();
++    watch(page);
++    await login(page);
++    await go(page, T + '/routers');
++    let s = await menu(page);
++    ok(s.asleep && s.cv === 'hidden' && !s.shown, 'القائمة المخفية نائمة عند فتح الصفحة (' + s.cv + ')');
++
++    await page.tap('[data-sidebar-toggle]');
++    await page.waitForTimeout(60);
++    s = await menu(page);
++    ok(s.open && !s.asleep && s.was && s.running === 0, 'لمس الزر يوقظها ويفتحها بلا حركة داخلها (حركات: ' + s.running + ')');
++    await settle(page);
++    s = await menu(page);
++    ok(s.shown && s.cv === 'visible' && s.activeInView, 'محتواها ظاهر والصفحة الحالية ظاهرة فيها');
++    ok(s.bar === 'nav-bar-in', 'شريط الصفحة الحالية بتصميمه (' + s.bar + ')');
++
++    await page.keyboard.press('Escape'); await settle(page);
++    ok(!(await menu(page)).open, 'Escape يغلقها');
++    await page.tap('[data-sidebar-toggle]'); await settle(page);
++    await page.tap('[data-sidebar-close]'); await settle(page);
++    ok(!(await menu(page)).open, 'زر الإغلاق يغلقها');
++    await page.tap('[data-sidebar-toggle]'); await settle(page);
++    await page.tap('.backdrop', { position: { x: 20, y: 420 } }); await settle(page);
++    ok(!(await menu(page)).open, 'الخلفية تغلقها');
++
++    // التمرير ينتقل مع رابط من القائمة، والطي يبقى
++    await page.tap('[data-sidebar-toggle]'); await settle(page);
++    await page.tap('.nav-group[data-nav-group="المخزون"] [data-nav-toggle]'); await page.waitForTimeout(500);
++    await page.evaluate(() => {
++      const nav = document.querySelector('[data-nav-scroll]');
++      const a = nav.querySelector('.nav-link[href$="/sales"]');
++      nav.scrollTop += a.getBoundingClientRect().top - nav.getBoundingClientRect().top - 200;
++    });
++    await page.waitForTimeout(500);
++    const kept = (await menu(page)).top;
++    await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.tap('.sidebar .nav-link[href$="/sales"]')]);
++    await page.waitForTimeout(600);
++    s = await menu(page);
++    ok(s.asleep && s.stored === String(kept), 'الصفحة التالية: نائمة والموضع محفوظ (' + s.stored + ')');
++    ok(s.collapsed.includes('المخزون'), 'القسم المطوي بقي مطوياً');
++    await page.tap('[data-sidebar-toggle]'); await settle(page);
++    s = await menu(page);
++    ok(s.top === kept && s.activeInView, 'عند فتحها: الموضع نفسه (' + s.top + ' = ' + kept + ') والصفحة الحالية ظاهرة');
++
++    // صفحة لا تُفتح فيها القائمة لا تمحو الموضع
++    await page.tap('.backdrop', { position: { x: 20, y: 420 } }); await settle(page);
++    await go(page, T + '/subscribers');
++    await go(page, T + '/cards');
++    s = await menu(page);
++    ok(s.asleep && s.stored === String(kept), 'صفحتان بلا فتح: الموضع المحفوظ كما هو (' + s.stored + ')');
++    await page.tap('[data-sidebar-toggle]'); await settle(page);
++    s = await menu(page);
++    ok(s.activeInView && s.fade !== '', 'فتحها في الصفحة الثالثة: الصفحة الحالية ظاهرة وظلال الحواف مضبوطة');
++    await ctx.close();
++  }
++
++  console.log('كمبيوتر 1280');
++  {
++    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'ar', viewport: { width: 1280, height: 800 } });
++    const page = await ctx.newPage();
++    watch(page);
++    await login(page);
++    await go(page, T + '/routers');
++    let s = await menu(page);
++    const hidden = await page.evaluate(() => document.body.classList.contains('sidebar-hidden'));
++    if (hidden) {
++      ok(s.asleep && s.cv === 'hidden', 'مخفية بالإعداد: نائمة');
++      await page.click('[data-sidebar-toggle]'); await settle(page);
++      s = await menu(page);
++      ok(s.open && !s.asleep && s.shown && s.activeInView, 'الزر يوقظها ويفتحها');
++    } else {
++      ok(!s.asleep && s.shown && s.activeInView, 'ظاهرة بالإعداد: لا تنام');
++    }
++    await ctx.close();
++  }
++
++  console.log('لوحة المسؤول');
++  {
++    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'ar', viewport: { width: 1280, height: 800 } });
++    const page = await ctx.newPage();
++    watch(page);
++    await login(page, true);
++    await go(page, '/admin/tenants');
++    let s = await menu(page);
++    ok(!s.asleep && s.shown && s.cv === 'visible' && s.activeInView, 'ظاهرة على الكمبيوتر: لا تنام');
++    await page.setViewportSize({ width: 390, height: 844 });
++    await go(page, '/admin/settings');
++    s = await menu(page);
++    ok(s.asleep && !s.shown, 'على عرض الهاتف: نائمة');
++    await page.setViewportSize({ width: 1280, height: 800 }); await settle(page);
++    s = await menu(page);
++    ok(!s.asleep && s.shown && s.cv === 'visible' && s.activeInView && s.fade !== '', 'اتساع النافذة يوقظها: ظاهرة والصفحة الحالية ظاهرة فيها');
++    await ctx.close();
++  }
++
++  ok(errors.length === 0, 'لا أخطاء JavaScript' + (errors.length ? ': ' + errors.join(' | ') : ''));
++  await browser.close();
++  console.log(failed ? '\n' + failed + ' فشل' : '\nكل الفحوص نجحت');
++  process.exit(failed ? 1 : 0);
++})().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/network-system/tests/suites/Frontend.php b/network-system/tests/suites/Frontend.php
+index 9341ba1..fb2f5e9 100644
+--- a/network-system/tests/suites/Frontend.php
++++ b/network-system/tests/suites/Frontend.php
+@@ -101,6 +101,51 @@ return [
+         $h->get($t['path'] . '/support/' . $id);
+         T::eq(0, (int) $pdo->query('SELECT tenant_unread FROM support_tickets WHERE id = ' . $id)->fetchColumn(), 'read after a real visit');
+     },
++    'a menu hidden off screen is not laid out with every page, only once opened' => static function (Env $env): void {
++        // القائمة المخفية خارج الشاشة (الجوال، أو «إخفاء القائمة الجانبية») «نائمة» حتى أول فتح: لا يحسب المتصفح
++        // تنسيق محتواها وتخطيطه مع كل صفحة، ويُوقظها js/app.js عند فتحها وتعود كما كانت تماماً
++        $t = $env->tenant('a');
++        $body = $env->owner('a')->get($t['path'] . '/subscribers')['body'];
++        $css = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(PUBLIC_PATH . '/assets/css/app.css'));
++        $js = (string) file_get_contents(PUBLIC_PATH . '/assets/js/app.js');
++        // حد الجوال الذي تخرج عنده القائمة من الشاشة في الأنماط، وكتلته كاملة
++        T::ok(preg_match('/@media \((max-width: \d+px)\) \{\s*\.sidebar \{ transform: translateX\(100%\)/', $css, $m, PREG_OFFSET_CAPTURE) === 1, 'phone block of the menu');
++        $at = (int) $m[0][1];
++        $depth = 0;
++        $end = $at;
++        for ($i = strpos($css, '{', $at); $i < strlen($css); $i++) {
++            $depth += $css[$i] === '{' ? 1 : ($css[$i] === '}' ? -1 : 0);
++            if ($depth === 0) { $end = $i; break; }
++        }
++        $phone = substr($css, $at, $end - $at + 1);
++        T::contains('body:not(.sidebar-open) .sidebar.is-asleep { content-visibility: hidden; }', $phone, 'asleep on a phone, inside the phone block');
++        T::contains('.sidebar-hidden:not(.sidebar-open) .sidebar.is-asleep { content-visibility: hidden; }', $css, 'asleep when hidden on every size');
++        // لا تُخفى إلا وهي مغلقة: فتحها يُظهر محتواها في كل الأحوال
++        preg_match_all('/([^{}]*)\{[^}]*content-visibility:\s*hidden/', $css, $rules);
++        T::eq(2, count($rules[1]), 'only the two sleeping rules hide content');
++        foreach ($rules[1] as $sel) {
++            T::ok(str_ends_with(trim($sel), ':not(.sidebar-open) .sidebar.is-asleep'), 'opening shows the content: ' . trim($sel));
++        }
++        // السكربت قبل الرسم ينيمها عند الحد نفسه (أو حين تكون مخفية على كل المقاسات)، ولا يضبط تمريرها: ضبطه يفرض حسابها
++        $q = "window.matchMedia('(" . $m[1][0] . ")')";
++        T::contains($q, $body, 'same breakpoint in the page script');
++        T::contains($q, $js, 'same breakpoint in app.js (wakes when the window widens)');
++        T::contains("var asleep = document.body.classList.contains('sidebar-hidden') || !!(window.matchMedia && " . $q . '.matches);', $body);
++        T::contains("if (asleep) { side.classList.add('is-asleep'); }", $body);
++        T::contains('if (y !== null && !asleep) { nav.scrollTop = parseInt(y, 10) || 0; }', $body, 'scroll set only on an awake menu');
++        T::ok(preg_match('/<body class="[^"]*\bsidebar-hidden\b/', $body) === 1, 'hidden on every size by default, so it sleeps on a computer too');
++        // الإيقاظ: من لمس الزر وقبل فتحها بالنقر وبـ Ctrl K؛ والنائمة لا تُقاس ولا تمحو الموضع المحفوظ من صفحة سابقة
++        T::contains("on(doc, 'pointerdown', '[data-sidebar-toggle]', function () { wakeNav(); });", $js);
++        T::ok(preg_match("/on\(doc, 'click', '\[data-sidebar-toggle\]', function \(\) \{\s*wakeNav\(\);\s*if \(doc\.body\.classList\.toggle\('sidebar-open'\)\)/", $js) === 1, 'woken before it opens');
++        T::ok(preg_match("/e\.preventDefault\(\);\s*wake\(\);\s*if \(getComputedStyle\(side\)\.visibility === 'hidden'\)/", $js) === 1, 'woken by Ctrl K');
++        T::contains("if (!act || nav.closest('.is-asleep')) { return; }", $js, 'an asleep menu is never measured');
++        T::ok(preg_match('/function savePos\(\) \{[^}]*if \(asleep\) \{ return; \}/', $js) === 1, 'an asleep menu keeps the saved position');
++        T::ok(preg_match('/function fade\(\) \{\s*if \(fadeQueued \|\| asleep\) \{ return; \}/', $js) === 1, 'no edge shadows read while asleep');
++        T::contains("sessionStorage.getItem(store + '-y')", $js, 'position restored on waking');
++        T::contains('.sidebar.was-asleep .nav-link.is-active::before { animation-duration: 0s; }', $css, 'its bar shows grown on the first open, as before');
++        // قائمتا الشبكة والمسؤول كلتاهما
++        T::contains("<?= \$v->partial('nav-restore') ?>", (string) file_get_contents(APP_PATH . '/Views/layouts/admin.php'), 'admin menu sleeps too');
++    },
+     'English JavaScript builds match the current scripts' => static function (Env $env): void {
+         // المستخدم بالإنجليزية يأخذ نسخاً مولّدة من ملفات JS: أي تعديل على ملف دون إعادة توليدها يعطيه نسخة قديمة
+         exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(BASE_PATH . '/cli/i18n.php') . ' check 2>&1', $out, $code);
 -- 
 2.43.0
 
