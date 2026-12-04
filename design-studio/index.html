@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>استوديو مِداد</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a confident studio poster, crisp and quiet around one loud print
+   IDEA a press proof sheet: four process inks overprinting, crop marks, colour bar
+   PICTURE a full-width proof where cyan, magenta, yellow and black plates overprint into the studio mark
+   COLOUR paper white (ink-black at night), process cyan, magenta, yellow, key black
+   TYPE Reem Kufi for display, IBM Plex Sans Arabic for text
+   LAYOUT title row across the top, proof sheet full width beneath; phone: title, proof, buttons */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c0e);--ink:light-dark(#111114,#f2f2ee);--soft:light-dark(#55565c,#a9aab0);--line:light-dark(#e3e3e6,#26262b);--card:light-dark(#f6f6f4,#151518);--c:#00a3e0;--m:#e6007e;--y:#ffd800;--k:light-dark(#111114,#f2f2ee);--field:light-dark(#111114,#151518);--onfield:#f2f2ee}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Reem Kufi","IBM Plex Sans Arabic",sans-serif;line-height:1.15;margin:0;text-wrap:balance;font-weight:700}
+h1{font-size:clamp(38px,6vw,76px);line-height:1.08}
+h2{font-size:clamp(30px,4vw,48px)}
+h3{font-size:22px}
+p{margin:0}
+a{color:inherit}
+img,svg{max-width:100%}
+.wrap{max-width:1240px;margin-inline:auto}
+.band{padding-block:clamp(40px,6vw,96px);padding-inline:max(5vw,16px)}
+.ink{mix-blend-mode:multiply}
+:root[data-theme=dark] .ink{mix-blend-mode:screen}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ink{mix-blend-mode:screen}}
+nav{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:14px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg)}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+.logo{display:flex;align-items:center;gap:10px;font:700 24px "Reem Kufi",sans-serif;text-decoration:none}
+.logo svg{width:34px;height:34px}
+.links{display:flex;gap:4px;margin-inline-start:auto;overflow-x:auto}
+.links a{flex:none;text-decoration:none;padding:10px 12px;border-radius:8px;color:var(--soft);font-weight:600;font-size:16px}
+.links a:hover{color:var(--ink);background:var(--card)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font:600 16px "IBM Plex Sans Arabic",sans-serif;text-decoration:none;cursor:pointer}
+.btn:hover{background:var(--m);border-color:var(--m);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.ghost:hover{border-color:var(--c);background:var(--c);color:#fff}
+:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.hero{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px 56px;align-items:end;padding-bottom:28px}
+.hero p.lead{font-size:19px;color:var(--soft);max-width:34em;margin-top:18px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:2px solid var(--ink);padding-top:18px}
+.facts b{display:block;font:700 clamp(28px,3.4vw,42px)/1 "Reem Kufi",sans-serif}
+.facts span{font-size:14px;color:var(--soft)}
+.proof{position:relative;height:clamp(300px,46vw,560px);border-block:1px solid var(--line);background:var(--bg)}
+.proof svg{position:absolute;inset:0;width:100%;height:100%}
+.proof text{font-family:"IBM Plex Sans Arabic",sans-serif}
+.plate{transition:transform 1.4s cubic-bezier(.2,.8,.2,1)}
+.off .p1{transform:translate(-26px,14px)}.off .p2{transform:translate(22px,-18px)}.off .p3{transform:translate(-14px,-22px)}.off .p4{transform:translate(18px,20px)}
+@media(prefers-reduced-motion:reduce){.plate{transition:none}html{scroll-behavior:auto}}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 56px;align-items:end;margin-bottom:40px}
+.head p{color:var(--soft)}
+.services{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--line);border:2px solid var(--line);border-radius:18px;overflow:hidden}
+.svc{background:var(--bg);padding:28px 24px;display:flex;flex-direction:column;gap:12px}
+.svc svg{width:72px;height:72px}
+.svc p{color:var(--soft);font-size:16px}
+.svc ul{margin:auto 0 0;padding:0;list-style:none;font-size:15px;display:flex;flex-wrap:wrap;gap:6px}
+.svc li{border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px}
+.filters button{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font:600 15px "IBM Plex Sans Arabic",sans-serif;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.works{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.work{margin:0}
+.work .art{aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:var(--card)}
+.work .art svg{width:100%;height:100%;display:block}
+.work figcaption{display:flex;justify-content:space-between;gap:12px;padding-top:12px}
+.work h3{font-size:20px}
+.work small{color:var(--soft);font-size:14px;white-space:nowrap}
+.work p{color:var(--soft);font-size:15px}
+.note{font-size:14px;color:var(--soft);margin-top:20px}
+.dark{background:var(--field);color:var(--onfield)}
+.dark .head p,.dark .st p{color:#b9bac0}
+.route{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+.route::before{content:"";position:absolute;top:21px;inset-inline:5%;height:6px;border-radius:3px;background:linear-gradient(to left,var(--c),var(--m),var(--y))}
+.st{position:relative;display:flex;flex-direction:column;gap:8px}
+.st i{width:48px;height:48px;border-radius:50%;background:var(--field);border:6px solid var(--c);display:block}
+.st:nth-child(2) i{border-color:#7a52b0}.st:nth-child(3) i{border-color:var(--m)}.st:nth-child(4) i{border-color:#f28a3c}.st:nth-child(5) i{border-color:var(--y)}
+.st h3{font-size:22px;margin-top:6px}
+.st b{font-size:14px;color:var(--y);font-weight:600}
+.st p{font-size:15px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.plan{border:2px solid var(--line);border-radius:18px;padding:28px;display:flex;flex-direction:column;gap:14px;background:var(--bg)}
+.plan.best{border-color:var(--m)}
+.plan .tag{align-self:flex-start;background:var(--m);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:2px 12px}
+.price{font:700 44px/1 "Reem Kufi",sans-serif;white-space:nowrap}
+.price small{font:400 15px "IBM Plex Sans Arabic",sans-serif;color:var(--soft)}
+.plan ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:16px}
+.plan li{display:flex;gap:10px}
+.plan li::before{content:"";flex:none;width:10px;height:10px;margin-top:9px;border-radius:50%;background:var(--c)}
+.plan .btn{margin-top:auto}
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px}
+.contact dl{display:grid;gap:18px;margin:28px 0 0}
+.contact dt{font-size:14px;color:var(--soft)}
+.contact dd{margin:0;font-weight:600;direction:ltr;text-align:right}
+form{display:grid;gap:16px;background:var(--card);border-radius:18px;padding:clamp(20px,3vw,32px)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input,select,textarea{font:16px "IBM Plex Sans Arabic",sans-serif;padding:12px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);min-height:48px;width:100%}
+textarea{min-height:120px;resize:vertical}
+input[type=range]{padding:0;border:0;background:none;accent-color:var(--m)}
+.out{font-weight:700;color:var(--m)}
+.err{color:#d0021b;font-size:14px;min-height:1.2em}
+.done{display:none;gap:12px;background:var(--bg);border:2px solid var(--c);border-radius:14px;padding:18px}
+.done.on{display:grid}
+.done pre{white-space:pre-wrap;margin:0;font:15px/1.6 "IBM Plex Sans Arabic",sans-serif}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::after{content:"+";font-size:24px;line-height:1;color:var(--m)}
+details[open] summary::after{content:"−"}
+details p{color:var(--soft);margin-top:10px;max-width:46em}
+.faq{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:48px}
+footer{background:var(--field);color:var(--onfield)}
+.foot{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:32px}
+.foot a{color:#b9bac0;text-decoration:none;display:block;padding:4px 0}
+.foot a:hover{color:#fff}
+.foot h3{font-size:18px;margin-bottom:8px}
+.bar{display:flex;height:14px;margin-top:40px;border-radius:3px;overflow:hidden}
+.bar span{flex:1}
+.copy{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:20px;font-size:14px;color:#b9bac0}
+@media(max-width:980px){.services{grid-template-columns:repeat(2,minmax(0,1fr))}.works{grid-template-columns:repeat(2,minmax(0,1fr))}.route{grid-template-columns:repeat(3,minmax(0,1fr))}.route::before{display:none}}
+@media(max-width:820px){.hero,.head,.contact,.faq{grid-template-columns:minmax(0,1fr)}.plans{grid-template-columns:minmax(0,1fr)}.foot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.foot>div:first-child{grid-column:1/-1}}
+@media(max-width:600px){.links{order:3;width:100%;margin:0}nav .btn{margin-inline-start:auto}.services,.works,.route{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.facts b{font-size:28px}.st{flex-direction:row;flex-wrap:wrap;align-items:center;column-gap:14px}.st p,.st b{flex-basis:100%}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="#top" aria-label="استوديو مداد">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle class="ink" cx="15" cy="16" r="11" fill="var(--c)"/><circle class="ink" cx="25" cy="16" r="11" fill="var(--m)"/><circle class="ink" cx="20" cy="25" r="11" fill="var(--y)"/></svg>
+    مِداد
+  </a>
+  <div class="links">
+    <a href="#services">الخدمات</a><a href="#work">الأعمال</a><a href="#process">طريقتنا</a><a href="#plans">الباقات</a><a href="#faq">أسئلة</a>
+  </div>
+  <a class="btn" href="#contact">ابدأ مشروعك</a>
+</nav>
+
+<header id="top" class="band hero wrap">
+  <div>
+    <h1>نصمّم هويات تُرى من بعيد وتُفهم من قريب</h1>
+    <p class="lead">مِداد استوديو تصميم مستقل للهوية البصرية والمواقع والتغليف والحركة. نبدأ من سؤال واحد: ماذا يجب أن يتذكره الناس عنك؟ ثم نطبعه في كل شيء، من الشعار إلى آخر زر في التطبيق.</p>
+    <div class="cta"><a class="btn" href="#contact">احجز جلسة تعارف مجانية</a><a class="btn ghost" href="#work">شاهد الأعمال</a></div>
+  </div>
+  <div class="facts" aria-label="الاستوديو بالأرقام">
+    <div><b>4</b><span>تخصصات تحت سقف واحد</span></div>
+    <div><b>6–10</b><span>أسابيع لهوية كاملة</span></div>
+    <div><b>2</b><span>لغتان في كل تصميم: عربي وإنجليزي</span></div>
+  </div>
+</header>
+
+<div class="proof off" id="proof" role="img" aria-label="بروفة طباعة: أربعة ألوان طباعة تتراكب لتكوّن شعار مداد، مع علامات القص وشريط الألوان">
+  <svg viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(15)"><circle cx="7" cy="7" r="3.4" fill="var(--c)"/></pattern>
+      <pattern id="dotsM" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(75)"><circle cx="6" cy="6" r="2.6" fill="var(--m)"/></pattern>
+      <g id="reg"><circle r="13" fill="none" stroke="var(--k)" stroke-width="1.5"/><circle r="6" fill="none" stroke="var(--k)" stroke-width="1.5"/><path d="M-22 0H22M0-22V22" stroke="var(--k)" stroke-width="1.5"/></g>
+    </defs>
+    <g class="plate p1 ink">
+      <circle cx="430" cy="250" r="190" fill="var(--c)"/>
+      <rect x="760" y="70" width="200" height="200" fill="url(#dots)"/>
+    </g>
+    <g class="plate p2 ink">
+      <path d="M520 450V250a170 170 0 0 1 340 0v200z" fill="var(--m)"/>
+      <circle cx="260" cy="150" r="70" fill="url(#dotsM)"/>
+    </g>
+    <g class="plate p3 ink">
+      <path d="M300 450a200 200 0 0 1 400 0z" fill="var(--y)"/>
+      <rect x="880" y="300" width="170" height="150" rx="85" fill="var(--y)"/>
+    </g>
+    <g class="plate p4 ink">
+      <text x="690" y="330" text-anchor="middle" font-family="Reem Kufi,sans-serif" font-weight="700" font-size="190" fill="var(--k)" style="font-family:'Reem Kufi',sans-serif">مِداد</text>
+    </g>
+    <g stroke="var(--k)" stroke-width="1.2" fill="none" opacity=".7">
+      <path d="M150 40v-28M150 40h-28M1050 40v-28M1050 40h28M150 480v28M150 480h-28M1050 480v28M1050 480h28"/>
+    </g>
+    <use href="#reg" x="100" y="260" opacity=".75"/><use href="#reg" x="1100" y="260" opacity=".75"/>
+    <g id="swatch"></g>
+    <g fill="var(--soft)" font-size="13">
+      <text x="160" y="30">بروفة ٣ · هوية مِداد</text>
+      <text x="1040" y="30" text-anchor="end">C · M · Y · K</text>
+    </g>
+  </svg>
+</div>
+
+<section id="services" class="band">
+  <div class="wrap">
+    <div class="head"><h2>كل ما تحتاجه علامتك، بيد واحدة</h2><p>فريق صغير يعمل على مشروعك من أوله لآخره. لا تسليم بين أقسام ولا ضياع للفكرة في الطريق: من رسم الشعار هو نفسه من يراجع آخر صفحة في موقعك.</p></div>
+    <div class="services">
+      <div class="svc">
+        <svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ink" cx="28" cy="30" r="20" fill="var(--c)"/><rect class="ink" x="30" y="30" width="32" height="32" rx="6" fill="var(--m)"/></svg>
+        <h3>الهوية البصرية</h3><p>شعار، وألوان، وخطوط، ونبرة كتابة، ودليل استخدام يحفظ كل ذلك حين يكبر فريقك.</p>
+        <ul><li>شعار</li><li>دليل الهوية</li><li>قرطاسية</li></ul>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 72 72" aria-hidden="true"><rect class="ink" x="8" y="12" width="52" height="38" rx="6" fill="var(--c)"/><rect class="ink" x="36" y="26" width="26" height="38" rx="5" fill="var(--y)"/></svg>
+        <h3>المواقع والتطبيقات</h3><p>واجهات عربية أولاً، سريعة على الهاتف، ومبنية بنظام تصميم يسهل على مطوّريك توسيعه.</p>
+        <ul><li>تجربة المستخدم</li><li>واجهات</li><li>نظام تصميم</li></ul>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 72 72" aria-hidden="true"><path class="ink" d="M14 24l22-12 22 12v28L36 64 14 52z" fill="var(--m)"/><path class="ink" d="M36 36v28l22-12V24z" fill="var(--y)"/></svg>
+        <h3>التغليف</h3><p>علب وملصقات تُقرأ على الرف من ثلاثة أمتار، مع ملفات طباعة جاهزة للمطبعة.</p>
+        <ul><li>علب</li><li>ملصقات</li><li>تجهيز للطباعة</li></ul>
+      </div>
+      <div class="svc">
+        <svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ink" cx="24" cy="36" r="16" fill="var(--y)"/><circle class="ink" cx="38" cy="36" r="16" fill="var(--c)"/><circle class="ink" cx="52" cy="36" r="16" fill="var(--m)"/></svg>
+        <h3>الحركة والفيديو</h3><p>شعار متحرك، وفيديوهات قصيرة للمنصات، وحركات صغيرة داخل التطبيق تعطيه روحاً.</p>
+        <ul><li>شعار متحرك</li><li>إعلانات قصيرة</li><li>حركات الواجهة</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="work" class="band" style="padding-top:0">
+  <div class="wrap">
+    <div class="head"><h2>أعمال مختارة</h2><p>كل مشروع يبدأ بفكرة واحدة واضحة، ثم تتكرر في كل قطعة. اختر مجالاً لتصفية الأعمال.</p></div>
+    <div class="filters" id="filters" role="group" aria-label="تصفية الأعمال"></div>
+    <div class="works" id="works"></div>
+    <p class="note">الأعمال المعروضة أمثلة توضيحية لأسلوب الاستوديو، والأسماء فيها افتراضية.</p>
+  </div>
+</section>
+
+<section id="process" class="band dark">
+  <div class="wrap">
+    <div class="head"><h2>خمس محطات من الفكرة إلى الإطلاق</h2><p>تعرف في كل أسبوع أين وصلنا وما الذي ننتظره منك. نرسل لك مراجعة مختصرة كل خميس، ولا ننتقل لمحطة قبل موافقتك على التي قبلها.</p></div>
+    <div class="route" id="route"></div>
+  </div>
+</section>
+
+<section id="plans" class="band">
+  <div class="wrap">
+    <div class="head"><h2>باقات واضحة، بلا مفاجآت في الفاتورة</h2><p>السعر يشمل جولتين من التعديلات في كل مرحلة وكل الملفات المصدرية. الدفع على ثلاث دفعات مرتبطة بالمحطات.</p></div>
+    <div class="plans" id="planList"></div>
+    <p class="note">الأسعار أمثلة للعرض بالدولار الأمريكي، والسعر النهائي يُحدد بعد جلسة التعارف.</p>
+  </div>
+</section>
+
+<section id="contact" class="band" style="background:var(--card)">
+  <div class="wrap contact">
+    <div>
+      <h2>لنتحدث عن مشروعك</h2>
+      <p style="color:var(--soft);margin-top:16px">اكتب لنا ما تعرفه الآن، ولو كان سطرين. نرد خلال يوم عمل واحد بموعد لجلسة تعارف مدتها ثلاثون دقيقة، مجاناً وبلا التزام.</p>
+      <dl>
+        <div><dt>البريد</dt><dd>hello@midad.studio</dd></div>
+        <div><dt>واتساب</dt><dd>+970 59 555 0123</dd></div>
+        <div><dt>ساعات العمل</dt><dd style="direction:rtl">الأحد إلى الخميس، ٩ صباحاً حتى ٥ مساءً</dd></div>
+      </dl>
+      <p class="note">بيانات التواصل أمثلة؛ استبدلها ببيانات الاستوديو.</p>
+    </div>
+    <form id="f" novalidate>
+      <div class="row">
+        <label for="fname">الاسم<input id="fname" name="name" autocomplete="name" required></label>
+        <label for="femail">البريد الإلكتروني<input id="femail" name="email" type="email" autocomplete="email" dir="ltr" required></label>
+      </div>
+      <div class="row">
+        <label for="ftype">نوع المشروع<select id="ftype" name="type"><option>هوية بصرية</option><option>موقع أو تطبيق</option><option>تغليف</option><option>حركة وفيديو</option><option>أكثر من خدمة</option></select></label>
+        <label for="fwhen">متى تريد البدء؟<select id="fwhen" name="when"><option>خلال شهر</option><option>خلال ثلاثة أشهر</option><option>أستكشف فقط</option></select></label>
+      </div>
+      <label for="fbudget">الميزانية التقريبية: <span class="out" id="bout"></span><input id="fbudget" name="budget" type="range" min="1000" max="20000" step="500" value="4000"></label>
+      <label for="fmsg">حدثنا عن المشروع<textarea id="fmsg" name="msg" placeholder="ما الذي تبنيه، ولمن، وما الذي لا يعجبك في شكله الحالي؟"></textarea></label>
+      <p class="err" id="ferr" role="alert"></p>
+      <button class="btn" type="submit">جهّز الرسالة</button>
+      <div class="done" id="done" aria-live="polite">
+        <b>رسالتك جاهزة. انسخها وأرسلها إلى hello@midad.studio</b>
+        <pre id="summary"></pre>
+        <button class="btn ghost" type="button" id="copy">نسخ الرسالة</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section id="faq" class="band">
+  <div class="wrap faq">
+    <h2>أسئلة تتكرر</h2>
+    <div id="faqList"></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <div class="foot">
+      <div><a class="logo" href="#top" style="color:#fff;padding:0">مِداد</a><p style="color:#b9bac0;margin-top:12px;max-width:30em">استوديو تصميم مستقل للهوية والمواقع والتغليف والحركة. نعمل عن بعد مع عملاء في العالم العربي وخارجه.</p></div>
+      <div><h3>الاستوديو</h3><a href="#services">الخدمات</a><a href="#work">الأعمال</a><a href="#process">طريقتنا</a><a href="#plans">الباقات</a></div>
+      <div><h3>تواصل</h3><a href="#contact">ابدأ مشروعك</a><a href="#faq">أسئلة شائعة</a><span style="color:#b9bac0;direction:ltr;display:block;text-align:right">hello@midad.studio</span></div>
+    </div>
+    <div class="bar" aria-hidden="true"><span style="background:var(--c)"></span><span style="background:var(--m)"></span><span style="background:var(--y)"></span><span style="background:#f2f2ee"></span><span style="background:#7a52b0"></span><span style="background:#f28a3c"></span><span style="background:#00a05a"></span></div>
+    <div class="copy"><span>© 2026 استوديو مِداد</span><span>صُمم وطُبع بأربعة أحبار</span></div>
+  </div>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const inks=['var(--c)','var(--m)','var(--y)','var(--k)'];
+
+/* proof colour bar */
+const sw=[...inks,'var(--c)','var(--m)','var(--y)'];
+$('#swatch').innerHTML=sw.map((c,i)=>`<rect x="${380+i*64}" y="490" width="60" height="18" fill="${c}" opacity="${i<4?1:.45}"/>`).join('');
+requestAnimationFrame(()=>requestAnimationFrame(()=>$('#proof').classList.remove('off')));
+
+/* works */
+const works=[
+  {t:'قهوة الصباح',k:'هوية',y:'2026',d:'هوية لسلسلة مقاهٍ: شعار من فنجان وشمس، وأكواب وعلب.',a:'sun',c:0},
+  {t:'محفظة سهم',k:'تطبيق',y:'2026',d:'تطبيق استثمار مبسّط: لوحة واحدة تُفهم من نظرة.',a:'bars',c:1},
+  {t:'عطور ورد',k:'تغليف',y:'2025',d:'علب عطر بزخارف هندسية مطبوعة بحبر واحد وبصمة ذهبية.',a:'petal',c:1},
+  {t:'مهرجان الضوء',k:'هوية',y:'2025',d:'ملصقات وشعار متحرك لمهرجان فنون ليلي.',a:'rays',c:2},
+  {t:'خط نَسَق',k:'حركة',y:'2025',d:'فيديو تعريفي لخط عربي جديد، حرفاً حرفاً.',a:'arcs',c:3},
+  {t:'منصة دَرس',k:'تطبيق',y:'2024',d:'موقع تعليمي للأطفال بألوان وشخصيات مرسومة.',a:'dots',c:0}
+];
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const art=(w)=>{
+  seed=w.t.length*97+w.c*13;const c=inks[w.c],g=[];
+  if(w.a==='sun'){g.push(`<circle cx="200" cy="170" r="90" fill="${c}"/>`);for(let i=0;i<12;i++){const a=i*Math.PI/6;g.push(`<rect x="196" y="20" width="8" height="40" rx="4" fill="${c}" transform="rotate(${i*30} 200 170)"/>`)}g.push(`<rect x="80" y="230" width="240" height="14" rx="7" fill="${c}" opacity=".5"/>`)}
+  if(w.a==='bars'){for(let i=0;i<9;i++){const h=40+rnd()*180;g.push(`<rect x="${50+i*34}" y="${260-h}" width="24" height="${h}" rx="4" fill="${c}" opacity="${.35+i*.07}"/>`)}}
+  if(w.a==='petal'){for(let i=0;i<8;i++)g.push(`<ellipse cx="200" cy="105" rx="34" ry="70" fill="${c}" opacity=".55" transform="rotate(${i*45} 200 150)"/>`)}
+  if(w.a==='rays'){for(let i=0;i<14;i++)g.push(`<path d="M200 300L${20+i*28} 0h14z" fill="${c}" opacity="${.3+rnd()*.6}"/>`);g.push(`<circle cx="200" cy="300" r="50" fill="${c}"/>`)}
+  if(w.a==='arcs'){for(let i=0;i<6;i++)g.push(`<path d="M${60+i*20} 260a${140-i*20} ${140-i*20} 0 0 1 ${280-i*40} 0" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round" opacity="${1-i*.12}"/>`);g.push(`<text x="200" y="250" text-anchor="middle" font-size="90" font-family="Reem Kufi,sans-serif" font-weight="700" fill="${c}">ن</text>`)}
+  if(w.a==='dots'){for(let i=0;i<40;i++)g.push(`<circle cx="${30+rnd()*340}" cy="${30+rnd()*240}" r="${6+rnd()*26}" fill="${inks[i%3]}" class="ink" opacity=".8"/>`)}
+  return `<svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.join('')}</svg>`;
+};
+const kinds=['الكل',...new Set(works.map(w=>w.k))];
+let cur='الكل';
+const renderWorks=()=>{
+  $('#filters').innerHTML=kinds.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===cur}">${k}</button>`).join('');
+  $('#works').innerHTML=works.filter(w=>cur==='الكل'||w.k===cur).map(w=>`<figure class="work"><div class="art">${art(w)}</div><figcaption><div><h3>${w.t}</h3><p>${w.d}</p></div><small>${w.k} · ${w.y}</small></figcaption></figure>`).join('');
+};
+$('#filters').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.k;renderWorks();$('#filters [aria-pressed=true]')?.focus()});
+renderWorks();
+
+/* process */
+const steps=[
+  ['الاكتشاف','الأسبوع الأول','جلسات مع فريقك وعملائك، ودراسة المنافسين، لنعرف أين تقف اليوم.'],
+  ['الاستراتيجية','الأسبوع الثاني','فكرة واحدة مكتوبة في جملة، ولوحة مزاج نتفق عليها قبل أي رسم.'],
+  ['التصميم','الأسابيع ٣–٦','اتجاهان مختلفان، ثم نطوّر الذي تختاره حتى آخر تفصيل.'],
+  ['الاختبار','الأسبوع السابع','نجرّب التصميم على الهاتف وعلى الرف ومع أشخاص حقيقيين، ونعدّل.'],
+  ['الإطلاق','الأسبوع الثامن','ملفات نهائية ودليل استخدام وجلسة تسليم لفريقك، ومتابعة شهر مجاناً.']
+];
+$('#route').innerHTML=steps.map(s=>`<div class="st"><i></i><h3>${s[0]}</h3><b>${s[1]}</b><p>${s[2]}</p></div>`).join('');
+
+/* plans */
+const plans=[
+  {n:'هوية أساسية',p:'1,200',u:'مرة واحدة',f:['شعار بثلاث صيغ','لوحة ألوان وخطوط','بطاقة عمل وقالب منشورات','دليل هوية مختصر']},
+  {n:'هوية وموقع',p:'3,800',u:'مرة واحدة',best:1,f:['كل ما في الهوية الأساسية','موقع حتى ٨ صفحات بالعربي والإنجليزي','نظام تصميم للمطورين','شعار متحرك قصير']},
+  {n:'شراكة شهرية',p:'1,500',u:'شهرياً',f:['مصمم مخصص لعلامتك','حتى ٢٠ تصميماً في الشهر','اجتماع أسبوعي','إلغاء في أي وقت']}
+];
+$('#planList').innerHTML=plans.map(p=>`<div class="plan${p.best?' best':''}">${p.best?'<span class="tag">الأكثر طلباً</span>':''}<h3>${p.n}</h3><div class="price">$${p.p} <small>${p.u}</small></div><ul>${p.f.map(x=>`<li>${x}</li>`).join('')}</ul><a class="btn${p.best?'':' ghost'}" href="#contact" data-plan="${p.n}">اختر هذه الباقة</a></div>`).join('');
+$('#planList').addEventListener('click',e=>{const a=e.target.closest('[data-plan]');if(!a)return;const m=$('#fmsg');if(!m.value)m.value='أرغب في باقة «'+a.dataset.plan+'». ';save()});
+
+/* faq */
+const faq=[
+  ['كم يستغرق تصميم هوية كاملة؟','من ستة إلى عشرة أسابيع عادة، بحسب عدد القطع المطلوبة وسرعة المراجعة من جهتكم. نرسل جدولاً بالتواريخ في أول أسبوع.'],
+  ['هل أملك حقوق التصميم بالكامل؟','نعم. بعد الدفعة الأخيرة تنتقل إليك كل الحقوق، وتستلم الملفات المصدرية المفتوحة، لا صوراً فقط.'],
+  ['هل تعملون مع شركات خارج بلدكم؟','نعم، نعمل عن بعد بالكامل. الاجتماعات بالفيديو، والمراجعات على روابط تفتح من أي جهاز.'],
+  ['ماذا لو لم يعجبني الاتجاه الأول؟','لهذا نقدّم اتجاهين مختلفين في البداية. وإن لم يناسبك أي منهما نعود لمرحلة الاستراتيجية مرة واحدة بلا تكلفة إضافية.'],
+  ['هل تبرمجون المواقع أيضاً؟','نصمم ونبني المواقع التعريفية والمتاجر الصغيرة. أما الأنظمة الكبيرة فنسلّم نظام تصميم كاملاً لفريق التطوير لديك ونرافقه في التنفيذ.']
+];
+$('#faqList').innerHTML=faq.map((q,i)=>`<details${i?'':' open'}><summary>${q[0]}</summary><p>${q[1]}</p></details>`).join('');
+
+/* form */
+const f=$('#f'),bud=$('#fbudget'),fmt=n=>'$'+Number(n).toLocaleString('en-US');
+const showB=()=>{$('#bout').textContent=bud.value>=20000?fmt(bud.value)+'+':fmt(bud.value)};
+const KEY='midad-draft';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries(new FormData(f))))}catch(e){}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in d){if(f.elements[k])f.elements[k].value=d[k]}}catch(e){}
+showB();
+bud.addEventListener('input',showB);
+f.addEventListener('input',save);
+f.addEventListener('submit',e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(f));
+  const err=!d.name.trim()?'اكتب اسمك من فضلك.':!/^\S+@\S+\.\S+$/.test(d.email)?'تأكد من البريد الإلكتروني.':!d.msg.trim()?'اكتب سطراً عن المشروع.':'';
+  $('#ferr').textContent=err;
+  if(err)return;
+  $('#summary').textContent=`مرحباً فريق مداد،\nأنا ${d.name} (${d.email}).\nنوع المشروع: ${d.type}\nموعد البدء: ${d.when}\nالميزانية: ${$('#bout').textContent}\n\n${d.msg}`;
+  $('#done').classList.add('on');
+});
+$('#copy').addEventListener('click',async()=>{const b=$('#copy');try{await navigator.clipboard.writeText($('#summary').textContent);b.textContent='نُسخت ✓'}catch(e){b.textContent='حدد النص وانسخه يدوياً'}setTimeout(()=>b.textContent='نسخ الرسالة',2500)});
+}
+</script>
+</body>
+</html>
