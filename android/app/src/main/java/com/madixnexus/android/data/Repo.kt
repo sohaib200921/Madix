@@ -151,7 +151,7 @@ class Repo(private val api: ApiClient) {
     suspend fun partnerDelete(id: Long) = act("expenses/partners/$id/delete")
     suspend fun audit(page: Int, filters: Map<String, Any?>): AuditPage = get("audit", filters + ("page" to page))
     suspend fun jobs(page: Int): JobsPage = get("jobs", mapOf("page" to page))
-    suspend fun jobStep(id: Long): JsonObject = api.post("jobs/$id/step")
+    suspend fun jobStep(id: Long): JobState = AppJson.decodeFromJsonElement(JobState.serializer(), api.post("jobs/$id/step"))
     suspend fun jobCancel(id: Long) = act("jobs/$id/cancel")
 
     // الموظفون ---------------------------------------------------------

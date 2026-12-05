@@ -4,6 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -166,4 +172,13 @@ fun Params.l(key: String): Long? = when (val v = this[key]) {
     is Number -> v.toLong()
     is String -> v.toLongOrNull()
     else -> null
+}
+
+/** تحديث صامت كلما عادت الشاشة إلى الواجهة (بعد إضافة أو تعديل في شاشة أخرى، أو العودة للتطبيق) */
+@Composable
+fun RefreshOnReturn(refresh: () -> Unit) {
+    var first by rememberSaveable { mutableStateOf(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (first) first = false else refresh()
+    }
 }

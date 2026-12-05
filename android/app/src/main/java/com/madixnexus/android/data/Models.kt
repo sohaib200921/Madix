@@ -1054,6 +1054,24 @@ data class Job(
     @SerialName("finished_at") val finishedAt: String? = null,
 )
 
+/** حالة عملية جارية كما يعيدها كل استدعاء لتقدّمها */
+@Serializable
+data class JobState(
+    val status: String = "pending",
+    val label: String = "",
+    val progress: Int = 0,
+    val total: Int = 0,
+    val errors: Int = 0,
+    val message: String? = null,
+    val log: List<String> = emptyList(),
+    val title: String = "",
+    val type: String = "",
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("finished_at") val finishedAt: String? = null,
+) {
+    val running: Boolean get() = status == "pending" || status == "running"
+}
+
 @Serializable
 data class JobsPage(
     val items: List<Job> = emptyList(),
