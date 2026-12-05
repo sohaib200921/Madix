@@ -77,6 +77,14 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
         refresh()
     }
 
+    /** تغيير عدة معاملات معاً بتحميل واحد (مثل فترة مخصصة: من وإلى) */
+    fun setAll(values: Params) {
+        val next = _params.value + values
+        if (next == _params.value) return
+        _params.value = next
+        refresh()
+    }
+
     /** تعديل البيانات المحلية مباشرة (بعد إجراء ناجح) */
     fun patch(block: (T) -> T) {
         _state.update { s -> s.data?.let { s.copy(data = block(it)) } ?: s }
@@ -161,6 +169,11 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
     /** تعديل العناصر المحمّلة مباشرة (بعد إجراء ناجح) */
     fun patch(block: (List<T>) -> List<T>) {
         _state.update { it.copy(items = block(it.items)) }
+    }
+
+    /** تعديل البيانات المرافقة للقائمة (مثل العدادات) دون إعادة التحميل */
+    fun patchExtra(block: (Any?) -> Any?) {
+        _state.update { it.copy(extra = block(it.extra)) }
     }
 }
 

@@ -107,7 +107,7 @@ internal fun BalanceTag(balance: Double, currency: String, modifier: Modifier = 
     }
 }
 
-/** sign: ‎+1 يزيد ما على المشترك، ‎-1 يخفضه، 0 لا يمس الرصيد */
+/** sign: +1 يزيد ما على المشترك، -1 يخفضه، 0 لا يمس الرصيد */
 internal data class TxStyle(val label: String, val icon: ImageVector, val color: Color, val sign: Int)
 
 /** أنواع القيود: التجديد والمستحق والاسترداد ترفع الدين، والدفعة والخصم تخفضه، والتعويض وقت لا مال */

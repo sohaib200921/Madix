@@ -77,14 +77,14 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
     val money = buildList {
         if (s.can("sales.view") && Tab.Sales !in tabs) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))
         if (s.can("distributors.view")) add(Module("الموزعون", Lucide.Store, c.primary, DistributorsR))
-        if (s.can("reports.view")) add(Module("التقارير", Lucide.ChartColumn, c.accent, ReportsR))
+        if (s.can("reports.view", "reports.financial", "inventory.view")) add(Module("التقارير", Lucide.ChartColumn, c.accent, ReportsR))
         if (s.can("expenses.view") && f("expenses")) add(Module("المصروفات", Lucide.Wallet, c.danger, ExpensesR))
     }
     val ops = buildList {
-        if (s.can("maintenance.view", "maintenance.work") && f("maintenance")) add(Module("الصيانة", Lucide.Wrench, c.warning, TasksR))
+        if (s.can("maintenance.view", "maintenance.work", "maintenance.manage") && f("maintenance")) add(Module("الصيانة", Lucide.Wrench, c.warning, TasksR))
         if (s.can("inventory.view")) add(Module("المخزون", Lucide.Warehouse, c.info, InventoryR))
         if (s.can("sms.send", "sms.log")) add(Module("الرسائل", Lucide.MessageSquare, c.success, SmsR))
-        if (s.can("alerts.view", "dashboard.view")) add(Module("التنبيهات", Lucide.Bell, c.danger, AlertsR))
+        if (s.can("alerts.view")) add(Module("التنبيهات", Lucide.Bell, c.danger, AlertsR))
     }
     val admin = buildList {
         if (s.can("employees.manage") && f("employees")) add(Module("الموظفون", Lucide.UserCog, c.primary, EmployeesR))

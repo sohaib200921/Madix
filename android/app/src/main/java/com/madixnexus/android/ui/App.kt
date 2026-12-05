@@ -70,6 +70,7 @@ import com.madixnexus.android.ui.screens.ops.SmsScreen
 import com.madixnexus.android.ui.screens.ops.TaskFormScreen
 import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
+import com.madixnexus.android.ui.screens.ops.YearReviewScreen
 import com.madixnexus.android.ui.screens.sales.DistributorFormScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
@@ -204,6 +205,7 @@ private fun MainNav() {
             composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
 
             composable<ReportsR> { ReportsScreen() }
+            composable<YearReviewR> { YearReviewScreen(it.toRoute<YearReviewR>().year) }
             composable<AlertsR> { AlertsScreen() }
             composable<TasksR> { TasksScreen() }
             composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }

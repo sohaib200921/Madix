@@ -64,6 +64,7 @@ import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
@@ -83,6 +84,7 @@ import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.CardR
@@ -134,18 +136,7 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
     val links = remember(s.user, s.features, c, root) {
         if (!root) emptyList() else modulesFor(s, c).firstOrNull { it.title == "المالية" }?.items.orEmpty().filter { it.route !is SalesR }
     }
-    val heads = remember(st.items) {
-        val firsts = mutableSetOf<Long>()
-        var last: String? = null
-        st.items.distinctBy { it.id }.forEach { row ->
-            val day = row.createdAt?.take(10)
-            if (day != last) {
-                firsts += row.id
-                last = day
-            }
-        }
-        firsts
-    }
+    val heads = remember(st.items) { dayHeads(st.items, { it.id }) { it.createdAt } }
     val distName = distributor?.let { id -> lists?.distributors?.firstOrNull { it.id == id }?.name }
     val canSell = s.can("sales.create")
     RefreshOnReturn { pager.refresh(silent = true) }
@@ -250,19 +241,6 @@ private fun Cell(value: String, label: String, modifier: Modifier, color: Color 
         Spacer(Modifier.height(4.dp))
         Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
     }
-}
-
-@Composable
-private fun DayHeader(at: String?) {
-    val day = Fmt.parse(at)?.toLocalDate()
-    val today = java.time.LocalDate.now()
-    val label = when (day) {
-        null -> "—"
-        today -> "اليوم"
-        today.minusDays(1) -> "أمس"
-        else -> Fmt.date(at)
-    }
-    Text(label, style = Theme.t.label, color = Theme.c.textDim, modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 8.dp))
 }
 
 @Composable

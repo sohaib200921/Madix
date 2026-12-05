@@ -47,6 +47,7 @@ import kotlinx.serialization.Serializable
 
 // التقارير والتشغيل
 @Serializable data object ReportsR
+@Serializable data class YearReviewR(val year: Int? = null)
 @Serializable data object AlertsR
 @Serializable data object TasksR
 @Serializable data class TaskR(val id: Long)

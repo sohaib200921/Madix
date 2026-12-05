@@ -2,6 +2,7 @@ package com.madixnexus.android.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 // ---------------------------------------------------------------------
@@ -125,6 +126,10 @@ data class AlertRow(
     val title: String = "",
     val message: String? = null,
     val read: Boolean = false,
+    @SerialName("type_label") val typeLabel: String? = null,
+    @SerialName("router_id") val routerId: Long? = null,
+    val router: String? = null,
+    val ref: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
@@ -184,6 +189,8 @@ data class SessionsPage(
     val routers: List<IdName> = emptyList(),
 )
 
+@Serializable data class AlertType(val key: String = "", val label: String = "", val count: Int = 0, val unread: Int = 0)
+
 @Serializable
 data class AlertsPage(
     val items: List<AlertRow> = emptyList(),
@@ -191,6 +198,8 @@ data class AlertsPage(
     val total: Int = 0,
     @SerialName("has_more") val hasMore: Boolean = false,
     val unread: Int = 0,
+    val read: Int = 0,
+    val types: List<AlertType> = emptyList(),
 )
 
 @Serializable data class NameColorValue(val name: String = "", val color: String = "#2563eb", val value: Double = 0.0)
@@ -616,15 +625,19 @@ data class DistributorDetail(
 // الرسائل والمخزون
 // ---------------------------------------------------------------------
 
+@Serializable data class SmsTemplate(val id: Long = 0, val name: String = "", val body: String = "")
+@Serializable data class SmsCan(val manage: Boolean = false, val log: Boolean = false)
+
 @Serializable
 data class SmsInfo(
     val configured: Boolean = false,
     val states: List<KeyLabel> = emptyList(),
     val placeholders: List<String> = emptyList(),
-    val templates: List<JsonObject> = emptyList(),
+    val templates: List<SmsTemplate> = emptyList(),
     val plans: List<IdName> = emptyList(),
     val areas: List<IdName> = emptyList(),
     val routers: List<IdName> = emptyList(),
+    val can: SmsCan = SmsCan(),
 )
 
 @Serializable
@@ -636,6 +649,7 @@ data class SmsRow(
     val recipients: Int = 0,
     val sent: Int = 0,
     val failed: Int = 0,
+    val segments: Int = 1,
     val status: String = "",
     val error: String? = null,
     val employee: String? = null,
@@ -643,13 +657,45 @@ data class SmsRow(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+@Serializable data class SmsStats(val sent: Int = 0, val failed: Int = 0, val units: Int = 0)
+
 @Serializable
 data class SmsPage(
     val items: List<SmsRow> = emptyList(),
     val page: Int = 1,
     val total: Int = 0,
     @SerialName("has_more") val hasMore: Boolean = false,
+    val stats: SmsStats? = null,
 )
+
+@Serializable data class SmsRecipient(val phone: String = "", val name: String? = null, val status: String = "", @SerialName("subscriber_id") val subscriberId: Long? = null)
+@Serializable data class SmsDetailCan(val retry: Boolean = false)
+
+@Serializable
+data class SmsDetail(
+    val message: SmsRow = SmsRow(),
+    val recipients: List<SmsRecipient> = emptyList(),
+    val counts: Map<String, Int> = emptyMap(),
+    val segments: Int = 1,
+    val can: SmsDetailCan = SmsDetailCan(),
+)
+
+@Serializable data class SmsAuto(val key: String = "", val label: String = "", val enabled: Boolean = false, val text: String = "")
+
+@Serializable
+data class SmsSettings(
+    @SerialName("has_key") val hasKey: Boolean = false,
+    val sender: String = "",
+    @SerialName("remind_days") val remindDays: Int = 3,
+    val auto: List<SmsAuto> = emptyList(),
+    val placeholders: List<String> = emptyList(),
+    val templates: List<SmsTemplate> = emptyList(),
+)
+
+@Serializable data class PickedSub(val id: String = "", val label: String = "", val sub: String = "", val phone: String = "")
+@Serializable data class PickList(val items: List<PickedSub> = emptyList())
+@Serializable data class SubLookup(val id: Long = 0, val name: String = "", val username: String = "", val phone: String? = null)
+@Serializable data class SubLookupList(val items: List<SubLookup> = emptyList())
 
 @Serializable
 data class InventoryRow(
@@ -659,37 +705,129 @@ data class InventoryRow(
     val category: String = "",
     @SerialName("category_label") val categoryLabel: String = "",
     val unit: String = "",
+    @SerialName("unit_key") val unitKey: String = "piece",
     val qty: Double = 0.0,
-    @SerialName("min_qty") val minQty: Double = 0.0,
+    @SerialName("min_qty") val minQty: Double? = null,
     val low: Boolean = false,
     val serial: Boolean = false,
     val cost: Double? = null,
+    val active: Boolean = true,
+    val installed: Int = 0,
+    val faulty: Int = 0,
+    @SerialName("last_move") val lastMove: String? = null,
     val notes: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
 )
 
 @Serializable data class InventorySummary(val items: Int = 0, val value: Double = 0.0, val low: Int = 0, val installed: Int = 0, val faulty: Int = 0)
-@Serializable data class InventoryList(val items: List<InventoryRow> = emptyList(), val categories: List<KeyLabel> = emptyList(), val summary: InventorySummary = InventorySummary())
+@Serializable
+data class InventoryList(
+    val items: List<InventoryRow> = emptyList(),
+    val categories: List<KeyLabel> = emptyList(),
+    val units: List<KeyLabel> = emptyList(),
+    val summary: InventorySummary = InventorySummary(),
+    val inactive: Int = 0,
+    val can: ManageCan = ManageCan(),
+)
 
 @Serializable
 data class Movement(
     val id: Long = 0,
     val type: String = "",
     val label: String = "",
+    val item: String? = null,
+    @SerialName("item_id") val itemId: Long = 0,
+    val unit: String? = null,
     val qty: Double = 0.0,
-    val balance: Double = 0.0,
+    val balance: Double? = null,
+    @SerialName("unit_cost") val unitCost: Double? = null,
+    val serial: String? = null,
+    @SerialName("unit_id") val unitId: Long? = null,
     val subscriber: String? = null,
     val site: String? = null,
+    val receiver: String? = null,
     val notes: String? = null,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
 
 @Serializable
+data class InvUnit(
+    val id: Long = 0,
+    @SerialName("item_id") val itemId: Long = 0,
+    val item: String? = null,
+    val serial: String = "",
+    val mac: String? = null,
+    val status: String = "stock",
+    @SerialName("status_label") val statusLabel: String = "",
+    val site: String? = null,
+    @SerialName("site_id") val siteId: Long? = null,
+    val subscriber: String? = null,
+    @SerialName("subscriber_id") val subscriberId: Long? = null,
+    @SerialName("subscriber_username") val subscriberUsername: String? = null,
+    val router: String? = null,
+    @SerialName("router_id") val routerId: Long? = null,
+    val notes: String? = null,
+    @SerialName("installed_at") val installedAt: String? = null,
+    @SerialName("unit_cost") val unitCost: Double? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
+)
+
+@Serializable data class InvStats(val received: Double = 0.0, val issued: Double = 0.0, val damaged: Double = 0.0)
+
+@Serializable
 data class InventoryDetail(
     val item: InventoryRow = InventoryRow(),
     val movements: List<Movement> = emptyList(),
+    val units: List<InvUnit> = emptyList(),
+    @SerialName("unit_counts") val unitCounts: Map<String, Int> = emptyMap(),
+    val stats: InvStats = InvStats(),
     val types: List<KeyLabel> = emptyList(),
+    val statuses: List<KeyLabel> = emptyList(),
+    val categories: List<KeyLabel> = emptyList(),
+    @SerialName("units_list") val unitsList: List<KeyLabel> = emptyList(),
+    val sites: List<IdName> = emptyList(),
+    val routers: List<IdName> = emptyList(),
     val can: ManageCan = ManageCan(),
+)
+
+@Serializable
+data class UnitsPage(
+    val items: List<InvUnit> = emptyList(),
+    val page: Int = 1,
+    val total: Int = 0,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val counts: Map<String, Int> = emptyMap(),
+    val statuses: List<KeyLabel> = emptyList(),
+    @SerialName("item_list") val itemList: List<IdName> = emptyList(),
+    val sites: List<IdName> = emptyList(),
+    val can: ManageCan = ManageCan(),
+)
+
+@Serializable
+data class UnitDetail(
+    val unit: InvUnit = InvUnit(),
+    val history: List<Movement> = emptyList(),
+    val sites: List<IdName> = emptyList(),
+    val routers: List<IdName> = emptyList(),
+    val can: ManageCan = ManageCan(),
+)
+
+@Serializable
+data class MovesPage(
+    val items: List<Movement> = emptyList(),
+    val page: Int = 1,
+    val total: Int = 0,
+    @SerialName("has_more") val hasMore: Boolean = false,
+    val from: String = "",
+    val to: String = "",
+    val totals: Map<String, Int> = emptyMap(),
+    val types: List<KeyLabel> = emptyList(),
+    @SerialName("issued_value") val issuedValue: Double = 0.0,
+    @SerialName("item_list") val itemList: List<IdName>? = null,
+    val employees: List<IdName>? = null,
+    val sites: List<IdName>? = null,
 )
 
 // ---------------------------------------------------------------------
@@ -870,6 +1008,9 @@ data class Task(
     val result: String? = null,
     val where: String? = null,
     @SerialName("map_url") val mapUrl: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 @Serializable data class TaskStats(val new: Int = 0, val progress: Int = 0, val late: Int = 0, val done: Int = 0)
@@ -1188,4 +1329,60 @@ data class AssistantInfo(
     val state: String = "",
     @SerialName("state_label") val stateLabel: String = "",
     val samples: List<String> = emptyList(),
+)
+
+// ---------------------------------------------------------------------
+// التقارير الكاملة وملخص السنة
+// ---------------------------------------------------------------------
+
+@Serializable data class ReportType(val key: String = "", val label: String = "", val icon: String = "")
+@Serializable data class ReportStat(val label: String = "", val value: String = "", val icon: String = "", val tone: String = "", val meta: String = "")
+@Serializable data class ReportDataset(val label: String = "", val line: Boolean = false, val data: List<Double> = emptyList())
+@Serializable data class ReportChart(val format: String = "num", val labels: List<String> = emptyList(), val datasets: List<ReportDataset> = emptyList())
+@Serializable data class HeatRow(val label: String = "", val values: List<Double?> = emptyList())
+@Serializable data class Heatmap(val title: String = "", val max: Double = 0.0, val rows: List<HeatRow> = emptyList())
+@Serializable data class ReportColumn(val label: String = "", val kind: String = "text")
+@Serializable data class ReportTable(val title: String = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
+@Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
+
+@Serializable
+data class FullReport(
+    val currency: String = "₪",
+    val types: List<ReportType> = emptyList(),
+    val presets: List<KeyLabel> = emptyList(),
+    val type: String = "",
+    val preset: String = "",
+    val from: String = "",
+    val to: String = "",
+    val group: String = "day",
+    val report: ReportBody = ReportBody(),
+)
+
+@Serializable data class NameQty(val name: String = "", val qty: Int = 0)
+@Serializable data class Tower(val name: String = "", val logins: Int = 0, val bytes: Long = 0)
+
+@Serializable
+data class YearData(
+    val year: Int = 0,
+    @SerialName("cards_sold") val cardsSold: Int = 0,
+    val revenue: Double? = null,
+    val months: List<List<Double?>> = emptyList(),
+    @SerialName("best_month") val bestMonth: Int? = null,
+    @SerialName("top_category") val topCategory: NameQty? = null,
+    val tower: Tower? = null,
+    @SerialName("cards_used") val cardsUsed: Int = 0,
+    val bytes: Long = 0,
+    @SerialName("new_subscribers") val newSubscribers: Int = 0,
+    val renewals: Int = 0,
+    @SerialName("renewals_amount") val renewalsAmount: Double? = null,
+)
+
+@Serializable
+data class YearReview(
+    val years: List<Int> = emptyList(),
+    val year: Int = 0,
+    val money: Boolean = false,
+    val months: List<String> = emptyList(),
+    val network: String = "",
+    val summary: YearData = YearData(),
 )

@@ -37,6 +37,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
@@ -46,6 +47,7 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.paged
+import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberPager
@@ -68,18 +70,7 @@ fun AuditScreen() {
     val f by pager.filters.collectAsState()
     val meta = st.extra as? AuditPage
     var filters by rememberSaveable { mutableStateOf(false) }
-    val heads = remember(st.items) {
-        val firsts = mutableSetOf<Long>()
-        var last: String? = null
-        st.items.distinctBy { it.id }.forEach { row ->
-            val day = row.createdAt?.take(10)
-            if (day != last) {
-                firsts += row.id
-                last = day
-            }
-        }
-        firsts
-    }
+    val heads = remember(st.items) { dayHeads(st.items, { it.id }) { it.createdAt } }
 
     Screen(
         "سجل العمليات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null,
@@ -90,27 +81,13 @@ fun AuditScreen() {
         item(key = "search") { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(bottom = 12.dp)) }
         paged(st, pager::more, pager::retry, Lucide.History, "لا توجد عمليات", key = { it.id }) { row ->
             Column {
-                if (row.id in heads) DayHeader(row.createdAt)
+                if (row.id in heads) DayHeader(row.createdAt, top = 14.dp)
                 AuditItem(row, c)
             }
         }
     }
 
     if (filters) AuditFiltersSheet(f, meta, { filters = false }) { k, v -> pager.filter(k, v) }
-}
-
-@Composable
-private fun DayHeader(at: String?) {
-    val c = Theme.c
-    val day = Fmt.parse(at)?.toLocalDate()
-    val today = java.time.LocalDate.now()
-    val label = when (day) {
-        null -> "—"
-        today -> "اليوم"
-        today.minusDays(1) -> "أمس"
-        else -> Fmt.date(at)
-    }
-    Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 8.dp))
 }
 
 /** لون الحدث حسب نوعه: إضافة، تعديل، حذف، دخول */
