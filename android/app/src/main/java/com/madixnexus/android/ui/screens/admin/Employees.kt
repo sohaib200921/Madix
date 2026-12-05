@@ -100,7 +100,7 @@ fun EmployeesScreen() {
 }
 
 /** الحرفان الأولان من الاسم لصورة الموظف */
-private fun initials(name: String): String =
+internal fun initials(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.ifBlank { "؟" }
 
 @Composable

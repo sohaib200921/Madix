@@ -82,6 +82,7 @@ import com.madixnexus.android.ui.screens.settings.NetworksScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.subs.AreasScreen
+import com.madixnexus.android.ui.screens.subs.PlanFormScreen
 import com.madixnexus.android.ui.screens.subs.PlansScreen
 import com.madixnexus.android.ui.screens.subs.SubscriberFormScreen
 import com.madixnexus.android.ui.screens.subs.SubscriberScreen
@@ -188,10 +189,11 @@ private fun MainNav() {
             composable<BatchesR> { BatchesScreen() }
             composable<CategoriesR> { CategoriesScreen() }
 
-            composable<SubscribersR> { SubscribersScreen(state = it.toRoute<SubscribersR>().state) }
+            composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
             composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
             composable<SubscriberFormR> { SubscriberFormScreen(it.toRoute<SubscriberFormR>().id) }
             composable<PlansR> { PlansScreen() }
+            composable<PlanFormR> { PlanFormScreen(it.toRoute<PlanFormR>().id) }
             composable<AreasR> { AreasScreen() }
 
             composable<SalesR> { SalesScreen(distributor = it.toRoute<SalesR>().distributor) }

@@ -109,6 +109,7 @@ object Fmt {
     }
 
     fun date(s: String?): String = parse(s)?.format(dayFmt) ?: "—"
+    fun date(t: LocalDateTime): String = t.format(dayFmt)
     fun time(s: String?): String = parse(s)?.format(timeFmt) ?: "—"
     fun dateTime(s: String?): String = parse(s)?.let { "${it.format(dayFmt)}  ${it.format(timeFmt)}" } ?: "—"
 
@@ -139,6 +140,29 @@ object Fmt {
         val parts = ym.split("-")
         val m = parts.getOrNull(1)?.toIntOrNull() ?: return ym
         return "${months[(m - 1).coerceIn(0, 11)]} ${parts[0]}"
+    }
+
+    /** رقم لحقل إدخال: بلا فواصل آلاف ولا أصفار زائدة (150 أو 37.5) */
+    fun plain(v: Double?): String {
+        if (v == null) return ""
+        return java.math.BigDecimal.valueOf((v * 100).roundToLong(), 2).stripTrailingZeros().toPlainString()
+    }
+
+    /** قراءة رقم كتبه المستخدم بأرقام عربية أو لاتينية */
+    fun toDouble(s: String): Double? {
+        val latin = buildString {
+            s.trim().forEach { ch ->
+                append(
+                    when (ch) {
+                        in '٠'..'٩' -> '0' + (ch - '٠')
+                        in '۰'..'۹' -> '0' + (ch - '۰')
+                        '٫', ',' -> '.'
+                        else -> ch
+                    },
+                )
+            }
+        }
+        return latin.toDoubleOrNull()
     }
 
     fun greeting(hour: Int = LocalDateTime.now().hour): String = when (hour) {

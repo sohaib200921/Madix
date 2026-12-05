@@ -103,7 +103,9 @@ class Repo(private val api: ApiClient) {
     suspend fun subscriberAction(id: Long, action: String, extra: Map<String, Any?> = emptyMap()) = act("subscribers/$id/action", extra + ("action" to action))
     suspend fun plans(): PlansList = get("plans")
     suspend fun areas(): AreasList = get("areas")
-    suspend fun areaSave(id: Long?, name: String) = act("areas", mapOf("id" to id, "name" to name))
+    suspend fun planSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "plans" else "plans/$id", body)
+    suspend fun planDelete(id: Long) = act("plans/$id/delete")
+    suspend fun areaSave(id: Long?, name: String, notes: String?) = act("areas", mapOf("id" to id, "name" to name, "notes" to notes))
     suspend fun areaDelete(id: Long) = act("areas/$id/delete")
 
     // المبيعات والموزعون ----------------------------------------------

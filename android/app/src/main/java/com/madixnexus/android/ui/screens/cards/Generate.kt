@@ -289,7 +289,7 @@ private fun ErrText(text: String) {
 }
 
 @Composable
-private fun Panel(icon: ImageVector, title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(icon: ImageVector, title: String, content: @Composable ColumnScope.() -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {

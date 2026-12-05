@@ -1,0 +1,141 @@
+package com.madixnexus.android.ui.screens.subs
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.data.Area
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.RefreshOnReturn
+import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Confirm
+import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
+import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.RoundIcon
+import com.madixnexus.android.ui.components.Screen
+import com.madixnexus.android.ui.components.SearchBox
+import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.nav.SubscribersR
+import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.theme.Theme
+
+/** المناطق: عدد المشتركين والموزعين في كل منطقة، مع الإضافة والتعديل والحذف */
+@Composable
+fun AreasScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val c = Theme.c
+    val run = rememberRunner()
+    val (state, loader) = rememberLoader("areas") { app.repo.areas() }
+    val load by state
+    val manage = load.data?.can?.manage == true
+    var query by rememberSaveable { mutableStateOf("") }
+    // null: لا لوحة، 0: منطقة جديدة، غير ذلك: تعديل
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var removing by rememberSaveable { mutableStateOf<Long?>(null) }
+    RefreshOnReturn { loader.refresh(silent = true) }
+
+    Screen(
+        "المناطق",
+        subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} منطقة" },
+        refreshing = load.refreshing, onRefresh = { loader.refresh() },
+        actions = { if (manage) RoundIcon(Lucide.Plus, { editing = 0L }, tint = c.primary) },
+    ) {
+        loaded(load, { loader.refresh() }, skeleton = 5, skeletonHeight = 84.dp) { d ->
+            if (d.items.size > 8) item(key = "search") { SearchBox(query, { query = it }) }
+            val list = d.items.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+            if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.MapPin, "لا توجد مناطق") }
+            items(list, key = { it.id }) { a ->
+                AreaCard(a, onOpen = { nav.navigate(SubscribersR(area = a.id, title = a.name)) }, onEdit = if (manage) ({ editing = a.id }) else null)
+            }
+        }
+    }
+
+    val items = load.data?.items.orEmpty()
+    editing?.let { key ->
+        val area = items.firstOrNull { it.id == key }
+        AreaSheet(
+            area, run.busy != null, run::err,
+            onDismiss = { editing = null },
+            onDelete = area?.let { a -> { editing = null; removing = a.id } },
+        ) { name, notes ->
+            run.run(key = "save", onDone = { editing = null; loader.refresh(silent = true) }) { app.repo.areaSave(area?.id, name, notes) }
+        }
+    }
+    removing?.let { key ->
+        val area = items.firstOrNull { it.id == key } ?: return@let
+        Confirm("حذف ${area.name}؟", confirm = "حذف", danger = true, onDismiss = { removing = null }) {
+            removing = null
+            run.run(key = "delete", onDone = { loader.refresh(silent = true) }) { app.repo.areaDelete(area.id) }
+        }
+    }
+}
+
+@Composable
+private fun AreaCard(a: Area, onOpen: () -> Unit, onEdit: (() -> Unit)?) {
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(22.dp), padding = PaddingValues(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(Lucide.MapPin, c.accent, size = 44.dp, iconSize = 21.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(a.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                a.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Tag("${Fmt.int(a.subscribers)} مشترك", c.info, icon = Lucide.Users)
+                    if (a.distributors > 0) Tag("${Fmt.int(a.distributors)} موزع", c.violet, icon = Lucide.Store)
+                }
+            }
+            if (onEdit != null) RoundIcon(Lucide.Pencil, onEdit, tint = c.textDim, size = 38.dp)
+        }
+    }
+}
+
+@Composable
+private fun AreaSheet(
+    area: Area?,
+    busy: Boolean,
+    err: (String) -> String?,
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onSave: (String, String?) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(area?.name.orEmpty()) }
+    var notes by rememberSaveable { mutableStateOf(area?.notes.orEmpty()) }
+    Sheet(if (area == null) "منطقة جديدة" else "تعديل المنطقة", onDismiss) {
+        Field(name, { name = it.take(100) }, "اسم المنطقة", icon = Lucide.MapPin, error = err("name"))
+        Spacer(Modifier.height(12.dp))
+        Field(notes, { notes = it.take(255) }, "ملاحظات", icon = Lucide.FileText, error = err("notes"), onDone = { if (name.isNotBlank()) onSave(name.trim(), notes.trim().ifBlank { null }) })
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button("حفظ", { onSave(name.trim(), notes.trim().ifBlank { null }) }, Modifier.weight(1f), icon = Lucide.Save, loading = busy, enabled = name.isNotBlank())
+            if (onDelete != null) Button("حذف", onDelete, Modifier.weight(1f), icon = Lucide.Trash2, tone = Tone.Danger)
+        }
+    }
+}

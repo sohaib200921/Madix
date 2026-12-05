@@ -416,6 +416,7 @@ data class SubscriberRow(
     val state: String = "",
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("days_left") val daysLeft: Int? = null,
+    @SerialName("plan_days") val planDays: Int? = null,
     val balance: Double = 0.0,
     val online: Boolean = false,
     val phone2: String? = null,
@@ -501,6 +502,17 @@ data class Plan(
     val active: Boolean = true,
     val subscribers: Int = 0,
     val notes: String? = null,
+    @SerialName("burst_rate_up") val burstRateUp: String? = null,
+    @SerialName("burst_rate_down") val burstRateDown: String? = null,
+    @SerialName("burst_threshold_up") val burstThresholdUp: String? = null,
+    @SerialName("burst_threshold_down") val burstThresholdDown: String? = null,
+    @SerialName("burst_time") val burstTime: Int? = null,
+    @SerialName("fup_rate_up") val fupRateUp: String? = null,
+    @SerialName("fup_rate_down") val fupRateDown: String? = null,
+    @SerialName("local_address") val localAddress: String? = null,
+    @SerialName("address_pool") val addressPool: String? = null,
+    @SerialName("dns_server") val dnsServer: String? = null,
+    val sort: Int = 0,
 )
 @Serializable data class ManageCan(val manage: Boolean = false)
 @Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: ManageCan = ManageCan())

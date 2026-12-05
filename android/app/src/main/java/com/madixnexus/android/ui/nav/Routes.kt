@@ -30,10 +30,11 @@ import kotlinx.serialization.Serializable
 @Serializable data object CategoriesR
 
 // المشتركون
-@Serializable data class SubscribersR(val state: String? = null)
+@Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)
 @Serializable data class SubscriberR(val id: Long)
 @Serializable data class SubscriberFormR(val id: Long? = null)
 @Serializable data object PlansR
+@Serializable data class PlanFormR(val id: Long? = null)
 @Serializable data object AreasR
 
 // المبيعات

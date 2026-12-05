@@ -37,6 +37,11 @@ class AppContainer(context: Context, vault: Vault) {
     /** يُبث عند رفض الخادم لرمز الدخول */
     val expired: SharedFlow<Unit> = _expired
 
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    /** يُبث بعد تغيير يمس القوائم المفتوحة (مثل التراجع عن حذف) فتتحدث بصمت */
+    val changes: SharedFlow<Unit> = _changes
+    fun changed() { _changes.tryEmit(Unit) }
+
     init {
         api.onUnauthorized = {
             scope.launch {

@@ -1,11 +1,13 @@
 package com.madixnexus.android.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
@@ -177,8 +179,11 @@ fun Params.l(key: String): Long? = when (val v = this[key]) {
 /** تحديث صامت كلما عادت الشاشة إلى الواجهة (بعد إضافة أو تعديل في شاشة أخرى، أو العودة للتطبيق) */
 @Composable
 fun RefreshOnReturn(refresh: () -> Unit) {
+    val app = LocalApp.current
+    val latest by rememberUpdatedState(refresh)
     var first by rememberSaveable { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (first) first = false else refresh()
+        if (first) first = false else latest()
     }
+    LaunchedEffect(app) { app.changes.collect { latest() } }
 }

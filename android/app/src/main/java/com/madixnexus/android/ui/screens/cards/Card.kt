@@ -413,7 +413,7 @@ private fun CardActions(d: CardDetail, onOp: (String) -> Unit) {
 }
 
 @Composable
-private fun NotesCard(notes: String) {
+internal fun NotesCard(notes: String) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -443,7 +443,7 @@ private fun infoRows(card: CardRow, currency: String): List<Pair<String, String?
 ).filter { !it.second.isNullOrBlank() }
 
 @Composable
-private fun PasswordSheet(busy: Boolean, onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
+internal fun PasswordSheet(busy: Boolean, onDismiss: () -> Unit, digits: Int = 6, onSubmit: (String) -> Unit) {
     val c = Theme.c
     var pw by remember { mutableStateOf("") }
     Sheet("كلمة المرور", onDismiss) {
@@ -451,7 +451,7 @@ private fun PasswordSheet(busy: Boolean, onDismiss: () -> Unit, onSubmit: (Strin
             pw, { v -> pw = v.filterNot { it.isWhitespace() }.take(32) }, "كلمة المرور الجديدة",
             icon = Lucide.KeyRound, ltr = true, imeAction = ImeAction.Done, onDone = { onSubmit(pw) },
             trailing = {
-                Box(Modifier.size(38.dp).clip(CircleShape).pressable { pw = (1..6).joinToString("") { Random.nextInt(10).toString() } }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(38.dp).clip(CircleShape).pressable { pw = (1..digits).joinToString("") { Random.nextInt(10).toString() } }, contentAlignment = Alignment.Center) {
                     Icon(Lucide.Shuffle, null, tint = c.primary, modifier = Modifier.size(18.dp))
                 }
             },

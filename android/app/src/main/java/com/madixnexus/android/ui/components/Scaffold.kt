@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.ActionResult
-import com.madixnexus.android.data.Repo
+import com.madixnexus.android.AppContainer
 import com.madixnexus.android.ui.Load
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.Paged
@@ -232,7 +232,7 @@ fun <T> LazyListScope.paged(
 // ---------------------------------------------------------------------
 
 @Stable
-class Runner(private val scope: CoroutineScope, private val notice: NoticeState, private val repo: Repo) {
+class Runner(private val scope: CoroutineScope, private val notice: NoticeState, private val app: AppContainer) {
     var busy by mutableStateOf<String?>(null)
         private set
     var errors by mutableStateOf<Map<String, String>>(emptyMap())
@@ -257,10 +257,12 @@ class Runner(private val scope: CoroutineScope, private val notice: NoticeState,
                 val token = r.undo
                 if (token != null) {
                     notice.show(msg ?: "تم", action = "تراجع") {
-                        scope.launch {
+                        // نطاق التطبيق: يبقى التراجع ممكناً بعد مغادرة الشاشة (مثل حذف من شاشة التفاصيل)
+                        app.scope.launch {
                             try {
-                                val u = repo.undo(token)
+                                val u = app.repo.undo(token)
                                 notice.show(u.message ?: "تم التراجع", NoticeKind.Info)
+                                app.changed()
                                 onUndo?.invoke()
                             } catch (e: CancellationException) {
                                 throw e
@@ -306,8 +308,8 @@ class Runner(private val scope: CoroutineScope, private val notice: NoticeState,
 fun rememberRunner(): Runner {
     val scope = rememberCoroutineScope()
     val notice = LocalNotice.current
-    val repo = LocalApp.current.repo
-    return remember { Runner(scope, notice, repo) }
+    val app = LocalApp.current
+    return remember { Runner(scope, notice, app) }
 }
 
 /** شارة صغيرة متحركة تظهر فوق المحتوى (مثل "جارٍ التحديث") */
