@@ -109,7 +109,7 @@ class Repo(private val api: ApiClient) {
     suspend fun areaDelete(id: Long) = act("areas/$id/delete")
 
     // المبيعات والموزعون ----------------------------------------------
-    suspend fun sales(page: Int, distributor: Long? = null): SalesPage = get("sales", mapOf("page" to page, "distributor" to distributor))
+    suspend fun sales(page: Int, filters: Map<String, Any?>): SalesPage = get("sales", filters + ("page" to page))
     suspend fun sale(id: Long): SaleDetail = get("sales/$id")
     suspend fun saleOptions(): SaleOptions = get("sales/options")
     suspend fun saleCreate(body: Map<String, Any?>) = act("sales", body)

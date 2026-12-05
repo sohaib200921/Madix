@@ -531,6 +531,7 @@ data class SaleRow(
     val category: String = "",
     val color: String = "#2563eb",
     val distributor: String? = null,
+    @SerialName("distributor_id") val distributorId: Long? = null,
     val customer: String? = null,
     val quantity: Int = 0,
     @SerialName("unit_price") val unitPrice: Double = 0.0,
@@ -551,16 +552,33 @@ data class SalesPage(
     @SerialName("has_more") val hasMore: Boolean = false,
     @SerialName("today_total") val todayTotal: Double = 0.0,
     @SerialName("today_qty") val todayQty: Int = 0,
+    val summary: SalesSummary = SalesSummary(),
+    val categories: List<IdName>? = null,
+    val distributors: List<IdName>? = null,
+    val employees: List<IdName>? = null,
 )
+
+@Serializable data class SalesSummary(val cards: Int = 0, val total: Double = 0.0, val paid: Double = 0.0, val ops: Int = 0)
 
 @Serializable data class SaleCan(val cancel: Boolean = false)
 @Serializable data class SaleDetail(val sale: SaleRow = SaleRow(), val cards: List<CardRow> = emptyList(), val can: SaleCan = SaleCan())
 @Serializable data class SaleCategory(val id: Long = 0, val name: String = "", val price: Double = 0.0, val color: String = "#2563eb", val available: Int = 0)
-@Serializable data class DistributorLite(val id: Long = 0, val name: String = "", val balance: Double = 0.0)
+@Serializable data class DistributorLite(val id: Long = 0, val name: String = "", val balance: Double = 0.0, val discount: Double = 0.0)
 @Serializable data class SaleOptions(val categories: List<SaleCategory> = emptyList(), val distributors: List<DistributorLite> = emptyList())
 
-@Serializable data class DistributorRow(val id: Long = 0, val name: String = "", val phone: String? = null, val area: String? = null, val balance: Double = 0.0, val sold: Int = 0)
-@Serializable data class DistributorsList(val items: List<DistributorRow> = emptyList())
+@Serializable
+data class DistributorRow(
+    val id: Long = 0,
+    val name: String = "",
+    val phone: String? = null,
+    val area: String? = null,
+    val balance: Double = 0.0,
+    val sold: Int = 0,
+    val active: Boolean = true,
+    val discount: Double = 0.0,
+)
+@Serializable data class DistributorsCan(val manage: Boolean = false, val payments: Boolean = false, val sell: Boolean = false)
+@Serializable data class DistributorsList(val items: List<DistributorRow> = emptyList(), val areas: List<IdName> = emptyList(), val can: DistributorsCan = DistributorsCan())
 
 @Serializable
 data class Distributor(
