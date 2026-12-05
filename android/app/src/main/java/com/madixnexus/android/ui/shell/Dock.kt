@@ -12,10 +12,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,8 +37,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -224,8 +227,20 @@ fun QuickActions(open: Boolean, actions: List<QuickAction>, onDismiss: () -> Uni
     }
 }
 
-/** ظهور/اختفاء الشريط بحركة لطيفة */
+/** تحكّم الشاشات بظهور الشريط السفلي (يختفي في وضع التحديد المتعدد مثلاً) */
+@Stable
+class DockControl {
+    var hidden by mutableStateOf(false)
+}
+
+val LocalDock = staticCompositionLocalOf<DockControl?> { null }
+
+/** إخفاء الشريط ما دام الشرط قائماً، وإعادته عند مغادرة الشاشة */
 @Composable
-fun DockVisibility(visible: Boolean, content: @Composable () -> Unit) {
-    AnimatedVisibility(visible, enter = fadeIn() + expandHorizontally(), exit = fadeOut() + shrinkHorizontally()) { content() }
+fun HideDock(hidden: Boolean) {
+    val dock = LocalDock.current ?: return
+    DisposableEffect(dock, hidden) {
+        dock.hidden = hidden
+        onDispose { if (hidden) dock.hidden = false }
+    }
 }

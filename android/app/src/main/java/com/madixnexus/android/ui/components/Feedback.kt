@@ -1,5 +1,7 @@
 package com.madixnexus.android.ui.components
 
+import android.content.ClipData
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -43,6 +45,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -51,6 +54,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** هيكل متلألئ أثناء التحميل */
 @Composable
@@ -307,5 +313,21 @@ private fun PickerRow(text: String, on: Boolean, onClick: () -> Unit) {
     ) {
         Text(text, style = Theme.t.body, color = if (on) c.primary else c.text, modifier = Modifier.weight(1f))
         if (on) Icon(Lucide.Check, null, tint = c.primary, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** نسخ نص إلى الحافظة؛ الأنظمة الحديثة تُظهر تأكيدها الخاص، والأقدم تأخذ تنبيهاً قصيراً */
+@Composable
+fun rememberCopy(): (String) -> Unit {
+    val clipboard = LocalClipboard.current
+    val notice = LocalNotice.current
+    val scope = rememberCoroutineScope()
+    return remember(clipboard, notice, scope) {
+        { text ->
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("MADIX", text)))
+                if (Build.VERSION.SDK_INT < 33) notice.show("تم النسخ", NoticeKind.Info)
+            }
+        }
     }
 }

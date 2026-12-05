@@ -265,7 +265,7 @@ data class CardRow(
     val online: Int = 0,
 )
 
-@Serializable data class CardCounts(val new: Int = 0, val sold: Int = 0, val active: Int = 0, val expired: Int = 0)
+@Serializable data class CardCounts(val new: Int = 0, val sold: Int = 0, val active: Int = 0, val expired: Int = 0, val depleted: Int = 0, val available: Int? = null, val disabled: Int? = null)
 
 @Serializable
 data class CardsPage(
@@ -279,6 +279,8 @@ data class CardsPage(
 @Serializable data class CardCan(val actions: Boolean = false, val password: Boolean = false, val delete: Boolean = false)
 @Serializable data class CardDetail(val card: CardRow = CardRow(), val sessions: List<SessionRow> = emptyList(), val can: CardCan = CardCan())
 @Serializable data class CardList(val items: List<CardRow> = emptyList())
+@Serializable data class LookupMatch(val type: String = "", val id: Long = 0)
+@Serializable data class LookupResult(val match: LookupMatch? = null, val items: List<CardRow> = emptyList())
 
 @Serializable
 data class Category(

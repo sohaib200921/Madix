@@ -51,6 +51,7 @@ class Repo(private val api: ApiClient) {
     suspend fun dashboard(): Dashboard = get("dashboard")
     suspend fun routers(): RoutersList = get("routers")
     suspend fun router(id: Long): RouterDetail = get("routers/$id")
+    suspend fun routerLive(id: Long): JsonObject = api.get("routers/$id/live")
     suspend fun routerSync(id: Long) = act("routers/$id/sync")
     suspend fun routerReboot(id: Long) = act("routers/$id/reboot")
     suspend fun routerPing(id: Long, address: String) = api.post("routers/$id/ping", mapOf("address" to address, "count" to 4))
@@ -79,7 +80,7 @@ class Repo(private val api: ApiClient) {
     // الكروت -----------------------------------------------------------
     suspend fun cards(page: Int, filters: Map<String, Any?>): CardsPage = get("cards", filters + ("page" to page))
     suspend fun card(id: Long): CardDetail = get("cards/$id")
-    suspend fun lookup(q: String): CardList = get("cards/lookup", mapOf("q" to q))
+    suspend fun lookup(q: String): LookupResult = get("cards/lookup", mapOf("q" to q))
     suspend fun cardAction(id: Long, op: String, extra: Map<String, Any?> = emptyMap()) = act("cards/$id/action", extra + ("op" to op))
     suspend fun cardsBulk(body: Map<String, Any?>) = act("cards/bulk", body)
     suspend fun categories(): CategoriesList = get("categories")
@@ -88,6 +89,7 @@ class Repo(private val api: ApiClient) {
     suspend fun generate(body: Map<String, Any?>) = act("cards/generate", body)
     suspend fun monitor(tab: String, page: Int, filters: Map<String, Any?>): MonitorPage = get("monitor", filters + mapOf("tab" to tab, "page" to page))
     suspend fun monitorDelete(ids: List<Long>) = act("monitor/delete", mapOf("ids" to ids))
+    suspend fun monitorDeleteMatching(filters: Map<String, Any?>) = act("monitor/delete", filters + ("all_matching" to true))
 
     // المشتركون --------------------------------------------------------
     suspend fun subscribers(page: Int, filters: Map<String, Any?>): SubscribersPage = get("subscribers", filters + ("page" to page))
@@ -147,8 +149,7 @@ class Repo(private val api: ApiClient) {
     suspend fun expenseDelete(id: Long) = act("expenses/$id/delete")
     suspend fun partnerSave(body: Map<String, Any?>) = act("expenses/partners", body)
     suspend fun partnerDelete(id: Long) = act("expenses/partners/$id/delete")
-    suspend fun audit(page: Int, q: String = "", employee: Long? = null, action: String = ""): AuditPage =
-        get("audit", mapOf("page" to page, "q" to q, "employee" to employee, "action" to action))
+    suspend fun audit(page: Int, filters: Map<String, Any?>): AuditPage = get("audit", filters + ("page" to page))
     suspend fun jobs(page: Int): JobsPage = get("jobs", mapOf("page" to page))
     suspend fun jobStep(id: Long): JsonObject = api.post("jobs/$id/step")
     suspend fun jobCancel(id: Long) = act("jobs/$id/cancel")

@@ -2,6 +2,10 @@ package com.madixnexus.android.ui.shell
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -9,6 +13,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +60,7 @@ fun MainShell() {
     val tab = tabs.firstOrNull { it.name == tabName } ?: tabs.first()
     var orb by remember { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
+    val dock = remember { DockControl() }
     val c = Theme.c
 
     BackHandler(enabled = tab != tabs.first() && !orb) { tabName = tabs.first().name }
@@ -71,28 +77,35 @@ fun MainShell() {
     }
 
     Box(Modifier.fillMaxSize()) {
-        AnimatedContent(
-            targetState = tab,
-            transitionSpec = { fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
-            label = "tab",
-        ) { t ->
-            holder.SaveableStateProvider(t.name) {
-                when (t) {
-                    Tab.Home -> HomeScreen()
-                    Tab.Network -> NetworkScreen()
-                    Tab.Cards -> CardsScreen(root = true)
-                    Tab.Subscribers -> SubscribersScreen(root = true)
-                    Tab.Sales -> SalesScreen(root = true)
-                    Tab.More -> MoreScreen(tabs)
+        CompositionLocalProvider(LocalDock provides dock) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
+                label = "tab",
+            ) { t ->
+                holder.SaveableStateProvider(t.name) {
+                    when (t) {
+                        Tab.Home -> HomeScreen()
+                        Tab.Network -> NetworkScreen()
+                        Tab.Cards -> CardsScreen(root = true)
+                        Tab.Subscribers -> SubscribersScreen(root = true)
+                        Tab.Sales -> SalesScreen(root = true)
+                        Tab.More -> MoreScreen(tabs)
+                    }
                 }
             }
         }
-        QuickActions(orb, actions) { orb = false }
-        Dock(
-            tabs = tabs, selected = tab,
-            onSelect = { tabName = it.name; orb = false },
-            orbOpen = orb, onOrb = { orb = !orb },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        QuickActions(orb && !dock.hidden, actions) { orb = false }
+        AnimatedVisibility(
+            !dock.hidden, Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { it } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(180)),
+        ) {
+            Dock(
+                tabs = tabs, selected = tab,
+                onSelect = { tabName = it.name; orb = false },
+                orbOpen = orb, onOrb = { orb = !orb },
+            )
+        }
     }
 }

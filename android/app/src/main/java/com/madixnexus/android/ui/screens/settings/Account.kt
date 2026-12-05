@@ -1,0 +1,358 @@
+package com.madixnexus.android.ui.screens.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.madixnexus.android.BuildConfig
+import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.str
+import com.madixnexus.android.data.DeviceSession
+import com.madixnexus.android.data.NetworkItem
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.CodeField
+import com.madixnexus.android.ui.components.Confirm
+import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.InfoCard
+import com.madixnexus.android.ui.components.ListRow
+import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalNotice
+import com.madixnexus.android.ui.components.Screen
+import com.madixnexus.android.ui.components.SectionTitle
+import com.madixnexus.android.ui.components.SettingRow
+import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.friendly
+import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.nav.MainR
+import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.launch
+
+// ---------------------------------------------------------------------
+// الحساب
+// ---------------------------------------------------------------------
+
+@Composable
+fun AccountScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val notice = LocalNotice.current
+    val run = rememberRunner()
+    val (state, loader) = rememberLoader("account") { app.repo.account() }
+    val load by state
+    var name by rememberSaveable { mutableStateOf("") }
+    var phone by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
+    var current by rememberSaveable { mutableStateOf("") }
+    var newPass by rememberSaveable { mutableStateOf("") }
+    var confirm by rememberSaveable { mutableStateOf("") }
+    var filled by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(load.data) {
+        val a = load.data?.account ?: return@LaunchedEffect
+        if (!filled) { name = a.name; phone = a.phone; email = a.email; filled = true }
+    }
+
+    Screen(
+        "الحساب",
+        refreshing = load.refreshing, onRefresh = { loader.refresh() },
+        bottomBar = {
+            if (load.data != null) ActionBar {
+                Button("حفظ", {
+                    run.run(onDone = { r ->
+                        val token = r.raw.str("token")
+                        if (token != null) {
+                            app.scope.launch { app.auth.afterPasswordChange(token) }
+                            current = ""; newPass = ""; confirm = ""
+                        }
+                        app.scope.launch { app.auth.refreshIdentity() }
+                    }) {
+                        app.repo.accountUpdate(
+                            mapOf("name" to name, "phone" to phone, "email" to email) +
+                                if (newPass.isNotBlank()) mapOf("current_password" to current, "new_password" to newPass, "new_password_confirmation" to confirm) else emptyMap(),
+                        )
+                    }
+                }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("main"))
+            }
+        },
+    ) {
+        loaded(load, { loader.refresh() }) { data ->
+            val a = data.account
+            item(key = "info") {
+                InfoCard(
+                    listOf(
+                        "اسم المستخدم" to a.username,
+                        "الصفة" to if (a.isOwner) "المالك" else "موظف",
+                        "التحقق بخطوتين" to if (a.twoFactor) "مفعّل" else "غير مفعّل",
+                        "آخر دخول" to Fmt.dateTime(a.lastLoginAt),
+                    ),
+                )
+            }
+            item(key = "form") {
+                Glass(Modifier.fillMaxWidth()) {
+                    Field(name, { name = it }, "الاسم", icon = Lucide.User, error = run.err("name"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(phone, { phone = it }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(email, { email = it }, "البريد الإلكتروني", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                }
+            }
+            item(key = "pass-title") { SectionTitle("كلمة المرور") }
+            item(key = "pass") {
+                Glass(Modifier.fillMaxWidth()) {
+                    Field(current, { current = it }, "كلمة المرور الحالية", icon = Lucide.Lock, password = true, ltr = true, error = run.err("current_password"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(newPass, { newPass = it }, "كلمة المرور الجديدة", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err("new_password"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(confirm, { confirm = it }, "تأكيد كلمة المرور", icon = Lucide.KeyRound, password = true, ltr = true, imeAction = ImeAction.Done, error = run.err("new_password_confirmation"))
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// الأجهزة والجلسات
+// ---------------------------------------------------------------------
+
+@Composable
+fun SecurityScreen() {
+    val app = LocalApp.current
+    val run = rememberRunner()
+    val (state, loader) = rememberLoader("security") { app.repo.account() }
+    val load by state
+    val c = Theme.c
+    var revoke by remember { mutableStateOf<Pair<String, DeviceSession>?>(null) }
+
+    Screen("الأجهزة والجلسات", refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
+        loaded(load, { loader.refresh() }) { data ->
+            item(key = "s-title") { SectionTitle("الجلسات النشطة") }
+            if (data.sessions.isEmpty()) item(key = "s-empty") { EmptyState(Lucide.Smartphone, "لا توجد جلسات") }
+            data.sessions.forEach { d ->
+                item(key = "s${d.id}") {
+                    ListRow(
+                        d.name.ifBlank { "جهاز" }, subtitle = listOfNotNull(Fmt.ago(d.lastUsedAt ?: d.createdAt), d.lastIp).joinToString(" · "),
+                        icon = if (d.platform == "android") Lucide.Smartphone else Lucide.Monitor, tint = if (d.current) c.success else c.primary,
+                        meta = { if (d.current) Tag("هذا الجهاز", c.success) },
+                        trailing = { if (!d.current) RevokeButton { revoke = "session" to d } },
+                    )
+                }
+            }
+            item(key = "t-title") { SectionTitle("أجهزة البصمة") }
+            if (data.trusted.isEmpty()) item(key = "t-empty") { EmptyState(Lucide.Fingerprint, "لا توجد أجهزة") }
+            data.trusted.forEach { d ->
+                item(key = "t${d.id}") {
+                    ListRow(
+                        d.name.ifBlank { "جهاز" }, subtitle = "أُضيف ${Fmt.date(d.createdAt)}" + (d.lastUsedAt?.let { " · آخر استخدام ${Fmt.ago(it)}" } ?: ""),
+                        icon = Lucide.Fingerprint, tint = c.accent,
+                        trailing = { RevokeButton { revoke = "trusted" to d } },
+                    )
+                }
+            }
+            if (data.logins.isNotEmpty()) {
+                item(key = "l-title") { SectionTitle("آخر عمليات الدخول") }
+                item(key = "logins") {
+                    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                        data.logins.forEachIndexed { i, l ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Lucide.LogIn, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(l.summary, style = Theme.t.body, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(listOfNotNull(Fmt.dateTime(l.createdAt), l.ip).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                                }
+                            }
+                            if (i < data.logins.lastIndex) Hairline()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    revoke?.let { (kind, d) ->
+        Confirm(if (kind == "session") "إنهاء جلسة هذا الجهاز؟" else "إلغاء البصمة على هذا الجهاز؟", message = d.name, confirm = "إلغاء", danger = true, onDismiss = { revoke = null }) {
+            revoke = null
+            run.run(onDone = { loader.refresh() }) { if (kind == "session") app.repo.revokeSession(d.id) else app.repo.revokeTrusted(d.id) }
+        }
+    }
+}
+
+@Composable
+private fun RevokeButton(onClick: () -> Unit) {
+    val c = Theme.c
+    Box(
+        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.12f)).pressable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Lucide.X, "إلغاء", tint = c.danger, modifier = Modifier.size(18.dp)) }
+}
+
+// ---------------------------------------------------------------------
+// تبديل الشبكة
+// ---------------------------------------------------------------------
+
+@Composable
+fun NetworksScreen() {
+    val app = LocalApp.current
+    val nav = LocalNav.current
+    val notice = LocalNotice.current
+    val scope = rememberCoroutineScope()
+    val (state, loader) = rememberLoader("networks") { app.repo.networks() }
+    val load by state
+    val c = Theme.c
+    var target by remember { mutableStateOf<NetworkItem?>(null) }
+    var codeFor by remember { mutableStateOf<NetworkItem?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun switch(n: NetworkItem, code: String? = null, onError: (String) -> Unit = { notice.error(it) }) {
+        busy = true
+        scope.launch {
+            when (val r = app.auth.switchNetwork(n.id, code)) {
+                LoginOutcome.Success -> {
+                    codeFor = null
+                    notice.show("تم الانتقال إلى ${n.name}")
+                    nav.popBackStack(MainR, inclusive = false)
+                }
+                is LoginOutcome.TwoFactor -> { if (code != null) onError(r.message); codeFor = n }
+                is LoginOutcome.Failure -> onError(r.message)
+                is LoginOutcome.Choose -> Unit
+            }
+            busy = false
+        }
+    }
+
+    Screen("الشبكات", refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
+        loaded(load, { loader.refresh() }) { data ->
+            if (data.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Network, "لا توجد شبكات أخرى") }
+            data.items.forEach { n ->
+                item(key = n.id) {
+                    ListRow(
+                        n.name, subtitle = n.slug, icon = Lucide.Network, tint = if (n.current) c.success else c.primary,
+                        meta = {
+                            if (n.current) Tag("الحالية", c.success)
+                            if (!n.usable) Tag("موقوفة", c.danger)
+                        },
+                        onClick = if (!n.current && n.usable && !busy) ({ target = n }) else null,
+                    )
+                }
+            }
+        }
+    }
+
+    target?.let { n ->
+        Confirm("الانتقال إلى ${n.name}؟", icon = Lucide.ArrowLeftRight, confirm = "انتقال", onDismiss = { target = null }) {
+            target = null
+            switch(n)
+        }
+    }
+    codeFor?.let { n ->
+        var code by remember(n) { mutableStateOf("") }
+        var error by remember(n) { mutableStateOf<String?>(null) }
+        Sheet("رمز التحقق", onDismiss = { codeFor = null }) {
+            CodeField(code, { code = it; error = null }, onDone = { if (code.length >= 6) switch(n, code) { error = it } })
+            error?.let {
+                Spacer(Modifier.height(10.dp))
+                Text(it, style = Theme.t.body, color = c.danger)
+            }
+            Spacer(Modifier.height(18.dp))
+            Button("تحقق", { switch(n, code) { error = it } }, Modifier.fillMaxWidth(), icon = Lucide.ShieldCheck, loading = busy, enabled = code.length >= 6)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// حول التطبيق
+// ---------------------------------------------------------------------
+
+@Composable
+fun AboutScreen() {
+    val app = LocalApp.current
+    val context = LocalContext.current
+    val s by app.session.state.collectAsState()
+    val c = Theme.c
+    var license by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    fun open(title: String, file: String) {
+        val text = runCatching { context.assets.open("licenses/$file").bufferedReader().use { it.readText() } }.getOrDefault("")
+        license = title to text
+    }
+
+    Screen("حول التطبيق") {
+        item(key = "brand") {
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.madixnexus.android.R.drawable.brand_mark), null,
+                    Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text("MADIX NEXUS", style = Theme.t.title, color = c.text)
+                Text("الإصدار ${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textDim)
+            }
+        }
+        item(key = "info") {
+            InfoCard(
+                listOf(
+                    "الخادم" to s.server.substringAfter("://"),
+                    "الشبكة" to (s.network?.name ?: "—"),
+                    "واجهة الخادم" to if (s.api > 0) "v${s.api}" else "—",
+                ),
+            )
+        }
+        item(key = "licenses-title") { SectionTitle("التراخيص") }
+        item(key = "licenses") {
+            Section(null) {
+                SettingRow(Lucide.Type, "خط Alexandria", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("Alexandria", "alexandria-ofl.txt") })
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, trailing = null)
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.CodeXml, "AndroidX · Kotlin · OkHttp · Coil", subtitle = "Apache License 2.0", tint = c.textDim, trailing = null)
+            }
+        }
+    }
+
+    license?.let { (title, text) ->
+        Sheet(title, onDismiss = { license = null }) {
+            Text(text, style = Theme.t.mono.copy(fontSize = Theme.t.caption.fontSize), color = c.textDim)
+        }
+    }
+}
+

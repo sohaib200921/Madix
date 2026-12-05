@@ -106,6 +106,15 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
 
     fun bioCipher(): Cipher? = vault.bioCipher()
 
+    /** بعد تغيير كلمة المرور: رمز جديد لهذا الجهاز، وتُلغى البصمة لأن الخادم ألغى كل الأجهزة الموثوقة */
+    suspend fun afterPasswordChange(token: String?) {
+        if (token != null) session.updateToken(token)
+        if (session.current.bio != null) {
+            vault.bioDelete()
+            session.setBio(null)
+        }
+    }
+
     /** فتح القفل محلياً: نجاح فك الرمز المختوم يثبت المصادقة بالبصمة */
     fun verifyUnlock(cipher: Cipher, sealed: String): Boolean = vault.bioOpen(cipher, sealed).isNotBlank()
 

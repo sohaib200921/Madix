@@ -11,6 +11,7 @@ import com.madixnexus.android.AppContainer
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.OfflineException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -25,14 +26,21 @@ fun Throwable.friendly(): String = when (this) {
     else -> message?.takeIf { it.isNotBlank() } ?: "حدث خطأ غير متوقع."
 }
 
+typealias Params = Map<String, Any?>
+
 data class Load<T>(val data: T? = null, val loading: Boolean = true, val error: String? = null) {
     val refreshing: Boolean get() = loading && data != null
 }
 
-/** تحميل بيانات شاشة مع إبقائها عند العودة إليها والتحديث في الخلفية */
-class Loader<T>(private val fetch: suspend () -> T) : ViewModel() {
+/**
+ * تحميل بيانات شاشة مع معاملات (فترة، نطاق، شهر...).
+ * يبقى في ViewModel فيحتفظ بالبيانات والمعاملات عند تدوير الشاشة أو العودة إليها.
+ */
+class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : ViewModel() {
     private val _state = MutableStateFlow(Load<T>())
     val state: StateFlow<Load<T>> = _state
+    private val _params = MutableStateFlow(initial)
+    val params: StateFlow<Params> = _params
     private var job: Job? = null
 
     init { refresh() }
@@ -42,9 +50,10 @@ class Loader<T>(private val fetch: suspend () -> T) : ViewModel() {
         if (silent && job?.isActive == true) return
         job?.cancel()
         if (!silent) _state.update { it.copy(loading = true, error = null) }
+        val p = _params.value
         job = viewModelScope.launch {
             try {
-                val d = fetch()
+                val d = fetch(p)
                 _state.value = Load(d, loading = false)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -52,6 +61,12 @@ class Loader<T>(private val fetch: suspend () -> T) : ViewModel() {
                 if (!silent || _state.value.data == null) _state.update { it.copy(loading = false, error = e.friendly()) }
             }
         }
+    }
+
+    fun set(key: String, value: Any?) {
+        if (_params.value[key] == value) return
+        _params.update { it + (key to value) }
+        refresh()
     }
 
     /** تعديل البيانات المحلية مباشرة (بعد إجراء ناجح) */
@@ -62,9 +77,13 @@ class Loader<T>(private val fetch: suspend () -> T) : ViewModel() {
 
 @Composable
 fun <T> rememberLoader(key: String, fetch: suspend () -> T): Pair<State<Load<T>>, Loader<T>> {
-    val vm: Loader<T> = viewModel(key = "load:$key") { Loader(fetch) }
+    val vm: Loader<T> = viewModel(key = "load:$key") { Loader(emptyMap()) { fetch() } }
     return vm.state.collectAsState() to vm
 }
+
+@Composable
+fun <T> rememberParamLoader(key: String, initial: Params, fetch: suspend (Params) -> T): Loader<T> =
+    viewModel(key = "load:$key") { Loader(initial, fetch) }
 
 data class PageResult<T>(val items: List<T>, val hasMore: Boolean, val total: Int, val extra: Any? = null)
 
@@ -81,15 +100,18 @@ data class Paged<T>(
     val initial: Boolean get() = loading && items.isEmpty() && page == 0
 }
 
-/** قائمة على صفحات: تحميل تدريجي عند الوصول لآخر القائمة */
-class Pager<T>(private val fetch: suspend (Int) -> PageResult<T>) : ViewModel() {
+/** قائمة على صفحات مع فلاتر: تحميل تدريجي عند الوصول لآخر القائمة */
+class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> PageResult<T>) : ViewModel() {
     private val _state = MutableStateFlow(Paged<T>())
     val state: StateFlow<Paged<T>> = _state
+    private val _filters = MutableStateFlow(initial)
+    val filters: StateFlow<Params> = _filters
     private var job: Job? = null
 
     init { load(1) }
 
-    fun refresh() = load(1)
+    /** إعادة التحميل من الصفحة الأولى؛ الصامت لا يُظهر مؤشر السحب (للتحديث الدوري) */
+    fun refresh(silent: Boolean = false) = load(1, silent = silent)
 
     fun more() {
         val s = _state.value
@@ -101,12 +123,21 @@ class Pager<T>(private val fetch: suspend (Int) -> PageResult<T>) : ViewModel() 
         load(if (s.items.isEmpty()) 1 else s.page + 1)
     }
 
-    private fun load(page: Int) {
+    /** تغيير فلتر وإعادة التحميل؛ البحث النصي يتأخر قليلاً حتى يتوقف المستخدم عن الكتابة */
+    fun filter(key: String, value: Any?, debounce: Boolean = false) {
+        if (_filters.value[key] == value) return
+        _filters.update { it + (key to value) }
+        if (debounce) load(1, 380) else load(1)
+    }
+
+    private fun load(page: Int, wait: Long = 0, silent: Boolean = false) {
         job?.cancel()
-        _state.update { it.copy(loading = true, error = null, refreshing = page == 1 && it.items.isNotEmpty()) }
+        _state.update { it.copy(loading = true, error = null, refreshing = !silent && page == 1 && it.items.isNotEmpty() && wait == 0L) }
+        val f = _filters.value
         job = viewModelScope.launch {
             try {
-                val r = fetch(page)
+                if (wait > 0) delay(wait)
+                val r = fetch(page, f)
                 _state.update {
                     val items = if (page == 1) r.items else it.items + r.items
                     Paged(items, page, r.hasMore, r.total, loading = false, extra = r.extra ?: it.extra)
@@ -126,7 +157,13 @@ class Pager<T>(private val fetch: suspend (Int) -> PageResult<T>) : ViewModel() 
 }
 
 @Composable
-fun <T> rememberPager(key: String, fetch: suspend (Int) -> PageResult<T>): Pair<State<Paged<T>>, Pager<T>> {
-    val vm: Pager<T> = viewModel(key = "page:$key") { Pager(fetch) }
-    return vm.state.collectAsState() to vm
+fun <T> rememberPager(key: String, initial: Params = emptyMap(), fetch: suspend (Int, Params) -> PageResult<T>): Pager<T> =
+    viewModel(key = "page:$key") { Pager(initial, fetch) }
+
+/** قراءة الفلاتر */
+fun Params.s(key: String): String = this[key]?.toString() ?: ""
+fun Params.l(key: String): Long? = when (val v = this[key]) {
+    is Number -> v.toLong()
+    is String -> v.toLongOrNull()
+    else -> null
 }

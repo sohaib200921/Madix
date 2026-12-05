@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.components
 
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +23,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -234,3 +241,136 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
         Switch(checked, onChange)
     }
 }
+
+/** تاريخ ووقت بصيغة yyyy-MM-dd HH:mm: منتقي التاريخ ثم الوقت */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, clearable: Boolean = false, error: String? = null) {
+    val c = Theme.c
+    var step by remember { mutableStateOf(0) }
+    var date by remember { mutableStateOf("") }
+    Column(modifier.fillMaxWidth()) {
+        Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.surfaceHigh)
+                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
+                .pressable(haptic = false) { step = 1 }
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+            }
+            if (clearable && value.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
+            }
+        }
+        if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+    }
+    if (step == 1) {
+        val initial = runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+        val state = rememberDatePickerState(initialSelectedDateMillis = initial ?: System.currentTimeMillis())
+        DatePickerDialog(
+            onDismissRequest = { step = 0 },
+            confirmButton = {
+                TextButton({
+                    date = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() } ?: LocalDate.now().toString()
+                    step = 2
+                }) { Text("التالي", color = c.primary, style = Theme.t.bodyStrong) }
+            },
+            dismissButton = { TextButton({ step = 0 }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
+            colors = DatePickerDefaults.colors(containerColor = c.surface),
+        ) {
+            DatePicker(
+                state = state, showModeToggle = false,
+                colors = DatePickerDefaults.colors(
+                    containerColor = c.surface, titleContentColor = c.textDim, headlineContentColor = c.text,
+                    weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
+                    todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
+                    yearContentColor = c.text, selectedYearContainerColor = c.primary,
+                ),
+            )
+        }
+    }
+    if (step == 2) {
+        val parts = value.substringAfter(' ', "").split(':')
+        val now = java.time.LocalTime.now()
+        val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: now.hour, parts.getOrNull(1)?.toIntOrNull() ?: now.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { step = 0 },
+            containerColor = c.surface,
+            confirmButton = {
+                TextButton({
+                    onChange("%s %02d:%02d".format(java.util.Locale.US, date, state.hour, state.minute))
+                    step = 0
+                }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
+            },
+            dismissButton = { TextButton({ step = 0 }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
+            text = {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    TimePicker(
+                        state,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = c.surfaceHigh, selectorColor = c.primary, containerColor = c.surface,
+                            timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
+                            timeSelectorSelectedContentColor = c.text,
+                            clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+}
+
+/** حقل رقمي بوحدة قابلة للاختيار من قائمة منسدلة (دقيقة، ساعة، يوم، ميغابايت...) */
+@Composable
+fun UnitField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    units: List<Pair<String, String>>,
+    unit: String,
+    onUnit: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    error: String? = null,
+) {
+    val c = Theme.c
+    var open by remember { mutableStateOf(false) }
+    Field(
+        value, { v -> onChange(v.filter { it.isDigit() || it == '.' }.take(9)) }, label, modifier,
+        icon = icon, keyboard = KeyboardType.Decimal, error = error,
+        trailing = {
+            Box {
+                Row(
+                    Modifier.clip(ChipShape).background(c.primary.copy(alpha = 0.12f)).pressable(haptic = false) { open = true }.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(units.firstOrNull { it.first == unit }?.second ?: unit, style = Theme.t.label, color = c.primary)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Lucide.ChevronDown, null, tint = c.primary, modifier = Modifier.size(14.dp))
+                }
+                DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surfaceHigh, border = BorderStroke(1.dp, c.stroke)) {
+                    units.forEach { (k, l) ->
+                        DropdownMenuItem(
+                            text = { Text(l, style = Theme.t.body, color = if (k == unit) c.primary else c.text) },
+                            onClick = { onUnit(k); open = false },
+                            trailingIcon = if (k == unit) ({ Icon(Lucide.Check, null, tint = c.primary, modifier = Modifier.size(16.dp)) }) else null,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+val TimeUnits = listOf("minute" to "دقيقة", "hour" to "ساعة", "day" to "يوم", "month" to "شهر")
+val DataUnits = listOf("MB" to "ميغابايت", "GB" to "غيغابايت")

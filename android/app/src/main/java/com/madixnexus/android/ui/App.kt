@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -129,7 +130,8 @@ fun MadixRoot() {
                 when (st) {
                     Stage.Login -> LoginScreen()
                     Stage.Lock -> LockScreen()
-                    Stage.Main -> MainNav()
+                    // إعادة بناء التنقل عند تبديل الشبكة أو المستخدم كي لا تبقى بيانات قديمة
+                    Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
                 }
             }
             NoticeHost(notice)
