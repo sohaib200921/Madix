@@ -44,6 +44,9 @@ class ApiException(
 /** تعذّر الوصول إلى الخادم أصلاً */
 class OfflineException(cause: Throwable? = null) : Exception("تعذّر الاتصال بالخادم", cause)
 
+/** ملف نزل من الخادم */
+class Download(val bytes: ByteArray, val name: String, val mime: String)
+
 /** موقع الطلب: جذر الخادم أو شبكة محددة فيه */
 data class Endpoint(val server: String, val tenant: String?, val token: String?)
 
@@ -109,44 +112,69 @@ class ApiClient(private val endpoint: () -> Endpoint) {
     private fun Request.Builder.auth(e: Endpoint): Request.Builder =
         if (e.token.isNullOrBlank()) this else header("Authorization", "Bearer ${e.token}")
 
+    /** ملف يولّده الخادم (تصدير Excel أو CSV)؛ أخطاء الخادم تُرفع كما في الطلبات العادية */
+    suspend fun download(path: String, query: Map<String, Any?> = emptyMap()): Download = withContext(Dispatchers.IO) {
+        val e = endpoint()
+        val req = Request.Builder().url(url(path, query = query, override = e)).get().auth(e).build()
+        call(req).use { r ->
+            val type = r.header("Content-Type").orEmpty()
+            if (!r.isSuccessful || type.startsWith("application/json") || type.startsWith("text/html")) {
+                parse(r, r.body.string(), authed = e.token != null)
+                throw ApiException(r.code, "رد غير متوقع من الخادم.")
+            }
+            Download(r.body.bytes(), fileName(r.header("Content-Disposition")) ?: "export", type.substringBefore(';').trim().ifBlank { "application/octet-stream" })
+        }
+    }
+
+    private suspend fun call(request: Request): Response = try {
+        http.newCall(request).await()
+    } catch (e: IOException) {
+        throw OfflineException(e)
+    }
+
     private suspend fun execute(request: Request, authed: Boolean): JsonObject = withContext(Dispatchers.IO) {
-        val response = try {
-            http.newCall(request).await()
-        } catch (e: IOException) {
-            throw OfflineException(e)
+        call(request).use { r -> parse(r, r.body.string(), authed) }
+    }
+
+    private fun parse(r: Response, text: String, authed: Boolean): JsonObject {
+        val obj = runCatching { AppJson.parseToJsonElement(text).jsonObject }.getOrNull()
+        if (r.code == 401 && authed) {
+            onUnauthorized?.invoke()
         }
-        response.use { r ->
-            val text = r.body.string()
-            val obj = runCatching { AppJson.parseToJsonElement(text).jsonObject }.getOrNull()
-            if (r.code == 401 && authed) {
-                onUnauthorized?.invoke()
-            }
-            if (obj == null) {
-                throw ApiException(r.code, when (r.code) {
-                    401 -> "انتهت الجلسة. سجّل الدخول من جديد."
-                    403 -> "لا تملك صلاحية لهذا الإجراء."
-                    404 -> "غير موجود على الخادم."
-                    in 500..599 -> "حدث خطأ في الخادم."
-                    else -> "رد غير متوقع من الخادم."
-                })
-            }
-            val ok = obj["ok"]?.let { obj.bool("ok") } ?: r.isSuccessful
-            if (!r.isSuccessful || !ok) {
-                val errors = obj.obj("errors")?.mapValues { (_, v) ->
-                    (v as? kotlinx.serialization.json.JsonPrimitive)?.content
-                        ?: (v as? kotlinx.serialization.json.JsonArray)?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
-                        ?: ""
-                } ?: emptyMap()
-                val message = obj.str("message") ?: errors.values.firstOrNull { it.isNotBlank() } ?: when (r.code) {
-                    403 -> "لا تملك صلاحية لهذا الإجراء."
-                    404 -> "غير موجود."
-                    429 -> "محاولات كثيرة. حاول بعد قليل."
-                    else -> "تعذّر تنفيذ الطلب."
-                }
-                throw ApiException(r.code, message, errors, obj)
-            }
-            obj
+        if (obj == null) {
+            throw ApiException(r.code, when (r.code) {
+                401 -> "انتهت الجلسة. سجّل الدخول من جديد."
+                403 -> "لا تملك صلاحية لهذا الإجراء."
+                404 -> "غير موجود على الخادم."
+                in 500..599 -> "حدث خطأ في الخادم."
+                else -> "رد غير متوقع من الخادم."
+            })
         }
+        val ok = obj["ok"]?.let { obj.bool("ok") } ?: r.isSuccessful
+        if (!r.isSuccessful || !ok) {
+            val errors = obj.obj("errors")?.mapValues { (_, v) ->
+                (v as? kotlinx.serialization.json.JsonPrimitive)?.content
+                    ?: (v as? kotlinx.serialization.json.JsonArray)?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                    ?: ""
+            } ?: emptyMap()
+            val message = obj.str("message") ?: errors.values.firstOrNull { it.isNotBlank() } ?: when (r.code) {
+                403 -> "لا تملك صلاحية لهذا الإجراء."
+                404 -> "غير موجود."
+                429 -> "محاولات كثيرة. حاول بعد قليل."
+                else -> "تعذّر تنفيذ الطلب."
+            }
+            throw ApiException(r.code, message, errors, obj)
+        }
+        return obj
+    }
+
+    /** اسم الملف من ترويسة Content-Disposition (الصيغة المرمّزة أولاً) */
+    private fun fileName(header: String?): String? {
+        if (header == null) return null
+        Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(header)?.let { m ->
+            runCatching { java.net.URLDecoder.decode(m.groupValues[1].trim(), "UTF-8") }.getOrNull()?.let { return it }
+        }
+        return Regex("filename=\"?([^\";]+)\"?", RegexOption.IGNORE_CASE).find(header)?.groupValues?.get(1)?.trim()
     }
 
     companion object {

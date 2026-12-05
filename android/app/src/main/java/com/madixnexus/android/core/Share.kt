@@ -29,6 +29,15 @@ object Share {
         send(context, file, "text/csv")
     }
 
+    /** ملف جاهز من الخادم (مثل تصدير Excel) باسمه وامتداده */
+    fun file(context: Context, name: String, bytes: ByteArray, mime: String) {
+        val ext = name.substringAfterLast('.', "").takeIf { it.isNotBlank() && it.length <= 5 }
+        val base = if (ext != null) name.dropLast(ext.length + 1) else name
+        val file = File(dir(context), safe(base) + (ext?.let { ".$it" } ?: ""))
+        file.writeBytes(bytes)
+        send(context, file, mime)
+    }
+
     fun png(context: Context, name: String, bitmap: Bitmap) {
         val file = File(dir(context), safe(name) + ".png")
         // الصور المرسومة بالمعالج الرسومي لا تُضغط مباشرة: تُنسخ أولاً إلى ذاكرة عادية

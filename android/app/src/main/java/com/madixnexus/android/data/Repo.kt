@@ -2,6 +2,7 @@ package com.madixnexus.android.data
 
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.net.ApiClient
+import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.str
 import kotlinx.serialization.KSerializer
@@ -165,7 +166,8 @@ class Repo(private val api: ApiClient) {
     suspend fun taskAddPart(id: Long, itemId: Long, qty: String) = act("maintenance/$id/parts", mapOf("item_id" to itemId, "qty" to qty))
     suspend fun taskRemovePart(id: Long, partId: Long) = act("maintenance/$id/parts/$partId/delete")
     suspend fun taskDelete(id: Long) = act("maintenance/$id/delete")
-    suspend fun expenses(month: String?, page: Int, category: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category))
+    suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
+    suspend fun download(path: String, query: Map<String, Any?> = emptyMap()): Download = api.download(path, query)
     suspend fun expenseSave(body: Map<String, Any?>) = act("expenses", body)
     suspend fun expenseDelete(id: Long) = act("expenses/$id/delete")
     suspend fun partnerSave(body: Map<String, Any?>) = act("expenses/partners", body)
