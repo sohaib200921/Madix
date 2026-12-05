@@ -1,0 +1,227 @@
+package com.madixnexus.android.ui
+
+import android.app.Activity
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalNotice
+import com.madixnexus.android.ui.components.NoticeHost
+import com.madixnexus.android.ui.components.NoticeKind
+import com.madixnexus.android.ui.components.NoticeState
+import com.madixnexus.android.ui.nav.*
+import com.madixnexus.android.ui.screens.admin.AuditScreen
+import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
+import com.madixnexus.android.ui.screens.admin.EmployeesScreen
+import com.madixnexus.android.ui.screens.admin.JobScreen
+import com.madixnexus.android.ui.screens.admin.JobsScreen
+import com.madixnexus.android.ui.screens.assistant.AssistantScreen
+import com.madixnexus.android.ui.screens.assistant.SearchScreen
+import com.madixnexus.android.ui.screens.auth.LockScreen
+import com.madixnexus.android.ui.screens.auth.LoginScreen
+import com.madixnexus.android.ui.screens.cards.BatchesScreen
+import com.madixnexus.android.ui.screens.cards.CardScreen
+import com.madixnexus.android.ui.screens.cards.CardsScreen
+import com.madixnexus.android.ui.screens.cards.CategoriesScreen
+import com.madixnexus.android.ui.screens.cards.GenerateScreen
+import com.madixnexus.android.ui.screens.cards.LookupScreen
+import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.network.HistoryScreen
+import com.madixnexus.android.ui.screens.network.MapScreen
+import com.madixnexus.android.ui.screens.network.NetDevicesScreen
+import com.madixnexus.android.ui.screens.network.OutageFormScreen
+import com.madixnexus.android.ui.screens.network.OutageScreen
+import com.madixnexus.android.ui.screens.network.OutagesScreen
+import com.madixnexus.android.ui.screens.network.PowerDetailScreen
+import com.madixnexus.android.ui.screens.network.PowerScreen
+import com.madixnexus.android.ui.screens.network.RouterScreen
+import com.madixnexus.android.ui.screens.network.RoutersScreen
+import com.madixnexus.android.ui.screens.network.SessionsScreen
+import com.madixnexus.android.ui.screens.network.UsageScreen
+import com.madixnexus.android.ui.screens.ops.AlertsScreen
+import com.madixnexus.android.ui.screens.ops.ExpensesScreen
+import com.madixnexus.android.ui.screens.ops.InventoryItemScreen
+import com.madixnexus.android.ui.screens.ops.InventoryScreen
+import com.madixnexus.android.ui.screens.ops.ReportsScreen
+import com.madixnexus.android.ui.screens.ops.SmsLogScreen
+import com.madixnexus.android.ui.screens.ops.SmsScreen
+import com.madixnexus.android.ui.screens.ops.TaskFormScreen
+import com.madixnexus.android.ui.screens.ops.TaskScreen
+import com.madixnexus.android.ui.screens.ops.TasksScreen
+import com.madixnexus.android.ui.screens.sales.DistributorFormScreen
+import com.madixnexus.android.ui.screens.sales.DistributorScreen
+import com.madixnexus.android.ui.screens.sales.DistributorsScreen
+import com.madixnexus.android.ui.screens.sales.NewSaleScreen
+import com.madixnexus.android.ui.screens.sales.SaleScreen
+import com.madixnexus.android.ui.screens.sales.SalesScreen
+import com.madixnexus.android.ui.screens.settings.AboutScreen
+import com.madixnexus.android.ui.screens.settings.AccountScreen
+import com.madixnexus.android.ui.screens.settings.NetworksScreen
+import com.madixnexus.android.ui.screens.settings.SecurityScreen
+import com.madixnexus.android.ui.screens.settings.SettingsScreen
+import com.madixnexus.android.ui.screens.subs.AreasScreen
+import com.madixnexus.android.ui.screens.subs.PlansScreen
+import com.madixnexus.android.ui.screens.subs.SubscriberFormScreen
+import com.madixnexus.android.ui.screens.subs.SubscriberScreen
+import com.madixnexus.android.ui.screens.subs.SubscribersScreen
+import com.madixnexus.android.ui.shell.MainShell
+import com.madixnexus.android.ui.theme.Theme
+
+private enum class Stage { Login, Lock, Main }
+
+/** جذر الواجهة: الدخول، أو القفل، أو التطبيق */
+@Composable
+fun MadixRoot() {
+    val app = LocalApp.current
+    val s by app.session.state.collectAsState()
+    val notice = remember { NoticeState() }
+    val stage = when {
+        !s.signedIn -> Stage.Login
+        app.lock.locked -> Stage.Lock
+        else -> Stage.Main
+    }
+
+    LaunchedEffect(Unit) {
+        app.expired.collect { notice.show("انتهت الجلسة، سجّل الدخول من جديد.", NoticeKind.Info) }
+    }
+
+    // لون أيقونات شريط الحالة حسب خلفية المرحلة الحالية
+    val view = LocalView.current
+    val dark = Theme.c.dark || stage != Stage.Main
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalNotice provides notice) {
+        Box(Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = { (fadeIn(tween(420)) + scaleIn(tween(420), initialScale = 0.97f)) togetherWith fadeOut(tween(220)) },
+                label = "stage",
+            ) { st ->
+                when (st) {
+                    Stage.Login -> LoginScreen()
+                    Stage.Lock -> LockScreen()
+                    Stage.Main -> MainNav()
+                }
+            }
+            NoticeHost(notice)
+        }
+    }
+}
+
+private const val DUR = 340
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() =
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR), initialOffset = { it / 4 }) + fadeIn(tween(DUR))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() =
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR), targetOffset = { it / 8 }) + fadeOut(tween(DUR / 2))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter() =
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR), initialOffset = { it / 8 }) + fadeIn(tween(DUR))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() =
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR), targetOffset = { it / 4 }) + fadeOut(tween(DUR / 2))
+
+@Composable
+private fun MainNav() {
+    val nav = rememberNavController()
+    CompositionLocalProvider(LocalNav provides nav) {
+        NavHost(
+            navController = nav,
+            startDestination = MainR,
+            enterTransition = { enter() },
+            exitTransition = { exit() },
+            popEnterTransition = { popEnter() },
+            popExitTransition = { popExit() },
+        ) {
+            composable<MainR> { MainShell() }
+
+            composable<RoutersR> { RoutersScreen() }
+            composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }
+            composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
+            composable<HistoryR> { HistoryScreen(it.toRoute<HistoryR>().q) }
+            composable<MapR> { MapScreen() }
+            composable<PowerR> { PowerScreen() }
+            composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
+            composable<OutagesR> { OutagesScreen() }
+            composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }
+            composable<OutageFormR> { OutageFormScreen(it.toRoute<OutageFormR>().id) }
+            composable<UsageR> { UsageScreen() }
+            composable<NetDevicesR> { NetDevicesScreen() }
+
+            composable<CardsR> { val r = it.toRoute<CardsR>(); CardsScreen(batch = r.batch, status = r.status, category = r.category, title = r.title) }
+            composable<CardR> { CardScreen(it.toRoute<CardR>().id) }
+            composable<LookupR> { LookupScreen(it.toRoute<LookupR>().q) }
+            composable<GenerateR> { GenerateScreen(it.toRoute<GenerateR>().category) }
+            composable<MonitorR> { MonitorScreen() }
+            composable<BatchesR> { BatchesScreen() }
+            composable<CategoriesR> { CategoriesScreen() }
+
+            composable<SubscribersR> { SubscribersScreen(state = it.toRoute<SubscribersR>().state) }
+            composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
+            composable<SubscriberFormR> { SubscriberFormScreen(it.toRoute<SubscriberFormR>().id) }
+            composable<PlansR> { PlansScreen() }
+            composable<AreasR> { AreasScreen() }
+
+            composable<SalesR> { SalesScreen(distributor = it.toRoute<SalesR>().distributor) }
+            composable<SaleR> { SaleScreen(it.toRoute<SaleR>().id) }
+            composable<NewSaleR> { NewSaleScreen(it.toRoute<NewSaleR>().distributor) }
+            composable<DistributorsR> { DistributorsScreen() }
+            composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
+            composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
+
+            composable<ReportsR> { ReportsScreen() }
+            composable<AlertsR> { AlertsScreen() }
+            composable<TasksR> { TasksScreen() }
+            composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
+            composable<TaskFormR> { TaskFormScreen(it.toRoute<TaskFormR>().id) }
+            composable<ExpensesR> { ExpensesScreen() }
+            composable<InventoryR> { InventoryScreen() }
+            composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }
+            composable<SmsR> { SmsScreen() }
+            composable<SmsLogR> { SmsLogScreen() }
+            composable<EmployeesR> { EmployeesScreen() }
+            composable<EmployeeFormR> { EmployeeFormScreen(it.toRoute<EmployeeFormR>().id) }
+            composable<AuditR> { AuditScreen() }
+            composable<JobsR> { JobsScreen() }
+            composable<JobR> { JobScreen(it.toRoute<JobR>().id) }
+            composable<AssistantR> { AssistantScreen() }
+            composable<SearchR> { SearchScreen() }
+
+            composable<SettingsR> { SettingsScreen() }
+            composable<AccountR> { AccountScreen() }
+            composable<SecurityR> { SecurityScreen() }
+            composable<NetworksR> { NetworksScreen() }
+            composable<AboutR> { AboutScreen() }
+        }
+    }
+}

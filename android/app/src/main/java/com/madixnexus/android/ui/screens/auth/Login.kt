@@ -1,0 +1,452 @@
+package com.madixnexus.android.ui.screens.auth
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.madixnexus.android.BuildConfig
+import com.madixnexus.android.R
+import com.madixnexus.android.core.BioResult
+import com.madixnexus.android.core.Biometric
+import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.net.Endpoint
+import com.madixnexus.android.core.store.ThemeMode
+import com.madixnexus.android.data.NetworkChoice
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.CodeField
+import com.madixnexus.android.ui.components.Constellation
+import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.IconOrb
+import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.findActivity
+import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.friendly
+import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.theme.Brand
+import com.madixnexus.android.ui.theme.Display
+import com.madixnexus.android.ui.theme.MadixTheme
+import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.launch
+
+private enum class Step { Credentials, Choose, Code }
+
+/** شاشة الدخول: داكنة دائماً، بكوكبة متحركة وشعار متوهّج */
+@Composable
+fun LoginScreen() {
+    MadixTheme(ThemeMode.Dark) { LoginContent() }
+}
+
+@Composable
+private fun LoginContent() {
+    val app = LocalApp.current
+    val s by app.session.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
+    val c = Theme.c
+
+    var username by rememberSaveable { mutableStateOf(s.lastUsername) }
+    var password by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(Step.Credentials) }
+    var networks by remember { mutableStateOf<List<NetworkChoice>>(emptyList()) }
+    var tenant by rememberSaveable { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var serverSheet by remember { mutableStateOf(false) }
+    val shake = remember { Animatable(0f) }
+    val bio = s.bio
+    val bioUsable = bio != null && Biometric.available(context)
+
+    fun fail(msg: String) {
+        error = msg
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        scope.launch {
+            for (x in listOf(14f, -12f, 9f, -6f, 3f, 0f)) shake.animateTo(x, tween(55))
+        }
+    }
+
+    fun handle(o: LoginOutcome) {
+        when (o) {
+            LoginOutcome.Success -> { password = ""; code = "" }
+            is LoginOutcome.Choose -> { networks = o.networks; step = Step.Choose; error = null }
+            is LoginOutcome.TwoFactor -> {
+                if (step == Step.Code && code.isNotEmpty()) fail(o.message) else error = null
+                code = ""; step = Step.Code
+            }
+            is LoginOutcome.Failure -> fail(o.message)
+        }
+    }
+
+    fun submit() {
+        if (busy) return
+        if (username.isBlank() || password.isBlank()) { fail("أدخل اسم المستخدم وكلمة المرور."); return }
+        focus.clearFocus()
+        busy = true; error = null
+        scope.launch {
+            handle(app.auth.login(s.server, username, password, tenant, code.takeIf { step == Step.Code && it.isNotBlank() }))
+            busy = false
+        }
+    }
+
+    fun biometric() {
+        val record = bio ?: return
+        val activity = context.findActivity() ?: return
+        if (busy) return
+        scope.launch {
+            val cipher = app.auth.bioCipher()
+            if (cipher == null) {
+                app.auth.disableBiometric()
+                fail("تغيّرت بصمات الجهاز. سجّل الدخول بكلمة المرور ثم فعّل البصمة من جديد.")
+                return@launch
+            }
+            when (val r = Biometric.prompt(activity, "الدخول بالبصمة", record.name.ifBlank { record.username }, cipher)) {
+                is BioResult.Ok -> {
+                    busy = true; error = null
+                    val ok = r.cipher ?: cipher
+                    handle(app.auth.biometricLogin(ok))
+                    busy = false
+                }
+                is BioResult.Error -> fail(r.message)
+                BioResult.Cancelled -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (bioUsable && !app.auth.manualLogout) biometric()
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A1640), Color(0xFF060A18), Color(0xFF03060F)))),
+    ) {
+        Constellation(Modifier.fillMaxWidth().fillMaxHeight(0.62f), color = Brand.Ice, accent = Brand.Cyan, count = 30)
+        // توهج سفلي خافت
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                drawCircle(
+                    Brush.radialGradient(listOf(Brand.Electric.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.30f), radius = size.width * 0.8f),
+                    radius = size.width * 0.8f, center = Offset(size.width * 0.5f, size.height * 0.30f),
+                )
+            },
+        )
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(56.dp))
+            BrandEmblem(onLongPress = { serverSheet = true })
+            Spacer(Modifier.height(22.dp))
+            Text("MADIX NEXUS", style = Theme.t.display.copy(fontFamily = Display, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+            Spacer(Modifier.height(4.dp))
+            Text("نظام إدارة الشبكة", style = Theme.t.body, color = c.textDim)
+            Spacer(Modifier.weight(1f).height(36.dp))
+
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .graphicsLayer { translationX = shake.value * density }
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(c.surface.copy(alpha = 0.86f))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent)))
+                    .border(1.dp, c.strokeStrong, RoundedCornerShape(32.dp))
+                    .padding(20.dp),
+            ) {
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = { (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith (slideOutHorizontally { it / 3 } + fadeOut()) },
+                    label = "step",
+                ) { st ->
+                    Column {
+                        when (st) {
+                            Step.Credentials -> Credentials(
+                                username, { username = it; error = null }, password, { password = it; error = null },
+                                busy, bioUsable, onSubmit = ::submit, onBio = ::biometric,
+                            )
+                            Step.Choose -> Choose(networks, busy, onPick = { n -> tenant = n.slug; submit() }, onBack = { step = Step.Credentials; tenant = null; error = null })
+                            Step.Code -> Code(code, { code = it; error = null }, busy, onSubmit = ::submit, onBack = { step = Step.Credentials; code = ""; error = null })
+                        }
+                    }
+                }
+                AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Row(
+                        Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.danger.copy(alpha = 0.12f)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Lucide.CircleAlert, null, tint = c.danger, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(error ?: "", style = Theme.t.body, color = c.text)
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text("v${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.navigationBarsPadding().padding(bottom = 10.dp))
+        }
+    }
+
+    if (serverSheet) ServerSheet(s.server, onDismiss = { serverSheet = false }) { url ->
+        scope.launch { app.session.setServer(url) }
+        serverSheet = false
+    }
+}
+
+/** الشعار داخل حلقتين مداريتين */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BrandEmblem(onLongPress: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    val t = rememberInfiniteTransition(label = "emblem")
+    val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "a")
+    val breathe by t.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "b")
+    val appear = remember { Animatable(0.6f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 180f)) }
+    Box(
+        Modifier
+            .size(150.dp)
+            .graphicsLayer { scaleX = appear.value; scaleY = appear.value }
+            .drawBehind {
+                drawCircle(Brush.radialGradient(listOf(Brand.Electric.copy(alpha = 0.55f * breathe), Color.Transparent)), radius = size.minDimension * 0.62f * breathe)
+                rotate(a) {
+                    drawArc(
+                        Brush.sweepGradient(listOf(Color.Transparent, Brand.Cyan.copy(alpha = 0.9f), Color.Transparent)),
+                        0f, 260f, false, style = Stroke(1.6.dp.toPx()),
+                        topLeft = Offset(size.width * 0.06f, size.height * 0.06f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.88f),
+                    )
+                }
+                rotate(-a * 1.6f) {
+                    drawArc(
+                        Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent)),
+                        90f, 200f, false, style = Stroke(1.dp.toPx()),
+                        topLeft = Offset(size.width * 0.15f, size.height * 0.15f),
+                        size = androidx.compose.ui.geometry.Size(size.width * 0.70f, size.height * 0.70f),
+                    )
+                }
+            }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() }, indication = null,
+                onClick = {}, onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongPress() },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(painterResource(R.drawable.brand_mark), "MADIX NEXUS", Modifier.size(78.dp).clip(RoundedCornerShape(22.dp)))
+    }
+}
+
+@Composable
+private fun ColumnScope.Credentials(
+    username: String, onUser: (String) -> Unit, password: String, onPass: (String) -> Unit,
+    busy: Boolean, bio: Boolean, onSubmit: () -> Unit, onBio: () -> Unit,
+) {
+    val c = Theme.c
+    Text("تسجيل الدخول", style = Theme.t.title, color = c.text)
+    Spacer(Modifier.height(16.dp))
+    Field(username, onUser, "اسم المستخدم", icon = Lucide.User, ltr = true)
+    Spacer(Modifier.height(12.dp))
+    Field(password, onPass, "كلمة المرور", icon = Lucide.KeyRound, password = true, ltr = true, imeAction = ImeAction.Done, onDone = onSubmit)
+    Spacer(Modifier.height(20.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Button("دخول", onSubmit, Modifier.weight(1f), icon = Lucide.LogIn, loading = busy)
+        if (bio) {
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Brush.linearGradient(listOf(c.accent.copy(alpha = 0.22f), c.primary.copy(alpha = 0.12f))))
+                    .border(1.dp, c.accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                    .pressable(enabled = !busy, onClick = onBio),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Lucide.Fingerprint, "الدخول بالبصمة", tint = c.accent, modifier = Modifier.size(26.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Choose(networks: List<NetworkChoice>, busy: Boolean, onPick: (NetworkChoice) -> Unit, onBack: () -> Unit) {
+    val c = Theme.c
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
+            Icon(Lucide.ChevronRight, "رجوع", tint = c.text, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("اختر الشبكة", style = Theme.t.title, color = c.text)
+    }
+    Spacer(Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        networks.forEach { n ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(c.surfaceHigh)
+                    .border(1.dp, c.stroke, RoundedCornerShape(18.dp))
+                    .pressable(enabled = !busy && n.usable) { onPick(n) }
+                    .graphicsLayer { alpha = if (n.usable) 1f else 0.5f }
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconOrb(Lucide.Network, c.primary, size = 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(n.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(n.slug, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                }
+                if (n.owner) Tag("مالك", c.warning, icon = Lucide.Crown)
+                if (!n.usable) Tag("موقوفة", c.danger)
+                Spacer(Modifier.width(6.dp))
+                Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.Code(code: String, onCode: (String) -> Unit, busy: Boolean, onSubmit: () -> Unit, onBack: () -> Unit) {
+    val c = Theme.c
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onBack), contentAlignment = Alignment.Center) {
+            Icon(Lucide.ChevronRight, "رجوع", tint = c.text, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text("رمز التحقق", style = Theme.t.title, color = c.text)
+    }
+    Spacer(Modifier.height(18.dp))
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        IconOrb(Lucide.ShieldCheck, c.accent, size = 58.dp, iconSize = 26.dp, shape = CircleShape)
+    }
+    Spacer(Modifier.height(18.dp))
+    CodeField(code, onCode, onDone = { if (code.length >= 6) onSubmit() })
+    Spacer(Modifier.height(20.dp))
+    Button("تحقق", onSubmit, Modifier.fillMaxWidth(), icon = Lucide.ShieldCheck, loading = busy, enabled = code.length >= 6)
+}
+
+/** تغيير عنوان الخادم: مخفي خلف ضغطة مطوّلة على الشعار */
+@Composable
+private fun ServerSheet(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    val c = Theme.c
+    var url by remember { mutableStateOf(current) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+
+    fun normalized(): String? {
+        val u = url.trim().trimEnd('/')
+        return if (u.startsWith("http://") || u.startsWith("https://")) u else null
+    }
+
+    Sheet("الخادم", onDismiss) {
+        Field(url, { url = it; result = null }, "عنوان الخادم", icon = Lucide.Globe, ltr = true, imeAction = ImeAction.Done)
+        Spacer(Modifier.height(12.dp))
+        result?.let { (ok, msg) ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background((if (ok) c.success else c.danger).copy(alpha = 0.12f)).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (ok) Lucide.CircleCheck else Lucide.CircleAlert, null, tint = if (ok) c.success else c.danger, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(msg, style = Theme.t.body, color = c.text)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button("فحص", {
+                val u = normalized() ?: run { result = false to "العنوان غير صالح."; return@Button }
+                busy = true
+                scope.launch {
+                    result = runCatching { app.repo.info(Endpoint(u, null, null), root = true) }
+                        .fold({ true to (it.network?.name?.takeIf { n -> n.isNotBlank() } ?: "متصل") + (if (it.version.isNotBlank()) " · ${it.version}" else "") }, { false to it.friendly() })
+                    busy = false
+                }
+            }, Modifier.weight(1f), icon = Lucide.Activity, tone = Tone.Neutral, loading = busy)
+            Button("حفظ", { normalized()?.let(onSave) ?: run { result = false to "العنوان غير صالح." } }, Modifier.weight(1f), icon = Lucide.Save)
+        }
+        if (current != BuildConfig.SERVER_URL) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "الخادم الافتراضي", style = Theme.t.bodyStrong, color = c.primary, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable { onSave(BuildConfig.SERVER_URL) }.padding(12.dp),
+            )
+        }
+    }
+}

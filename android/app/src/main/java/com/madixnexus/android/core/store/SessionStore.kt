@@ -1,0 +1,158 @@
+package com.madixnexus.android.core.store
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.madixnexus.android.BuildConfig
+import com.madixnexus.android.core.AppJson
+import com.madixnexus.android.data.NetworkInfo
+import com.madixnexus.android.data.UserInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
+
+private val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix")
+
+enum class ThemeMode { System, Light, Dark, Black }
+
+/** بيانات الدخول بالبصمة على هذا الجهاز */
+@Serializable
+data class BioRecord(
+    val deviceId: Long,
+    val sealedToken: String,
+    val server: String,
+    val tenant: String? = null,
+    val username: String,
+    val name: String,
+    val network: String = "",
+)
+
+data class Session(
+    val loaded: Boolean = false,
+    val server: String = BuildConfig.SERVER_URL,
+    val tenant: String? = null,
+    val token: String? = null,
+    val user: UserInfo? = null,
+    val network: NetworkInfo? = null,
+    val features: Set<String> = emptySet(),
+    val api: Int = 0,
+    val theme: ThemeMode = ThemeMode.System,
+    val bio: BioRecord? = null,
+    val lastUsername: String = "",
+) {
+    val signedIn: Boolean get() = token != null && user != null
+    fun can(vararg perms: String): Boolean {
+        val u = user ?: return false
+        return u.isOwner || perms.any { it in u.permissions }
+    }
+    fun has(feature: String): Boolean = feature in features
+}
+
+class SessionStore(private val context: Context, private val vault: Vault) {
+    private val _state = MutableStateFlow(Session())
+    val state: StateFlow<Session> = _state
+    val current: Session get() = _state.value
+
+    suspend fun load() {
+        val p = context.prefs.data.first()
+        val token = p[K.token]?.let { vault.open(it) }
+        _state.value = Session(
+            loaded = true,
+            server = p[K.server]?.takeIf { it.isNotBlank() } ?: BuildConfig.SERVER_URL,
+            tenant = p[K.tenant]?.takeIf { it.isNotBlank() },
+            token = token,
+            user = p[K.user]?.let { runCatching { AppJson.decodeFromString(UserInfo.serializer(), it) }.getOrNull() },
+            network = p[K.network]?.let { runCatching { AppJson.decodeFromString(NetworkInfo.serializer(), it) }.getOrNull() },
+            features = p[K.features]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            api = p[K.api]?.toIntOrNull() ?: 0,
+            theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.System,
+            bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
+            lastUsername = p[K.lastUsername] ?: "",
+        )
+    }
+
+    private suspend fun edit(block: (MutablePreferences) -> Unit) {
+        context.prefs.edit { block(it) }
+    }
+
+    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String) {
+        edit {
+            it[K.server] = server
+            it[K.tenant] = tenant ?: ""
+            it[K.token] = vault.seal(token)
+            it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
+            it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
+            it[K.lastUsername] = username
+        }
+        _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username) }
+    }
+
+    suspend fun updateToken(token: String) {
+        edit { it[K.token] = vault.seal(token) }
+        _state.update { it.copy(token = token) }
+    }
+
+    suspend fun updateIdentity(user: UserInfo, network: NetworkInfo) {
+        edit {
+            it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
+            it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
+        }
+        _state.update { it.copy(user = user, network = network) }
+    }
+
+    suspend fun updateFeatures(api: Int, features: Set<String>) {
+        edit {
+            it[K.api] = api.toString()
+            it[K.features] = features.joinToString(",")
+        }
+        _state.update { it.copy(api = api, features = features) }
+    }
+
+    suspend fun signOut() {
+        edit {
+            it.remove(K.token)
+            it.remove(K.user)
+            it.remove(K.features)
+        }
+        _state.update { it.copy(token = null, user = null, features = emptySet()) }
+    }
+
+    suspend fun setServer(url: String) {
+        edit {
+            it[K.server] = url
+            it[K.tenant] = ""
+        }
+        _state.update { it.copy(server = url, tenant = null) }
+    }
+
+    suspend fun setTheme(mode: ThemeMode) {
+        edit { it[K.theme] = mode.name }
+        _state.update { it.copy(theme = mode) }
+    }
+
+    suspend fun setBio(record: BioRecord?) {
+        edit {
+            if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
+        }
+        _state.update { it.copy(bio = record) }
+    }
+
+    private object K {
+        val server = stringPreferencesKey("server")
+        val tenant = stringPreferencesKey("tenant")
+        val token = stringPreferencesKey("token")
+        val user = stringPreferencesKey("user")
+        val network = stringPreferencesKey("network")
+        val features = stringPreferencesKey("features")
+        val api = stringPreferencesKey("api")
+        val theme = stringPreferencesKey("theme")
+        val bio = stringPreferencesKey("bio")
+        val lastUsername = stringPreferencesKey("last_username")
+    }
+}

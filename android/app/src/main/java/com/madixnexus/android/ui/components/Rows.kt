@@ -1,0 +1,261 @@
+package com.madixnexus.android.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.theme.Palette
+import com.madixnexus.android.ui.theme.Theme
+
+/** صف قائمة زجاجي: أيقونة أو شارة، عنوان وتفاصيل، وعنصر جانبي */
+@Composable
+fun ListRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
+    tint: Color = Theme.c.primary,
+    leading: (@Composable () -> Unit)? = null,
+    meta: (@Composable RowScope.() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    accent: Color? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val c = Theme.c
+    Glass(modifier.fillMaxWidth(), onClick = onClick, shape = TileShape, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (accent != null) {
+                Box(Modifier.width(3.dp).height(34.dp).clip(RoundedCornerShape(2.dp)).background(accent))
+                Spacer(Modifier.width(10.dp))
+            }
+            when {
+                leading != null -> { leading(); Spacer(Modifier.width(12.dp)) }
+                icon != null -> { IconOrb(icon, tint, size = 42.dp, iconSize = 20.dp); Spacer(Modifier.width(12.dp)) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (meta != null) {
+                    Spacer(Modifier.height(5.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = meta)
+                }
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
+        }
+    }
+}
+
+/** قيمة جانبية: رقم كبير مع تسمية صغيرة */
+@Composable
+fun Trail(value: String, label: String? = null, color: Color = Theme.c.text) {
+    Column(horizontalAlignment = Alignment.End) {
+        Text(value, style = Theme.t.heading, color = color, maxLines = 1)
+        if (label != null) Text(label, style = Theme.t.caption, color = Theme.c.textFaint, maxLines = 1)
+    }
+}
+
+/** بلاطة إحصائية للشبكات (Bento) */
+@Composable
+fun StatTile(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier = Modifier, foot: String? = null, onClick: (() -> Unit)? = null) {
+    val c = Theme.c
+    Glass(modifier, onClick = onClick, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(icon, tint, size = 34.dp, iconSize = 17.dp)
+            Spacer(Modifier.weight(1f))
+            if (onClick != null) Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (foot != null) Text(foot, style = Theme.t.caption, color = tint, maxLines = 1)
+    }
+}
+
+/** شبكة من عمودين لبلاطات متساوية */
+@Composable
+fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, cell: @Composable (T, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.dp)) {
+        items.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.dp)) {
+                row.forEach { cell(it, Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** شرائح صغيرة متتابعة */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Chips(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+}
+
+/** زر إجراء مدمج داخل البطاقات */
+@Composable
+fun ActionChip(text: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Theme.c.primary, enabled: Boolean = true) {
+    Row(
+        modifier
+            .clip(ChipShape)
+            .background(tint.copy(alpha = 0.12f))
+            .border(1.dp, tint.copy(alpha = 0.25f), ChipShape)
+            .pressable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = Theme.t.label, color = tint, maxLines = 1)
+    }
+}
+
+/** شبكة أزرار إجراءات بأيقونات (للشاشات التفصيلية) */
+@Composable
+fun ActionGrid(actions: List<Act>, columns: Int = 4) {
+    val c = Theme.c
+    Grid(actions, columns = columns, spacing = 8) { a, m ->
+        Column(
+            m
+                .clip(TileShape)
+                .background(c.surface)
+                .border(1.dp, c.stroke, TileShape)
+                .pressable(enabled = a.enabled, onClick = a.onClick)
+                .padding(vertical = 12.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(a.tint.copy(alpha = 0.25f), a.tint.copy(alpha = 0.08f)))), contentAlignment = Alignment.Center) {
+                Icon(a.icon, null, tint = a.tint, modifier = Modifier.size(19.dp))
+            }
+            Spacer(Modifier.height(7.dp))
+            Text(a.label, style = Theme.t.caption, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+data class Act(val label: String, val icon: ImageVector, val tint: Color, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/** رقم كبير مع تسمية: لرؤوس البطاقات */
+@Composable
+fun Figure(value: String, label: String, modifier: Modifier = Modifier, color: Color = Theme.c.text) {
+    Column(modifier.widthIn(min = 60.dp)) {
+        Text(value, style = Theme.t.number, color = color, maxLines = 1)
+        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
+    }
+}
+
+// ---------------------------------------------------------------------
+// الحالات: تسميات وألوان موحّدة
+// ---------------------------------------------------------------------
+
+data class StatusStyle(val label: String, val color: Color)
+
+object Status {
+    fun card(p: Palette, status: String, disabled: Boolean = false): StatusStyle = if (disabled) StatusStyle("معطّل", p.textFaint) else when (status) {
+        "new" -> StatusStyle("جديد", p.info)
+        "sold" -> StatusStyle("مباع", p.violet)
+        "active" -> StatusStyle("نشط", p.success)
+        "expired" -> StatusStyle("منتهي", p.danger)
+        "depleted" -> StatusStyle("مستنفد", p.warning)
+        else -> StatusStyle(status, p.textDim)
+    }
+
+    fun subscriber(p: Palette, state: String): StatusStyle = when (state) {
+        "active" -> StatusStyle("فعّال", p.success)
+        "expiring" -> StatusStyle("ينتهي قريباً", p.warning)
+        "expired" -> StatusStyle("منتهي", p.danger)
+        "suspended" -> StatusStyle("موقوف", p.textFaint)
+        "new" -> StatusStyle("جديد", p.info)
+        "online" -> StatusStyle("متصل", p.accent)
+        "debt" -> StatusStyle("عليه دين", p.violet)
+        else -> StatusStyle(state, p.textDim)
+    }
+
+    fun router(p: Palette, status: String): StatusStyle = when (status) {
+        "online" -> StatusStyle("متصل", p.success)
+        "offline" -> StatusStyle("غير متصل", p.danger)
+        else -> StatusStyle("غير معروف", p.textFaint)
+    }
+
+    fun level(p: Palette, level: String): Color = when (level) {
+        "success" -> p.success
+        "warning", "warn" -> p.warning
+        "danger", "bad", "crit", "critical" -> p.danger
+        else -> p.info
+    }
+
+    fun job(p: Palette, status: String): StatusStyle = when (status) {
+        "pending" -> StatusStyle("بالانتظار", p.textDim)
+        "running" -> StatusStyle("قيد التنفيذ", p.info)
+        "done" -> StatusStyle("مكتملة", p.success)
+        "failed" -> StatusStyle("فشلت", p.danger)
+        "cancelled" -> StatusStyle("ملغاة", p.textFaint)
+        else -> StatusStyle(status, p.textDim)
+    }
+
+    fun task(p: Palette, status: String): StatusStyle = when (status) {
+        "new" -> StatusStyle("جديدة", p.info)
+        "in_progress" -> StatusStyle("قيد العمل", p.warning)
+        "done" -> StatusStyle("منجزة", p.success)
+        "cancelled" -> StatusStyle("ملغاة", p.textFaint)
+        else -> StatusStyle(status, p.textDim)
+    }
+
+    fun priority(p: Palette, priority: String): StatusStyle = when (priority) {
+        "urgent" -> StatusStyle("عاجلة", p.danger)
+        "high" -> StatusStyle("مرتفعة", p.warning)
+        else -> StatusStyle("عادية", p.textDim)
+    }
+
+    fun sms(p: Palette, status: String): StatusStyle = when (status) {
+        "queued" -> StatusStyle("بالانتظار", p.textDim)
+        "sending" -> StatusStyle("قيد الإرسال", p.info)
+        "done" -> StatusStyle("أُرسلت", p.success)
+        "failed" -> StatusStyle("فشلت", p.danger)
+        else -> StatusStyle(status, p.textDim)
+    }
+
+    fun power(p: Palette, state: String): StatusStyle = when (state) {
+        "ok" -> StatusStyle("طبيعي", p.success)
+        "warn" -> StatusStyle("منخفض", p.warning)
+        "crit" -> StatusStyle("حرج", p.danger)
+        "unsupported" -> StatusStyle("غير مدعوم", p.textFaint)
+        else -> StatusStyle("لا قراءة", p.textFaint)
+    }
+
+    fun service(service: String): String = when (service) {
+        "hotspot" -> "هوتسبوت"
+        "ppp", "pppoe" -> "PPPoE"
+        else -> service
+    }
+}

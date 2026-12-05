@@ -1,0 +1,62 @@
+package com.madixnexus.android
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.MadixRoot
+import com.madixnexus.android.ui.theme.MadixTheme
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+/** النشاط الوحيد في التطبيق: يستضيف واجهة Compose بالكامل */
+class MainActivity : FragmentActivity() {
+
+    private val container: AppContainer get() = (application as MadixApp).container
+
+    override fun attachBaseContext(base: Context) {
+        // الواجهة عربية دائماً مع أرقام لاتينية
+        val locale = Locale.forLanguageTag("ar")
+        val config = Configuration(base.resources.configuration).apply { setLocale(locale) }
+        super.attachBaseContext(base.createConfigurationContext(config))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        val splash = installSplashScreen()
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        val app = container
+        splash.setKeepOnScreenCondition { !app.session.current.loaded }
+        if (!app.session.current.loaded) {
+            lifecycleScope.launch {
+                app.session.load()
+                app.lock.coldStart()
+                if (app.session.current.signedIn) {
+                    app.auth.refreshFeatures()
+                    app.auth.refreshIdentity()
+                }
+            }
+        }
+        setContent {
+            val session by app.session.state.collectAsState()
+            CompositionLocalProvider(LocalApp provides app) {
+                MadixTheme(session.theme) {
+                    if (session.loaded) MadixRoot()
+                }
+            }
+        }
+    }
+}

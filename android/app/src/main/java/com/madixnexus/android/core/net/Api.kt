@@ -1,0 +1,173 @@
+package com.madixnexus.android.core.net
+
+import com.madixnexus.android.BuildConfig
+import com.madixnexus.android.core.AppJson
+import com.madixnexus.android.core.bool
+import com.madixnexus.android.core.obj
+import com.madixnexus.android.core.str
+import com.madixnexus.android.core.toJson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
+import java.security.SecureRandom
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** خطأ أعاده الخادم برسالة مفهومة */
+class ApiException(
+    val status: Int,
+    override val message: String,
+    val errors: Map<String, String> = emptyMap(),
+    val body: JsonObject? = null,
+) : Exception(message) {
+    val twoFactor: Boolean get() = body?.bool("two_factor") == true
+    val twoFactorRequired: Boolean get() = body?.bool("two_factor_required") == true
+    val reset: Boolean get() = body?.bool("reset") == true
+    val readonly: Boolean get() = body?.bool("readonly") == true
+    val unauthorized: Boolean get() = status == 401
+}
+
+/** تعذّر الوصول إلى الخادم أصلاً */
+class OfflineException(cause: Throwable? = null) : Exception("تعذّر الاتصال بالخادم", cause)
+
+/** موقع الطلب: جذر الخادم أو شبكة محددة فيه */
+data class Endpoint(val server: String, val tenant: String?, val token: String?)
+
+class ApiClient(private val endpoint: () -> Endpoint) {
+
+    /** يُستدعى عند انتهاء صلاحية رمز الدخول */
+    @Volatile var onUnauthorized: (() -> Unit)? = null
+
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
+        .writeTimeout(45, TimeUnit.SECONDS)
+        .callTimeout(90, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "MadixNexus-Android/${BuildConfig.VERSION_NAME}")
+                    .build(),
+            )
+        }
+        .build()
+
+    fun url(path: String, root: Boolean = false, query: Map<String, Any?> = emptyMap(), override: Endpoint? = null): HttpUrl {
+        val e = override ?: endpoint()
+        val base = e.server.trimEnd('/').toHttpUrlOrNull() ?: throw ApiException(0, "عنوان الخادم غير صالح.")
+        val b = base.newBuilder()
+        if (!root && !e.tenant.isNullOrBlank()) b.addPathSegment(e.tenant)
+        b.addPathSegments("api/app/v1")
+        path.trim('/').split('/').filter { it.isNotEmpty() }.forEach { b.addPathSegment(it) }
+        query.forEach { (k, v) ->
+            when (v) {
+                null -> Unit
+                is Iterable<*> -> v.forEach { b.addQueryParameter("$k[]", it.toString()) }
+                else -> if (v.toString().isNotEmpty()) b.addQueryParameter(k, v.toString())
+            }
+        }
+        return b.build()
+    }
+
+    suspend fun get(path: String, query: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
+        val e = override ?: endpoint()
+        val req = Request.Builder().url(url(path, root, query, e)).get().auth(e).build()
+        return execute(req, authed = e.token != null)
+    }
+
+    suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
+        val e = override ?: endpoint()
+        val json = AppJson.encodeToString(JsonObject.serializer(), toJson(body.filterValues { it != null }).jsonObject)
+        val req = Request.Builder()
+            .url(url(path, root, override = e))
+            .post(json.toRequestBody(JSON))
+            .header("Idempotency-Key", idempotencyKey())
+            .auth(e)
+            .build()
+        return execute(req, authed = e.token != null)
+    }
+
+    suspend fun <T> get(strategy: DeserializationStrategy<T>, path: String, query: Map<String, Any?> = emptyMap()): T =
+        withContext(Dispatchers.Default) { AppJson.decodeFromJsonElement(strategy, get(path, query)) }
+
+    private fun Request.Builder.auth(e: Endpoint): Request.Builder =
+        if (e.token.isNullOrBlank()) this else header("Authorization", "Bearer ${e.token}")
+
+    private suspend fun execute(request: Request, authed: Boolean): JsonObject = withContext(Dispatchers.IO) {
+        val response = try {
+            http.newCall(request).await()
+        } catch (e: IOException) {
+            throw OfflineException(e)
+        }
+        response.use { r ->
+            val text = r.body.string()
+            val obj = runCatching { AppJson.parseToJsonElement(text).jsonObject }.getOrNull()
+            if (r.code == 401 && authed) {
+                onUnauthorized?.invoke()
+            }
+            if (obj == null) {
+                throw ApiException(r.code, when (r.code) {
+                    401 -> "انتهت الجلسة. سجّل الدخول من جديد."
+                    403 -> "لا تملك صلاحية لهذا الإجراء."
+                    404 -> "غير موجود على الخادم."
+                    in 500..599 -> "حدث خطأ في الخادم."
+                    else -> "رد غير متوقع من الخادم."
+                })
+            }
+            val ok = obj["ok"]?.let { obj.bool("ok") } ?: r.isSuccessful
+            if (!r.isSuccessful || !ok) {
+                val errors = obj.obj("errors")?.mapValues { (_, v) ->
+                    (v as? kotlinx.serialization.json.JsonPrimitive)?.content
+                        ?: (v as? kotlinx.serialization.json.JsonArray)?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                        ?: ""
+                } ?: emptyMap()
+                val message = obj.str("message") ?: errors.values.firstOrNull { it.isNotBlank() } ?: when (r.code) {
+                    403 -> "لا تملك صلاحية لهذا الإجراء."
+                    404 -> "غير موجود."
+                    429 -> "محاولات كثيرة. حاول بعد قليل."
+                    else -> "تعذّر تنفيذ الطلب."
+                }
+                throw ApiException(r.code, message, errors, obj)
+            }
+            obj
+        }
+    }
+
+    companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+        private val random = SecureRandom()
+        fun idempotencyKey(): String {
+            val bytes = ByteArray(16).also { random.nextBytes(it) }
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+    }
+}
+
+private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont ->
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (!cont.isCancelled) cont.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            cont.resume(response) { _, _, _ -> response.close() }
+        }
+    })
+    cont.invokeOnCancellation { runCatching { cancel() } }
+}

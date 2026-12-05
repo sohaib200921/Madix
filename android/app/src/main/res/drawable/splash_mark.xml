@@ -1,0 +1,20 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="240dp" android:height="240dp" android:viewportWidth="240" android:viewportHeight="240">
+    <group android:name="tile" android:pivotX="120" android:pivotY="120" android:scaleX="1" android:scaleY="1">
+    <group android:translateX="68.0" android:translateY="68.0" android:scaleX="1.625" android:scaleY="1.625">
+    <path android:pathData="M16,0 H48 A16,16 0 0,1 64,16 V48 A16,16 0 0,1 48,64 H16 A16,16 0 0,1 0,48 V16 A16,16 0 0,1 16,0 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="6" android:startY="4" android:endX="58" android:endY="60">
+        <item android:offset="0" android:color="#FF1E3A8A"/><item android:offset="0.52" android:color="#FF2563EB"/><item android:offset="1" android:color="#FF06B6D4"/></gradient></aapt:attr></path>
+    <path android:pathData="M16,0 H48 A16,16 0 0,1 64,16 V48 A16,16 0 0,1 48,64 H16 A16,16 0 0,1 0,48 V16 A16,16 0 0,1 16,0 Z"><aapt:attr name="android:fillColor"><gradient android:type="radial" android:centerX="32" android:centerY="34" android:gradientRadius="30">
+        <item android:offset="0" android:color="#38FFFFFF"/><item android:offset="1" android:color="#00FFFFFF"/></gradient></aapt:attr></path>
+    <group android:name="glyph" android:translateX="0.0" android:translateY="0.0" android:scaleX="1.0" android:scaleY="1.0" android:pivotX="32" android:pivotY="34">
+    <path android:name="sub" android:pathData="M17,46 L32,50 L47,46 M32,36 L32,50" android:strokeColor="#FFFFFF" android:strokeAlpha="0.45" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathEnd="1"/>
+    <path android:name="main" android:pathData="M17,46 V19 L32,36 L47,19 V46" android:strokeColor="#FFFFFF" android:strokeWidth="4.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:trimPathEnd="1"/>
+    <group android:name="n0" android:pivotX="17" android:pivotY="46" android:scaleX="1" android:scaleY="1"><path android:pathData="M13,46 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" android:fillColor="#FFFFFF"/></group>
+    <group android:name="n1" android:pivotX="17" android:pivotY="19" android:scaleX="1" android:scaleY="1"><path android:pathData="M13,19 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" android:fillColor="#FFFFFF"/></group>
+    <group android:name="n2" android:pivotX="47" android:pivotY="19" android:scaleX="1" android:scaleY="1"><path android:pathData="M43,19 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" android:fillColor="#FFFFFF"/></group>
+    <group android:name="n3" android:pivotX="47" android:pivotY="46" android:scaleX="1" android:scaleY="1"><path android:pathData="M43,46 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0 Z" android:fillColor="#FFFFFF"/></group>
+    <group android:name="n4" android:pivotX="32" android:pivotY="50" android:scaleX="1" android:scaleY="1"><path android:pathData="M29.4,50 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z" android:fillColor="#FFFFFF" android:fillAlpha="0.8"/></group>
+    <group android:name="hub" android:pivotX="32" android:pivotY="36" android:scaleX="1" android:scaleY="1"><path android:pathData="M26.4,36 a5.6,5.6 0 1,0 11.2,0 a5.6,5.6 0 1,0 -11.2,0 Z" android:fillColor="#FFFFFF"/><path android:pathData="M29.6,36 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z" android:fillColor="#06B6D4"/></group>
+    </group>
+    </group></group>
+</vector>

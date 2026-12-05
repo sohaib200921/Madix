@@ -1,0 +1,149 @@
+package com.madixnexus.android.core
+
+import android.os.Build
+import com.madixnexus.android.core.net.ApiException
+import com.madixnexus.android.core.net.Endpoint
+import com.madixnexus.android.core.store.BioRecord
+import com.madixnexus.android.core.store.SessionStore
+import com.madixnexus.android.core.store.Vault
+import com.madixnexus.android.data.LoginResult
+import com.madixnexus.android.data.NetworkChoice
+import com.madixnexus.android.data.Repo
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonObject
+import javax.crypto.Cipher
+
+sealed interface LoginOutcome {
+    data object Success : LoginOutcome
+    data class Choose(val networks: List<NetworkChoice>) : LoginOutcome
+    data class TwoFactor(val message: String) : LoginOutcome
+    data class Failure(val message: String) : LoginOutcome
+}
+
+/** الدخول والخروج والبصمة وتبديل الشبكة */
+class AuthManager(private val session: SessionStore, private val repo: Repo, private val vault: Vault) {
+
+    /** يمنع ظهور نافذة البصمة تلقائياً بعد خروج المستخدم بنفسه */
+    var manualLogout = false
+        private set
+
+    private val deviceName: String
+        get() = listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL)
+            .filter { it.isNotBlank() }.distinct().joinToString(" ").take(100).ifBlank { "Android" }
+
+    suspend fun login(server: String, username: String, password: String, tenant: String? = null, code: String? = null): LoginOutcome {
+        val root = Endpoint(server.trimEnd('/'), null, null)
+        return try {
+            val r = repo.login(root, mapOf(
+                "username" to username.trim(), "password" to password, "tenant" to tenant, "code" to code,
+                "device" to deviceName, "platform" to "android",
+            ))
+            if (r.bool("choose")) {
+                val list = AppJson.decodeFromJsonElement(ListSerializer(NetworkChoice.serializer()), r["networks"] ?: kotlinx.serialization.json.JsonArray(emptyList()))
+                return LoginOutcome.Choose(list)
+            }
+            val result = AppJson.decodeFromJsonElement(LoginResult.serializer(), r)
+            if (result.token.isBlank()) return LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
+            session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim())
+            manualLogout = false
+            refreshFeatures()
+            LoginOutcome.Success
+        } catch (e: ApiException) {
+            when {
+                e.twoFactor -> LoginOutcome.TwoFactor(e.message)
+                e.status == 404 || e.status == 405 -> LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
+                else -> LoginOutcome.Failure(e.message)
+            }
+        } catch (e: Exception) {
+            LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
+        }
+    }
+
+    /** أقسام الخادم المتاحة (تُخفى الأقسام غير المدعومة على الخوادم الأقدم) */
+    suspend fun refreshFeatures() {
+        runCatching { repo.info() }.onSuccess { session.updateFeatures(it.api, it.features.toSet()) }
+    }
+
+    suspend fun refreshIdentity() {
+        runCatching { repo.me() }.onSuccess { session.updateIdentity(it.user, it.network) }
+    }
+
+    suspend fun logout() {
+        manualLogout = true
+        repo.logout()
+        session.signOut()
+    }
+
+    /** يُستدعى عند رفض الخادم للرمز: الجلسة تنتهي محلياً، وتبقى البصمة إن كانت مفعّلة */
+    suspend fun expire() {
+        session.signOut()
+    }
+
+    // البصمة -------------------------------------------------------------
+
+    suspend fun enrollBiometric(password: String): Result<Unit> = runCatching {
+        val s = session.current
+        val r: JsonObject = repo.biometricEnroll(password, deviceName)
+        val id = r.long("device_id") ?: error("رد غير متوقع من الخادم.")
+        val token = r.str("device_token") ?: error("رد غير متوقع من الخادم.")
+        vault.bioCreate()
+        session.setBio(
+            BioRecord(
+                deviceId = id, sealedToken = vault.bioSeal(token), server = s.server, tenant = r.str("tenant") ?: s.tenant,
+                username = s.user?.username ?: s.lastUsername, name = s.user?.name ?: "", network = s.network?.name ?: "",
+            ),
+        )
+    }
+
+    suspend fun disableBiometric() {
+        val record = session.current.bio
+        if (record != null && session.current.signedIn && record.tenant == session.current.tenant) {
+            runCatching { repo.biometricRevoke(record.deviceId) }
+        }
+        vault.bioDelete()
+        session.setBio(null)
+    }
+
+    fun bioCipher(): Cipher? = vault.bioCipher()
+
+    /** فتح القفل محلياً: نجاح فك الرمز المختوم يثبت المصادقة بالبصمة */
+    fun verifyUnlock(cipher: Cipher, sealed: String): Boolean = vault.bioOpen(cipher, sealed).isNotBlank()
+
+    /** الدخول بالبصمة بعد فك رمز الجهاز بالمُشفِّر الذي صادقت عليه نافذة البصمة */
+    suspend fun biometricLogin(cipher: Cipher): LoginOutcome {
+        val record = session.current.bio ?: return LoginOutcome.Failure("سجّل الدخول بكلمة المرور.")
+        return try {
+            val deviceToken = vault.bioOpen(cipher, record.sealedToken)
+            val endpoint = Endpoint(record.server, record.tenant, null)
+            val r = repo.biometricLogin(endpoint, mapOf("device_id" to record.deviceId, "device_token" to deviceToken, "device" to deviceName, "platform" to "android"))
+            val newToken = r.deviceToken
+            if (newToken != null) session.setBio(record.copy(sealedToken = vault.bioSeal(newToken)))
+            session.signIn(record.server, r.tenant ?: record.tenant, r.token, r.user, r.network, record.username)
+            manualLogout = false
+            refreshFeatures()
+            LoginOutcome.Success
+        } catch (e: ApiException) {
+            if (e.reset) {
+                vault.bioDelete()
+                session.setBio(null)
+            }
+            LoginOutcome.Failure(e.message)
+        } catch (e: Exception) {
+            LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
+        }
+    }
+
+    // الشبكات ------------------------------------------------------------
+
+    suspend fun switchNetwork(id: Long, code: String? = null): LoginOutcome = try {
+        val r = repo.switchNetwork(id, code)
+        val s = session.current
+        session.signIn(s.server, r.tenant, r.token, r.user, r.network, s.lastUsername)
+        refreshFeatures()
+        LoginOutcome.Success
+    } catch (e: ApiException) {
+        if (e.twoFactor) LoginOutcome.TwoFactor(e.message) else LoginOutcome.Failure(e.message)
+    } catch (e: Exception) {
+        LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
+    }
+}
