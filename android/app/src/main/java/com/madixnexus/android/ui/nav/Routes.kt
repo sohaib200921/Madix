@@ -51,7 +51,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object AlertsR
 @Serializable data object TasksR
 @Serializable data class TaskR(val id: Long)
-@Serializable data class TaskFormR(val id: Long? = null)
+@Serializable data class TaskFormR(val id: Long? = null, val router: Long? = null, val site: Long? = null, val subscriber: String? = null)
 @Serializable data object ExpensesR
 @Serializable data object InventoryR
 @Serializable data class InventoryItemR(val id: Long)

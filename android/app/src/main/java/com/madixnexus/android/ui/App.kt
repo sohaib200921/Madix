@@ -209,7 +209,7 @@ private fun MainNav() {
             composable<AlertsR> { AlertsScreen() }
             composable<TasksR> { TasksScreen() }
             composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
-            composable<TaskFormR> { TaskFormScreen(it.toRoute<TaskFormR>().id) }
+            composable<TaskFormR> { val r = it.toRoute<TaskFormR>(); TaskFormScreen(r.id, r.router, r.site, r.subscriber) }
             composable<ExpensesR> { ExpensesScreen() }
             composable<InventoryR> { InventoryScreen() }
             composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }

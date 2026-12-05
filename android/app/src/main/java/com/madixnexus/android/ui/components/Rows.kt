@@ -225,8 +225,8 @@ object Status {
 
     fun task(p: Palette, status: String): StatusStyle = when (status) {
         "new" -> StatusStyle("جديدة", p.info)
-        "in_progress" -> StatusStyle("قيد العمل", p.warning)
-        "done" -> StatusStyle("منجزة", p.success)
+        "in_progress" -> StatusStyle("قيد التنفيذ", p.warning)
+        "done" -> StatusStyle("منتهية", p.success)
         "cancelled" -> StatusStyle("ملغاة", p.textFaint)
         else -> StatusStyle(status, p.textDim)
     }

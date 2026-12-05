@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.subs
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -46,8 +45,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.Launch
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.SessionRow
 import com.madixnexus.android.data.SubscriberDetail
@@ -81,6 +80,7 @@ import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.SubscriberFormR
+import com.madixnexus.android.ui.nav.TaskFormR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.NotesCard
 import com.madixnexus.android.ui.screens.cards.OptionRow
@@ -137,7 +137,13 @@ fun SubscriberScreen(id: Long) {
             sub.blockReason?.let { reason -> item(key = "block") { Banner(reason) } }
             if (!sub.phone.isNullOrBlank() || !sub.phone2.isNullOrBlank()) item(key = "contact") { Contact(sub) }
             item(key = "acts") {
-                Actions(data) { o -> if (o == "resync") action("resync") else op = o }
+                Actions(data, task = s.can("maintenance.manage") && s.has("maintenance")) { o ->
+                    when (o) {
+                        "resync" -> action("resync")
+                        "task" -> nav.navigate(TaskFormR(subscriber = sub.username))
+                        else -> op = o
+                    }
+                }
             }
             if (data.can.manage && !sub.password.isNullOrBlank()) item(key = "access") { Secret(sub.password, copy) }
             val link = linkRows(sub)
@@ -353,22 +359,19 @@ private fun Banner(text: String) {
 private fun Contact(sub: SubscriberRow) {
     val c = Theme.c
     val ctx = LocalContext.current
-    fun open(action: String, uri: String) {
-        runCatching { ctx.startActivity(Intent(action, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         sub.phone?.takeIf { it.isNotBlank() }?.let { p ->
-            ActionChip("اتصال", Lucide.Phone, { open(Intent.ACTION_DIAL, "tel:$p") }, tint = c.success)
-            ActionChip("رسالة", Lucide.MessageSquare, { open(Intent.ACTION_SENDTO, "smsto:$p") }, tint = c.info)
+            ActionChip("اتصال", Lucide.Phone, { Launch.dial(ctx, p) }, tint = c.success)
+            ActionChip("رسالة", Lucide.MessageSquare, { Launch.sms(ctx, p) }, tint = c.info)
         }
         sub.phone2?.takeIf { it.isNotBlank() }?.let { p ->
-            ActionChip(p, Lucide.Phone, { open(Intent.ACTION_DIAL, "tel:$p") }, tint = c.textDim)
+            ActionChip(p, Lucide.Phone, { Launch.dial(ctx, p) }, tint = c.textDim)
         }
     }
 }
 
 @Composable
-private fun Actions(d: SubscriberDetail, onOp: (String) -> Unit) {
+private fun Actions(d: SubscriberDetail, task: Boolean, onOp: (String) -> Unit) {
     val c = Theme.c
     val sub = d.subscriber
     val acts = buildList {
@@ -385,6 +388,7 @@ private fun Actions(d: SubscriberDetail, onOp: (String) -> Unit) {
             if (sub.routerId != null) add(Act("مزامنة", Lucide.RotateCw, c.accent) { onOp("resync") })
             add(Act("كلمة المرور", Lucide.KeyRound, c.violet) { onOp("password") })
         }
+        if (task) add(Act("مهمة صيانة", Lucide.Wrench, c.warning) { onOp("task") })
         if (d.can.delete) add(Act("حذف", Lucide.Trash2, c.danger) { onOp("delete") })
     }
     if (acts.isNotEmpty()) ActionGrid(acts, columns = 4)

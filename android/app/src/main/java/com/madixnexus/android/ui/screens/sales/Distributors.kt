@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.sales
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -41,10 +40,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.Launch
 import com.madixnexus.android.data.DistStats
 import com.madixnexus.android.data.Distributor
 import com.madixnexus.android.data.DistributorDetail
@@ -215,8 +214,8 @@ fun DistributorScreen(id: Long) {
             dist.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                 item(key = "contact") {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ActionChip("اتصال", Lucide.Phone, { runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL, "tel:$phone".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, tint = c.success)
-                        ActionChip("رسالة", Lucide.MessageSquare, { runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, "smsto:$phone".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, tint = c.info)
+                        ActionChip("اتصال", Lucide.Phone, { Launch.dial(ctx, phone) }, tint = c.success)
+                        ActionChip("رسالة", Lucide.MessageSquare, { Launch.sms(ctx, phone) }, tint = c.info)
                     }
                 }
             }

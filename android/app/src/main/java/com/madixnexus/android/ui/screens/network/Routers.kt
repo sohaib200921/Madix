@@ -282,6 +282,7 @@ fun RouterScreen(id: Long) {
                     if (s.can("routers.control") && r.online) add(Act("Ping", Lucide.Activity, c.accent) { ping = true })
                     if (d.can.reboot && r.online) add(Act("إعادة تشغيل", Lucide.Power, c.danger) { reboot = true })
                     if (s.can("power.view") && s.has("power")) add(Act("الطاقة", Lucide.BatteryCharging, c.warning) { nav.navigate(PowerDetailR(id)) })
+                    if (s.can("maintenance.manage") && s.has("maintenance")) add(Act("مهمة صيانة", Lucide.Wrench, c.violet) { nav.navigate(TaskFormR(router = id)) })
                 }
                 ActionGrid(acts)
             }

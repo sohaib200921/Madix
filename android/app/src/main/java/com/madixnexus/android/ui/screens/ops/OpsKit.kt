@@ -1,32 +1,47 @@
 package com.madixnexus.android.ui.screens.ops
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.data.SubLookup
+import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.delay
 
 /** أيقونة من اسمها في الخادم (أسماء Lucide بالشرطات) */
 internal fun lucideIcon(name: String): ImageVector = when (name) {
@@ -117,3 +132,80 @@ internal fun <T> Rail(
         }
     }
 }
+
+/** اسم وحدة القياس */
+internal fun unitLabel(unit: String): String = when (unit) {
+    "piece" -> "قطعة"
+    "meter" -> "متر"
+    "box" -> "علبة"
+    "roll" -> "لفّة"
+    else -> unit
+}
+
+/** حقل المشترك: اسم الدخول أو الهاتف، مع اقتراحات من الخادم أثناء الكتابة */
+@Composable
+internal fun SubscriberField(
+    text: String,
+    onText: (String) -> Unit,
+    onPick: (SubLookup?) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "المشترك",
+    error: String? = null,
+) {
+    val app = LocalApp.current
+    val c = Theme.c
+    var results by remember { mutableStateOf<List<SubLookup>>(emptyList()) }
+    var chosen by remember { mutableStateOf<String?>(null) }
+    var focused by remember { mutableStateOf(false) }
+    // البحث أثناء الكتابة فقط: لا اقتراحات عند تعبئة الحقل من بيانات محفوظة
+    LaunchedEffect(text, focused) {
+        val q = text.trim()
+        if (!focused || q.length < 2 || q == chosen) {
+            results = emptyList()
+            return@LaunchedEffect
+        }
+        delay(320)
+        results = runCatching { app.repo.subscriberLookup(q).items }.getOrDefault(emptyList())
+    }
+    Column(modifier.fillMaxWidth()) {
+        Field(
+            text, { onText(it); onPick(null); chosen = null }, label,
+            Modifier.onFocusChanged { focused = it.hasFocus }, icon = Lucide.User, ltr = true, error = error,
+        )
+        AnimatedVisibility(results.isNotEmpty()) {
+            Column(
+                Modifier
+                    .padding(top = 6.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(c.surfaceHigh)
+                    .border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+            ) {
+                val shown = results.take(6)
+                shown.forEachIndexed { i, r ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .pressable(haptic = false) {
+                                chosen = r.username
+                                results = emptyList()
+                                onText(r.username)
+                                onPick(r)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(r.name.ifBlank { r.username }, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(r.username, r.phone?.takeIf { it.isNotBlank() }).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                        }
+                    }
+                    if (i < shown.lastIndex) Hairline()
+                }
+            }
+        }
+    }
+}
+
