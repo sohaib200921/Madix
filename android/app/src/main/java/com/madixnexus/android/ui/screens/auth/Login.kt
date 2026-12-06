@@ -59,10 +59,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -71,11 +74,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.BuildConfig
@@ -195,7 +204,7 @@ fun LoginScreen() {
     }
 
     val dark = c.dark
-    val cardShape = RoundedCornerShape(32.dp)
+    val cardShape = RoundedCornerShape(30.dp)
     Box(
         Modifier
             .fillMaxSize()
@@ -211,36 +220,45 @@ fun LoginScreen() {
         Box(
             Modifier.fillMaxSize().drawBehind {
                 drawCircle(
-                    Brush.radialGradient(listOf(Brand.Electric.copy(alpha = if (dark) 0.22f else 0.12f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.30f), radius = size.width * 0.8f),
-                    radius = size.width * 0.8f, center = Offset(size.width * 0.5f, size.height * 0.30f),
+                    Brush.radialGradient(listOf(Brand.Electric.copy(alpha = if (dark) 0.22f else 0.12f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.27f), radius = size.width * 0.8f),
+                    radius = size.width * 0.8f, center = Offset(size.width * 0.5f, size.height * 0.27f),
                 )
             },
         )
+        // الهوية أعلى والبطاقة تحتها، والفراغ يتوزع بينهما بالتناسب مع طول الشاشة
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()),
+            Modifier.fillMaxSize().statusBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Spacer(Modifier.height(56.dp))
+            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.weight(0.8f))
             BrandEmblem(onLongPress = { serverSheet = true })
-            Spacer(Modifier.height(22.dp))
-            val wordmark = Theme.t.display.copy(fontFamily = Display, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
-            // بالفاتح: الاسم بتدرّج العلامة؛ BasicText كي لا يُستبدل التدرّج بلون النص
-            BasicText("MADIX NEXUS", style = if (dark) wordmark.copy(color = Color.White) else wordmark.copy(brush = Brush.linearGradient(listOf(Brand.Royal, Brand.Electric, Brand.Cyan))))
-            Spacer(Modifier.height(4.dp))
-            Text("نظام إدارة الشبكة", style = Theme.t.body, color = c.textDim)
-            Spacer(Modifier.weight(1f).height(36.dp))
+            Spacer(Modifier.height(14.dp))
+            Wordmark()
+            Spacer(Modifier.height(6.dp))
+            Tagline("نظام إدارة الشبكة")
+            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.weight(1f))
 
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp)
                     .graphicsLayer { translationX = shake.value * density }
                     .then(if (dark) Modifier else Modifier.softShadow(cardShape, elevation = 22.dp))
                     .clip(cardShape)
                     .background(c.surface.copy(alpha = if (dark) 0.86f else 0.97f))
                     .background(Brush.verticalGradient(if (dark) listOf(Color.White.copy(alpha = 0.06f), Color.Transparent) else listOf(Color.White, Color(0xFFF6F9FF))))
                     .border(1.dp, if (dark) SolidColor(c.strokeStrong) else Brush.verticalGradient(listOf(Color.White, c.strokeStrong)), cardShape)
-                    .padding(20.dp),
+                    .drawWithContent {
+                        drawContent()
+                        // حافة علوية مضيئة بلون العلامة
+                        val y = 0.75.dp.toPx()
+                        drawLine(
+                            Brush.horizontalGradient(listOf(Color.Transparent, Brand.Electric, Brand.Cyan, Color.Transparent)),
+                            Offset(size.width * 0.16f, y), Offset(size.width * 0.84f, y), strokeWidth = 1.5.dp.toPx(),
+                        )
+                    }
+                    .padding(22.dp),
             ) {
                 AnimatedContent(
                     targetState = step,
@@ -275,14 +293,61 @@ fun LoginScreen() {
                     if (!Launch.web(context, BuildConfig.SIGNUP_URL)) fail("تعذّر فتح المتصفح.")
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            Text("v${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.navigationBarsPadding().padding(bottom = 10.dp))
+            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.weight(0.45f))
+            Text(
+                "v${BuildConfig.VERSION_NAME}", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint,
+                modifier = Modifier.navigationBarsPadding().padding(bottom = 12.dp),
+            )
         }
     }
 
     if (serverSheet) ServerSheet(s.server, onDismiss = { serverSheet = false }) { url ->
         scope.launch { app.session.setServer(url) }
         serverSheet = false
+    }
+}
+
+/** اسم المنتج كما يُكتب: «Madix» عريض و«Nexus» أخف، وتدرّج العلامة يسري فيه ببطء */
+@Composable
+private fun Wordmark() {
+    val dark = Theme.c.dark
+    val flow = rememberInfiniteTransition(label = "wordmark")
+    val shift by flow.animateFloat(0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Reverse), label = "shift")
+    val colors = if (dark) listOf(Color.White, Brand.Ice, Brand.Cyan) else listOf(Brand.Royal, Brand.Electric, Brand.Cyan)
+    val text = remember {
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Madix") }
+            withStyle(SpanStyle(fontWeight = FontWeight.Normal)) { append(" Nexus") }
+        }
+    }
+    BasicText(
+        text,
+        style = Theme.t.display.copy(fontFamily = Display, fontSize = 36.sp, lineHeight = 44.sp, letterSpacing = 0.3.sp, color = Color.Black, textDirection = TextDirection.Ltr),
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // التدرّج يُرسم على حروف الاسم وحدها، ويُقرأ التحريك هنا كي لا يعاد التركيب كل إطار
+                val w = size.width
+                val start = -0.6f * w * shift
+                drawRect(Brush.linearGradient(colors, start = Offset(start, 0f), end = Offset(start + 1.6f * w, 0f)), blendMode = BlendMode.SrcIn)
+            },
+    )
+}
+
+/** سطر تحت الاسم بين خطّين يتلاشيان نحو الخارج */
+@Composable
+private fun Tagline(text: String) {
+    val c = Theme.c
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val fade = listOf(Color.Transparent, c.textFaint.copy(alpha = 0.8f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(28.dp).height(1.dp).background(Brush.horizontalGradient(if (rtl) fade.reversed() else fade)))
+        Spacer(Modifier.width(10.dp))
+        Text(text, style = Theme.t.body, color = c.textDim)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.width(28.dp).height(1.dp).background(Brush.horizontalGradient(if (rtl) fade else fade.reversed())))
     }
 }
 
@@ -327,7 +392,7 @@ private fun BrandEmblem(onLongPress: () -> Unit) {
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 180f)) }
     Box(
         Modifier
-            .size(150.dp)
+            .size(136.dp)
             .graphicsLayer { scaleX = appear.value; scaleY = appear.value }
             .drawBehind {
                 drawCircle(Brush.radialGradient(listOf(Brand.Electric.copy(alpha = (if (dark) 0.55f else 0.30f) * breathe), Color.Transparent)), radius = size.minDimension * 0.62f * breathe)
@@ -354,7 +419,7 @@ private fun BrandEmblem(onLongPress: () -> Unit) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Image(painterResource(R.drawable.brand_mark), "MADIX NEXUS", Modifier.size(78.dp).clip(RoundedCornerShape(22.dp)))
+        Image(painterResource(R.drawable.brand_mark), "Madix Nexus", Modifier.size(72.dp).clip(RoundedCornerShape(21.dp)))
     }
 }
 
@@ -364,8 +429,12 @@ private fun ColumnScope.Credentials(
     busy: Boolean, bio: Boolean, onSubmit: () -> Unit, onBio: () -> Unit,
 ) {
     val c = Theme.c
-    Text("تسجيل الدخول", style = Theme.t.title, color = c.text)
-    Spacer(Modifier.height(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconOrb(Lucide.Lock, c.primary, size = 40.dp, iconSize = 19.dp)
+        Spacer(Modifier.width(12.dp))
+        Text("تسجيل الدخول", style = Theme.t.title, color = c.text)
+    }
+    Spacer(Modifier.height(18.dp))
     Field(username, onUser, "اسم المستخدم", icon = Lucide.User, ltr = true)
     Spacer(Modifier.height(12.dp))
     Field(password, onPass, "كلمة المرور", icon = Lucide.KeyRound, password = true, ltr = true, imeAction = ImeAction.Done, onDone = onSubmit)

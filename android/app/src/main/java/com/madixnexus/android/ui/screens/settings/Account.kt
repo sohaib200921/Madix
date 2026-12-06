@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
@@ -321,7 +322,7 @@ fun AboutScreen() {
                     Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)),
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("MADIX NEXUS", style = Theme.t.title, color = c.text)
+                Text("Madix Nexus", style = Theme.t.title.copy(textDirection = TextDirection.Ltr), color = c.text)
                 Text("الإصدار ${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textDim)
             }
         }

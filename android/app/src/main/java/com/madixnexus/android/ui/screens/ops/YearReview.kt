@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -147,7 +148,7 @@ private fun Poster(d: YearReview, currency: String) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Brand.Cyan))
                 Spacer(Modifier.width(8.dp))
-                Text("MADIX NEXUS", style = Theme.t.label.copy(letterSpacing = 2.sp), color = Color.White.copy(alpha = 0.8f))
+                Text("Madix Nexus", style = Theme.t.label.copy(letterSpacing = 1.sp, textDirection = TextDirection.Ltr), color = Color.White.copy(alpha = 0.85f))
             }
         }
     }
