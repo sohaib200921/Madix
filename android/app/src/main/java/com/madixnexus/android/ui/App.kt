@@ -48,6 +48,9 @@ import com.madixnexus.android.ui.screens.cards.CategoriesScreen
 import com.madixnexus.android.ui.screens.cards.GenerateScreen
 import com.madixnexus.android.ui.screens.cards.LookupScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.network.CableCheckScreen
+import com.madixnexus.android.ui.screens.network.CableTestScreen
+import com.madixnexus.android.ui.screens.network.CablesScreen
 import com.madixnexus.android.ui.screens.network.HistoryScreen
 import com.madixnexus.android.ui.screens.network.MapScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
@@ -61,11 +64,11 @@ import com.madixnexus.android.ui.screens.network.RouterFormScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
 import com.madixnexus.android.ui.screens.network.RouterTabScreen
 import com.madixnexus.android.ui.screens.network.RoutersScreen
+import com.madixnexus.android.ui.screens.network.SessionsScreen
 import com.madixnexus.android.ui.screens.network.SiteFormScreen
 import com.madixnexus.android.ui.screens.network.SiteScreen
 import com.madixnexus.android.ui.screens.network.SitesScreen
 import com.madixnexus.android.ui.screens.network.TunnelsScreen
-import com.madixnexus.android.ui.screens.network.SessionsScreen
 import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
@@ -193,6 +196,9 @@ private fun MainNav() {
             composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
             composable<SiteFormR> { SiteFormScreen(it.toRoute<SiteFormR>().id) }
             composable<TunnelsR> { TunnelsScreen() }
+            composable<CablesR> { CablesScreen(it.toRoute<CablesR>().router) }
+            composable<CableTestR> { it.toRoute<CableTestR>().let { r -> CableTestScreen(r.router, r.port, r.name) } }
+            composable<CableCheckR> { CableCheckScreen(it.toRoute<CableCheckR>().id) }
             composable<PowerR> { PowerScreen() }
             composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
             composable<OutagesR> { OutagesScreen() }

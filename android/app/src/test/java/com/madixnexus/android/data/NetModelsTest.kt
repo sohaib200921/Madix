@@ -201,6 +201,86 @@ class NetModelsTest {
     }
 
     @Test
+    fun cablesIndexAndPorts() {
+        val i = fixture(CablesIndex.serializer(), "cables.json")
+        assertEquals(8, i.routers.size)
+        assertEquals(1L, i.selected)
+        assertEquals(2, i.stats.bad)
+        assertEquals(8, i.stats.checks)
+        assertTrue(i.settings.auto)
+        assertEquals(6, i.settings.intervalHours)
+        assertEquals(20, i.settings.errorsMin)
+        assertNull(i.lastScan)
+        assertTrue(i.canDeep)
+        val link = i.links.first()
+        assertEquals(7L, link.check)
+        assertEquals(2L, link.to.id)
+        assertEquals("ether5", link.to.port)
+        assertEquals(41, link.length)
+        assertEquals(4, link.pairs.size)
+        assertNull(i.links.first { it.to.kind == "host" }.to.id)
+        val h = i.history.first()
+        assertEquals(7L, h.routerId)
+        assertEquals("deep", h.source)
+        assertEquals(23, h.length)
+
+        val p = fixture(CablePorts.serializer(), "cable-ports.json")
+        assertEquals(7L, p.router.id)
+        assertEquals(6, p.ports.size)
+        assertEquals("ether1", p.ports.single { it.wan }.name)
+        val e2 = p.ports.first { it.name == "ether2" }
+        assertEquals(420L, e2.errors)
+        assertEquals("neighbor", e2.peer?.kind)
+        assertEquals("bad", e2.last?.level)
+        assertEquals(14, p.ports.first { it.name == "ether3" }.linkDowns)
+        assertTrue(p.ports.first { it.name == "ether4" }.disabled)
+        assertTrue(p.ports.single { it.sfp }.name.startsWith("sfp"))
+    }
+
+    @Test
+    fun cableResults() {
+        val cut = fixture(CableResultReply.serializer(), "cable-test-cut.json").result
+        assertEquals("bad", cut.level)
+        assertEquals(52, cut.length)
+        assertNull(cut.peer)
+        assertNull(cut.deepOffer)
+        val broken = cut.pairs.single { it.cls == "bad" }
+        assertEquals(3, broken.no)
+        assertEquals(18, broken.m)
+        assertEquals(listOf(4, 5), cut.wires.filter { it.cls == "bad" }.map { it.pin })
+        assertEquals("cut", cut.findings.first().code)
+
+        val link = fixture(CableResultReply.serializer(), "cable-test-link.json").result
+        assertTrue(link.pairs.isEmpty())
+        assertEquals(2L, link.peer?.system?.id)
+        assertEquals("ether5", link.peer?.remotePort)
+        val offer = requireNotNull(link.deepOffer)
+        assertTrue(offer.ok)
+        assertFalse(offer.poe)
+        assertEquals(listOf("السرعة", "100 ميغا من أصل 1 جيجا"), link.link[1])
+        val fcs = link.counters.first { it.key == "rx-fcs-error" }
+        assertEquals(357L, fcs.total)
+        assertEquals(3L, fcs.now)
+        assertNull(fcs.since)
+
+        val sfp = fixture(CableResultReply.serializer(), "cable-test-sfp.json").result
+        assertEquals("ok", sfp.level)
+        assertEquals(5, sfp.sfp.size)
+        assertTrue(sfp.pairs.isEmpty())
+
+        val deep = fixture(CableResultReply.serializer(), "cable-deep.json").result
+        assertTrue(deep.deep)
+        assertEquals(41, deep.length)
+        assertTrue(deep.pairs.all { it.m == 41 && it.cls == "ok" })
+
+        val saved = fixture(CableResultReply.serializer(), "cable-check.json").result
+        assertEquals(7L, saved.id)
+        assertEquals(7L, saved.routerId)
+        assertEquals("deep", saved.saved?.source)
+        assertNull(CableResult().routerId)
+    }
+
+    @Test
     fun actionResultIdentifiesTargets() {
         val obj = AppJson.parseToJsonElement("""{"ok":true,"message":"تم","redirect":"/jobs/42"}""") as kotlinx.serialization.json.JsonObject
         val r = ActionResult("تم", null, "/jobs/42", obj)

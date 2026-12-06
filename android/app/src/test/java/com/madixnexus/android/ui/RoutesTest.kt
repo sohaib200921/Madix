@@ -2,6 +2,8 @@ package com.madixnexus.android.ui
 
 import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.coordInput
+import com.madixnexus.android.ui.nav.CableCheckR
+import com.madixnexus.android.ui.nav.CablesR
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
@@ -44,6 +46,10 @@ class RoutesTest {
         assertEquals(MapR("site:3"), routeFor("$base/map?focus=site%3A3"))
         assertEquals(MapR(), routeFor("$base/map?focus=../x"))
         assertEquals(TunnelsR, routeFor("$base/tunnels?show=3"))
+        assertEquals(CablesR(), routeFor("$base/cables"))
+        assertEquals(CablesR(7), routeFor("$base/cables?router=7"))
+        assertEquals(CableCheckR(5), routeFor("$base/cables/checks/5"))
+        assertEquals(CablesR(), routeFor("$base/cables/checks/x"))
     }
 
     @Test

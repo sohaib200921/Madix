@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -289,7 +290,7 @@ private fun ErrText(text: String) {
 }
 
 @Composable
-internal fun Panel(icon: ImageVector, title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(icon: ImageVector, title: String, trailing: (@Composable RowScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,7 +298,8 @@ internal fun Panel(icon: ImageVector, title: String, content: @Composable Column
                 Icon(icon, null, tint = c.primary, modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text(title, style = Theme.t.heading, color = c.text)
+            Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
+            trailing?.invoke(this)
         }
         Spacer(Modifier.height(14.dp))
         content()

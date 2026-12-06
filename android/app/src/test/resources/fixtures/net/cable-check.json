@@ -1,0 +1,289 @@
+{
+ "ok": true,
+ "result": {
+  "level": "bad",
+  "headline": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+  "findings": [
+   {
+    "level": "bad",
+    "text": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+    "code": "slow"
+   },
+   {
+    "level": "bad",
+    "text": "زادت أخطاء الاستقبال 33 منذ الفحص السابق (الآن): المشكلة غالباً في الكابل أو الرأس حتى لو بدت الأزواج سليمة.",
+    "code": "errors"
+   },
+   {
+    "level": "info",
+    "text": "طول الكابل نحو 41 متراً، والأزواج الأربعة سليمة على طوله كاملاً بلا قطع ولا تماس.",
+    "code": ""
+   },
+   {
+    "level": "info",
+    "text": "أُعيد تشغيل المنفذ وعاد الرابط بعد الفحص مباشرة.",
+    "code": ""
+   }
+  ],
+  "pairs": [
+   {
+    "no": 1,
+    "pins": "1 و2",
+    "color": "برتقالي",
+    "hex": "#f97316",
+    "state": "open",
+    "text": "سليم حتى نهايته",
+    "m": 41,
+    "cls": "ok"
+   },
+   {
+    "no": 2,
+    "pins": "3 و6",
+    "color": "أخضر",
+    "hex": "#16a34a",
+    "state": "open",
+    "text": "سليم حتى نهايته",
+    "m": 41,
+    "cls": "ok"
+   },
+   {
+    "no": 3,
+    "pins": "4 و5",
+    "color": "أزرق",
+    "hex": "#2563eb",
+    "state": "open",
+    "text": "سليم حتى نهايته",
+    "m": 41,
+    "cls": "ok"
+   },
+   {
+    "no": 4,
+    "pins": "7 و8",
+    "color": "بني",
+    "hex": "#92400e",
+    "state": "open",
+    "text": "سليم حتى نهايته",
+    "m": 41,
+    "cls": "ok"
+   }
+  ],
+  "wires": [
+   {
+    "pin": 1,
+    "color": "أبيض برتقالي",
+    "pair": 1,
+    "striped": true,
+    "hex": "#f97316",
+    "partner": 2,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 2,
+    "color": "برتقالي",
+    "pair": 1,
+    "striped": false,
+    "hex": "#f97316",
+    "partner": 1,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 3,
+    "color": "أبيض أخضر",
+    "pair": 2,
+    "striped": true,
+    "hex": "#16a34a",
+    "partner": 6,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 4,
+    "color": "أزرق",
+    "pair": 3,
+    "striped": false,
+    "hex": "#2563eb",
+    "partner": 5,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 5,
+    "color": "أبيض أزرق",
+    "pair": 3,
+    "striped": true,
+    "hex": "#2563eb",
+    "partner": 4,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 6,
+    "color": "أخضر",
+    "pair": 2,
+    "striped": false,
+    "hex": "#16a34a",
+    "partner": 3,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 7,
+    "color": "أبيض بني",
+    "pair": 4,
+    "striped": true,
+    "hex": "#92400e",
+    "partner": 8,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   },
+   {
+    "pin": 8,
+    "color": "بني",
+    "pair": 4,
+    "striped": false,
+    "hex": "#92400e",
+    "partner": 7,
+    "state": "open",
+    "cls": "ok",
+    "text": "سليم",
+    "m": 41
+   }
+  ],
+  "link": [
+   [
+    "الحالة",
+    "متصل"
+   ],
+   [
+    "السرعة",
+    "100 ميغا من أصل 1 جيجا"
+   ],
+   [
+    "الازدواج",
+    "كامل (full)"
+   ],
+   [
+    "التفاوض التلقائي",
+    "تمّ"
+   ],
+   [
+    "أقصى سرعة للجهاز الآخر",
+    "1 جيجا"
+   ]
+  ],
+  "counters": [
+   {
+    "key": "rx-fcs-error",
+    "label": "إطارات تالفة (FCS)",
+    "group": "cable",
+    "total": 390,
+    "now": null,
+    "since": 33
+   },
+   {
+    "key": "rx-align-error",
+    "label": "أخطاء المحاذاة",
+    "group": "cable",
+    "total": 12,
+    "now": null,
+    "since": 0
+   },
+   {
+    "key": "rx-fragment",
+    "label": "إطارات مقطوعة",
+    "group": "cable",
+    "total": 4,
+    "now": null,
+    "since": 0
+   },
+   {
+    "key": "rx-too-long",
+    "label": "إطارات طويلة جداً",
+    "group": "other",
+    "total": 0,
+    "now": null,
+    "since": 0
+   },
+   {
+    "key": "tx-collision",
+    "label": "تصادمات الإرسال",
+    "group": "duplex",
+    "total": 0,
+    "now": null,
+    "since": 0
+   }
+  ],
+  "links": [
+   [
+    "مرات الانقطاع منذ تشغيل الجهاز",
+    "0"
+   ],
+   [
+    "الجهاز يعمل منذ",
+    "3 يوم و4 ساعة"
+   ],
+   [
+    "منذ الفحص السابق (الآن)",
+    "0"
+   ],
+   [
+    "آخر عودة",
+    "dec/02/2026 10:01:02"
+   ]
+  ],
+  "sfp": [],
+  "port": "ether2",
+  "comment": "",
+  "running": true,
+  "length": 41,
+  "prev_length": null,
+  "deep": true,
+  "peer": {
+   "kind": "neighbor",
+   "name": "تل الهوى",
+   "identity": "MikroTik-2",
+   "system": {
+    "id": 2,
+    "name": "تل الهوى"
+   },
+   "remote_port": "ether5",
+   "address": "10.77.0.11",
+   "mac": "48:A9:8A:20:00:01",
+   "model": "RB4011iGS+",
+   "platform": "MikroTik",
+   "version": "7.15.2",
+   "via": "MNDP، LLDP",
+   "others": 1,
+   "macs": 0,
+   "remembered": false,
+   "seen": "2026-12-06 10:20:31"
+  },
+  "at": "2026-12-06 10:20:33",
+  "wan": false,
+  "router": "مختبر MADIX",
+  "deep_offer": null,
+  "router_id": 7,
+  "saved": {
+   "at": "2026-12-06 10:20:33",
+   "ago": "منذ 18 دقيقة",
+   "source": "deep"
+  },
+  "id": 7
+ }
+}

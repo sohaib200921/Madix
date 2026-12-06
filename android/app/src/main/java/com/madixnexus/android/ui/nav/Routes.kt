@@ -19,6 +19,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class SiteR(val id: Long)
 @Serializable data class SiteFormR(val id: Long? = null)
 @Serializable data object TunnelsR
+@Serializable data class CablesR(val router: Long? = null)
+@Serializable data class CableTestR(val router: Long, val port: String, val name: String? = null)
+@Serializable data class CableCheckR(val id: Long)
 @Serializable data object PowerR
 @Serializable data class PowerDetailR(val id: Long)
 @Serializable data object OutagesR
@@ -89,7 +92,7 @@ fun routeFor(url: String): Any? {
     val known = setOf(
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
-        "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels",
+        "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -186,6 +189,10 @@ fun routeFor(url: String): Any? {
             else -> SitesR
         }
         "tunnels" -> TunnelsR
+        "cables" -> when (path.getOrNull(1)) {
+            "checks" -> path.getOrNull(2)?.toLongOrNull()?.let { CableCheckR(it) } ?: CablesR()
+            else -> CablesR(query["router"]?.toLongOrNull())
+        }
         else -> null
     }
 }

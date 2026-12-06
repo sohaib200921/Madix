@@ -94,6 +94,16 @@ class Repo(private val api: ApiClient) {
     suspend fun tunnelScript(id: Long): TunnelScript = get("tunnels/$id/script")
     suspend fun tunnelRegenerate(id: Long) = act("tunnels/$id/regenerate")
     suspend fun tunnelDelete(id: Long) = act("tunnels/$id/delete")
+
+    // فحص الكابلات ----------------------------------------------------
+    suspend fun cables(): CablesIndex = get("cables")
+    suspend fun cablePorts(routerId: Long): CablePorts = get("cables/ports", mapOf("router" to routerId))
+    suspend fun cableTest(routerId: Long, port: String): CableResult =
+        AppJson.decodeFromJsonElement(CableResultReply.serializer(), api.post("cables/test", mapOf("router_id" to routerId, "port" to port))).result
+    suspend fun cableDeep(routerId: Long, port: String): CableResult =
+        AppJson.decodeFromJsonElement(CableResultReply.serializer(), api.post("cables/deep", mapOf("router_id" to routerId, "port" to port, "confirm" to true))).result
+    suspend fun cableCheck(id: Long): CableResult = get<CableResultReply>("cables/checks/$id").result
+    suspend fun cableSettings(body: Map<String, Any?>) = act("cables/settings", body)
     suspend fun sessions(page: Int, q: String = "", service: String = "", router: Long? = null): SessionsPage =
         get("sessions", mapOf("page" to page, "q" to q, "service" to service, "router" to router))
     suspend fun disconnect(id: Long) = act("sessions/$id/disconnect")

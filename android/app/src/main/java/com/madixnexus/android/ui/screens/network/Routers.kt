@@ -1,6 +1,7 @@
 package com.madixnexus.android.ui.screens.network
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,16 +30,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
+import com.madixnexus.android.data.Diagnosis
 import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.data.SessionRow
+import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
@@ -46,19 +53,24 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
+import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Sparkline
+import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
@@ -66,18 +78,6 @@ import com.madixnexus.android.ui.nav.*
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
-import androidx.compose.foundation.border
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.android.data.Diagnosis
-import com.madixnexus.android.ui.Every
-import com.madixnexus.android.ui.RefreshOnReturn
-import com.madixnexus.android.ui.components.Grid
-import com.madixnexus.android.ui.components.RoundIcon
-import com.madixnexus.android.ui.components.StatTile
-import com.madixnexus.android.ui.components.Tone
-import com.madixnexus.android.ui.components.rememberCopy
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
 @Composable
@@ -387,12 +387,16 @@ fun RouterScreen(id: Long) {
                     }
                 }
             }
-            val sections = a.tabs.mapNotNull { t -> RouterSections[t]?.let { t to it } }
+            val cables = s.can("routers.cables") && s.has("cables")
+            val sections = a.tabs.mapNotNull { t -> RouterSections[t]?.let { t to it } } +
+                (if (cables) listOf("cables" to ("فحص الكابلات" to Lucide.EthernetPort)) else emptyList())
             if (sections.isNotEmpty()) {
                 item(key = "sections-title") { SectionTitle("أقسام الجهاز") }
                 item(key = "sections") {
                     Grid(sections, columns = 2, spacing = 8) { (t, meta), m ->
-                        SectionTile(meta.first, meta.second, sectionTint(t), m) { nav.navigate(RouterTabR(id, t, r.name)) }
+                        SectionTile(meta.first, meta.second, sectionTint(t), m) {
+                            nav.navigate(if (t == "cables") CablesR(id) else RouterTabR(id, t, r.name))
+                        }
                     }
                 }
             }
@@ -476,6 +480,7 @@ private fun sectionTint(tab: String): Color {
         "ppp", "queues" -> c.accent
         "bindings", "walled", "tasks" -> c.warning
         "files", "setup" -> c.primary
+        "cables" -> c.accent
         else -> c.textDim
     }
 }

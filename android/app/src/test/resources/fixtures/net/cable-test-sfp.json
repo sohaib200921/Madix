@@ -1,0 +1,124 @@
+{
+ "ok": true,
+ "result": {
+  "level": "ok",
+  "headline": "المنفذ سليم ويعمل على 10 جيجا، بلا أخطاء تزيد ولا تقطيع.",
+  "findings": [
+   {
+    "level": "info",
+    "text": "منفذ SFP: لا يُفحص بالأزواج، والتشخيص من حالة الوحدة والإشارة والأخطاء.",
+    "code": ""
+   }
+  ],
+  "pairs": [],
+  "wires": [],
+  "link": [
+   [
+    "الحالة",
+    "متصل"
+   ],
+   [
+    "السرعة",
+    "10 جيجا"
+   ],
+   [
+    "الازدواج",
+    "كامل (full)"
+   ],
+   [
+    "التفاوض التلقائي",
+    "تمّ"
+   ]
+  ],
+  "counters": [
+   {
+    "key": "rx-fcs-error",
+    "label": "إطارات تالفة (FCS)",
+    "group": "cable",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-align-error",
+    "label": "أخطاء المحاذاة",
+    "group": "cable",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-fragment",
+    "label": "إطارات مقطوعة",
+    "group": "cable",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-too-long",
+    "label": "إطارات طويلة جداً",
+    "group": "other",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "tx-collision",
+    "label": "تصادمات الإرسال",
+    "group": "duplex",
+    "total": 0,
+    "now": 0,
+    "since": null
+   }
+  ],
+  "links": [
+   [
+    "مرات الانقطاع منذ تشغيل الجهاز",
+    "0"
+   ],
+   [
+    "الجهاز يعمل منذ",
+    "3 يوم و4 ساعة"
+   ],
+   [
+    "آخر عودة",
+    "dec/01/2026 08:12:50"
+   ]
+  ],
+  "sfp": [
+   [
+    "النوع",
+    "SFP/SFP+/SFP28"
+   ],
+   [
+    "الشركة",
+    "MikroTik"
+   ],
+   [
+    "الحرارة",
+    "38"
+   ],
+   [
+    "الإشارة الواصلة (dBm)",
+    "-24.950"
+   ],
+   [
+    "الإشارة المرسلة (dBm)",
+    "-2.104"
+   ]
+  ],
+  "port": "sfp-sfpplus1",
+  "comment": "ألياف البرج",
+  "running": true,
+  "length": null,
+  "prev_length": null,
+  "deep": false,
+  "peer": null,
+  "at": "2026-12-06 10:20:21",
+  "wan": false,
+  "router": "مختبر MADIX",
+  "deep_offer": null,
+  "id": 5
+ }
+}

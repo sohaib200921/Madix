@@ -1,0 +1,140 @@
+{
+ "ok": true,
+ "router": {
+  "id": 7,
+  "name": "مختبر MADIX"
+ },
+ "ports": [
+  {
+   "name": "ether1",
+   "comment": "WAN",
+   "running": true,
+   "disabled": false,
+   "link_downs": 2,
+   "errors": 0,
+   "wan": true,
+   "sfp": false,
+   "peer": null,
+   "last": {
+    "level": "ok",
+    "summary": "المنفذ سليم ويعمل على 1 جيجا، بلا أخطاء تزيد ولا تقطيع.",
+    "ago": "الآن"
+   }
+  },
+  {
+   "name": "ether2",
+   "comment": "",
+   "running": true,
+   "disabled": false,
+   "link_downs": 0,
+   "errors": 420,
+   "wan": false,
+   "sfp": false,
+   "peer": {
+    "kind": "neighbor",
+    "name": "تل الهوى",
+    "identity": "MikroTik-2",
+    "system": {
+     "id": 2,
+     "name": "تل الهوى"
+    },
+    "remote_port": "ether5",
+    "address": "10.77.0.11",
+    "mac": "48:A9:8A:20:00:01",
+    "model": "RB4011iGS+",
+    "platform": "MikroTik",
+    "version": "7.15.2",
+    "via": "MNDP، LLDP",
+    "others": 1,
+    "macs": 0,
+    "remembered": false,
+    "seen": "2026-12-06 10:20:53"
+   },
+   "last": {
+    "level": "bad",
+    "summary": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+    "ago": "الآن"
+   }
+  },
+  {
+   "name": "ether3",
+   "comment": "برج الشمال",
+   "running": false,
+   "disabled": false,
+   "link_downs": 14,
+   "errors": 30,
+   "wan": false,
+   "sfp": false,
+   "peer": null,
+   "last": {
+    "level": "bad",
+    "summary": "الزوج 3 (أزرق، السلكان 4 و5) مقطوع على بعد 18 متراً من الجهاز (طول الكابل نحو 52 متراً).",
+    "ago": "الآن"
+   }
+  },
+  {
+   "name": "ether4",
+   "comment": "",
+   "running": false,
+   "disabled": true,
+   "link_downs": 0,
+   "errors": 0,
+   "wan": false,
+   "sfp": false,
+   "peer": null,
+   "last": {
+    "level": "warn",
+    "summary": "المنفذ معطّل في إعدادات جهاز MikroTik، فلا يعمل عليه أي رابط.",
+    "ago": "الآن"
+   }
+  },
+  {
+   "name": "ether5",
+   "comment": "كاميرا البوابة",
+   "running": true,
+   "disabled": false,
+   "link_downs": 1,
+   "errors": 0,
+   "wan": false,
+   "sfp": false,
+   "peer": {
+    "kind": "host",
+    "name": "Camera",
+    "identity": "",
+    "system": null,
+    "remote_port": "",
+    "address": "10.5.50.2",
+    "mac": "11:22:33:44:55:66",
+    "model": "",
+    "platform": "",
+    "version": "",
+    "via": "DHCP",
+    "others": 0,
+    "macs": 1,
+    "remembered": false,
+    "seen": "2026-12-06 10:20:53"
+   },
+   "last": {
+    "level": "ok",
+    "summary": "الكابل سليم وطوله نحو 23 متراً: لا قطع ولا تماس، والرابط على 100 ميغا.",
+    "ago": "الآن"
+   }
+  },
+  {
+   "name": "sfp-sfpplus1",
+   "comment": "ألياف البرج",
+   "running": true,
+   "disabled": false,
+   "link_downs": 0,
+   "errors": 0,
+   "wan": false,
+   "sfp": true,
+   "peer": null,
+   "last": {
+    "level": "ok",
+    "summary": "المنفذ سليم ويعمل على 10 جيجا، بلا أخطاء تزيد ولا تقطيع.",
+    "ago": "الآن"
+   }
+  }
+ ]
+}

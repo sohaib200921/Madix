@@ -58,6 +58,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR()))
         if (s.can("map.view") && f("sites")) add(Module("الأبراج والمواقع", Lucide.RadioTower, c.primary, SitesR))
         if (s.can("routers.manage") && f("tunnels")) add(Module("الأنفاق الآمنة", Lucide.Waypoints, c.violet, TunnelsR))
+        if (s.can("routers.cables") && f("cables")) add(Module("فحص الكابلات", Lucide.EthernetPort, c.accent, CablesR()))
         if (s.can("power.view") && f("power")) add(Module("الطاقة", Lucide.BatteryCharging, c.warning, PowerR))
         if (s.can("outages.view") && f("outages")) add(Module("الانقطاعات", Lucide.Unplug, c.danger, OutagesR))
         if (s.can("usage.view") && f("usage")) add(Module("الاستهلاك", Lucide.Gauge, c.violet, UsageR))

@@ -475,3 +475,175 @@ data class TunnelRow(
 
 @Serializable data class TunnelsList(val available: Boolean = false, val items: List<TunnelRow> = emptyList())
 @Serializable data class TunnelScript(val id: Long = 0, val name: String = "", val address: String = "", val script: String = "")
+
+// ---------------------------------------------------------------------
+// فحص الكابلات
+// ---------------------------------------------------------------------
+
+@Serializable data class CableRouter(val id: Long = 0, val name: String = "", val status: String = "", val active: Boolean = true)
+@Serializable data class CableStats(val bad: Int = 0, val warn: Int = 0, val ok: Int = 0, val checks: Int = 0)
+
+/** طرف كابل في خريطة الكابلات */
+@Serializable
+data class CableEnd(
+    val id: Long? = null,
+    val name: String = "",
+    val port: String = "",
+    val model: String = "",
+    val address: String = "",
+    val kind: String = "",
+)
+
+@Serializable
+data class CablePairLite(val no: Int = 0, val hex: String = "", val color: String = "", val cls: String = "muted", val text: String = "", val m: Int? = null, val state: String = "")
+
+@Serializable
+data class CableLink(
+    val from: CableEnd = CableEnd(),
+    val to: CableEnd = CableEnd(),
+    val both: Boolean = false,
+    val check: Long = 0,
+    val level: String = "ok",
+    val summary: String = "",
+    val at: String? = null,
+    val length: Int? = null,
+    val pairs: List<CablePairLite> = emptyList(),
+)
+
+@Serializable
+data class CableHistory(
+    val id: Long = 0,
+    @SerialName("router_id") val routerId: Long = 0,
+    val router: String = "",
+    val port: String = "",
+    val level: String = "ok",
+    val summary: String = "",
+    val length: Int? = null,
+    val source: String = "manual",
+    val by: String? = null,
+    val at: String? = null,
+)
+
+@Serializable
+data class CableSettings(
+    val auto: Boolean = false,
+    @SerialName("interval_hours") val intervalHours: Int = 6,
+    @SerialName("errors_min") val errorsMin: Int = 20,
+    @SerialName("downs_min") val downsMin: Int = 5,
+)
+
+@Serializable
+data class CablesIndex(
+    val routers: List<CableRouter> = emptyList(),
+    val selected: Long = 0,
+    val stats: CableStats = CableStats(),
+    val links: List<CableLink> = emptyList(),
+    val history: List<CableHistory> = emptyList(),
+    val settings: CableSettings = CableSettings(),
+    @SerialName("last_scan") val lastScan: String? = null,
+    @SerialName("can_deep") val canDeep: Boolean = false,
+)
+
+@Serializable data class CableSystem(val id: Long = 0, val name: String = "")
+
+/** الجهاز على الطرف الآخر من المنفذ */
+@Serializable
+data class CablePeer(
+    val kind: String = "",
+    val name: String? = null,
+    val identity: String = "",
+    val system: CableSystem? = null,
+    @SerialName("remote_port") val remotePort: String = "",
+    val address: String = "",
+    val mac: String = "",
+    val model: String = "",
+    val platform: String = "",
+    val version: String = "",
+    val via: String = "",
+    val others: Int = 0,
+    val macs: Int = 0,
+    val remembered: Boolean = false,
+    val seen: String? = null,
+)
+
+@Serializable data class CablePortLast(val level: String = "ok", val summary: String = "", val ago: String = "")
+
+@Serializable
+data class CablePort(
+    val name: String = "",
+    val comment: String = "",
+    val running: Boolean = false,
+    val disabled: Boolean = false,
+    @SerialName("link_downs") val linkDowns: Int = 0,
+    val errors: Long = 0,
+    val wan: Boolean = false,
+    val sfp: Boolean = false,
+    val peer: CablePeer? = null,
+    val last: CablePortLast? = null,
+)
+
+@Serializable data class CablePorts(val router: IdName = IdName(), val ports: List<CablePort> = emptyList())
+
+@Serializable data class CableFinding(val level: String = "info", val text: String = "", val code: String = "")
+
+@Serializable
+data class CablePair(
+    val no: Int = 0,
+    val pins: String = "",
+    val color: String = "",
+    val hex: String = "",
+    val state: String = "",
+    val text: String = "",
+    val m: Int? = null,
+    val cls: String = "ok",
+)
+
+@Serializable
+data class CableWire(
+    val pin: Int = 0,
+    val color: String = "",
+    val pair: Int = 0,
+    val striped: Boolean = false,
+    val hex: String = "",
+    val partner: Int = 0,
+    val state: String = "",
+    val cls: String = "ok",
+    val text: String = "",
+    val m: Int? = null,
+)
+
+@Serializable
+data class CableCounter(val key: String = "", val label: String = "", val group: String = "other", val total: Long = 0, val now: Long? = null, val since: Long? = null)
+
+@Serializable data class DeepOffer(val ok: Boolean = false, val reason: String? = null, val poe: Boolean = false)
+@Serializable data class CableSaved(val at: String? = null, val ago: String = "", val source: String = "")
+
+/** نتيجة فحص منفذ (يدوي أو عميق أو محفوظ) */
+@Serializable
+data class CableResult(
+    val id: Long = 0,
+    val level: String = "ok",
+    val headline: String = "",
+    val findings: List<CableFinding> = emptyList(),
+    val pairs: List<CablePair> = emptyList(),
+    val wires: List<CableWire> = emptyList(),
+    val link: List<List<String>> = emptyList(),
+    val counters: List<CableCounter> = emptyList(),
+    val links: List<List<String>> = emptyList(),
+    val sfp: List<List<String>> = emptyList(),
+    val port: String = "",
+    val comment: String = "",
+    val running: Boolean = false,
+    val length: Int? = null,
+    @SerialName("prev_length") val prevLength: Int? = null,
+    val deep: Boolean = false,
+    val peer: CablePeer? = null,
+    val at: String? = null,
+    val wan: Boolean = false,
+    val router: String = "",
+    @SerialName("router_id") val routerId: Long? = null,
+    @SerialName("deep_offer") val deepOffer: DeepOffer? = null,
+    val saved: CableSaved? = null,
+)
+
+@Serializable data class CableResultReply(val result: CableResult = CableResult())
