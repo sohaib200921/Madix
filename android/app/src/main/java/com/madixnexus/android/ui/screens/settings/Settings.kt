@@ -94,7 +94,7 @@ fun SettingsScreen() {
         item(key = "theme") {
             Section("المظهر") {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(ThemeMode.System to "تلقائي", ThemeMode.Light to "فاتح", ThemeMode.Dark to "داكن", ThemeMode.Black to "أسود").forEach { (mode, label) ->
+                    listOf(ThemeMode.Light to "فاتح", ThemeMode.Dark to "داكن", ThemeMode.Black to "أسود", ThemeMode.System to "تلقائي").forEach { (mode, label) ->
                         ThemeSwatch(mode, label, s.theme == mode, Modifier.weight(1f)) { scope.launch { app.session.setTheme(mode) } }
                     }
                 }

@@ -42,7 +42,7 @@ data class Session(
     val network: NetworkInfo? = null,
     val features: Set<String> = emptySet(),
     val api: Int = 0,
-    val theme: ThemeMode = ThemeMode.System,
+    val theme: ThemeMode = ThemeMode.Light,
     val bio: BioRecord? = null,
     val lastUsername: String = "",
 ) {
@@ -71,7 +71,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             network = p[K.network]?.let { runCatching { AppJson.decodeFromString(NetworkInfo.serializer(), it) }.getOrNull() },
             features = p[K.features]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             api = p[K.api]?.toIntOrNull() ?: 0,
-            theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.System,
+            theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
         )

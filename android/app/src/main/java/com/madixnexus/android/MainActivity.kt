@@ -8,11 +8,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import com.madixnexus.android.core.NightMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
 import com.madixnexus.android.ui.theme.MadixTheme
@@ -52,6 +54,10 @@ class MainActivity : FragmentActivity() {
         }
         setContent {
             val session by app.session.state.collectAsState()
+            // شاشة الإقلاع في المرة التالية بلون الثيم المختار
+            LaunchedEffect(session.loaded, session.theme) {
+                if (session.loaded) NightMode.sync(this@MainActivity, session.theme)
+            }
             CompositionLocalProvider(LocalApp provides app) {
                 MadixTheme(session.theme) {
                     if (session.loaded) MadixRoot()

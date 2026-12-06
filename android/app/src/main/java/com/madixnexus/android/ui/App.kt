@@ -124,9 +124,9 @@ fun MadixRoot() {
         app.expired.collect { notice.show("انتهت الجلسة، سجّل الدخول من جديد.", NoticeKind.Info) }
     }
 
-    // لون أيقونات شريط الحالة حسب خلفية المرحلة الحالية
+    // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل
     val view = LocalView.current
-    val dark = Theme.c.dark || stage != Stage.Main
+    val dark = Theme.c.dark
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect

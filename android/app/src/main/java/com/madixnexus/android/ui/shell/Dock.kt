@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.shell
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,8 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,12 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -94,11 +92,15 @@ fun Dock(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, orbOpen: Boole
             Modifier
                 .fillMaxWidth()
                 .height(68.dp)
-                .shadow(24.dp, shape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = c.glow.copy(alpha = 0.35f))
+                .shadow(
+                    24.dp, shape,
+                    ambientColor = if (c.dark) Color.Black.copy(alpha = 0.4f) else Brand.Royal.copy(alpha = 0.16f),
+                    spotColor = c.glow.copy(alpha = if (c.dark) 0.35f else 0.28f),
+                )
                 .clip(shape)
-                .background(c.surface.copy(alpha = if (c.dark) 0.94f else 0.97f))
+                .background(c.surface.copy(alpha = if (c.dark) 0.94f else 1f))
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.dark) 0.05f else 0.6f), Color.Transparent)))
-                .border(1.dp, c.strokeStrong, shape)
+                .border(1.dp, if (c.dark) SolidColor(c.strokeStrong) else Brush.verticalGradient(listOf(Color.White, c.strokeStrong)), shape)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

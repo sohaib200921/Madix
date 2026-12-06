@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -59,11 +60,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -82,9 +84,9 @@ import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.LoginOutcome
 import com.madixnexus.android.core.net.Endpoint
-import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.NetworkChoice
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.Blueprint
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.CodeField
 import com.madixnexus.android.ui.components.Constellation
@@ -95,24 +97,22 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.findActivity
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.softShadow
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Display
-import com.madixnexus.android.ui.theme.MadixTheme
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
 
 private enum class Step { Credentials, Choose, Code }
 
-/** شاشة الدخول: داكنة دائماً، بكوكبة متحركة وشعار متوهّج */
+/**
+ * شاشة الدخول بكوكبة متحركة وشعار متوهّج، وتتبع ثيم التطبيق:
+ * الفاتح «فجر» من الأزرق الباهت إلى الأبيض فوق شبكة المخطط، والداكن سماء كحلية.
+ */
 @Composable
 fun LoginScreen() {
-    MadixTheme(ThemeMode.Dark) { LoginContent() }
-}
-
-@Composable
-private fun LoginContent() {
     val app = LocalApp.current
     val s by app.session.state.collectAsState()
     val scope = rememberCoroutineScope()
@@ -193,17 +193,24 @@ private fun LoginContent() {
         if (bioUsable && !app.auth.manualLogout) biometric()
     }
 
+    val dark = c.dark
+    val cardShape = RoundedCornerShape(32.dp)
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0A1640), Color(0xFF060A18), Color(0xFF03060F)))),
+            .background(if (dark) Brush.verticalGradient(listOf(Color(0xFF0A1640), Color(0xFF060A18), Color(0xFF03060F))) else SolidColor(c.bg)),
     ) {
-        Constellation(Modifier.fillMaxWidth().fillMaxHeight(0.62f), color = Brand.Ice, accent = Brand.Cyan, count = 30)
-        // توهج سفلي خافت
+        if (!dark) Blueprint(Modifier.matchParentSize(), sky = Color(0xFFD0DEFF), grid = 0.72f)
+        Constellation(
+            Modifier.fillMaxWidth().fillMaxHeight(0.62f),
+            color = if (dark) Brand.Ice else Brand.Royal, accent = if (dark) Brand.Cyan else Brand.Electric,
+            count = 30, intensity = if (dark) 1f else 0.62f,
+        )
+        // توهج خافت خلف الشعار
         Box(
             Modifier.fillMaxSize().drawBehind {
                 drawCircle(
-                    Brush.radialGradient(listOf(Brand.Electric.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.30f), radius = size.width * 0.8f),
+                    Brush.radialGradient(listOf(Brand.Electric.copy(alpha = if (dark) 0.22f else 0.12f), Color.Transparent), center = Offset(size.width * 0.5f, size.height * 0.30f), radius = size.width * 0.8f),
                     radius = size.width * 0.8f, center = Offset(size.width * 0.5f, size.height * 0.30f),
                 )
             },
@@ -215,7 +222,9 @@ private fun LoginContent() {
             Spacer(Modifier.height(56.dp))
             BrandEmblem(onLongPress = { serverSheet = true })
             Spacer(Modifier.height(22.dp))
-            Text("MADIX NEXUS", style = Theme.t.display.copy(fontFamily = Display, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold), color = Color.White)
+            val wordmark = Theme.t.display.copy(fontFamily = Display, letterSpacing = 5.sp, fontWeight = FontWeight.SemiBold)
+            // بالفاتح: الاسم بتدرّج العلامة؛ BasicText كي لا يُستبدل التدرّج بلون النص
+            BasicText("MADIX NEXUS", style = if (dark) wordmark.copy(color = Color.White) else wordmark.copy(brush = Brush.linearGradient(listOf(Brand.Royal, Brand.Electric, Brand.Cyan))))
             Spacer(Modifier.height(4.dp))
             Text("نظام إدارة الشبكة", style = Theme.t.body, color = c.textDim)
             Spacer(Modifier.weight(1f).height(36.dp))
@@ -225,10 +234,11 @@ private fun LoginContent() {
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp)
                     .graphicsLayer { translationX = shake.value * density }
-                    .clip(RoundedCornerShape(32.dp))
-                    .background(c.surface.copy(alpha = 0.86f))
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent)))
-                    .border(1.dp, c.strokeStrong, RoundedCornerShape(32.dp))
+                    .then(if (dark) Modifier else Modifier.softShadow(cardShape, elevation = 22.dp))
+                    .clip(cardShape)
+                    .background(c.surface.copy(alpha = if (dark) 0.86f else 0.97f))
+                    .background(Brush.verticalGradient(if (dark) listOf(Color.White.copy(alpha = 0.06f), Color.Transparent) else listOf(Color.White, Color(0xFFF6F9FF))))
+                    .border(1.dp, if (dark) SolidColor(c.strokeStrong) else Brush.verticalGradient(listOf(Color.White, c.strokeStrong)), cardShape)
                     .padding(20.dp),
             ) {
                 AnimatedContent(
@@ -274,6 +284,7 @@ private fun LoginContent() {
 @Composable
 private fun BrandEmblem(onLongPress: () -> Unit) {
     val haptic = LocalHapticFeedback.current
+    val dark = Theme.c.dark
     val t = rememberInfiniteTransition(label = "emblem")
     val a by t.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "a")
     val breathe by t.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "b")
@@ -284,10 +295,10 @@ private fun BrandEmblem(onLongPress: () -> Unit) {
             .size(150.dp)
             .graphicsLayer { scaleX = appear.value; scaleY = appear.value }
             .drawBehind {
-                drawCircle(Brush.radialGradient(listOf(Brand.Electric.copy(alpha = 0.55f * breathe), Color.Transparent)), radius = size.minDimension * 0.62f * breathe)
+                drawCircle(Brush.radialGradient(listOf(Brand.Electric.copy(alpha = (if (dark) 0.55f else 0.30f) * breathe), Color.Transparent)), radius = size.minDimension * 0.62f * breathe)
                 rotate(a) {
                     drawArc(
-                        Brush.sweepGradient(listOf(Color.Transparent, Brand.Cyan.copy(alpha = 0.9f), Color.Transparent)),
+                        Brush.sweepGradient(listOf(Color.Transparent, (if (dark) Brand.Cyan else Brand.Electric).copy(alpha = 0.9f), Color.Transparent)),
                         0f, 260f, false, style = Stroke(1.6.dp.toPx()),
                         topLeft = Offset(size.width * 0.06f, size.height * 0.06f),
                         size = androidx.compose.ui.geometry.Size(size.width * 0.88f, size.height * 0.88f),
@@ -295,7 +306,7 @@ private fun BrandEmblem(onLongPress: () -> Unit) {
                 }
                 rotate(-a * 1.6f) {
                     drawArc(
-                        Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.7f), Color.Transparent)),
+                        Brush.sweepGradient(listOf(Color.Transparent, if (dark) Color.White.copy(alpha = 0.7f) else Brand.Cyan.copy(alpha = 0.75f), Color.Transparent)),
                         90f, 200f, false, style = Stroke(1.dp.toPx()),
                         topLeft = Offset(size.width * 0.15f, size.height * 0.15f),
                         size = androidx.compose.ui.geometry.Size(size.width * 0.70f, size.height * 0.70f),

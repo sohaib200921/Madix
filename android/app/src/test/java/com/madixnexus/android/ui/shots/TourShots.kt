@@ -1,0 +1,216 @@
+package com.madixnexus.android.ui.shots
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.navigation.compose.rememberNavController
+import androidx.test.core.app.ApplicationProvider
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.madixnexus.android.AppContainer
+import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.store.PlainVault
+import com.madixnexus.android.core.store.ThemeMode
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.screens.admin.AuditScreen
+import com.madixnexus.android.ui.screens.admin.EmployeesScreen
+import com.madixnexus.android.ui.screens.admin.JobsScreen
+import com.madixnexus.android.ui.screens.assistant.AssistantScreen
+import com.madixnexus.android.ui.screens.assistant.SearchScreen
+import com.madixnexus.android.ui.screens.auth.LockScreen
+import com.madixnexus.android.ui.screens.auth.LoginScreen
+import com.madixnexus.android.ui.screens.cards.BatchesScreen
+import com.madixnexus.android.ui.screens.cards.CardScreen
+import com.madixnexus.android.ui.screens.cards.CardsScreen
+import com.madixnexus.android.ui.screens.cards.CategoriesScreen
+import com.madixnexus.android.ui.screens.cards.GenerateScreen
+import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.more.MoreScreen
+import com.madixnexus.android.ui.screens.network.CablesScreen
+import com.madixnexus.android.ui.screens.network.NetDevicesScreen
+import com.madixnexus.android.ui.screens.network.NetworkScreen
+import com.madixnexus.android.ui.screens.network.OutagesScreen
+import com.madixnexus.android.ui.screens.network.PowerScreen
+import com.madixnexus.android.ui.screens.network.RouterScreen
+import com.madixnexus.android.ui.screens.network.RoutersScreen
+import com.madixnexus.android.ui.screens.network.SessionsScreen
+import com.madixnexus.android.ui.screens.network.SitesScreen
+import com.madixnexus.android.ui.screens.network.TunnelsScreen
+import com.madixnexus.android.ui.screens.network.UsageScreen
+import com.madixnexus.android.ui.screens.ops.AlertsScreen
+import com.madixnexus.android.ui.screens.ops.ExpensesScreen
+import com.madixnexus.android.ui.screens.ops.InventoryScreen
+import com.madixnexus.android.ui.screens.ops.ReportsScreen
+import com.madixnexus.android.ui.screens.ops.SmsScreen
+import com.madixnexus.android.ui.screens.ops.TasksScreen
+import com.madixnexus.android.ui.screens.ops.YearReviewScreen
+import com.madixnexus.android.ui.screens.sales.DistributorScreen
+import com.madixnexus.android.ui.screens.sales.DistributorsScreen
+import com.madixnexus.android.ui.screens.sales.NewSaleScreen
+import com.madixnexus.android.ui.screens.sales.SalesScreen
+import com.madixnexus.android.ui.screens.settings.AccountScreen
+import com.madixnexus.android.ui.screens.settings.SecurityScreen
+import com.madixnexus.android.ui.screens.settings.SettingsScreen
+import com.madixnexus.android.ui.screens.subs.AreasScreen
+import com.madixnexus.android.ui.screens.subs.PlansScreen
+import com.madixnexus.android.ui.screens.subs.SubscriberScreen
+import com.madixnexus.android.ui.screens.subs.SubscribersScreen
+import com.madixnexus.android.ui.shell.MainShell
+import com.madixnexus.android.ui.shell.tabsFor
+import com.madixnexus.android.ui.theme.MadixTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * جولة على الشاشات الرئيسية ببيانات الخادم المحلي (dev/local-server.sh)، بالفاتح والداكن.
+ * تُتخطّى إن لم يكن الخادم يعمل. الصور في app/build/shots/tour/.
+ * لتصوير شاشات بعينها: TOUR_ONLY=home,cards
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
+class TourShots {
+
+    @get:Rule val compose = createComposeRule()
+
+    private lateinit var app: AppContainer
+
+    @Before
+    fun signIn() {
+        assumeTrue("الخادم المحلي لا يعمل", serverUp())
+        app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
+        runBlocking {
+            app.session.load()
+            val outcome = app.auth.login(SERVER, "owner1", "Owner12345", "galaxy-net")
+            check(outcome == LoginOutcome.Success) { "تعذّر الدخول: $outcome" }
+            app.auth.refreshIdentity()
+        }
+    }
+
+    @Test fun light() = tour(ThemeMode.Light)
+
+    @Test fun dark() = tour(ThemeMode.Dark)
+
+    private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
+        "home" to { MainShell() },
+        "network" to { NetworkScreen() },
+        "cards" to { CardsScreen(root = true) },
+        "subscribers" to { SubscribersScreen(root = true) },
+        "sales" to { SalesScreen(root = true) },
+        "more" to { MoreScreen(tabsFor(app.session.current)) },
+        "login" to { LoginScreen() },
+        "lock" to { LockScreen() },
+        "routers" to { RoutersScreen() },
+        "router" to { RouterScreen(1) },
+        "sessions" to { SessionsScreen(null) },
+        "sites" to { SitesScreen() },
+        "tunnels" to { TunnelsScreen() },
+        "cables" to { CablesScreen() },
+        "power" to { PowerScreen() },
+        "outages" to { OutagesScreen() },
+        "usage" to { UsageScreen() },
+        "devices" to { NetDevicesScreen() },
+        "card" to { CardScreen(240) },
+        "monitor" to { MonitorScreen() },
+        "generate" to { GenerateScreen(null) },
+        "batches" to { BatchesScreen() },
+        "categories" to { CategoriesScreen() },
+        "subscriber" to { SubscriberScreen(20) },
+        "plans" to { PlansScreen() },
+        "areas" to { AreasScreen() },
+        "distributors" to { DistributorsScreen() },
+        "distributor" to { DistributorScreen(1) },
+        "new-sale" to { NewSaleScreen(null) },
+        "reports" to { ReportsScreen() },
+        "year" to { YearReviewScreen(null) },
+        "alerts" to { AlertsScreen() },
+        "tasks" to { TasksScreen() },
+        "expenses" to { ExpensesScreen() },
+        "inventory" to { InventoryScreen() },
+        "sms" to { SmsScreen() },
+        "employees" to { EmployeesScreen() },
+        "audit" to { AuditScreen() },
+        "jobs" to { JobsScreen() },
+        "assistant" to { AssistantScreen() },
+        "search" to { SearchScreen() },
+        "settings" to { SettingsScreen() },
+        "account" to { AccountScreen() },
+        "security" to { SecurityScreen() },
+    )
+
+    private fun tour(mode: ThemeMode) {
+        val only = System.getenv("TOUR_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        val list = screens().filter { only.isEmpty() || it.first in only }
+        var current by mutableStateOf(list.first())
+        compose.setContent {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+                MadixTheme(mode) { key(current.first) { current.second() } }
+            }
+        }
+        val folder = mode.name.lowercase()
+        val cut = StringBuilder()
+        list.forEach { screen ->
+            current = screen
+            settle()
+            compose.onRoot().captureRoboImage("build/shots/tour/$folder/${screen.first}.png")
+            truncated().forEach { cut.appendLine("${screen.first}: $it") }
+        }
+        // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
+        File("build/shots/tour/$folder/truncated.txt").writeText(cut.toString())
+    }
+
+    private fun truncated(): List<String> =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { node ->
+                val out = mutableListOf<TextLayoutResult>()
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                out.firstOrNull()?.takeIf { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
+            }
+            .distinct()
+
+    /** ينتظر انتهاء طلبات الشبكة ثم الحركات الأولى */
+    private fun settle() {
+        val calls = app.api.http.dispatcher
+        val end = System.currentTimeMillis() + 25_000
+        var quiet = 0
+        while (quiet < 4 && System.currentTimeMillis() < end) {
+            compose.waitForIdle()
+            Thread.sleep(80)
+            quiet = if (calls.runningCallsCount() == 0 && calls.queuedCallsCount() == 0) quiet + 1 else 0
+        }
+        compose.mainClock.advanceTimeBy(900)
+        compose.waitForIdle()
+    }
+
+    private companion object {
+        const val SERVER = "http://127.0.0.1:8090"
+
+        fun serverUp(): Boolean = runCatching {
+            val c = URL("$SERVER/api/app/v1/info").openConnection() as HttpURLConnection
+            c.connectTimeout = 1500
+            c.readTimeout = 4000
+            c.responseCode == 200
+        }.getOrDefault(false)
+    }
+}

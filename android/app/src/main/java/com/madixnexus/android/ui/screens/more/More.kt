@@ -148,7 +148,7 @@ private fun Profile(s: Session, onClick: () -> Unit) {
                 Text(s.user?.name ?: "", style = Theme.t.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.network?.name ?: "", style = Theme.t.body, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Tag(if (s.user?.isOwner == true) "المالك" else "موظف", Color.White, icon = if (s.user?.isOwner == true) Lucide.Crown else Lucide.User)
+                Tag(if (s.user?.isOwner == true) "المالك" else "موظف", Color.White, icon = if (s.user?.isOwner == true) Lucide.Crown else Lucide.User, onHero = true)
             }
             Icon(Lucide.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(22.dp))
         }

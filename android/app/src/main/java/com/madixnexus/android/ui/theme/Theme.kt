@@ -99,18 +99,18 @@ private val BlackPalette = DarkPalette.copy(
 private val LightPalette = Palette(
     dark = false,
     bg = Color(0xFFF3F6FC),
-    bgDeep = Color(0xFFE8EEFA),
+    bgDeep = Color(0xFFE7EDF9),
     surface = Color(0xFFFFFFFF),
-    surfaceHigh = Color(0xFFF7F9FE),
-    glass = Color(0xB3FFFFFF),
-    stroke = Color(0x141E3A8A),
-    strokeStrong = Color(0x261E3A8A),
+    surfaceHigh = Color(0xFFF5F8FE),
+    glass = Color(0xB8FFFFFF),
+    stroke = Color(0x171E3A8A),
+    strokeStrong = Color(0x2B1E3A8A),
     text = Color(0xFF0B1531),
-    textDim = Color(0xFF4A5677),
-    textFaint = Color(0xFF8A94B0),
+    textDim = Color(0xFF465373),
+    textFaint = Color(0xFF66718F),
     primary = Color(0xFF2453D6),
-    accent = Color(0xFF0891B2),
-    success = Color(0xFF059669),
+    accent = Color(0xFF0B7FA0),
+    success = Color(0xFF04855F),
     warning = Color(0xFFD97706),
     danger = Color(0xFFE11D48),
     info = Color(0xFF2563EB),
@@ -118,7 +118,7 @@ private val LightPalette = Palette(
     glow = Color(0xFF2563EB),
 )
 
-val LocalPalette = staticCompositionLocalOf { DarkPalette }
+val LocalPalette = staticCompositionLocalOf { LightPalette }
 
 // ---------------------------------------------------------------------
 // الخطوط: Alexandria للعناوين والأرقام، IBM Plex Sans Arabic للنصوص
@@ -140,13 +140,17 @@ val Body = FontFamily(
 
 private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
 
+/**
+ * أنماط النص. لا تباعد سالب بين الحروف: الخط العربي متصل فلا يُطبَّق عليه التباعد عند الرسم،
+ * لكنه يُحسب عند قياس العرض، فينكسر العنوان على سطرين («الشبك» ثم «ة»).
+ */
 @Immutable
 data class Type(
-    val hero: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, letterSpacing = (-1).sp, lineHeightStyle = trim),
-    val display: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp),
+    val hero: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 44.sp, lineHeight = 50.sp, lineHeightStyle = trim),
+    val display: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp),
     val title: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 20.sp, lineHeight = 28.sp),
     val heading: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 24.sp),
-    val number: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.3).sp, lineHeightStyle = trim),
+    val number: TextStyle = TextStyle(fontFamily = Display, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 26.sp, lineHeightStyle = trim),
     val body: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 22.sp),
     val bodyStrong: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 22.sp),
     val label: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
@@ -181,7 +185,7 @@ fun paletteFor(mode: ThemeMode, systemDark: Boolean): Palette = when (mode) {
 }
 
 @Composable
-fun MadixTheme(mode: ThemeMode = ThemeMode.System, content: @Composable () -> Unit) {
+fun MadixTheme(mode: ThemeMode = ThemeMode.Light, content: @Composable () -> Unit) {
     val palette = paletteFor(mode, isSystemInDarkTheme())
     val type = Type()
     val m3Type = Typography(

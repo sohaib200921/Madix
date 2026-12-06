@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -161,7 +162,7 @@ private fun PosterFigure(value: String, label: String, modifier: Modifier) {
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        Text(value, style = Theme.t.number.copy(fontSize = 19.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, style = Theme.t.number, color = Color.White, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 19.sp))
         Text(label, style = Theme.t.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
     }
 }

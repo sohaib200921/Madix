@@ -33,10 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,22 +50,31 @@ val CardShape = RoundedCornerShape(24.dp)
 val TileShape = RoundedCornerShape(20.dp)
 val ChipShape = RoundedCornerShape(50)
 
-/** خلفية الشاشات: كحلي عميق مع توهجين خافتين من ألوان العلامة */
+/**
+ * خلفية الشاشات. الداكن: كحلي عميق مع توهجين خافتين من ألوان العلامة.
+ * الفاتح: «مخطّط هندسي» بسماء باهتة وشبكة تتلاشى وحبيبات ناعمة.
+ */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val c = Theme.c
+    if (!c.dark) {
+        Box(modifier.fillMaxSize().background(c.bg)) {
+            Blueprint(Modifier.matchParentSize())
+            content()
+        }
+        return
+    }
     Box(
         modifier
             .fillMaxSize()
             .background(c.bg)
             .drawBehind {
-                val glowA = if (c.dark) 0.22f else 0.14f
                 drawCircle(
-                    Brush.radialGradient(listOf(c.glow.copy(alpha = glowA), Color.Transparent), center = Offset(size.width * 0.92f, size.height * 0.04f), radius = size.width * 0.9f),
+                    Brush.radialGradient(listOf(c.glow.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.92f, size.height * 0.04f), radius = size.width * 0.9f),
                     radius = size.width * 0.9f, center = Offset(size.width * 0.92f, size.height * 0.04f),
                 )
                 drawCircle(
-                    Brush.radialGradient(listOf(c.accent.copy(alpha = glowA * 0.6f), Color.Transparent), center = Offset(size.width * 0.05f, size.height * 0.42f), radius = size.width * 0.7f),
+                    Brush.radialGradient(listOf(c.accent.copy(alpha = 0.22f * 0.6f), Color.Transparent), center = Offset(size.width * 0.05f, size.height * 0.42f), radius = size.width * 0.7f),
                     radius = size.width * 0.7f, center = Offset(size.width * 0.05f, size.height * 0.42f),
                 )
             },
@@ -70,7 +82,10 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
     )
 }
 
-/** بطاقة زجاجية بحد رفيع ولمعة علوية خفيفة */
+/**
+ * بطاقة زجاجية بحد رفيع. الداكن: لمعة علوية خفيفة.
+ * الفاتح: ورقة بيضاء تطفو بظل ناعم مائل إلى الأزرق وحد يشتد قليلاً نحو الأسفل.
+ */
 @Composable
 fun Glass(
     modifier: Modifier = Modifier,
@@ -81,23 +96,36 @@ fun Glass(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Theme.c
-    val base = tint?.copy(alpha = if (c.dark) 0.12f else 0.08f)
+    val base = tint?.copy(alpha = if (c.dark) 0.12f else 0.07f)
+    val edge: Brush = when {
+        tint != null -> SolidColor(tint.copy(alpha = if (c.dark) 0.28f else 0.24f))
+        c.dark -> SolidColor(c.stroke)
+        else -> Brush.verticalGradient(listOf(c.stroke.copy(alpha = 0.05f), c.strokeStrong))
+    }
     Column(
         modifier
+            .then(if (c.dark) Modifier else Modifier.softShadow(shape, tint))
             .clip(shape)
             .background(c.surface)
             .then(if (base != null) Modifier.background(base) else Modifier)
             .background(
                 Brush.verticalGradient(
-                    if (c.dark) listOf(Color.White.copy(alpha = 0.045f), Color.Transparent) else listOf(Color.White, Color.White.copy(alpha = 0f)),
+                    if (c.dark) listOf(Color.White.copy(alpha = 0.045f), Color.Transparent) else listOf(Color.White, PaperShade),
                 ),
             )
-            .border(1.dp, if (tint != null) tint.copy(alpha = 0.28f) else c.stroke, shape)
+            .border(1.dp, edge, shape)
             .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
             .padding(padding),
         content = content,
     )
 }
+
+/** ظل الوضع الفاتح: ناعم وواسع، مائل إلى لون العلامة (أو لون البطاقة إن كانت ملونة) بدل الرمادي */
+fun Modifier.softShadow(shape: Shape, tint: Color? = null, elevation: Dp = 10.dp): Modifier =
+    shadow(elevation, shape, ambientColor = ShadowInk.copy(alpha = 0.10f), spotColor = (tint ?: ShadowInk).copy(alpha = 0.20f))
+
+private val ShadowInk = Color(0xFF1E3A8A)
+private val PaperShade = Color(0xFFF8FAFF)
 
 /** أيقونة داخل هالة ملونة */
 @Composable
@@ -134,9 +162,18 @@ fun StatusDot(color: Color, pulse: Boolean = false, size: Dp = 8.dp) {
     }
 }
 
-/** وسم صغير ملون */
+/**
+ * وسم صغير ملون؛ بالفاتح يميل نصه إلى الحبر الكحلي كي يُقرأ بوضوح فوق الخلفية الملونة.
+ * [onHero] لوسم فوق بطاقة متدرّجة داكنة: يبقى اللون كما هو.
+ */
 @Composable
-fun Tag(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, solid: Boolean = false) {
+fun Tag(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, solid: Boolean = false, onHero: Boolean = false) {
+    val c = Theme.c
+    val fg = when {
+        solid -> Color.White
+        c.dark || onHero -> color
+        else -> lerp(color, c.text, 0.22f)
+    }
     Row(
         modifier
             .clip(ChipShape)
@@ -145,8 +182,8 @@ fun Tag(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVe
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = if (solid) Color.White else color, modifier = Modifier.size(12.dp))
-        Text(text, style = Theme.t.label, color = if (solid) Color.White else color, maxLines = 1)
+        if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(12.dp))
+        Text(text, style = Theme.t.label, color = fg, maxLines = 1)
     }
 }
 
