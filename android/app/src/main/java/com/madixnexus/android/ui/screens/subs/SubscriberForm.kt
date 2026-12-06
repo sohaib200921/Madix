@@ -49,10 +49,12 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocationFields
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.ToggleRow
+import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -79,6 +81,9 @@ class SubscriberFormModel : ViewModel() {
     var planId by mutableStateOf<Long?>(null)
     var areaId by mutableStateOf<Long?>(null)
     var routerId by mutableStateOf<Long?>(null)
+    var siteId by mutableStateOf<Long?>(null)
+    var lat by mutableStateOf("")
+    var lng by mutableStateOf("")
     var username by mutableStateOf("")
     var password by mutableStateOf("")
     var staticIp by mutableStateOf("")
@@ -131,6 +136,9 @@ fun SubscriberFormScreen(id: Long?) {
         vm.planId = sub.planId
         vm.areaId = sub.areaId
         vm.routerId = sub.routerId
+        vm.siteId = sub.siteId
+        vm.lat = coord(sub.lat)
+        vm.lng = coord(sub.lng)
         vm.username = sub.username
         vm.password = sub.password.orEmpty()
         vm.staticIp = sub.staticIp.orEmpty()
@@ -154,6 +162,9 @@ fun SubscriberFormScreen(id: Long?) {
             put("plan_id", vm.planId)
             put("area_id", vm.areaId)
             put("router_id", vm.routerId)
+            put("site_id", vm.siteId)
+            put("lat", vm.lat.trim())
+            put("lng", vm.lng.trim())
             put("username", vm.username.trim())
             put("password", vm.password)
             put("static_ip", vm.staticIp.trim())
@@ -216,6 +227,12 @@ fun SubscriberFormScreen(id: Long?) {
                     Picker("المنطقة", d.options.areas, d.options.areas.firstOrNull { it.id == vm.areaId }, IdName::name, { vm.areaId = it.id }, icon = Lucide.MapPin, error = run.err("area_id"), allowNone = "بلا منطقة", onNone = { vm.areaId = null })
                     Spacer(Modifier.height(12.dp))
                     Picker("جهاز MikroTik", d.options.routers, d.options.routers.firstOrNull { it.id == vm.routerId }, IdName::name, { vm.routerId = it.id }, icon = Lucide.Router, error = run.err("router_id"), allowNone = "بلا جهاز", onNone = { vm.routerId = null })
+                    Spacer(Modifier.height(12.dp))
+                    LocationFields(
+                        vm.lat, vm.lng, { vm.lat = it }, { vm.lng = it },
+                        sites = d.options.sites.takeIf { it.isNotEmpty() || vm.siteId != null }, siteId = vm.siteId, onSite = { vm.siteId = it },
+                        error = run.err("lat"),
+                    )
                 }
             }
             item(key = "access") {

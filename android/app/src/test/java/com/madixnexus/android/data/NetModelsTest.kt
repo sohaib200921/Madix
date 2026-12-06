@@ -181,6 +181,26 @@ class NetModelsTest {
     }
 
     @Test
+    fun subscriberLocation() {
+        val d = AppJson.decodeFromString(
+            SubscriberDetail.serializer(),
+            """{"ok":true,"subscriber":{"id":20,"name":"مازن فارس","username":"u20","plan_id":1,"site_id":4,"site":"برج النصيرات","lat":31.4167123,"lng":34.3500456}}""",
+        ).subscriber
+        assertEquals(4L, d.siteId)
+        assertEquals("برج النصيرات", d.site)
+        assertEquals(31.4167123, d.lat!!, 1e-9)
+        val bare = AppJson.decodeFromString(SubscriberDetail.serializer(), """{"ok":true,"subscriber":{"id":21,"name":"x","site_id":null,"lat":null}}""").subscriber
+        assertNull(bare.siteId)
+        assertNull(bare.lng)
+        val o = AppJson.decodeFromString(
+            SubscriberOptions.serializer(),
+            """{"ok":true,"plans":[],"areas":[],"routers":[],"sites":[{"id":1,"name":"برج الرمال"},{"id":4,"name":"برج النصيرات"}],"methods":[]}""",
+        )
+        assertEquals(listOf(1L, 4L), o.sites.map { it.id })
+        assertTrue(AppJson.decodeFromString(SubscriberOptions.serializer(), """{"ok":true}""").sites.isEmpty())
+    }
+
+    @Test
     fun actionResultIdentifiesTargets() {
         val obj = AppJson.parseToJsonElement("""{"ok":true,"message":"تم","redirect":"/jobs/42"}""") as kotlinx.serialization.json.JsonObject
         val r = ActionResult("تم", null, "/jobs/42", obj)

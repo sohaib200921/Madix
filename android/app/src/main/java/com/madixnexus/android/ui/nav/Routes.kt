@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class RouterTabR(val id: Long, val tab: String, val name: String? = null)
 @Serializable data class SessionsR(val router: Long? = null)
 @Serializable data class HistoryR(val q: String? = null)
-@Serializable data object MapR
+@Serializable data class MapR(val focus: String? = null)
 @Serializable data object SitesR
 @Serializable data class SiteR(val id: Long)
 @Serializable data class SiteFormR(val id: Long? = null)
@@ -178,7 +178,7 @@ fun routeFor(url: String): Any? {
             "settings" -> SmsSettingsR
             else -> SmsR(query["text"]?.takeIf { it.isNotBlank() })
         }
-        "map" -> MapR
+        "map" -> MapR(query["focus"]?.takeIf { Regex("(sub|site|router):\\d+").matches(it) })
         "sites" -> when {
             create -> SiteFormR()
             edit -> SiteFormR(id)

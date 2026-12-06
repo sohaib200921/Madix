@@ -1,6 +1,7 @@
 package com.madixnexus.android.ui.screens.network
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -122,7 +124,7 @@ fun SitesScreen() {
     Screen(
         "الأبراج والمواقع", refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            RoundIcon(Lucide.Map, { nav.navigate(MapR) })
+            RoundIcon(Lucide.Map, { nav.navigate(MapR()) })
             if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { nav.navigate(SiteFormR()) }, tint = c.primary)
         },
     ) {
@@ -219,8 +221,9 @@ fun SiteScreen(id: Long) {
                     if (lat != null && lng != null) {
                         InfoRow("الإحداثيات", Fmt.ltr("${coord(lat)}, ${coord(lng)}"), mono = true, onClick = { copy("${coord(lat)},${coord(lng)}") })
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ActionChip("الخريطة", Lucide.Map, { Launch.map(context, lat, lng, site.name) }, tint = c.accent)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (s.has("map")) ActionChip("الخريطة", Lucide.Map, { nav.navigate(MapR("site:$id")) }, tint = c.accent)
+                            ActionChip("الاتجاهات", Lucide.ExternalLink, { Launch.map(context, lat, lng, site.name) }, tint = c.info)
                             if (s.can("maintenance.manage") && s.has("maintenance")) ActionChip("مهمة صيانة", Lucide.Wrench, { nav.navigate(TaskFormR(site = id)) }, tint = c.violet)
                         }
                     } else if (s.can("maintenance.manage") && s.has("maintenance")) {

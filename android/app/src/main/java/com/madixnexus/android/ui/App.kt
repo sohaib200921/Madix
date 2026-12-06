@@ -188,7 +188,7 @@ private fun MainNav() {
             composable<RouterTabR> { it.toRoute<RouterTabR>().let { r -> RouterTabScreen(r.id, r.tab, r.name) } }
             composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
             composable<HistoryR> { HistoryScreen(it.toRoute<HistoryR>().q) }
-            composable<MapR> { MapScreen() }
+            composable<MapR> { MapScreen(it.toRoute<MapR>().focus) }
             composable<SitesR> { SitesScreen() }
             composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
             composable<SiteFormR> { SiteFormScreen(it.toRoute<SiteFormR>().id) }

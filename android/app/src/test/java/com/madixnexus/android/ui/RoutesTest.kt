@@ -39,7 +39,10 @@ class RoutesTest {
         val base = "https://madix.kozow.com/NEXUS/galaxy-net"
         assertEquals(SitesR, routeFor("$base/sites"))
         assertEquals(SiteR(4), routeFor("$base/sites/4"))
-        assertEquals(MapR, routeFor("$base/map"))
+        assertEquals(MapR(), routeFor("$base/map"))
+        assertEquals(MapR("sub:12"), routeFor("$base/map?focus=sub:12"))
+        assertEquals(MapR("site:3"), routeFor("$base/map?focus=site%3A3"))
+        assertEquals(MapR(), routeFor("$base/map?focus=../x"))
         assertEquals(TunnelsR, routeFor("$base/tunnels?show=3"))
     }
 

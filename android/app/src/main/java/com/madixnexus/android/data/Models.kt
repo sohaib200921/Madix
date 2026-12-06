@@ -455,6 +455,10 @@ data class SubscriberRow(
     @SerialName("last_online") val lastOnline: String? = null,
     @SerialName("area_id") val areaId: Long? = null,
     @SerialName("router_id") val routerId: Long? = null,
+    @SerialName("site_id") val siteId: Long? = null,
+    val site: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("block_reason") val blockReason: String? = null,
@@ -507,6 +511,7 @@ data class SubscriberOptions(
     val plans: List<PlanLite> = emptyList(),
     val areas: List<IdName> = emptyList(),
     val routers: List<IdName> = emptyList(),
+    val sites: List<IdName> = emptyList(),
     val methods: List<KeyLabel> = emptyList(),
 )
 

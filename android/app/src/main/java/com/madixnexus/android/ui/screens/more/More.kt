@@ -55,7 +55,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("routers.view") && Tab.Network !in tabs) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR))
         if (s.can("sessions.view")) add(Module("المتصلون", Lucide.Activity, c.success, SessionsR()))
         if (s.can("sessions.view") && f("history")) add(Module("سجل الجلسات", Lucide.History, c.info, HistoryR()))
-        if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR))
+        if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR()))
         if (s.can("map.view") && f("sites")) add(Module("الأبراج والمواقع", Lucide.RadioTower, c.primary, SitesR))
         if (s.can("routers.manage") && f("tunnels")) add(Module("الأنفاق الآمنة", Lucide.Waypoints, c.violet, TunnelsR))
         if (s.can("power.view") && f("power")) add(Module("الطاقة", Lucide.BatteryCharging, c.warning, PowerR))

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,8 +47,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.MapData
@@ -115,7 +118,7 @@ private fun project(d: MapData): Projected? {
 }
 
 @Composable
-fun MapScreen() {
+fun MapScreen(focus: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Theme.c
@@ -129,10 +132,25 @@ fun MapScreen() {
     var offset by remember { mutableStateOf(Offset.Zero) }
     var selected by remember { mutableStateOf<Node?>(null) }
     var showSubs by remember { mutableStateOf(true) }
+    var canvas by remember { mutableStateOf(IntSize.Zero) }
+    var focused by remember(focus) { mutableStateOf(focus == null) }
     val measurer = rememberTextMeasurer()
     val label = Theme.t.caption
     val pulse = rememberInfiniteTransition(label = "map")
     val p by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "p")
+
+    // فتح الخريطة على عنصر محدد (مشترك/موقع/جهاز) وتكبيرها حوله
+    LaunchedEffect(projected, canvas, focused) {
+        if (focused || projected == null || canvas == IntSize.Zero) return@LaunchedEffect
+        focused = true
+        val node = focusNode(projected, focus) ?: return@LaunchedEffect
+        val side = minOf(canvas.width, canvas.height) * 0.86f
+        val origin = Offset((canvas.width - side) / 2f, (canvas.height - side) / 2f)
+        val target = 4f
+        scale = target
+        offset = Offset(canvas.width / 2f, canvas.height * 0.42f) - (origin + Offset(node.x * side, node.y * side)) * target
+        selected = node
+    }
 
     Backdrop {
         when {
@@ -140,6 +158,7 @@ fun MapScreen() {
                 Canvas(
                     Modifier
                         .fillMaxSize()
+                        .onSizeChanged { canvas = it }
                         .pointerInput(projected) {
                             detectTransformGestures { centroid, pan, zoom, _ ->
                                 val ns = (scale * zoom).coerceIn(0.6f, 14f)
@@ -286,6 +305,19 @@ fun MapScreen() {
                     null -> Unit
                 }
             }
+        }
+    }
+}
+
+/** العنصر المطلوب من صيغة الموقع: sub:12 أو site:3 أو router:7 */
+private fun focusNode(p: Projected, focus: String?): Node? {
+    val kind = focus?.substringBefore(':') ?: return null
+    val id = focus.substringAfter(':').toLongOrNull() ?: return null
+    return p.nodes.firstOrNull { n ->
+        when (n) {
+            is Node.Sub -> kind == "sub" && n.s.id == id
+            is Node.Site -> kind == "site" && n.s.id == id
+            is Node.Router -> kind == "router" && n.r.id == id
         }
     }
 }

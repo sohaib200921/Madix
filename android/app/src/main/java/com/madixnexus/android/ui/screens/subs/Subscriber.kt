@@ -63,8 +63,10 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
+import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -74,11 +76,14 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.nav.MapR
+import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SubscriberFormR
 import com.madixnexus.android.ui.nav.TaskFormR
 import com.madixnexus.android.ui.rememberLoader
@@ -150,6 +155,14 @@ fun SubscriberScreen(id: Long) {
             if (link.isNotEmpty()) item(key = "link") { InfoCard(link, title = "الاتصال") }
             val info = infoRows(sub)
             if (info.isNotEmpty()) item(key = "info") { InfoCard(info, title = "البيانات") }
+            if (sub.siteId != null || (sub.lat != null && sub.lng != null)) item(key = "place") {
+                val canMap = s.can("map.view")
+                PlaceCard(
+                    sub, copy,
+                    onSite = sub.siteId?.takeIf { canMap && s.has("sites") }?.let { sid -> { nav.navigate(SiteR(sid)) } },
+                    onMap = if (canMap && s.has("map")) ({ nav.navigate(MapR("sub:${sub.id}")) }) else null,
+                )
+            }
             sub.notes?.takeIf { it.isNotBlank() }?.let { notes -> item(key = "notes") { NotesCard(notes) } }
             if (data.transactions.isNotEmpty()) {
                 item(key = "tx-title") {
@@ -435,6 +448,27 @@ private fun infoRows(sub: SubscriberRow): List<Pair<String, String?>> = listOf(
     "المنطقة" to sub.area,
     "تاريخ الإضافة" to sub.createdAt?.let { Fmt.date(it) },
 ).filter { !it.second.isNullOrBlank() }
+
+/** موقع المشترك: البرج والإحداثيات، مع فتحها على خريطة الشبكة أو في تطبيق الخرائط */
+@Composable
+private fun PlaceCard(sub: SubscriberRow, copy: (String) -> Unit, onSite: (() -> Unit)?, onMap: (() -> Unit)?) {
+    val c = Theme.c
+    val context = LocalContext.current
+    val lat = sub.lat
+    val lng = sub.lng
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
+        Text("الموقع", style = Theme.t.heading, color = c.text, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        sub.site?.let { InfoRow("البرج / الموقع", it, valueColor = if (onSite != null) c.primary else null, onClick = onSite) }
+        if (lat != null && lng != null) {
+            if (sub.site != null) Hairline()
+            InfoRow("الإحداثيات", Fmt.ltr("${coord(lat)}, ${coord(lng)}"), mono = true, onClick = { copy("${coord(lat)},${coord(lng)}") })
+            Row(Modifier.padding(top = 4.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                onMap?.let { ActionChip("الخريطة", Lucide.Map, it, tint = c.accent) }
+                ActionChip("الاتجاهات", Lucide.ExternalLink, { Launch.map(context, lat, lng, sub.name) }, tint = c.info)
+            }
+        }
+    }
+}
 
 @Composable
 private fun TxRow(tx: Transaction, currency: String, methods: List<KeyLabel>) {
