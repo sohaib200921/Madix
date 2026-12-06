@@ -6,7 +6,7 @@
 
 1. **الفرع:** ابدأ من فرع العمل الحالي، وارفع شغلك على الفرع المخصص لجلستك فقط. لا تكتب على `main`، ولا تفتح Pull Request إلا إذا طلبه المستخدم.
    ```bash
-   git fetch origin ccr-07618ce5-41a088
+   git fetch origin claude/android-app-continuation-jcfx15
    git checkout -B <فرع-جلستك> FETCH_HEAD
    ```
 2. **أدوات أندرويد:** شغّل `dev/android-sdk.sh`. يحتاج أن تسمح شبكة البيئة بـ `dl.google.com` ومدراء الحزم. السكربت يكتب `android/local.properties`، وهذا الملف لا يُرفع أبداً.
@@ -28,7 +28,8 @@
 - الدخول باسم المستخدم وكلمة المرور، وتفعيل البصمة من الإعدادات.
 - كل ميزات الموقع موجودة في التطبيق، وبمستوى مثله أو أفضل.
 - تصميم أنيق وسلس وغير تقليدي، مع شاشة إقلاع بسيطة.
-- **الوضع الفاتح هو الافتراضي، وبشكل جميل.** هذا طلب جديد، وهو المهمة الأولى في القسم 5.
+- **الوضع الفاتح هو الافتراضي، وبشكل جميل** (اكتمل: تصميم «مخطط هندسي نهاري»، انظر «أنماط مهمة»).
+- لا شيء تقليدي في التصميم.
 
 ### النصوص
 - لا نصوص إرشادية أو تعليمات في الواجهة، والشكل رسمي وجميل.
@@ -66,6 +67,7 @@
   - `ago(s)` يعيد: «الآن»، «منذ N د»، «أمس hh:mm»...
 - `Json.kt` فيه `AppJson`: ignoreUnknownKeys، explicitNulls=false، coerceInputValues، isLenient.
 - `Auth.kt`، `AppLock.kt`، `Biometric.kt`.
+- `NightMode.kt`: يزامن الوضع الليلي للتطبيق في النظام مع الثيم (أندرويد 12+) فتطابق شاشة الإقلاع الثيم؛ النشاط فيه `configChanges="uiMode"`.
 - `net/Api.kt`: OkHttp مع مهلات اتصال 15 ث، وقراءة 45 ث، ومكالمة 90 ث.
 - `store/SessionStore.kt`: الجلسة والثيم عبر DataStore. `ThemeMode` = System, Light, Dark, Black.
 - `store/Vault.kt`: Keystore.
@@ -87,7 +89,8 @@
     - `Screen(title, subtitle, actions, refreshing, onRefresh, ...){ LazyListScope }`.
     - `loaded(load, retry, skeleton, skeletonHeight){ d -> }`.
     - `rememberRunner()` يعطي `run(key, success, onUndo, onError, onDone){ ActionResult }`، و `fetch`، و `err(field)`، و `isBusy`.
-  - `Surfaces.kt`: `Backdrop`، `Glass(onClick, padding, tint)`، `IconOrb`، `StatusDot`، `Tag`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`.
+  - `Surfaces.kt`: `Backdrop`، `Glass(onClick, padding, tint)`، `IconOrb`، `StatusDot`، `Tag(onHero)`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`، و `Modifier.softShadow(shape, tint)` لظل الفاتح الناعم.
+  - `Daylight.kt`: `Blueprint(sky, grid, glow)` طبقة خلفية الفاتح: سماء، توهّجات، شبكة مخطط تتلاشى مع علامات «+»، وحبيبات.
   - `Controls.kt`: `Button(tone = Brand/Neutral/Danger/Success)`، `RoundIcon`، `Field`، `Modifier.pressable`.
   - `Inputs.kt`: `ChoiceRow`، `ToggleRow`.
   - `Rows.kt`: `StatTile`، `ActionChip`، و `Status.router(c, status)`.
@@ -107,6 +110,8 @@
   - الصلاحيات هي صلاحيات الموقع نفسها.
 - **لوحات داخلية:** `Panel(icon, title, trailing){}` موجودة في `screens/cards/Generate.kt`.
 - **مساعدات حزمة network الداخلية:** `Banner`، `DotLabel`، `Figures`، `MiniAction`، `CodeBox`، `matches()`.
+- **الوضع الفاتح:** كل لون من `Theme.c`، ولا ألوان مكتوبة يدوياً إلا ما يخص الداكن داخل `if (c.dark)`. البطاقات `Glass` تأخذ الظل والحافة المتدرجة تلقائياً. الوسم فوق خلفية ملوّنة (hero) يأخذ `onHero = true`.
+- **النص العربي:** لا `letterSpacing` سالب في أي نمط؛ minikin لا يطبّقه على العربية المتصلة لكن Compose يحسبه في العرض فتنكسر الكلمة («الشبك» ثم «ة»). يحرسه `TypeTest`. للأرقام والعناوين التي قد تطول استعمل `autoSize = TextAutoSize.StepBased(...)` بدل القص.
 
 ## 3. واجهة الخادم للتطبيق (PHP)
 
@@ -145,6 +150,9 @@ cd android
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
+# 3ب) جولة على 44 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+#     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
+./gradlew :app:testDebugUnitTest --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
 cd ..
 # 4) الاستيرادات: ترتيب نمط Android Studio، ثم كشف غير المستخدم (يجب ألا يطبع شيئاً)
 python3 dev/sort_imports.py <ملفات.kt>
@@ -165,41 +173,12 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **مفاتيح LazyColumn:** يجب أن تكون فريدة؛ استعمل `distinctBy`.
 - **القياس الذاتي:** لا تضع `BoxWithConstraints` ولا `LazyRow` داخل صف يُقاس بـ `IntrinsicSize`، فهذا يسبب انهياراً.
 - **ردود الخادم:** دائماً `ok` + بيانات، والنماذج بقيم افتراضية حتى لا يكسرها حقل ناقص.
+- **Maven Central يرد 429:** إن رفض تنزيل `org.robolectric:nativeruntime-dist-compat` (حد الطلبات)، يمكن، بموافقة المستخدم، إضافة سكربت init في `~/.gradle/init.d/` خارج المستودع يجلب هذا الملف وحده من مرآة Google الرسمية `https://maven-central.storage-download.googleapis.com/maven2/` عبر `exclusiveContent`. لا يُرفع هذا السكربت.
 
 ## 5. المهام المتبقية (بالترتيب)
 
-### المهمة 1: الوضع الفاتح افتراضياً وبشكل جميل (طلب المستخدم الأخير)
-
-**الإعدادات والثيم**
-- `core/store/SessionStore.kt`: القيمة الافتراضية لـ `Session.theme` تصبح `ThemeMode.Light`، وكذلك قيمة الرجوع في `load()`.
-- `ui/theme/Theme.kt`: الوسيط الافتراضي لـ `MadixTheme` يصبح Light.
-
-**شاشتا الدخول والقفل**
-- `screens/auth/Login.kt` و `screens/auth/Lock.kt` تفرضان الآن `ThemeMode.Dark` بتدرّجات داكنة وألوان مكتوبة يدوياً (خلفية `0xFF0A1640`، نص `Color.White`، `Constellation` بـ `Brand.Ice`). المطلوب أن تتبعا ثيم الجلسة:
-  - **بالفاتح:** تصميم جميل؛ تدرّج من أزرق باهت إلى أبيض، كوكبة بلون العلامة بشفافية خفيفة، توهّج أنعم للشعار، العنوان بلون `c.text`، وبطاقة بيضاء بظل ناعم.
-  - **بالداكن والأسود:** يبقى التصميم الحالي كما هو.
-
-**أشرطة النظام وشاشة الإقلاع**
-- `ui/App.kt`: السطر `val dark = Theme.c.dark || stage != Stage.Main` يصبح `Theme.c.dark`، لأن أيقونات شريط الحالة يجب أن تتبع الثيم.
-- شاشة الإقلاع: `values/colors.xml` فاتح، و `values-night/colors.xml` داكن.
-- على API 31 فما فوق، زامن وضع النظام مع ثيم التطبيق حتى تطابق شاشة الإقلاع الثيم المختار: `UiModeManager.setApplicationNightMode`، وقيمه:
-  - Light: `MODE_NIGHT_NO`.
-  - Dark وBlack: `MODE_NIGHT_YES`.
-  - System: `MODE_NIGHT_AUTO`.
-- نفّذ المزامنة عند تغيير الثيم وعند بدء التشغيل إن اختلف. تأكد ألا يُعاد إنشاء النشاط بشكل مزعج.
-
-**الإعدادات**
-- ترتيب خيارات الثيم في `screens/settings/Settings.kt`: فاتح، داكن، أسود، تلقائي.
-
-**مراجعة الشكل**
-- راجع كل الشاشات الرئيسية بالفاتح بلقطات Roborazzi، إما من fixtures أو بربط اختبار بالخادم المحلي.
-- حسّن ما يلزم:
-  - عمق البطاقات: ظل ناعم لـ `Glass` بالفاتح.
-  - تباين `textFaint`.
-  - خلفيات الوسوم.
-  - الشريط السفلي `Dock` بالفاتح.
-  - ألوان الرسوم البيانية.
-  - `Backdrop`.
+### المهمة 1: الوضع الفاتح (اكتملت)
+- الفاتح افتراضي، خلفية `Blueprint`، ظل ناعم للبطاقات، الدخول والقفل يتبعان الثيم، شاشة الإقلاع تطابق الثيم، والجولة على 44 شاشة نظيفة بالوضعين.
 
 ### المهمة 2: إدارة الكروت (#16)
 - الفئات: إضافة وتعديل وحذف.
@@ -263,6 +242,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **التشغيل:** التقارير والحصاد السنوي، التنبيهات، الصيانة، المصاريف، المخزون، والرسائل القصيرة وإعداداتها.
 - **الإدارة:** الموظفون، السجل، والمهام الخلفية.
 - الإعدادات والحساب والأمان.
+- **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
 نسبة الإنجاز التقريبية عند التسليم: 72%.
 
@@ -271,3 +251,4 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 | التاريخ | الجلسة | آخر commit | ملاحظات |
 |---|---|---|---|
 | 2026-12-06 | الأولى (فرع `ccr-07618ce5-41a088`) | `448e167` | اكتمل فحص الكابلات وأدوات التطوير وهذا الملف. التالي: المهمة 1 (الوضع الفاتح) |
+| 2026-12-06 | الثانية (فرع `claude/android-app-continuation-jcfx15`) | `8585228` | اكتملت المهمة 1 (الوضع الفاتح) مع جولة لقطات لـ 44 شاشة واختبار التفاف النص العربي. التالي: نقل تعديلات الخادم فوق 2026.12.05-8b28fb16 ثم المهمة 2 |
