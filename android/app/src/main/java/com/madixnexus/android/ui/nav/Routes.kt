@@ -15,6 +15,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class SessionsR(val router: Long? = null)
 @Serializable data class HistoryR(val q: String? = null)
 @Serializable data object MapR
+@Serializable data object SitesR
+@Serializable data class SiteR(val id: Long)
+@Serializable data class SiteFormR(val id: Long? = null)
+@Serializable data object TunnelsR
 @Serializable data object PowerR
 @Serializable data class PowerDetailR(val id: Long)
 @Serializable data object OutagesR
@@ -85,7 +89,7 @@ fun routeFor(url: String): Any? {
     val known = setOf(
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
-        "expenses", "usage", "devices", "audit", "sms", "map", "sites",
+        "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -174,7 +178,14 @@ fun routeFor(url: String): Any? {
             "settings" -> SmsSettingsR
             else -> SmsR(query["text"]?.takeIf { it.isNotBlank() })
         }
-        "map", "sites" -> MapR
+        "map" -> MapR
+        "sites" -> when {
+            create -> SiteFormR()
+            edit -> SiteFormR(id)
+            id != null -> SiteR(id)
+            else -> SitesR
+        }
+        "tunnels" -> TunnelsR
         else -> null
     }
 }

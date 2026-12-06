@@ -145,6 +145,42 @@ class NetModelsTest {
     }
 
     @Test
+    fun sitesAndLinks() {
+        val l = fixture(SitesList.serializer(), "sites.json")
+        assertTrue(l.items.isNotEmpty() && l.canManage)
+        assertEquals(listOf("tower", "station", "office", "box", "other"), l.types.map { it.key })
+        assertEquals(setOf("wireless", "fiber", "cable", "other"), l.linkTypes.map { it.key }.toSet())
+        assertTrue(l.items.all { it.id > 0 && it.name.isNotBlank() })
+
+        val d = fixture(SiteDetail.serializer(), "site.json")
+        assertEquals("station", d.site.type)
+        assertNull(d.site.lat)
+        val link = d.links.single()
+        assertEquals(1L, link.otherId)
+        assertEquals("1 Gbps", link.capacity)
+        assertTrue(d.sites.any { it.id == 1L })
+
+        val main = fixture(SiteDetail.serializer(), "site1.json")
+        assertTrue(main.site.lat != null && main.site.lng != null)
+    }
+
+    @Test
+    fun tunnels() {
+        val off = AppJson.decodeFromString(TunnelsList.serializer(), """{"ok":true,"available":false,"items":[]}""")
+        assertFalse(off.available)
+        val on = AppJson.decodeFromString(
+            TunnelsList.serializer(),
+            """{"ok":true,"available":true,"items":[{"id":3,"name":"برج الواحة","address":"10.99.0.3","connected":true,"handshake":"2026-12-06 08:00:00","rx":1024,"tx":2048,"router_id":null,"router":null}]}""",
+        )
+        val t = on.items.single()
+        assertTrue(t.connected)
+        assertNull(t.routerId)
+        val created = AppJson.decodeFromString(TunnelScript.serializer(), """{"ok":true,"id":3,"name":"برج الواحة","address":"10.99.0.3","script":"/interface wireguard add"}""")
+        assertEquals(3L, created.id)
+        assertTrue(created.script.startsWith("/interface"))
+    }
+
+    @Test
     fun actionResultIdentifiesTargets() {
         val obj = AppJson.parseToJsonElement("""{"ok":true,"message":"تم","redirect":"/jobs/42"}""") as kotlinx.serialization.json.JsonObject
         val r = ActionResult("تم", null, "/jobs/42", obj)

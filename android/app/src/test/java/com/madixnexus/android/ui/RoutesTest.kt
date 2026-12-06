@@ -2,11 +2,15 @@ package com.madixnexus.android.ui
 
 import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.coordInput
+import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.SiteR
+import com.madixnexus.android.ui.nav.SitesR
+import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.routeFor
 import com.madixnexus.android.ui.screens.network.RouterSections
 import com.madixnexus.android.ui.screens.network.matches
@@ -28,6 +32,15 @@ class RoutesTest {
         assertEquals(RouterFormR(7), routeFor("$base/routers/7/edit"))
         assertEquals(RouterConnectR(12), routeFor("$base/routers/connect/12"))
         assertEquals(RouterConnectR(null), routeFor("$base/routers/connect"))
+    }
+
+    @Test
+    fun networkLinks() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(SitesR, routeFor("$base/sites"))
+        assertEquals(SiteR(4), routeFor("$base/sites/4"))
+        assertEquals(MapR, routeFor("$base/map"))
+        assertEquals(TunnelsR, routeFor("$base/tunnels?show=3"))
     }
 
     @Test

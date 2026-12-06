@@ -61,6 +61,10 @@ import com.madixnexus.android.ui.screens.network.RouterFormScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
 import com.madixnexus.android.ui.screens.network.RouterTabScreen
 import com.madixnexus.android.ui.screens.network.RoutersScreen
+import com.madixnexus.android.ui.screens.network.SiteFormScreen
+import com.madixnexus.android.ui.screens.network.SiteScreen
+import com.madixnexus.android.ui.screens.network.SitesScreen
+import com.madixnexus.android.ui.screens.network.TunnelsScreen
 import com.madixnexus.android.ui.screens.network.SessionsScreen
 import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
@@ -185,6 +189,10 @@ private fun MainNav() {
             composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
             composable<HistoryR> { HistoryScreen(it.toRoute<HistoryR>().q) }
             composable<MapR> { MapScreen() }
+            composable<SitesR> { SitesScreen() }
+            composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
+            composable<SiteFormR> { SiteFormScreen(it.toRoute<SiteFormR>().id) }
+            composable<TunnelsR> { TunnelsScreen() }
             composable<PowerR> { PowerScreen() }
             composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
             composable<OutagesR> { OutagesScreen() }

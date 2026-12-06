@@ -81,6 +81,19 @@ class Repo(private val api: ApiClient) {
     suspend fun hotspotDeploy(routerId: Long, mode: String) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to listOf(routerId)))
     suspend fun hotspotRestore(routerId: Long) = act("hotspot/page/restore", mapOf("routers" to listOf(routerId)))
     suspend fun hotspotFiles(routerId: Long) = download("hotspot/download/$routerId")
+
+    // الأبراج والمواقع والأنفاق الآمنة
+    suspend fun sites(): SitesList = get("sites")
+    suspend fun site(id: Long): SiteDetail = get("sites/$id")
+    suspend fun siteSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "sites" else "sites/$id", body)
+    suspend fun siteDelete(id: Long) = act("sites/$id/delete")
+    suspend fun siteLinkAdd(body: Map<String, Any?>) = act("sites/links", body)
+    suspend fun siteLinkDelete(id: Long) = act("sites/links/$id/delete")
+    suspend fun tunnels(): TunnelsList = get("tunnels")
+    suspend fun tunnelCreate(name: String) = act("tunnels", mapOf("name" to name))
+    suspend fun tunnelScript(id: Long): TunnelScript = get("tunnels/$id/script")
+    suspend fun tunnelRegenerate(id: Long) = act("tunnels/$id/regenerate")
+    suspend fun tunnelDelete(id: Long) = act("tunnels/$id/delete")
     suspend fun sessions(page: Int, q: String = "", service: String = "", router: Long? = null): SessionsPage =
         get("sessions", mapOf("page" to page, "q" to q, "service" to service, "router" to router))
     suspend fun disconnect(id: Long) = act("sessions/$id/disconnect")

@@ -12,7 +12,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -66,6 +65,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.RouterR
+import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Theme
@@ -120,6 +120,8 @@ fun MapScreen() {
     val nav = LocalNav.current
     val c = Theme.c
     val (state, loader) = rememberLoader("map") { app.repo.map() }
+    val session by app.session.state.collectAsState()
+    val canSites = session.has("sites")
     val load by state
     val data = load.data
     val projected = remember(data) { data?.let(::project) }
@@ -278,7 +280,8 @@ fun MapScreen() {
                         }
                         n.s.area?.let { Spacer(Modifier.height(4.dp)); Text(it, style = Theme.t.caption, color = c.textDim) }
                         Spacer(Modifier.height(10.dp))
-                        Button("إغلاق", { selected = null }, Modifier.fillMaxWidth(), tone = Tone.Neutral, height = 44.dp)
+                        if (canSites) Button("تفاصيل الموقع", { nav.navigate(SiteR(n.s.id)) }, Modifier.fillMaxWidth(), icon = Lucide.RadioTower, height = 46.dp)
+                        else Button("إغلاق", { selected = null }, Modifier.fillMaxWidth(), tone = Tone.Neutral, height = 44.dp)
                     }
                     null -> Unit
                 }
@@ -291,6 +294,7 @@ private fun siteType(t: String) = when (t) {
     "tower" -> "برج"
     "station" -> "محطة"
     "office" -> "مكتب"
-    "box" -> "صندوق"
+    "box" -> "نقطة توزيع"
+    "other" -> "أخرى"
     else -> "موقع"
 }

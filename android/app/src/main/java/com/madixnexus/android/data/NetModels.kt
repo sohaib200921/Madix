@@ -390,3 +390,88 @@ data class TabHotspot(
     @SerialName("has_custom") val hasCustom: Boolean = false,
     @SerialName("can_manage") val canManage: Boolean = false,
 )
+
+// ---------------------------------------------------------------------
+// الأبراج والمواقع، والروابط بينها، والأنفاق الآمنة
+// ---------------------------------------------------------------------
+
+@Serializable
+data class SiteRow(
+    val id: Long = 0,
+    val name: String = "",
+    val type: String = "tower",
+    @SerialName("area_id") val areaId: Long? = null,
+    val area: String? = null,
+    val height: Int? = null,
+    val address: String? = null,
+    val notes: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val routers: Int = 0,
+    val subscribers: Int = 0,
+    val units: Int = 0,
+    val links: Int = 0,
+)
+
+@Serializable
+data class SitesList(
+    val items: List<SiteRow> = emptyList(),
+    val areas: List<IdName> = emptyList(),
+    @SerialName("can_manage") val canManage: Boolean = false,
+    val types: List<KeyLabel> = emptyList(),
+    @SerialName("link_types") val linkTypes: List<KeyLabel> = emptyList(),
+)
+
+@Serializable data class SiteRouter(val id: Long = 0, val name: String = "", val status: String = "", val host: String = "", val users: Int = 0, val active: Boolean = true)
+
+@Serializable
+data class SiteSubscriber(
+    val id: Long = 0,
+    val name: String = "",
+    val phone: String? = null,
+    val status: String = "",
+    @SerialName("expires_at") val expiresAt: String? = null,
+    val plan: String = "",
+)
+
+@Serializable data class SiteUnit(val id: Long = 0, val item: String = "", val serial: String? = null, val mac: String? = null)
+
+@Serializable
+data class SiteLink(
+    val id: Long = 0,
+    @SerialName("other_id") val otherId: Long = 0,
+    val other: String = "",
+    val type: String = "",
+    val capacity: String? = null,
+    val label: String? = null,
+)
+
+@Serializable
+data class SiteDetail(
+    val site: SiteRow = SiteRow(),
+    val routers: List<SiteRouter> = emptyList(),
+    val subscribers: List<SiteSubscriber> = emptyList(),
+    val units: List<SiteUnit> = emptyList(),
+    val links: List<SiteLink> = emptyList(),
+    val sites: List<IdName> = emptyList(),
+    val areas: List<IdName> = emptyList(),
+    @SerialName("can_manage") val canManage: Boolean = false,
+    val types: List<KeyLabel> = emptyList(),
+    @SerialName("link_types") val linkTypes: List<KeyLabel> = emptyList(),
+)
+
+@Serializable
+data class TunnelRow(
+    val id: Long = 0,
+    val name: String = "",
+    val address: String = "",
+    val connected: Boolean = false,
+    val handshake: String? = null,
+    val rx: Long = 0,
+    val tx: Long = 0,
+    @SerialName("router_id") val routerId: Long? = null,
+    val router: String? = null,
+)
+
+@Serializable data class TunnelsList(val available: Boolean = false, val items: List<TunnelRow> = emptyList())
+@Serializable data class TunnelScript(val id: Long = 0, val name: String = "", val address: String = "", val script: String = "")
