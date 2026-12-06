@@ -20,20 +20,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -374,3 +374,15 @@ fun UnitField(
 
 val TimeUnits = listOf("minute" to "دقيقة", "hour" to "ساعة", "day" to "يوم", "month" to "شهر")
 val DataUnits = listOf("MB" to "ميغابايت", "GB" to "غيغابايت")
+val RateUnits = listOf("k" to "كيلوبت", "M" to "ميغابت", "G" to "غيغابت")
+
+/** سرعة مخزنة مثل 10M إلى قيمة ووحدة */
+fun splitRate(rate: String?): Pair<String, String> {
+    val r = rate?.trim().orEmpty()
+    if (r.isEmpty()) return "" to "M"
+    val unit = r.last().let { ch -> RateUnits.firstOrNull { it.first.equals(ch.toString(), ignoreCase = true) }?.first }
+    return if (unit != null) r.dropLast(1) to unit else r to "M"
+}
+
+/** قيمة ووحدة إلى صيغة RouterOS (10M، 512k)؛ الفارغ يبقى فارغاً */
+fun joinRate(value: String, unit: String): String = if (value.isBlank()) "" else value.trim() + unit

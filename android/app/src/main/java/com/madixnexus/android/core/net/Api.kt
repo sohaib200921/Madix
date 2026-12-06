@@ -17,6 +17,8 @@ import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -46,6 +48,9 @@ class OfflineException(cause: Throwable? = null) : Exception("تعذّر الا�
 
 /** ملف نزل من الخادم */
 class Download(val bytes: ByteArray, val name: String, val mime: String)
+
+/** ملف يُرفع مع الطلب في الحقل field */
+class Upload(val field: String, val name: String, val mime: String, val bytes: ByteArray)
 
 /** موقع الطلب: جذر الخادم أو شبكة محددة فيه */
 data class Endpoint(val server: String, val tenant: String?, val token: String?)
@@ -100,6 +105,22 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         val req = Request.Builder()
             .url(url(path, root, override = e))
             .post(json.toRequestBody(JSON))
+            .header("Idempotency-Key", idempotencyKey())
+            .auth(e)
+            .build()
+        return execute(req, authed = e.token != null)
+    }
+
+    /** طلب multipart: حقول نصية مع ملف اختياري */
+    suspend fun upload(path: String, fields: Map<String, String> = emptyMap(), file: Upload? = null): JsonObject {
+        val e = endpoint()
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
+            fields.forEach { (k, v) -> addFormDataPart(k, v) }
+            if (file != null) addFormDataPart(file.field, file.name, file.bytes.toRequestBody(file.mime.toMediaTypeOrNull()))
+        }.build()
+        val req = Request.Builder()
+            .url(url(path, override = e))
+            .post(body)
             .header("Idempotency-Key", idempotencyKey())
             .auth(e)
             .build()

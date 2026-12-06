@@ -92,7 +92,7 @@
   - `Surfaces.kt`: `Backdrop`، `Glass(onClick, padding, tint)`، `IconOrb`، `StatusDot`، `Tag(onHero)`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`، و `Modifier.softShadow(shape, tint)` لظل الفاتح الناعم.
   - `Daylight.kt`: `Blueprint(sky, grid, glow)` طبقة خلفية الفاتح: سماء، توهّجات، شبكة مخطط تتلاشى مع علامات «+»، وحبيبات.
   - `Controls.kt`: `Button(tone = Brand/Neutral/Danger/Success)`، `RoundIcon`، `Field`، `Modifier.pressable`.
-  - `Inputs.kt`: `ChoiceRow`، `ToggleRow`.
+  - `Inputs.kt`: `ChoiceRow`، `ToggleRow`، `Stepper`، `UnitField`، ووحدات `TimeUnits`/`DataUnits`/`RateUnits` مع `splitRate`/`joinRate` (10M ⇄ "10" + "M").
   - `Rows.kt`: `StatTile`، `ActionChip`، و `Status.router(c, status)`.
   - `Feedback.kt`: `Confirm`، `Sheet`، `EmptyState`، `ErrorState`، `Skeleton`.
   - أيضاً: `Charts.kt`، `Export.kt`، `Location.kt`، `Days.kt`، `Constellation.kt`.
@@ -109,6 +109,9 @@
   - مفاتيح الميزات تأتي من `MobileController::FEATURES` في الخادم.
   - الصلاحيات هي صلاحيات الموقع نفسها.
 - **لوحات داخلية:** `Panel(icon, title, trailing){}` موجودة في `screens/cards/Generate.kt`.
+- **أدوات إدارة الكروت** في `screens/cards/AdminKit.kt`: `CouponShape(at)` شكل التذكرة بثقبين جانبيين، `ColorSwatches`، `MultiChip`، `RouterScope` (كل أجهزة MikroTik أو أجهزة محددة)، و `seconds()`/`bytes()` لمعاينة الحدود. وفي `Categories.kt`: `CategoryTicket` (تُستعمل للمعاينة الحية في النموذج)، وفي `Import.kt`: `ShortFields` لخيارات الأرقام المختصرة.
+- **نماذج قابلة للاختبار:** كل ViewModel نموذج في إدارة الكروت فيه `fill(values)` و `body()`؛ الشاشة ترسل `vm.body()`، واختبار `data/CardAdminFlowTest` يرسل الشيء نفسه للخادم المحلي ويتحقق أن الحفظ دون تعديل لا يغيّر أي قيمة.
+- **رفع الملفات:** `ApiClient.upload(path, fields, Upload(field, name, mime, bytes))` بـ multipart، واختيار الملف بـ `ActivityResultContracts.OpenDocument` (مثال: `screens/cards/Import.kt`، حد 10 ميغابايت كالخادم).
 - **مساعدات حزمة network الداخلية:** `Banner`، `DotLabel`، `Figures`، `MiniAction`، `CodeBox`، `matches()`.
 - **الوضع الفاتح:** كل لون من `Theme.c`، ولا ألوان مكتوبة يدوياً إلا ما يخص الداكن داخل `if (c.dark)`. البطاقات `Glass` تأخذ الظل والحافة المتدرجة تلقائياً. الوسم فوق خلفية ملوّنة (hero) يأخذ `onHero = true`.
 - **النص العربي:** لا `letterSpacing` سالب في أي نمط؛ minikin لا يطبّقه على العربية المتصلة لكن Compose يحسبه في العرض فتنكسر الكلمة («الشبك» ثم «ة»). يحرسه `TypeTest`. للأرقام والعناوين التي قد تطول استعمل `autoSize = TextAutoSize.StepBased(...)` بدل القص.
@@ -153,9 +156,10 @@ cd android
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
-# 3ب) جولة على 44 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+# 3ب) جولة على 52 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
 #     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
-./gradlew :app:testDebugUnitTest --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
+#     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور
+./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
 cd ..
 # 4) الاستيرادات: ترتيب نمط Android Studio، ثم كشف غير المستخدم (يجب ألا يطبع شيئاً)
 python3 dev/sort_imports.py <ملفات.kt>
@@ -168,6 +172,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - مثال جاهز: `ui/shots/CableShots.kt`.
 - الإعداد: `@Config(sdk = [35], qualifiers = "w400dp-h2600dp-xxhdpi", application = android.app.Application::class)`. الـ application العادي يتجاوز `MadixApp` الذي يحتاج AndroidKeyStore.
 - انظر إلى الصور فعلاً قبل أن تحكم على التصميم.
+- اختبار التكامل `data/CardAdminFlowTest.kt` يعمل مقابل الخادم المحلي (يُتخطى إن لم يعمل) ويضيف في كل تشغيل دفعة استيراد صغيرة وعملية مزامنة سرعة إلى قاعدة التجربة؛ هذا مقصود، والواجهة يجب أن تعرض الأسماء الطويلة دون قص.
 
 ### مطبّات معروفة
 - **أداة الكتابة تحوّل `\uXXXX` إلى محارف حقيقية:** لعزل الاتجاه استعمل `Fmt.ltr(...)`، ولا تكتب المحارف بنفسك.
@@ -183,19 +188,14 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 ### المهمة 1: الوضع الفاتح (اكتملت)
 - الفاتح افتراضي، خلفية `Blueprint`، ظل ناعم للبطاقات، الدخول والقفل يتبعان الثيم، شاشة الإقلاع تطابق الثيم، والجولة على 44 شاشة نظيفة بالوضعين.
 
-### المهمة 2: إدارة الكروت (#16)
-- الفئات: إضافة وتعديل وحذف.
-- الحسابات الخاصة.
-- مختصر الروابط.
-- استيراد الكروت.
-- إعدادات الكروت.
-
-قارن مع مسارات الموقع في `/srv/madix/app/routes.php` ومتحكماته، وأضف للخادم ما ينقص من نقاط الواجهة ومفاتيح الميزات.
+### المهمة 2: إدارة الكروت (اكتملت)
+- الخادم: `MobileCardsController` (الفئات كاملة بأعدادها ونموذجها، الحسابات الخاصة، الاستيراد مع المعاينة، مختصر الأرقام، إعدادات الأقسام الثلاثة) والأوامر تمر بمتحكمات الموقع نفسها. مفاتيح الميزات: `cards_admin` و `module_settings`.
+- التطبيق: الفئات تذاكر ملوّنة بمخزونها وطيف المخزون، نموذج فئة بمعاينة حية وترتيب، الحسابات الخاصة (قائمة بعدادات الوقت والبيانات وتفعيل/إيقاف مباشر، ونموذج كامل)، استيراد من ملف Excel/CSV/TXT أو لصق مع جدول معاينة وتحديد الأعمدة، مختصر الأرقام (نسبة التغطية، بحث، تخصيص وإزالة)، وإعدادات الكروت والمشتركين.
+- `ModuleSettingsR("hotspot")` جاهزة لصفحة Hot Spot في المهمة 3.
 
 ### المهمة 3: صفحات Hot Spot والإعدادات (#17)
 - صفحات Hot Spot وإعلاناتها وإعداداتها.
 - بوت تيليجرام.
-- إعدادات المشتركين.
 - إعدادات الانقطاعات.
 - إدارة المناطق.
 - إعدادات النظام والنسخ الاحتياطي.
@@ -232,6 +232,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - الرئيسية.
 - البحث الشامل، والمساعد الذكي مع أوامره.
 - **الكروت:** القائمة، التفاصيل، التوليد، المراقبة، الدفعات، والاستعلام.
+- **إدارة الكروت:** الفئات (إضافة وتعديل وحذف وترتيب ومزامنة)، الحسابات الخاصة، الاستيراد، مختصر الأرقام، وإعدادات الكروت والمشتركين.
 - **المشتركون:** المشتركون مع الموقع على الخريطة، الباقات، والمناطق.
 - **المبيعات:** المبيعات، الموزعون، وبيع جديد.
 - **الشبكة:**
@@ -247,7 +248,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
-نسبة الإنجاز التقريبية عند التسليم: 72%.
+نسبة الإنجاز التقريبية عند التسليم: 77%.
 
 ## 7. سجل التسليم
 

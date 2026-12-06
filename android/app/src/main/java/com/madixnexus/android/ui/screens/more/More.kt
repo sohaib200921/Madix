@@ -71,11 +71,16 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("cards.monitor") && f("monitor")) add(Module("مراقبة الكروت", Lucide.Eye, c.success, MonitorR))
         if (s.can("cards.view")) add(Module("الدفعات", Lucide.Boxes, c.info, BatchesR))
         if (s.can("categories.view", "cards.view")) add(Module("الفئات", Lucide.Layers, c.warning, CategoriesR))
+        if (s.can("cards.accounts") && f("cards_admin")) add(Module("الحسابات الخاصة", Lucide.KeyRound, c.accent, AccountsR))
+        if (s.can("cards.import") && f("cards_admin")) add(Module("استيراد كروت", Lucide.FileUp, c.primary, ImportR))
+        if (s.can("cards.short") && f("cards_admin")) add(Module("مختصر الأرقام", Lucide.Scissors, c.violet, ShortenerR()))
+        if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات الكروت", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("cards")))
     }
     val subs = buildList {
         if (s.can("subscribers.view") && Tab.Subscribers !in tabs) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
         if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("الباقات", Lucide.Package, c.violet, PlansR))
         if (s.can("subscribers.view", "areas.manage") && f("areas")) add(Module("المناطق", Lucide.MapPin, c.accent, AreasR))
+        if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات المشتركين", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("subscribers")))
     }
     val money = buildList {
         if (s.can("sales.view") && Tab.Sales !in tabs) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))

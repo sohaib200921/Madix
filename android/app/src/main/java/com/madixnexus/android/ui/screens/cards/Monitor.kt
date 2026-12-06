@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,9 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextDirection
@@ -44,7 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.Batch
-import com.madixnexus.android.data.Category
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.MonitorCard
 import com.madixnexus.android.data.MonitorPage
@@ -54,14 +50,13 @@ import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
-import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
-import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
 import com.madixnexus.android.ui.components.Picker
@@ -73,7 +68,6 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
-import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -83,7 +77,6 @@ import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.JobR
-import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.shell.HideDock
@@ -478,91 +471,19 @@ private fun BatchCard(b: Batch, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(b.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(b.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chips {
                     Tag(b.category, color)
                     if (b.source.isNotBlank() && b.source != "generated") Tag("مستوردة", c.info)
-                    Text(listOfNotNull(b.employee, b.createdAt?.let { Fmt.date(it) }).joinToString(" · "), style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                val meta = listOfNotNull(b.employee, b.createdAt?.let { Fmt.date(it) }).joinToString(" · ")
+                if (meta.isNotEmpty()) Text(meta, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 4.dp))
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(Fmt.int(b.available), style = Theme.t.number, color = c.text)
                 Text("من ${Fmt.int(b.cards)}", style = Theme.t.caption, color = c.textFaint)
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------------
-// الفئات
-// ---------------------------------------------------------------------
-
-@Composable
-fun CategoriesScreen() {
-    val app = LocalApp.current
-    val nav = LocalNav.current
-    val s by app.session.state.collectAsState()
-    val (state, loader) = rememberLoader("categories") { app.repo.categories().items }
-    val load by state
-    val canGenerate = s.can("cards.generate")
-    val canCards = s.can("cards.view")
-    Screen("الفئات", subtitle = load.data?.let { "${Fmt.int(it.size)} فئة" }, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
-        loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 170.dp) { list ->
-            if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Layers, "لا توجد فئات") }
-            else item(key = "grid") {
-                Grid(list, columns = 2) { cat, m ->
-                    CategoryCard(
-                        cat, m,
-                        onOpen = if (canCards) ({ nav.navigate(CardsR(category = cat.id, title = cat.name)) }) else null,
-                        onGenerate = if (canGenerate && cat.active) ({ nav.navigate(GenerateR(cat.id)) }) else null,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CategoryCard(cat: Category, modifier: Modifier, onOpen: (() -> Unit)?, onGenerate: (() -> Unit)?) {
-    val color = hex(cat.color)
-    val shape = RoundedCornerShape(22.dp)
-    val alpha = if (cat.active) 1f else 0.55f
-    Box(
-        modifier
-            .height(178.dp)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color.copy(alpha = alpha), lerp(color, Color.Black, 0.55f).copy(alpha = alpha))))
-            .then(if (onOpen != null) Modifier.pressable(onClick = onOpen) else Modifier)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(cat.name, style = Theme.t.heading, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (onGenerate != null) {
-                    Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).pressable(onClick = onGenerate), contentAlignment = Alignment.Center) {
-                        Icon(Lucide.WandSparkles, "توليد", tint = Color.White, modifier = Modifier.size(16.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-            Text(Fmt.num(cat.price), style = Theme.t.number, color = Color.White)
-            Spacer(Modifier.weight(1f))
-            val limits = listOfNotNull(
-                cat.timeLimit?.let { Fmt.span(it) },
-                cat.dataLimit?.let { Fmt.bytes(it) },
-                cat.validity?.let { "صلاحية ${Fmt.span(it)}" },
-                cat.rate?.takeIf { it.isNotBlank() },
-            )
-            if (limits.isNotEmpty()) Text(limits.joinToString(" · "), style = Theme.t.caption, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("متاح ${Fmt.int(cat.available)}", style = Theme.t.label, color = Color.White)
-                if (!cat.active) {
-                    Spacer(Modifier.width(6.dp))
-                    Text("· متوقفة", style = Theme.t.label, color = Color.White.copy(alpha = 0.8f))
-                }
             }
         }
     }

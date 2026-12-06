@@ -51,6 +51,7 @@ import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.RateUnits
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SettingRow
@@ -59,8 +60,10 @@ import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.UnitField
+import com.madixnexus.android.ui.components.joinRate
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.PlanFormR
@@ -72,18 +75,6 @@ import com.madixnexus.android.ui.theme.Theme
 
 private const val GiB = 1_073_741_824L
 private const val MiB = 1_048_576L
-
-private val RateUnits = listOf("k" to "كيلوبت", "M" to "ميغابت", "G" to "غيغابت")
-
-/** سرعة مخزنة مثل 10M إلى قيمة ووحدة */
-private fun splitRate(rate: String?): Pair<String, String> {
-    val r = rate?.trim().orEmpty()
-    if (r.isEmpty()) return "" to "M"
-    val unit = r.last().let { ch -> RateUnits.firstOrNull { it.first.equals(ch.toString(), ignoreCase = true) }?.first }
-    return if (unit != null) r.dropLast(1) to unit else r to "M"
-}
-
-private fun joinRate(value: String, unit: String): String = if (value.isBlank()) "" else value.trim() + unit
 
 /** السرعة بصيغة مقروءة: 10M ← 10 ميغابت */
 private fun rateText(rate: String?): String? {

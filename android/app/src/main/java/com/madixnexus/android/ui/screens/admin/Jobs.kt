@@ -304,7 +304,7 @@ private fun JobRow(job: Job, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(job.employee, Fmt.ago(job.createdAt)).joinToString(" · "),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,

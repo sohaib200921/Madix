@@ -29,12 +29,17 @@ import com.madixnexus.android.ui.screens.assistant.AssistantScreen
 import com.madixnexus.android.ui.screens.assistant.SearchScreen
 import com.madixnexus.android.ui.screens.auth.LockScreen
 import com.madixnexus.android.ui.screens.auth.LoginScreen
+import com.madixnexus.android.ui.screens.cards.AccountFormScreen
+import com.madixnexus.android.ui.screens.cards.AccountsScreen
 import com.madixnexus.android.ui.screens.cards.BatchesScreen
 import com.madixnexus.android.ui.screens.cards.CardScreen
 import com.madixnexus.android.ui.screens.cards.CardsScreen
 import com.madixnexus.android.ui.screens.cards.CategoriesScreen
+import com.madixnexus.android.ui.screens.cards.CategoryFormScreen
 import com.madixnexus.android.ui.screens.cards.GenerateScreen
+import com.madixnexus.android.ui.screens.cards.ImportScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.cards.ShortenerScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
@@ -59,6 +64,7 @@ import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
 import com.madixnexus.android.ui.screens.sales.SalesScreen
 import com.madixnexus.android.ui.screens.settings.AccountScreen
+import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.subs.AreasScreen
@@ -135,6 +141,14 @@ class TourShots {
         "generate" to { GenerateScreen(null) },
         "batches" to { BatchesScreen() },
         "categories" to { CategoriesScreen() },
+        "category-form" to { CategoryFormScreen(2) },
+        "accounts" to { AccountsScreen() },
+        "account-form" to { AccountFormScreen(241) },
+        "account-new" to { AccountFormScreen(null) },
+        "import" to { ImportScreen() },
+        "shortener" to { ShortenerScreen(6) },
+        "card-settings" to { ModuleSettingsScreen("cards") },
+        "sub-settings" to { ModuleSettingsScreen("subscribers") },
         "subscriber" to { SubscriberScreen(20) },
         "plans" to { PlansScreen() },
         "areas" to { AreasScreen() },

@@ -1,7 +1,7 @@
 From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/16] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/18] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1343,7 +1343,7 @@ index 4ad0f7d..4de72ca 100644
 From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/16] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/18] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1394,7 +1394,7 @@ index 7db9c22..f60a974 100644
 From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/16] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/18] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1487,7 +1487,7 @@ index 11ad16d..e6e6eb7 100644
 From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/16] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/18] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1617,7 +1617,7 @@ index a7df34d..df3376a 100644
 From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/16] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/18] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2219,7 +2219,7 @@ index e6e6eb7..8589f15 100644
 From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/16] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/18] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2298,7 +2298,7 @@ index 8d0f4ba..cfd3910 100644
 From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/16] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/18] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2341,7 +2341,7 @@ index 8b6c054..4798d6e 100644
 From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/16] Mobile API: expenses export
+Subject: [PATCH 08/18] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2368,7 +2368,7 @@ index 8589f15..8891a6a 100644
 From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/16] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/18] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2396,7 +2396,7 @@ index 8891a6a..09a3837 100644
 From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/16] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/18] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2507,7 +2507,7 @@ index 18c26fe..959f08b 100644
 From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/16] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/18] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2558,7 +2558,7 @@ index 3006e5d..7ffc1a5 100644
 From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/16] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/18] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2590,7 +2590,7 @@ index 4798d6e..2fb69ba 100644
 From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/16] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/18] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3376,7 +3376,7 @@ index 09a3837..d24689e 100644
 From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/16] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/18] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3419,7 +3419,7 @@ index 6e6f7c2..cee86fb 100644
 From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/16] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/18] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3489,7 +3489,7 @@ index 1f740e5..dc53218 100644
 From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/16] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/18] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3609,6 +3609,620 @@ index d24689e..2afc149 100644
  
      // ------------------------------------------------------------------
      // الدخول والحساب
+-- 
+2.43.0
+
+
+From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 11:48:20 +0000
+Subject: [PATCH 17/18] Mobile API: card management (full categories, special
+ accounts, import with preview, shortener, module settings)
+
+---
+ app/Controllers/MobileCardsController.php | 506 ++++++++++++++++++++++
+ app/Controllers/MobileController.php      |   2 +-
+ app/routes.php                            |  26 ++
+ 3 files changed, 533 insertions(+), 1 deletion(-)
+ create mode 100644 app/Controllers/MobileCardsController.php
+
+diff --git a/app/Controllers/MobileCardsController.php b/app/Controllers/MobileCardsController.php
+new file mode 100644
+index 0000000..cb2937b
+--- /dev/null
++++ b/app/Controllers/MobileCardsController.php
+@@ -0,0 +1,506 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Cache;
++use App\Core\DB;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Settings;
++use App\Services\CardGenerator;
++use App\Services\CardImporter;
++use App\Services\CardRules;
++use App\Services\CookiePolicy;
++use App\Services\CustomAccounts;
++use App\Services\ShortCodes;
++use App\Services\Units;
++use RuntimeException;
++
++/**
++ * تطبيق الجوال: إدارة الكروت — الباقات كاملة، الحسابات الخاصة، استيراد الكروت، مختصِر الأرقام،
++ * وإعدادات الأقسام (الكروت، المشتركون، Hot Spot).
++ * القراءة هنا بصيغة JSON خام؛ الكتابة تمر بمتحكمات الموقع نفسها وصلاحياتها.
++ */
++final class MobileCardsController extends Controller
++{
++    // ------------------------------------------------------------------
++    // الباقات
++    // ------------------------------------------------------------------
++
++    /** باقات الكروت مع أعداد كروت كل باقة وحالتها */
++    public function categories(Request $request): Response
++    {
++        // نفس مفتاح الكاش وشكله في صفحة الباقات بالموقع
++        $counts = Cache::remember('categories.counts', [], ['cards'], static function (): array {
++            $out = [];
++            foreach (DB::rows('SELECT category_id, status, is_disabled, COUNT(*) AS n FROM cards GROUP BY category_id, status, is_disabled') as $g) {
++                $c = &$out[(int) $g['category_id']];
++                $c ??= ['total' => 0, 'available' => 0, 'sold' => 0, 'active' => 0, 'ended' => 0];
++                $n = (int) $g['n'];
++                $c['total'] += $n;
++                if ($g['status'] === 'new' && (int) $g['is_disabled'] === 0) {
++                    $c['available'] += $n;
++                } elseif ($g['status'] === 'sold' || $g['status'] === 'active') {
++                    $c[$g['status']] += $n;
++                } elseif ($g['status'] === 'expired' || $g['status'] === 'depleted') {
++                    $c['ended'] += $n;
++                }
++                unset($c);
++            }
++            return $out;
++        });
++        $items = [];
++        foreach (DB::rows(
++            'SELECT c.*, (SELECT COUNT(*) FROM category_routers cr WHERE cr.category_id = c.id) AS router_limit
++             FROM categories c WHERE c.is_custom = 0 ORDER BY c.sort, c.price, c.name'
++        ) as $c) {
++            $k = $counts[(int) $c['id']] ?? ['total' => 0, 'available' => 0, 'sold' => 0, 'active' => 0, 'ended' => 0];
++            $items[] = [
++                'id'              => (int) $c['id'],
++                'name'            => (string) $c['name'],
++                'price'           => (float) $c['price'],
++                'color'           => (string) $c['color'],
++                'time_limit'      => MobileController::i($c['time_limit']),
++                'validity'        => MobileController::i($c['validity']),
++                'data_limit'      => MobileController::i($c['data_limit']),
++                'rate'            => trim(($c['rate_down'] ?: '') . ($c['rate_up'] ? ' / ' . $c['rate_up'] : '')),
++                'active'          => (int) $c['is_active'] === 1,
++                'available'       => (int) $k['available'],
++                'total'           => (int) $k['total'],
++                'sold'            => (int) $k['sold'],
++                'in_use'          => (int) $k['active'],
++                'ended'           => (int) $k['ended'],
++                'routers'         => (int) $c['router_limit'],
++                'shared_users'    => (int) $c['shared_users'],
++                'lock_mac'        => (int) $c['lock_mac'] === 1,
++                'show_on_hotspot' => (int) $c['show_on_hotspot'] === 1,
++                'low_stock'       => MobileController::i($c['low_stock']),
++                'notes'           => (string) ($c['notes'] ?? ''),
++            ];
++        }
++        return json_response(['ok' => true, 'items' => $items, 'can_manage' => can('categories.manage')]);
++    }
++
++    /** نموذج باقة جديدة */
++    public function categoryNew(Request $request): Response
++    {
++        return $this->categoryPayload(null);
++    }
++
++    /** قيم نموذج تعديل باقة */
++    public function categoryForm(Request $request, int $id): Response
++    {
++        $cat = DB::row('SELECT * FROM categories WHERE id = ? AND is_custom = 0', [$id]);
++        $this->notFoundUnless($cat);
++        return $this->categoryPayload($cat);
++    }
++
++    private function categoryPayload(?array $cat): Response
++    {
++        [$tv, $tu] = Units::splitSeconds($cat && $cat['time_limit'] !== null ? (int) $cat['time_limit'] : null);
++        [$vv, $vu] = Units::splitSeconds($cat && $cat['validity'] !== null ? (int) $cat['validity'] : null);
++        [$dv, $du] = Units::splitBytes($cat && $cat['data_limit'] !== null ? (int) $cat['data_limit'] : null);
++        if (!$cat || $cat['validity'] === null) {
++            $vu = 'day';
++        }
++        $selected = $cat ? array_map('intval', DB::column('SELECT router_id FROM category_routers WHERE category_id = ? ORDER BY router_id', [$cat['id']])) : [];
++        $str = static fn (string $k, string $d = ''): string => $cat !== null && $cat[$k] !== null ? (string) $cat[$k] : $d;
++        $category = [
++            'id'                   => $cat ? (int) $cat['id'] : null,
++            'name'                 => $str('name'),
++            'price'                => $cat ? self::plain((float) $cat['price']) : '0',
++            'color'                => $str('color', '#2453d6'),
++            'time_value'           => (string) $tv,
++            'time_unit'            => $tu,
++            'validity_value'       => (string) $vv,
++            'validity_unit'        => $vu,
++            'data_value'           => (string) $dv,
++            'data_unit'            => $du,
++            'rate_down'            => $str('rate_down'),
++            'rate_up'              => $str('rate_up'),
++            'burst_rate_down'      => $str('burst_rate_down'),
++            'burst_rate_up'        => $str('burst_rate_up'),
++            'burst_threshold_down' => $str('burst_threshold_down'),
++            'burst_threshold_up'   => $str('burst_threshold_up'),
++            'burst_time'           => $str('burst_time'),
++            'shared_users'         => $str('shared_users', '1'),
++            'lock_mac'             => $cat ? (int) $cat['lock_mac'] === 1 : true,
++            'idle_value'           => $cat && $cat['idle_timeout'] ? (string) intdiv((int) $cat['idle_timeout'], 60) : '',
++            'show_on_hotspot'      => $cat ? (int) $cat['show_on_hotspot'] === 1 : true,
++            'low_stock'            => $str('low_stock'),
++            'is_active'            => $cat ? (int) $cat['is_active'] === 1 : true,
++            'sort'                 => $str('sort', '0'),
++            'notes'                => $str('notes'),
++            'router_scope'         => $selected ? 'selected' : 'all',
++            'routers'              => $selected,
++            'cards'                => $cat ? (int) DB::value('SELECT COUNT(*) FROM cards WHERE category_id = ?', [$cat['id']]) : 0,
++        ];
++        return json_response([
++            'ok'         => true,
++            'category'   => $category,
++            'routers'    => self::pairs(DB::pairs('SELECT id, name FROM routers ORDER BY name')),
++            'time_units' => self::units(Units::TIME_UNITS),
++            'data_units' => self::units(Units::DATA_UNITS),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الحسابات الخاصة
++    // ------------------------------------------------------------------
++
++    public function accounts(Request $request): Response
++    {
++        $q = trim(latin_digits($request->str('q')));
++        $state = $request->str('state');
++        $where = ['c.is_custom = 1'];
++        $params = [];
++        if ($q !== '') {
++            $where[] = '(k.username LIKE ? OR b.name LIKE ? OR k.notes LIKE ? OR k.bound_mac = ? OR k.last_mac = ?)';
++            $mac = normalize_mac($q) ?? $q;
++            array_push($params, DB::like($q), DB::like($q), DB::like($q), $mac, $mac);
++        }
++        $where[] = match ($state) {
++            'usable'   => "k.is_disabled = 0 AND k.status NOT IN ('expired','depleted')",
++            'disabled' => 'k.is_disabled = 1',
++            'ended'    => "k.status IN ('expired','depleted')",
++            default    => '1 = 1',
++        };
++        $from = 'FROM cards k JOIN categories c ON c.id = k.category_id JOIN batches b ON b.id = k.batch_id WHERE ' . implode(' AND ', $where);
++        $total = (int) DB::value("SELECT COUNT(*) $from", $params);
++        $page = MobileController::page($request);
++        $per = MobileController::PER_PAGE;
++        $rows = DB::rows(
++            "SELECT k.*, b.name AS holder, c.time_limit, c.validity, c.data_limit, c.rate_up, c.rate_down, c.burst_rate_up, c.burst_rate_down,
++                    c.shared_users, c.lock_mac, c.idle_timeout, (SELECT COUNT(*) FROM category_routers cr WHERE cr.category_id = c.id) AS router_limit
++             $from ORDER BY k.id DESC LIMIT $per OFFSET " . (($page - 1) * $per),
++            $params
++        );
++        $online = [];
++        if ($rows) {
++            $ids = array_map(static fn ($r) => (int) $r['id'], $rows);
++            $online = array_map('intval', DB::pairs(
++                'SELECT card_id, COUNT(*) FROM sessions WHERE stopped_at IS NULL AND updated_at >= ? AND card_id IN (' . DB::in($ids) . ') GROUP BY card_id',
++                array_merge([date('Y-m-d H:i:s', time() - 900)], $ids)
++            ));
++        }
++        $items = array_map(static function (array $a) use ($online): array {
++            $timeLimit = $a['time_limit'] !== null ? (int) $a['time_limit'] + (int) $a['bonus_time'] : null;
++            $dataLimit = $a['data_limit'] !== null ? (int) $a['data_limit'] + (int) $a['bonus_data'] : null;
++            $used = CardRules::usedBytes($a);
++            $usernameOnly = CustomAccounts::usernameOnly($a);
++            return [
++                'id'            => (int) $a['id'],
++                'username'      => (string) $a['username'],
++                'password'      => $usernameOnly ? null : (string) $a['password'],
++                'username_only' => $usernameOnly,
++                'holder'        => $a['holder'] !== CustomAccounts::NAME_PREFIX . $a['username'] ? (string) $a['holder'] : '',
++                'notes'         => (string) ($a['notes'] ?? ''),
++                'unlimited'     => CustomAccounts::isUnlimited($a),
++                'rate'          => Units::describeRate($a),
++                'time_limit'    => $timeLimit,
++                'used_seconds'  => (int) $a['used_seconds'],
++                'validity'      => $a['validity'] !== null ? (int) $a['validity'] + (int) $a['bonus_validity'] : null,
++                'expires_at'    => $a['expires_at'],
++                'data_limit'    => $dataLimit,
++                'used_bytes'    => $used,
++                'shared_users'  => (int) $a['shared_users'],
++                'lock_mac'      => (int) $a['lock_mac'] === 1,
++                'bound_mac'     => $a['bound_mac'],
++                'status'        => (string) $a['status'],
++                'disabled'      => (int) $a['is_disabled'] === 1,
++                'routers'       => (int) $a['router_limit'],
++                'online'        => (int) ($online[(int) $a['id']] ?? 0),
++                'last_login_at' => $a['last_login_at'],
++            ];
++        }, $rows);
++        $counts = DB::row(
++            "SELECT COUNT(*) AS total, COALESCE(SUM(k.is_disabled = 0 AND k.status NOT IN ('expired','depleted')), 0) AS usable,
++                    COALESCE(SUM(k.is_disabled = 1), 0) AS disabled, COALESCE(SUM(k.status IN ('expired','depleted')), 0) AS ended
++             FROM cards k JOIN categories c ON c.id = k.category_id WHERE c.is_custom = 1"
++        );
++        return MobileController::paged($items, $total, $page, $per, ['counts' => array_map('intval', $counts ?: [])]);
++    }
++
++    public function accountNew(Request $request): Response
++    {
++        return $this->accountPayload(null);
++    }
++
++    public function accountForm(Request $request, int $id): Response
++    {
++        $acc = CustomAccounts::find($id);
++        $this->notFoundUnless($acc);
++        return $this->accountPayload($acc);
++    }
++
++    private function accountPayload(?array $acc): Response
++    {
++        $card = $acc['card'] ?? null;
++        $cat = $acc['category'] ?? null;
++        [$tv, $tu] = Units::splitSeconds($cat && $cat['time_limit'] !== null ? (int) $cat['time_limit'] : null);
++        [$vv, $vu] = Units::splitSeconds($cat && $cat['validity'] !== null ? (int) $cat['validity'] : null);
++        [$dv, $du] = Units::splitBytes($cat && $cat['data_limit'] !== null ? (int) $cat['data_limit'] : null);
++        if (!$cat || $cat['validity'] === null) {
++            $vu = 'day';
++        }
++        $account = [
++            'id'           => $card ? (int) $card['id'] : null,
++            'username'     => $card ? (string) $card['username'] : '',
++            'password'     => $card && !CustomAccounts::usernameOnly($card) ? (string) $card['password'] : '',
++            'holder'       => $acc && $acc['batch']['name'] !== CustomAccounts::NAME_PREFIX . $card['username'] ? (string) $acc['batch']['name'] : '',
++            'notes'        => (string) ($card['notes'] ?? ''),
++            'unlimited'    => $cat ? CustomAccounts::isUnlimited($cat) : false,
++            'time_value'   => (string) $tv,
++            'time_unit'    => $tu,
++            'validity_value' => (string) $vv,
++            'validity_unit'  => $vu,
++            'data_value'   => (string) $dv,
++            'data_unit'    => $du,
++            'burst_time'   => $cat && $cat['burst_time'] !== null ? (string) $cat['burst_time'] : '',
++            'shared_users' => $cat ? (string) (int) $cat['shared_users'] : '1',
++            'idle_value'   => $cat && $cat['idle_timeout'] ? (string) intdiv((int) $cat['idle_timeout'], 60) : '',
++            'lock_mac'     => $cat ? (int) $cat['lock_mac'] === 1 : false,
++            'enabled'      => $card ? (int) $card['is_disabled'] === 0 : true,
++            'router_scope' => $acc && $acc['routers'] ? 'selected' : 'all',
++            'routers'      => $acc['routers'] ?? [],
++            'status'       => $card ? (string) $card['status'] : null,
++        ];
++        foreach (['rate_down', 'rate_up', 'burst_rate_down', 'burst_rate_up', 'burst_threshold_down', 'burst_threshold_up'] as $f) {
++            [$num, $unit] = CardAccountController::splitRate($cat[$f] ?? null);
++            $account[$f] = (string) $num;
++            $account[$f . '_unit'] = $unit;
++        }
++        $facts = null;
++        if ($card) {
++            $r = CardRules::remaining($card, $cat);
++            $facts = [
++                'first_login_at' => $card['first_login_at'],
++                'last_login_at'  => $card['last_login_at'],
++                'expires_at'     => $card['expires_at'],
++                'from_first'     => $card['expires_at'] === null && $cat['validity'] !== null,
++                'used_seconds'   => (int) $card['used_seconds'],
++                'time_left'      => $r['time'] !== null ? max(0, (int) $r['time']) : null,
++                'used_bytes'     => CardRules::usedBytes($card),
++                'data_left'      => $r['data'] !== null ? max(0, (int) $r['data']) : null,
++                'bound_mac'      => $card['bound_mac'],
++            ];
++        }
++        $rateUnits = [];
++        foreach (CardAccountController::RATE_UNITS as $k => $label) {
++            $rateUnits[] = ['key' => (string) $k, 'label' => $label];
++        }
++        return json_response([
++            'ok'         => true,
++            'account'    => $account,
++            'facts'      => $facts,
++            'routers'    => self::pairs(DB::pairs('SELECT id, name FROM routers WHERE is_active = 1 ORDER BY name')),
++            'time_units' => self::units(Units::TIME_UNITS),
++            'data_units' => self::units(Units::DATA_UNITS),
++            'rate_units' => $rateUnits,
++            'code_case'  => CustomAccounts::codeCase(),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // استيراد الكروت
++    // ------------------------------------------------------------------
++
++    /** رفع ملف (Excel أو CSV أو نص) أو لصق البيانات، ثم المعاينة مباشرة */
++    public function importStage(Request $request): Response
++    {
++        if ($err = $request->uploadError('file')) {
++            return json_response(['ok' => false, 'message' => $err, 'errors' => ['file' => $err]], 422);
++        }
++        try {
++            $token = CardImporter::stage($request->file('file'), (string) $request->input('paste', ''));
++            return $this->importPayload($token);
++        } catch (RuntimeException $e) {
++            return json_response(['ok' => false, 'message' => $e->getMessage(), 'errors' => ['file' => $e->getMessage()]], 422);
++        }
++    }
++
++    public function importPreview(Request $request, string $token): Response
++    {
++        try {
++            return $this->importPayload($token);
++        } catch (RuntimeException $e) {
++            return json_response(['ok' => false, 'message' => $e->getMessage()], 404);
++        }
++    }
++
++    private function importPayload(string $token): Response
++    {
++        $rows = CardImporter::load($token);
++        $guess = CardImporter::guessColumns($rows);
++        $cols = max(1, (int) $guess['columns']);
++        $preview = [];
++        foreach (array_slice($rows, 0, 15) as $r) {
++            $line = [];
++            for ($i = 0; $i < $cols; $i++) {
++                $line[] = (string) ($r[$i] ?? '');
++            }
++            $preview[] = $line;
++        }
++        return json_response([
++            'ok'         => true,
++            'token'      => $token,
++            'rows'       => count($rows),
++            'columns'    => $cols,
++            'preview'    => $preview,
++            'guess'      => ['username' => (int) $guess['username'], 'password' => (int) $guess['password'], 'serial' => (int) $guess['serial'], 'header' => (bool) $guess['header']],
++            'categories' => self::pairs(DB::pairs('SELECT id, name FROM categories WHERE is_active = 1 AND is_custom = 0 ORDER BY sort, name')),
++            'short'      => self::shortOptions(),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // مختصِر الأرقام
++    // ------------------------------------------------------------------
++
++    public function shortener(Request $request): Response
++    {
++        [$batches, $stats, $lengths] = Cache::remember('shortener.stats', [], ['cards', 'batches', 'categories'], static fn (): array => [
++            DB::rows(
++                "SELECT b.id, b.name, c.name AS category_name, b.source,
++                        COUNT(k.id) AS total, SUM(k.short_code IS NOT NULL) AS with_short
++                 FROM batches b JOIN categories c ON c.id = b.category_id LEFT JOIN cards k ON k.batch_id = b.id
++                 WHERE b.source <> 'custom'
++                 GROUP BY b.id ORDER BY b.id DESC LIMIT 200"
++            ),
++            DB::row('SELECT COUNT(*) AS total, SUM(short_code IS NOT NULL) AS with_short FROM cards'),
++            DB::pairs('SELECT CHAR_LENGTH(short_code) AS l, COUNT(*) FROM cards WHERE short_code IS NOT NULL GROUP BY l ORDER BY l'),
++        ]);
++        $lookup = null;
++        $q = trim(latin_digits($request->str('lookup')));
++        if ($q !== '') {
++            $row = DB::row('SELECT c.id, c.username, c.short_code, c.short_password, cat.name AS category_name FROM cards c JOIN categories cat ON cat.id = c.category_id WHERE c.short_code = ? OR c.username = ?', [$q, $q]);
++            $lookup = $row ? [
++                'found'          => true,
++                'id'             => (int) $row['id'],
++                'username'       => (string) $row['username'],
++                'short_code'     => $row['short_code'],
++                'short_password' => $row['short_password'] !== null && $row['short_password'] !== '' ? (can('cards.passwords') ? (string) $row['short_password'] : '••••') : null,
++                'category'       => (string) $row['category_name'],
++            ] : ['found' => false];
++        }
++        $lens = [];
++        foreach ($lengths as $len => $n) {
++            $lens[] = ['length' => (int) $len, 'count' => (int) $n];
++        }
++        return json_response([
++            'ok'         => true,
++            'total'      => (int) ($stats['total'] ?? 0),
++            'with_short' => (int) ($stats['with_short'] ?? 0),
++            'lengths'    => $lens,
++            'batches'    => array_map(static fn (array $b): array => [
++                'id' => (int) $b['id'], 'name' => (string) $b['name'], 'category' => (string) $b['category_name'],
++                'total' => (int) $b['total'], 'with_short' => (int) $b['with_short'],
++            ], $batches),
++            'categories' => self::pairs(DB::pairs('SELECT id, name FROM categories WHERE is_custom = 0 ORDER BY sort, name')),
++            'short'      => self::shortOptions(),
++            'lookup'     => $lookup,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // إعدادات الأقسام
++    // ------------------------------------------------------------------
++
++    /** حقول إعدادات القسم بقيمها الحالية؛ الحفظ بمتحكم الموقع (الحقل = المفتاح بعد استبدال النقطة بـ __) */
++    public function moduleSettings(Request $request, string $module): Response
++    {
++        $fields = match ($module) {
++            'cards' => [
++                self::field('cards.username_length', 'طول اسم المستخدم الافتراضي', 'int', min: 4, max: 32),
++                self::field('cards.password_mode', 'كلمة المرور', 'select', choices: ['same' => 'مطابقة لاسم المستخدم', 'separate' => 'مستقلة']),
++                self::field('cards.password_length', 'طول كلمة المرور', 'int', min: 3, max: 32),
++                self::field('cards.charset', 'نوع الرموز', 'select', choices: array_map(static fn (array $c): string => $c['label'], CardGenerator::CHARSETS)),
++                self::field('cards.remove_ended', 'حذف الكروت المنتهية والمستنفدة من أجهزة MikroTik تلقائياً', 'bool'),
++            ],
++            'subscribers' => [
++                self::field('subscribers.expiry_alert_days', 'التنبيه قبل انتهاء الاشتراك بـ', 'int', min: 0, max: 30, suffix: 'يوم'),
++                self::field('subscribers.grace_hours', 'فترة السماح بعد الانتهاء', 'int', min: 0, max: 240, suffix: 'ساعة'),
++            ],
++            'hotspot' => [
++                self::field('hotspot.code_case', 'حالة أحرف الرمز المُدخل', 'select', choices: ['none' => 'كما أُدخل', 'lower' => 'تحويل إلى أحرف صغيرة', 'upper' => 'تحويل إلى أحرف كبيرة']),
++                self::field('hotspot.timeout', 'مهلة اتصال الصفحة بالنظام', 'int', min: 2, max: 30, suffix: 'ثانية'),
++                self::field('hotspot.mac_cookie_timeout', 'مدة الدخول التلقائي بالجهاز', 'text', ltr: true),
++                self::field('hotspot.fail_limit', 'حد المحاولات الفاشلة لكل جهاز', 'int', min: 3, max: 100),
++                self::field('hotspot.fail_window', 'خلال مدة', 'int', min: 1, max: 1440, suffix: 'دقيقة'),
++                self::field('hotspot.lock_minutes', 'مدة الحظر المؤقت للجهاز', 'int', min: 1, max: 1440, suffix: 'دقيقة'),
++                self::field('hotspot.mac_cookie', 'الدخول التلقائي للجهاز المعروف (MAC Cookie)', 'bool'),
++                self::field('hotspot.events', 'إرسال أحداث الدخول والخروج من جهاز MikroTik إلى النظام', 'bool'),
++                self::field('hotspot.fallback', 'الدخول المباشر عبر جهاز MikroTik عند تعذّر الوصول إلى النظام', 'bool'),
++                self::field('hotspot.allow_unsold', 'قبول الكروت غير المسجّل بيعها', 'bool'),
++                self::field('hotspot.local_users', 'دخول المستخدمين المنشأين يدوياً على جهاز MikroTik مباشرة عبر الجهاز', 'bool'),
++            ],
++            default => null,
++        };
++        $this->notFoundUnless($fields);
++        $title = ['cards' => 'إعدادات الكروت', 'subscribers' => 'إعدادات المشتركين', 'hotspot' => 'إعدادات Hot Spot'][$module];
++        $notice = null;
++        if ($module === 'hotspot' && ($forced = CookiePolicy::forced()) !== null) {
++            $notice = $forced['enabled']
++                ? ['level' => 'info', 'text' => 'الدخول التلقائي بالجهاز (الكوكيز) مفعّل من إدارة المنصة بمدة ' . CookiePolicy::durationLabel((string) $forced['duration'])]
++                : ['level' => 'warning', 'text' => 'الدخول التلقائي بالجهاز (الكوكيز) موقوف من إدارة المنصة'];
++        }
++        return json_response(['ok' => true, 'module' => $module, 'title' => $title, 'fields' => $fields, 'notice' => $notice]);
++    }
++
++    // ------------------------------------------------------------------
++    // أدوات
++    // ------------------------------------------------------------------
++
++    private static function field(string $key, string $label, string $type, array $choices = [], ?int $min = null, ?int $max = null, string $suffix = '', bool $ltr = false): array
++    {
++        $out = [];
++        foreach ($choices as $k => $l) {
++            $out[] = ['key' => (string) $k, 'label' => $l];
++        }
++        return [
++            'key'     => $key,
++            'name'    => str_replace('.', '__', $key),
++            'label'   => $label,
++            'type'    => $type,
++            'value'   => $type === 'bool' ? (Settings::bool($key) ? '1' : '0') : (string) Settings::get($key, ''),
++            'choices' => $out,
++            'min'     => $min,
++            'max'     => $max,
++            'suffix'  => $suffix,
++            'ltr'     => $ltr,
++        ];
++    }
++
++    private static function shortOptions(): array
++    {
++        $modes = [];
++        foreach (ShortCodes::MODES as $k => $l) {
++            $modes[] = ['key' => $k, 'label' => $l];
++        }
++        return ['modes' => $modes, 'min' => ShortCodes::MIN_LENGTH, 'max' => ShortCodes::MAX_LENGTH, 'max_password' => ShortCodes::MAX_PASSWORD];
++    }
++
++    private static function units(array $units): array
++    {
++        $out = [];
++        foreach ($units as $k => [$label]) {
++            $out[] = ['key' => (string) $k, 'label' => $label];
++        }
++        return $out;
++    }
++
++    private static function pairs(array $pairs): array
++    {
++        $out = [];
++        foreach ($pairs as $id => $name) {
++            $out[] = ['id' => (int) $id, 'name' => (string) $name];
++        }
++        return $out;
++    }
++
++    private static function plain(float $n): string
++    {
++        return rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.');
++    }
++}
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index 9ca7b3b..6272f2f 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -28,7 +28,7 @@ final class MobileController extends Controller
+     public const FEATURES = [
+         'biometric', 'account', 'networks', 'undo', 'search', 'power', 'outages', 'maintenance', 'expenses', 'usage', 'net_devices',
+         'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
+-        'routers_admin', 'sites', 'cables',
++        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings',
+     ];
+ 
+     /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة) */
+diff --git a/app/routes.php b/app/routes.php
+index 2afc149..bf175ce 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -124,6 +124,32 @@ return static function (Router $r): void {
+     $r->post($v . '/cards/{id}/action', [CheckController::class, 'cardAction'], $app('check.use'));
+     $r->get($v . '/categories', [MobileDataController::class, 'categories'], $app(['categories.view', 'cards.view', 'cards.generate', 'sales.create']));
+     $r->get($v . '/batches', [MobileDataController::class, 'batches'], $app('cards.view'));
++    // إدارة الكروت: الباقات كاملة، الحسابات الخاصة، الاستيراد، مختصِر الأرقام، وإعدادات الأقسام
++    $mc = \App\Controllers\MobileCardsController::class;
++    $r->get($v . '/categories/manage', [$mc, 'categories'], $app('categories.view'));
++    $r->get($v . '/categories/form', [$mc, 'categoryNew'], $app('categories.manage'));
++    $r->get($v . '/categories/{id}/form', [$mc, 'categoryForm'], $app('categories.manage'));
++    $r->post($v . '/categories', [CategoryController::class, 'store'], $app('categories.manage'));
++    $r->post($v . '/categories/order', [CategoryController::class, 'order'], $app('categories.manage'));
++    $r->post($v . '/categories/{id}', [CategoryController::class, 'update'], $app('categories.manage'));
++    $r->post($v . '/categories/{id}/delete', [CategoryController::class, 'destroy'], $app('categories.manage'));
++    $r->post($v . '/categories/{id}/sync', [CategoryController::class, 'sync'], $app('categories.manage'));
++    $r->get($v . '/accounts', [$mc, 'accounts'], $app('cards.accounts'));
++    $r->get($v . '/accounts/form', [$mc, 'accountNew'], $app('cards.accounts'));
++    $r->get($v . '/accounts/{id}/form', [$mc, 'accountForm'], $app('cards.accounts'));
++    $r->post($v . '/accounts', [CardAccountController::class, 'store'], $app('cards.accounts'));
++    $r->post($v . '/accounts/{id}', [CardAccountController::class, 'update'], $app('cards.accounts'));
++    $r->post($v . '/accounts/{id}/state', [CardAccountController::class, 'state'], $app('cards.accounts'));
++    $r->post($v . '/accounts/{id}/delete', [CardAccountController::class, 'destroy'], $app('cards.accounts'));
++    $r->post($v . '/cards/import', [$mc, 'importStage'], $app('cards.import'));
++    $r->get($v . '/cards/import/{token:[a-f0-9]{24}}', [$mc, 'importPreview'], $app('cards.import'));
++    $r->post($v . '/cards/import/{token:[a-f0-9]{24}}', [CardController::class, 'importCommit'], $app('cards.import'));
++    $r->get($v . '/shortener', [$mc, 'shortener'], $app('cards.short'));
++    $r->post($v . '/shortener', [ShortenerController::class, 'apply'], $app('cards.short'));
++    $r->get($v . '/settings/module/{module:cards|subscribers|hotspot}', [$mc, 'moduleSettings'], $app('settings.manage'));
++    $r->post($v . '/settings/module/cards', [ModuleSettingsController::class, 'saveCards'], $app('settings.manage'));
++    $r->post($v . '/settings/module/subscribers', [ModuleSettingsController::class, 'saveSubscribers'], $app('settings.manage'));
++    $r->post($v . '/settings/module/hotspot', [ModuleSettingsController::class, 'saveHotspot'], $app('settings.manage'));
+     $r->get($v . '/subscribers', [MobileDataController::class, 'subscribers'], $app('subscribers.view'));
+     $r->get($v . '/subscribers/options', [MobileDataController::class, 'subscriberOptions'], $app(['subscribers.manage', 'subscribers.view']));
+     $r->post($v . '/subscribers', [SubscriberController::class, 'store'], $app('subscribers.manage'));
+-- 
+2.43.0
+
+
+From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 12:15:27 +0000
+Subject: [PATCH 18/18] Mobile API: keep special-account batches out of the
+ batches list, as on the web
+
+---
+ app/Controllers/MobileDataController.php | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/app/Controllers/MobileDataController.php b/app/Controllers/MobileDataController.php
+index dc53218..311fd14 100644
+--- a/app/Controllers/MobileDataController.php
++++ b/app/Controllers/MobileDataController.php
+@@ -208,13 +208,15 @@ final class MobileDataController extends Controller
+ 
+     public function batches(Request $request): Response
+     {
+-        $total = (int) DB::value('SELECT COUNT(*) FROM batches');
++        // دفعات الحسابات الخاصة لا تظهر هنا (كما في الموقع)؛ لها شاشتها
++        $total = (int) DB::value("SELECT COUNT(*) FROM batches WHERE source <> 'custom'");
+         $page = MobileController::page($request);
+         $rows = DB::rows(
+             "SELECT b.*, cat.name AS category_name, cat.color AS category_color, e.name AS employee_name,
+                     (SELECT COUNT(*) FROM cards c WHERE c.batch_id = b.id) AS cards,
+                     (SELECT COUNT(*) FROM cards c WHERE c.batch_id = b.id AND c.status = 'new') AS available
+              FROM batches b JOIN categories cat ON cat.id = b.category_id LEFT JOIN employees e ON e.id = b.created_by
++             WHERE b.source <> 'custom'
+              ORDER BY b.id DESC" . self::offset($page)
+         );
+         return MobileController::paged(array_map(static fn ($b) => [
 -- 
 2.43.0
 

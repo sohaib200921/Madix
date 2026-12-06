@@ -2,18 +2,31 @@ package com.madixnexus.android.ui
 
 import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.coordInput
+import com.madixnexus.android.ui.components.joinRate
+import com.madixnexus.android.ui.components.splitRate
+import com.madixnexus.android.ui.nav.AccountFormR
+import com.madixnexus.android.ui.nav.AccountsR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
+import com.madixnexus.android.ui.nav.CardR
+import com.madixnexus.android.ui.nav.CardsR
+import com.madixnexus.android.ui.nav.CategoriesR
+import com.madixnexus.android.ui.nav.CategoryFormR
+import com.madixnexus.android.ui.nav.ImportR
 import com.madixnexus.android.ui.nav.MapR
+import com.madixnexus.android.ui.nav.ModuleSettingsR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SitesR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.routeFor
+import com.madixnexus.android.ui.screens.cards.bytes
+import com.madixnexus.android.ui.screens.cards.seconds
 import com.madixnexus.android.ui.screens.network.RouterSections
 import com.madixnexus.android.ui.screens.network.matches
 import org.junit.Assert.assertEquals
@@ -50,6 +63,40 @@ class RoutesTest {
         assertEquals(CablesR(7), routeFor("$base/cables?router=7"))
         assertEquals(CableCheckR(5), routeFor("$base/cables/checks/5"))
         assertEquals(CablesR(), routeFor("$base/cables/checks/x"))
+    }
+
+    @Test
+    fun cardAdminLinks() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(CategoriesR, routeFor("$base/categories"))
+        assertEquals(CategoryFormR(), routeFor("$base/categories/create"))
+        assertEquals(CategoryFormR(3), routeFor("$base/categories/3/edit"))
+        assertEquals(AccountsR, routeFor("$base/cards/accounts"))
+        assertEquals(AccountFormR(), routeFor("$base/cards/accounts/create"))
+        assertEquals(AccountFormR(241), routeFor("$base/cards/accounts/241/edit"))
+        assertEquals(ImportR, routeFor("$base/cards/import"))
+        assertEquals(ImportR, routeFor("$base/cards/import/0123456789abcdef01234567"))
+        assertEquals(ModuleSettingsR("cards"), routeFor("$base/cards/settings"))
+        assertEquals(ShortenerR(), routeFor("$base/shortener"))
+        assertEquals(ShortenerR(6), routeFor("$base/shortener?batch=6"))
+        assertEquals(CardsR(batch = 6), routeFor("$base/batches/6"))
+        assertEquals(CardR(240), routeFor("$base/cards/240"))
+    }
+
+    @Test
+    fun limitsAndRates() {
+        assertEquals(5400L, seconds("1.5", "hour"))
+        assertEquals(600L, seconds("10", "minute"))
+        assertEquals(172_800L, seconds("2", "day"))
+        assertEquals(null, seconds("", "day"))
+        assertEquals(null, seconds("0", "hour"))
+        assertEquals(1_073_741_824L, bytes("1", "GB"))
+        assertEquals(524_288_000L, bytes("500", "MB"))
+        assertEquals("10" to "M", splitRate("10M"))
+        assertEquals("512" to "k", splitRate("512k"))
+        assertEquals("" to "M", splitRate(null))
+        assertEquals("2M", joinRate("2", "M"))
+        assertEquals("", joinRate(" ", "M"))
     }
 
     @Test

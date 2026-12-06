@@ -4,6 +4,7 @@ import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Endpoint
+import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.core.str
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
@@ -139,6 +140,27 @@ class Repo(private val api: ApiClient) {
     suspend fun batches(page: Int): BatchesPage = get("batches", mapOf("page" to page))
     suspend fun generateOptions(): GenerateOptions = get("cards/options")
     suspend fun generate(body: Map<String, Any?>) = act("cards/generate", body)
+
+    // إدارة الكروت: الفئات، الحسابات الخاصة، الاستيراد، مختصِر الأرقام، إعدادات الأقسام
+    suspend fun categoryStats(full: Boolean): CategoryStats = get(if (full) "categories/manage" else "categories")
+    suspend fun categoryForm(id: Long?): CategoryForm = get(if (id == null) "categories/form" else "categories/$id/form")
+    suspend fun categorySave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "categories" else "categories/$id", body)
+    suspend fun categoryDelete(id: Long) = act("categories/$id/delete")
+    suspend fun categorySync(id: Long) = act("categories/$id/sync")
+    suspend fun categoriesOrder(ids: List<Long>) = act("categories/order", mapOf("ids" to ids))
+    suspend fun accounts(page: Int, filters: Map<String, Any?>): AccountsPage = get("accounts", filters + ("page" to page))
+    suspend fun accountForm(id: Long?): AccountForm = get(if (id == null) "accounts/form" else "accounts/$id/form")
+    suspend fun accountSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "accounts" else "accounts/$id", body)
+    suspend fun accountState(id: Long, enable: Boolean) = act("accounts/$id/state", mapOf("enable" to enable))
+    suspend fun accountDelete(id: Long) = act("accounts/$id/delete")
+    suspend fun importStage(paste: String?, file: Upload?): ImportPreview =
+        AppJson.decodeFromJsonElement(ImportPreview.serializer(), api.upload("cards/import", if (paste.isNullOrBlank()) emptyMap() else mapOf("paste" to paste), file))
+    suspend fun importPreview(token: String): ImportPreview = get("cards/import/$token")
+    suspend fun importCommit(token: String, body: Map<String, Any?>) = act("cards/import/$token", body)
+    suspend fun shortener(lookup: String?): ShortenerData = get("shortener", mapOf("lookup" to lookup))
+    suspend fun shortenerApply(body: Map<String, Any?>) = act("shortener", body)
+    suspend fun moduleSettings(module: String): ModuleSettings = get("settings/module/$module")
+    suspend fun moduleSettingsSave(module: String, body: Map<String, Any?>) = act("settings/module/$module", body)
     suspend fun monitor(tab: String, page: Int, filters: Map<String, Any?>): MonitorPage = get("monitor", filters + mapOf("tab" to tab, "page" to page))
     suspend fun monitorDelete(ids: List<Long>) = act("monitor/delete", mapOf("ids" to ids))
     suspend fun monitorDeleteMatching(filters: Map<String, Any?>) = act("monitor/delete", filters + ("all_matching" to true))

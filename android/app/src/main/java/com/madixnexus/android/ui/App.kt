@@ -41,13 +41,18 @@ import com.madixnexus.android.ui.screens.assistant.AssistantScreen
 import com.madixnexus.android.ui.screens.assistant.SearchScreen
 import com.madixnexus.android.ui.screens.auth.LockScreen
 import com.madixnexus.android.ui.screens.auth.LoginScreen
+import com.madixnexus.android.ui.screens.cards.AccountFormScreen
+import com.madixnexus.android.ui.screens.cards.AccountsScreen
 import com.madixnexus.android.ui.screens.cards.BatchesScreen
 import com.madixnexus.android.ui.screens.cards.CardScreen
 import com.madixnexus.android.ui.screens.cards.CardsScreen
 import com.madixnexus.android.ui.screens.cards.CategoriesScreen
+import com.madixnexus.android.ui.screens.cards.CategoryFormScreen
 import com.madixnexus.android.ui.screens.cards.GenerateScreen
+import com.madixnexus.android.ui.screens.cards.ImportScreen
 import com.madixnexus.android.ui.screens.cards.LookupScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.cards.ShortenerScreen
 import com.madixnexus.android.ui.screens.network.CableCheckScreen
 import com.madixnexus.android.ui.screens.network.CableTestScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
@@ -94,6 +99,7 @@ import com.madixnexus.android.ui.screens.sales.SaleScreen
 import com.madixnexus.android.ui.screens.sales.SalesScreen
 import com.madixnexus.android.ui.screens.settings.AboutScreen
 import com.madixnexus.android.ui.screens.settings.AccountScreen
+import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.android.ui.screens.settings.NetworksScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
@@ -214,6 +220,12 @@ private fun MainNav() {
             composable<MonitorR> { MonitorScreen() }
             composable<BatchesR> { BatchesScreen() }
             composable<CategoriesR> { CategoriesScreen() }
+            composable<CategoryFormR> { CategoryFormScreen(it.toRoute<CategoryFormR>().id) }
+            composable<AccountsR> { AccountsScreen() }
+            composable<AccountFormR> { AccountFormScreen(it.toRoute<AccountFormR>().id) }
+            composable<ImportR> { ImportScreen() }
+            composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
+            composable<ModuleSettingsR> { ModuleSettingsScreen(it.toRoute<ModuleSettingsR>().module) }
 
             composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
             composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }

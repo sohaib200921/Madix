@@ -38,6 +38,12 @@ import kotlinx.serialization.Serializable
 @Serializable data object MonitorR
 @Serializable data object BatchesR
 @Serializable data object CategoriesR
+@Serializable data class CategoryFormR(val id: Long? = null)
+@Serializable data object AccountsR
+@Serializable data class AccountFormR(val id: Long? = null)
+@Serializable data object ImportR
+@Serializable data class ShortenerR(val batch: Long? = null)
+@Serializable data class ModuleSettingsR(val module: String)
 
 // المشتركون
 @Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)
@@ -92,7 +98,7 @@ fun routeFor(url: String): Any? {
     val known = setOf(
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
-        "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables",
+        "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -109,6 +115,16 @@ fun routeFor(url: String): Any? {
         "cards" -> when {
             path.getOrNull(1) == "generate" -> GenerateR()
             path.getOrNull(1) == "monitor" -> MonitorR
+            path.getOrNull(1) == "import" -> ImportR
+            path.getOrNull(1) == "settings" -> ModuleSettingsR("cards")
+            path.getOrNull(1) == "accounts" -> {
+                val account = path.getOrNull(2)?.toLongOrNull()
+                when {
+                    path.getOrNull(2) == "create" -> AccountFormR()
+                    account != null -> AccountFormR(account)
+                    else -> AccountsR
+                }
+            }
             id != null -> CardR(id)
             else -> CardsR()
         }
@@ -165,7 +181,12 @@ fun routeFor(url: String): Any? {
         "reports" -> if (path.getOrNull(1) == "year") YearReviewR() else ReportsR
         "monitor" -> MonitorR
         "batches" -> if (id != null) CardsR(batch = id) else BatchesR
-        "categories" -> CategoriesR
+        "categories" -> when {
+            create -> CategoryFormR()
+            edit -> CategoryFormR(id)
+            else -> CategoriesR
+        }
+        "shortener" -> ShortenerR(query["batch"]?.toLongOrNull())
         "plans" -> when {
             create -> PlanFormR()
             edit -> PlanFormR(id)
