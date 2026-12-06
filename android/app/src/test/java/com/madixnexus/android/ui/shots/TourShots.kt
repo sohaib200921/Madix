@@ -190,7 +190,8 @@ class TourShots {
             truncated().forEach { cut.appendLine("${screen.first}: $it") }
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
-        File("build/shots/tour/$folder/truncated.txt").writeText(cut.toString())
+        // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
+        File("build/shots/tour/$folder/truncated.txt").apply { parentFile?.mkdirs() }.writeText(cut.toString())
     }
 
     private fun truncated(): List<String> =
