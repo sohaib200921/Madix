@@ -1,0 +1,273 @@
+# تسليم العمل: تطبيق MADIX NEXUS للأندرويد
+
+هذا الملف لجلسة Claude التي تستلم العمل من جلسة سابقة. اقرأه كاملاً قبل أي خطوة، ونفّذه كما هو.
+
+## 0. البداية (بالترتيب)
+
+1. **الفرع:** ابدأ من فرع العمل الحالي، وارفع شغلك على الفرع المخصص لجلستك فقط. لا تكتب على `main`، ولا تفتح Pull Request إلا إذا طلبه المستخدم.
+   ```bash
+   git fetch origin ccr-07618ce5-41a088
+   git checkout -B <فرع-جلستك> FETCH_HEAD
+   ```
+2. **أدوات أندرويد:** شغّل `dev/android-sdk.sh`. يحتاج أن تسمح شبكة البيئة بـ `dl.google.com` ومدراء الحزم. السكربت يكتب `android/local.properties`، وهذا الملف لا يُرفع أبداً.
+3. **الخادم التجريبي:** شغّل `dev/local-server.sh setup` مرة واحدة. بعد إعادة تشغيل الحاوية يكفي `dev/local-server.sh start`. رمز دخول جديد للمالك: `dev/local-server.sh token`.
+   - واجهة التطبيق: `http://127.0.0.1:8090/galaxy-net/api/app/v1` مع ترويسة `Authorization: Bearer <token>`.
+   - الدخول: `owner1` / `Owner12345` على شبكة `galaxy-net`، وهي التي تحمل كل البيانات التجريبية.
+   - جهاز MikroTik التجريبي اسمه «مختبر MADIX»، ويتصل بمحاكي RouterOS في `dev/ros_mock.py` على المنفذ 18728.
+   - محاكي المساعد في `dev/ai_mock.py` على المنفذ 8099.
+4. **تحقق أن كل شيء سليم:** تأكد أن البناء والاختبارات تنجح (القسم 4) قبل أي تعديل.
+5. **التواصل:** ردّ على المستخدم بالعربي دائماً، بلهجة بسيطة ورسائل قصيرة، وأعطه تحديثاً قصيراً كل فترة.
+6. **سجل التسليم:** بعد كل رفع، أضف سطراً في «سجل التسليم» آخر هذا الملف.
+
+## 1. ما يريده المستخدم (قواعد ثابتة)
+
+### المطلوب
+- تطبيق أندرويد أصلي بلغة Kotlin و Jetpack Compose لنظام إدارة الشبكة MADIX NEXUS (نظام PHP).
+- **لا يفتح الموقع ولا يضمّنه أبداً.** كل شيء مبني أصلياً.
+- الخادم مدمج في التطبيق: `BuildConfig.SERVER_URL` = `https://madix.kozow.com/NEXUS`، والمستخدم لا يكتب عنوان خادم. يوجد لوح مخفي لتغيير الخادم بضغطة مطوّلة على شعار شاشة الدخول.
+- الدخول باسم المستخدم وكلمة المرور، وتفعيل البصمة من الإعدادات.
+- كل ميزات الموقع موجودة في التطبيق، وبمستوى مثله أو أفضل.
+- تصميم أنيق وسلس وغير تقليدي، مع شاشة إقلاع بسيطة.
+- **الوضع الفاتح هو الافتراضي، وبشكل جميل.** هذا طلب جديد، وهو المهمة الأولى في القسم 5.
+
+### النصوص
+- لا نصوص إرشادية أو تعليمات في الواجهة، والشكل رسمي وجميل.
+- **لكن التحذيرات المهمة تبقى**، مثل: الفحص العميق للكابل يفصل المنفذ، وجهاز PoE يعيد التشغيل، وتأكيدات الحذف.
+
+### الجودة
+- صفر مشاكل: بناء بلا أخطاء ولا تحذيرات، واختبارات ناجحة، وفحص الاستيرادات غير المستخدمة، وفحص المحارف الخفية قبل كل commit (القسم 4).
+
+### الخصوصية والأمان
+- لا تُرفع هذه الملفات أبداً: `local.properties`، `signing.properties`، مفاتيح التوقيع، `config/config.php`.
+- لا أسماء أشخاص حقيقية في بيانات الاختبار؛ استعمل «مدير النظام».
+- لا يُكتب بريد المستخدم أو بياناته في أي مكان.
+- لا تعطّل التحقق من TLS.
+
+### Commits
+- لا تكتب معرّفات النماذج في الكود أو رسائل الـ commit.
+- اتبع سطور النَّسب (attribution) التي يعطيك إياها نظام جلستك.
+
+## 2. بنية المستودع
+
+| المسار | المحتوى |
+|---|---|
+| `android/` | التطبيق: حزمة `com.madixnexus.android`، minSdk 26، targetSdk 36، compileSdk 37.2، AGP 9.5.3، Kotlin 2.5.0، Compose BOM 2026.12.00 |
+| `madix-mobile-api.patch` | كل تعديلات الخادم لواجهة التطبيق كسلسلة `git am` فوق حزمة المثبّت (baseline 2026.12.03-dfb5129a) |
+| `madix-nexus-vps.sh` | مثبّت الخادم وفيه الحزمة مضمّنة بعد السطر `__MADIX_PAYLOAD_BELOW__`. يجب إعادة بنائه في النهاية بالخادم المعدّل (المهمة 7) |
+| `madix-fixes.patch` | إصلاحات قديمة للموقع |
+| `dev/` | أدوات التطوير: الخادم المحلي، المحاكيات، البيانات التجريبية، فحص الاستيرادات |
+
+### بنية التطبيق
+المسار: `android/app/src/main/java/com/madixnexus/android`
+
+**`core/`**
+- `Format.kt` فيه `Fmt`:
+  - `int(Number?)`، `ltr(s)`، `date`، `dateTime`.
+  - `ago(s)` يعيد: «الآن»، «منذ N د»، «أمس hh:mm»...
+- `Json.kt` فيه `AppJson`: ignoreUnknownKeys، explicitNulls=false، coerceInputValues، isLenient.
+- `Auth.kt`، `AppLock.kt`، `Biometric.kt`.
+- `net/Api.kt`: OkHttp مع مهلات اتصال 15 ث، وقراءة 45 ث، ومكالمة 90 ث.
+- `store/SessionStore.kt`: الجلسة والثيم عبر DataStore. `ThemeMode` = System, Light, Dark, Black.
+- `store/Vault.kt`: Keystore.
+
+**`data/`**
+- `Models.kt` و `NetModels.kt`: نماذج kotlinx-serialization.
+- `Repo.kt`: كل نداءات الواجهة. للقراءة `get<T>("path", query)`، وللأوامر `act("path", body)` الذي يعيد `ActionResult`.
+
+**`ui/`**
+- `App.kt`: الـ NavHost وكل المسارات.
+- `State.kt`:
+  - `LocalApp` و `Throwable.friendly()`.
+  - `Load(data, loading, error)` مع `.refreshing`.
+  - `rememberLoader(key){}` يعيد `(State<Load<T>>, Loader<T>)`. اللودر مربوط بـ ViewModel، فالمفتاح المختلف يعني لودراً جديداً. يدعم `loader.refresh(silent)` و `loader.patch{}`.
+  - `RefreshOnReturn{}`.
+- `nav/Routes.kt`: مسارات آمنة النوع، و `routeFor(url)` لتحويل روابط البحث والتنبيهات إلى شاشات أصلية.
+- `components/`:
+  - `Scaffold.kt`:
+    - `Screen(title, subtitle, actions, refreshing, onRefresh, ...){ LazyListScope }`.
+    - `loaded(load, retry, skeleton, skeletonHeight){ d -> }`.
+    - `rememberRunner()` يعطي `run(key, success, onUndo, onError, onDone){ ActionResult }`، و `fetch`، و `err(field)`، و `isBusy`.
+  - `Surfaces.kt`: `Backdrop`، `Glass(onClick, padding, tint)`، `IconOrb`، `StatusDot`، `Tag`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`.
+  - `Controls.kt`: `Button(tone = Brand/Neutral/Danger/Success)`، `RoundIcon`، `Field`، `Modifier.pressable`.
+  - `Inputs.kt`: `ChoiceRow`، `ToggleRow`.
+  - `Rows.kt`: `StatTile`، `ActionChip`، و `Status.router(c, status)`.
+  - `Feedback.kt`: `Confirm`، `Sheet`، `EmptyState`، `ErrorState`، `Skeleton`.
+  - أيضاً: `Charts.kt`، `Export.kt`، `Location.kt`، `Days.kt`، `Constellation.kt`.
+- `icons/Lucide`: أيقونات Lucide. لا توجد أيقونة Navigation.
+- `theme/Theme.kt`:
+  - `Palette`: Dark، Black، Light. الألوان: bg, surface, surfaceHigh, stroke, text, textDim, textFaint, primary, accent, success, warning, danger, info, violet, glow.
+  - `Type`: hero, display, title, heading, number, body, bodyStrong, label, caption, mono.
+  - `MadixTheme(mode)` يفرض RTL، و `hex(value, fallback)`.
+- `shell/`: `Main.kt` و `Dock.kt`، وهو الشريط السفلي.
+- `screens/`: admin، assistant، auth، cards، home، more، network، ops، sales، settings، subs.
+
+### أنماط مهمة
+- **تصميم وحدة جديدة:** الوحدة تُفتح من «المزيد» في `more/More.kt` بالشرط `s.can("<perm>") && s.has("<feature>")`.
+  - مفاتيح الميزات تأتي من `MobileController::FEATURES` في الخادم.
+  - الصلاحيات هي صلاحيات الموقع نفسها.
+- **لوحات داخلية:** `Panel(icon, title, trailing){}` موجودة في `screens/cards/Generate.kt`.
+- **مساعدات حزمة network الداخلية:** `Banner`، `DotLabel`، `Figures`، `MiniAction`، `CodeBox`، `matches()`.
+
+## 3. واجهة الخادم للتطبيق (PHP)
+
+### الشيفرة والقواعد
+- الشيفرة في `/srv/madix`، وهي مستودع git: commit الأساس ثم commits التعديلات.
+- المسارات تحت `/{slug}/api/app/v1` في `app/routes.php`، كتلة «تطبيق الجوال».
+- تسجيل مسار: `$r->get($v . '/x', [Controller::class, 'm'], $app('perm'))`.
+- ردود القراءة: `json_response([...])`.
+- الأوامر تعيد عبر `Router::forApp` الشكل `{ok, message, redirect, undo?, level?}`، والأخطاء 422 مع `errors`.
+- أعِد استعمال متحكمات الموقع حيث أمكن، مثل `CableController`.
+
+### بعد أي تعديل على الخادم
+1. سجّل التعديل كـ commit في `/srv/madix`.
+2. أعد تصدير الباتش:
+   ```bash
+   base=$(git -C /srv/madix rev-list --max-parents=0 HEAD)
+   git -C /srv/madix format-patch --stdout "$base"..HEAD > madix-mobile-api.patch
+   ```
+3. تأكد أنه ينطبق نظيفاً على نسخة جديدة:
+   ```bash
+   MADIX_DIR=/srv/madix-t MADIX_PORT=8091 MADIX_DB=mnxt dev/local-server.sh setup
+   ```
+   بعد التأكد احذف النسخة: أوقف الخادم على 8091، واحذف قواعد `mnxt_*`، واحذف `/srv/madix-t`.
+
+### لقطات الردود للاختبارات
+- تُحفظ في `android/app/src/test/resources/fixtures/net/`.
+- نظّف الأسماء الحقيقية منها قبل الحفظ.
+
+## 4. البناء والفحوص (قبل كل commit)
+
+```bash
+cd android
+# 1) البناء: لا أخطاء ولا تحذيرات
+./gradlew :app:compileDebugKotlin --max-workers=2 --no-configuration-cache -q > /tmp/compile.log 2>&1; echo "EXIT $?"; grep -E "^e:|^w:" /tmp/compile.log
+# 2) كل الاختبارات (النتائج في app/build/test-results/testDebugUnitTest)
+./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
+# 3) لقطات الشاشة، والصور تخرج في app/build/shots/
+./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
+cd ..
+# 4) الاستيرادات: ترتيب نمط Android Studio، ثم كشف غير المستخدم (يجب ألا يطبع شيئاً)
+python3 dev/sort_imports.py <ملفات.kt>
+python3 dev/unused_imports.py <ملفات.kt>
+# 5) لا محارف اتجاه خفية في الشيفرة
+python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]');print([f for f in glob.glob('android/app/src/**/*.kt',recursive=True) if b.search(open(f,encoding='utf-8').read())])"
+```
+
+### اختبارات اللقطات
+- مثال جاهز: `ui/shots/CableShots.kt`.
+- الإعداد: `@Config(sdk = [35], qualifiers = "w400dp-h2600dp-xxhdpi", application = android.app.Application::class)`. الـ application العادي يتجاوز `MadixApp` الذي يحتاج AndroidKeyStore.
+- انظر إلى الصور فعلاً قبل أن تحكم على التصميم.
+
+### مطبّات معروفة
+- **أداة الكتابة تحوّل `\uXXXX` إلى محارف حقيقية:** لعزل الاتجاه استعمل `Fmt.ltr(...)`، ولا تكتب المحارف بنفسك.
+- **دوال @Composable داخل `LazyListScope`:** لا تُستدعى مباشرة، ضعها داخل `item {}`.
+- **`Runner.run` و `fetch`:** يرجعان فوراً إذا كان هناك عمل جارٍ. للتحديث المتكرر استعمل عدّاداً مع `LaunchedEffect`.
+- **مفاتيح LazyColumn:** يجب أن تكون فريدة؛ استعمل `distinctBy`.
+- **القياس الذاتي:** لا تضع `BoxWithConstraints` ولا `LazyRow` داخل صف يُقاس بـ `IntrinsicSize`، فهذا يسبب انهياراً.
+- **ردود الخادم:** دائماً `ok` + بيانات، والنماذج بقيم افتراضية حتى لا يكسرها حقل ناقص.
+
+## 5. المهام المتبقية (بالترتيب)
+
+### المهمة 1: الوضع الفاتح افتراضياً وبشكل جميل (طلب المستخدم الأخير)
+
+**الإعدادات والثيم**
+- `core/store/SessionStore.kt`: القيمة الافتراضية لـ `Session.theme` تصبح `ThemeMode.Light`، وكذلك قيمة الرجوع في `load()`.
+- `ui/theme/Theme.kt`: الوسيط الافتراضي لـ `MadixTheme` يصبح Light.
+
+**شاشتا الدخول والقفل**
+- `screens/auth/Login.kt` و `screens/auth/Lock.kt` تفرضان الآن `ThemeMode.Dark` بتدرّجات داكنة وألوان مكتوبة يدوياً (خلفية `0xFF0A1640`، نص `Color.White`، `Constellation` بـ `Brand.Ice`). المطلوب أن تتبعا ثيم الجلسة:
+  - **بالفاتح:** تصميم جميل؛ تدرّج من أزرق باهت إلى أبيض، كوكبة بلون العلامة بشفافية خفيفة، توهّج أنعم للشعار، العنوان بلون `c.text`، وبطاقة بيضاء بظل ناعم.
+  - **بالداكن والأسود:** يبقى التصميم الحالي كما هو.
+
+**أشرطة النظام وشاشة الإقلاع**
+- `ui/App.kt`: السطر `val dark = Theme.c.dark || stage != Stage.Main` يصبح `Theme.c.dark`، لأن أيقونات شريط الحالة يجب أن تتبع الثيم.
+- شاشة الإقلاع: `values/colors.xml` فاتح، و `values-night/colors.xml` داكن.
+- على API 31 فما فوق، زامن وضع النظام مع ثيم التطبيق حتى تطابق شاشة الإقلاع الثيم المختار: `UiModeManager.setApplicationNightMode`، وقيمه:
+  - Light: `MODE_NIGHT_NO`.
+  - Dark وBlack: `MODE_NIGHT_YES`.
+  - System: `MODE_NIGHT_AUTO`.
+- نفّذ المزامنة عند تغيير الثيم وعند بدء التشغيل إن اختلف. تأكد ألا يُعاد إنشاء النشاط بشكل مزعج.
+
+**الإعدادات**
+- ترتيب خيارات الثيم في `screens/settings/Settings.kt`: فاتح، داكن، أسود، تلقائي.
+
+**مراجعة الشكل**
+- راجع كل الشاشات الرئيسية بالفاتح بلقطات Roborazzi، إما من fixtures أو بربط اختبار بالخادم المحلي.
+- حسّن ما يلزم:
+  - عمق البطاقات: ظل ناعم لـ `Glass` بالفاتح.
+  - تباين `textFaint`.
+  - خلفيات الوسوم.
+  - الشريط السفلي `Dock` بالفاتح.
+  - ألوان الرسوم البيانية.
+  - `Backdrop`.
+
+### المهمة 2: إدارة الكروت (#16)
+- الفئات: إضافة وتعديل وحذف.
+- الحسابات الخاصة.
+- مختصر الروابط.
+- استيراد الكروت.
+- إعدادات الكروت.
+
+قارن مع مسارات الموقع في `/srv/madix/app/routes.php` ومتحكماته، وأضف للخادم ما ينقص من نقاط الواجهة ومفاتيح الميزات.
+
+### المهمة 3: صفحات Hot Spot والإعدادات (#17)
+- صفحات Hot Spot وإعلاناتها وإعداداتها.
+- بوت تيليجرام.
+- إعدادات المشتركين.
+- إعدادات الانقطاعات.
+- إدارة المناطق.
+- إعدادات النظام والنسخ الاحتياطي.
+- حالة الخادم.
+
+### المهمة 4: ميزات المنصة (#13)
+- صندوق رسائل المشتركين.
+- تذاكر الدعم.
+- الفوترة.
+
+### المهمة 5: الطباعة والتصدير (#14)
+- طباعة الكروت: قوالب الموقع تتحول إلى PDF أصلي.
+- تصدير Excel وCSV حيث ينقص.
+
+### المهمة 6: الفحوص النهائية (#6)
+- اختبارات إضافية وفحص Lint.
+- لقطات Roborazzi لكل الشاشات الرئيسية بالفاتح والداكن.
+
+### المهمة 7: الإصدار (#7)
+1. **نسخة APK موقّعة:**
+   - التوقيع من متغيرات البيئة: `MADIX_KEYSTORE`، `MADIX_KEYSTORE_PASSWORD`، `MADIX_KEY_ALIAS`، `MADIX_KEY_PASSWORD`.
+   - أو من ملف `android/signing.properties`، ولا يُرفع.
+   - المفتاح يُطلب من المستخدم أو يُنشأ له خارج المستودع.
+2. **إعادة بناء `madix-nexus-vps.sh` بالخادم المعدّل:**
+   - الحزمة tar.gz من `/srv/madix` المعدّل، بدون `.git` وبدون `config/config.php`.
+   - تُكتب base64 بعد سطر `__MADIX_PAYLOAD_BELOW__`.
+   - حدّث `MADIX_VERSION`، وهو الآن `2026.12.03-dfb5129a`، وحدّث `PAYLOAD_SHA256`.
+3. **README عربي** لطريقة التثبيت والتطبيق.
+4. **الرفع النهائي** وتقرير عربي للمستخدم.
+
+## 6. ما اكتمل
+
+- الدخول بكلمة المرور والبصمة، القفل، اختيار الشبكة، والتحقق الثنائي.
+- الرئيسية.
+- البحث الشامل، والمساعد الذكي مع أوامره.
+- **الكروت:** القائمة، التفاصيل، التوليد، المراقبة، الدفعات، والاستعلام.
+- **المشتركون:** المشتركون مع الموقع على الخريطة، الباقات، والمناطق.
+- **المبيعات:** المبيعات، الموزعون، وبيع جديد.
+- **الشبكة:**
+  - إدارة MikroTik: إضافة، تعديل، معالج الربط، و16 قسماً حياً.
+  - المتصلون، وسجل الجلسات.
+  - الخريطة، والأبراج والمواقع.
+  - الأنفاق الآمنة.
+  - الطاقة، والانقطاعات.
+  - الاستهلاك، والأجهزة.
+  - فحص الكابلات.
+- **التشغيل:** التقارير والحصاد السنوي، التنبيهات، الصيانة، المصاريف، المخزون، والرسائل القصيرة وإعداداتها.
+- **الإدارة:** الموظفون، السجل، والمهام الخلفية.
+- الإعدادات والحساب والأمان.
+
+نسبة الإنجاز التقريبية عند التسليم: 72%.
+
+## 7. سجل التسليم
+
+| التاريخ | الجلسة | آخر commit | ملاحظات |
+|---|---|---|---|
+| 2026-12-06 | الأولى (فرع `ccr-07618ce5-41a088`) | `448e167` | اكتمل فحص الكابلات وأدوات التطوير وهذا الملف. التالي: المهمة 1 (الوضع الفاتح) |
