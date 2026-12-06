@@ -57,6 +57,50 @@ function employee(PDO $pdo, string $name, string $user, string $pass, bool $owne
     return $id;
 }
 
+/**
+ * Hot Spot page ads, subscribers linked to the Telegram bot, and accepted logins from cards in use.
+ * Safe to run again: each part is added once (also on networks seeded before these parts existed).
+ */
+function extras(PDO $pg): void
+{
+    $now = time();
+    $ts = static fn (int $t): string => date('Y-m-d H:i:s', $t);
+    $day = static fn (int $d): string => date('Y-m-d', $now + $d * 86400);
+    $ins = static function (string $table, array $row) use ($pg): void {
+        $cols = array_keys($row);
+        $pg->prepare('INSERT INTO `' . $table . '` (`' . implode('`, `', $cols) . '`) VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')')
+            ->execute(array_values($row));
+    };
+    $routers = array_map('intval', $pg->query('SELECT id FROM routers ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+    if ((int) $pg->query('SELECT COUNT(*) FROM hotspot_ads')->fetchColumn() === 0) {
+        foreach ([
+            ['باقة الأسبوع بسعر خاص', 'أسبوع كامل بسرعة عالية حتى نهاية الشهر.', 'الشبكة', null, null, null, null, 1, 10, 1840, 96],
+            ['خضار وفواكه طازجة يومياً', 'توصيل مجاني داخل الحي للطلبات الكبيرة.', 'سوق الحي', null, '0599000111', null, $day(20), 1, 20, 920, 41],
+            ['افتتاح فرع جديد', 'خصم على كل الإكسسوارات في أسبوع الافتتاح.', 'متجر الإلكترونيات', 'https://example.com/', '0599000222', $day(5), $day(12), 1, 30, 0, 0],
+            ['عروض الصيف', 'اشترك شهراً واحصل على أسبوع مجاناً.', 'الشبكة', null, null, $day(-60), $day(-10), 1, 40, 3100, 160],
+            ['صيانة أجهزة الجوال', 'فحص مجاني للجهاز مع كل صيانة.', 'مركز الصيانة', null, '0599000333', null, null, 0, 50, 410, 12],
+        ] as $k => [$title, $body, $by, $link, $phone, $from, $to, $on, $sort, $views, $clicks]) {
+            $ins('hotspot_ads', ['title' => $title, 'body' => $body, 'advertiser' => $by, 'link' => $link, 'phone' => $phone,
+                'routers' => $k === 1 && count($routers) > 1 ? $routers[0] . ',' . $routers[1] : null, 'starts_on' => $from, 'ends_on' => $to,
+                'is_active' => $on, 'sort' => $sort, 'views' => $views, 'clicks' => $clicks, 'created_by' => 1, 'created_at' => $ts($now - (40 - $k) * 86400)]);
+        }
+    }
+    if ((int) $pg->query('SELECT COUNT(*) FROM telegram_links')->fetchColumn() === 0) {
+        foreach ($pg->query('SELECT id FROM subscribers ORDER BY id LIMIT 3')->fetchAll(PDO::FETCH_COLUMN) as $k => $sid) {
+            $ins('telegram_links', ['chat_id' => (string) (510000100 + $k * 7919), 'subscriber_id' => (int) $sid, 'linked_at' => $ts($now - ($k + 1) * 4 * 86400)]);
+        }
+    }
+    if ((int) $pg->query("SELECT COUNT(*) FROM login_log WHERE result = 'accept'")->fetchColumn() === 0) {
+        $cards = $pg->query("SELECT id, username, last_mac, last_ip, last_router_id FROM cards WHERE status = 'active' AND last_mac IS NOT NULL ORDER BY id LIMIT 16")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($cards as $k => $c) {
+            $reject = [4 => 'in_use', 9 => 'mac_mismatch', 13 => 'wrong_password'][$k] ?? null;
+            $ins('login_log', ['created_at' => $ts($now - 300 - $k * 2400), 'router_id' => $c['last_router_id'], 'source' => $k % 5 === 0 ? 'router' : 'portal',
+                'event' => 'login', 'login' => $c['username'], 'mac' => $c['last_mac'], 'ip' => $c['last_ip'],
+                'result' => $reject ? 'reject' : 'accept', 'reason' => $reject, 'card_id' => (int) $c['id']]);
+        }
+    }
+}
+
 $pg = Tenant::pdo($galaxy);
 $pn = Tenant::pdo($nour);
 $ps = Tenant::pdo($sky);
@@ -72,6 +116,7 @@ employee($pg, 'خالد الفني', 'tech', 'Tech12345', false, 'technician', [
 ]);
 
 if ((int) $pg->query('SELECT COUNT(*) FROM routers')->fetchColumn() > 0) {
+    extras($pg);
     echo "galaxy-net already seeded\n";
     exit(0);
 }
@@ -297,5 +342,6 @@ foreach (['تسجيل دخول', 'توليد 60 كرت — باقة شهر', 'ت
     $ins($pg, 'audit_log', ['employee_id' => 1, 'action' => ['auth.login', 'cards.generate', 'subscriber.renew', 'sale.create', 'session.disconnect'][$k], 'summary' => $s, 'ip' => '127.0.0.1', 'created_at' => $ts($now - $k * 5000)]);
 }
 
+extras($pg);
 $pg->commit();
 echo "galaxy-net seeded: " . count($routers) . " routers, " . count($cardIds) . " cards, " . count($subs) . " subscribers\n";

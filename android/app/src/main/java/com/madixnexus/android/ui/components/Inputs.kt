@@ -330,6 +330,58 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
     }
 }
 
+/** وقت بصيغة HH:mm في شريحة صغيرة تفتح منتقي الساعة */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, error: Boolean = false) {
+    val c = Theme.c
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier
+            .clip(shape)
+            .background(c.surfaceHigh)
+            .border(1.dp, if (error) c.danger else c.stroke, shape)
+            .pressable(enabled = enabled, haptic = false) { open = true }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lucide.Clock, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(value.ifBlank { "--:--" }, style = Theme.t.bodyStrong, color = if (value.isBlank()) c.textFaint else c.text)
+        }
+    }
+    if (open) {
+        val parts = value.split(':')
+        val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: 8, parts.getOrNull(1)?.toIntOrNull() ?: 0, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { open = false },
+            containerColor = c.surface,
+            confirmButton = {
+                TextButton({
+                    onChange("%02d:%02d".format(java.util.Locale.US, state.hour, state.minute))
+                    open = false
+                }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
+            },
+            dismissButton = { TextButton({ open = false }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
+            text = {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    TimePicker(
+                        state,
+                        colors = TimePickerDefaults.colors(
+                            clockDialColor = c.surfaceHigh, selectorColor = c.primary, containerColor = c.surface,
+                            timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
+                            timeSelectorSelectedContentColor = c.text,
+                            clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
+                        ),
+                    )
+                }
+            },
+        )
+    }
+}
+
 /** حقل رقمي بوحدة قابلة للاختيار من قائمة منسدلة (دقيقة، ساعة، يوم، ميغابايت...) */
 @Composable
 fun UnitField(

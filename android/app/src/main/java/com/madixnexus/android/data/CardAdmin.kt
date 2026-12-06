@@ -241,14 +241,22 @@ data class SettingField(
     val max: Int? = null,
     val suffix: String = "",
     val ltr: Boolean = false,
+    /** يظهر الحقل فقط حين يكون مفتاح التبديل المسمّى هنا مفعّلاً */
+    @SerialName("when") val showWhen: String? = null,
 )
 
 @Serializable data class SettingNotice(val level: String = "info", val text: String = "")
 
+/** إعدادات يصفها الخادم: حقول مسطّحة، أو أقسام لكل منها حقوله */
 @Serializable
 data class ModuleSettings(
     val module: String = "",
     val title: String = "",
     val fields: List<SettingField> = emptyList(),
     val notice: SettingNotice? = null,
-)
+    val sections: List<SettingsSection> = emptyList(),
+    val badge: SettingBadge? = null,
+) {
+    /** كل الحقول، من الأقسام إن وُجدت */
+    val all: List<SettingField> get() = fields + sections.flatMap { it.fields }
+}

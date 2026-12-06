@@ -29,10 +29,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -734,6 +734,19 @@ private fun StepRow(label: String, icon: ImageVector, state: String, detail: Str
             if (!detail.isNullOrBlank()) Text(detail, style = Theme.t.caption, color = if (state == "error") c.danger else c.textDim)
         }
     }
+}
+
+/** كتلة أوامر بعنوان وزر نسخ */
+@Composable
+internal fun CopyCode(label: String, text: String, maxHeight: Int = 140) {
+    val c = Theme.c
+    val copy = rememberCopy()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.weight(1f))
+        MiniAction(Lucide.Copy, "نسخ", c.primary) { copy(text) }
+    }
+    Spacer(Modifier.height(6.dp))
+    CodeBox(text, maxHeight)
 }
 
 /** كتلة أوامر بخط ثابت قابلة للتحديد، من اليسار إلى اليمين */

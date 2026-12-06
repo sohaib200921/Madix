@@ -5,6 +5,7 @@ import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.net.Upload
+import com.madixnexus.android.core.net.formFields
 import com.madixnexus.android.core.str
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
@@ -25,6 +26,12 @@ class Repo(private val api: ApiClient) {
 
     suspend fun act(path: String, body: Map<String, Any?> = emptyMap()): ActionResult {
         val r = api.post(path, body)
+        return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
+    }
+
+    /** أمر بملفات مرفقة (multipart) بالحقول نفسها التي يرسلها act */
+    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>): ActionResult {
+        val r = api.upload(path, formFields(body), files)
         return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
     }
 
@@ -161,6 +168,60 @@ class Repo(private val api: ApiClient) {
     suspend fun shortenerApply(body: Map<String, Any?>) = act("shortener", body)
     suspend fun moduleSettings(module: String): ModuleSettings = get("settings/module/$module")
     suspend fun moduleSettingsSave(module: String, body: Map<String, Any?>) = act("settings/module/$module", body)
+
+    // Hot Spot: الربط، سجل الدخول، الإعلانات، وصفحة الدخول
+    suspend fun hotspotHub(): HotspotHub = get("hotspot")
+    suspend fun hotspotDeploySdk(routers: List<Long>) = act("hotspot/deploy", mapOf("routers" to routers))
+    suspend fun loginLog(page: Int, filters: Map<String, Any?>): LoginLogPage = get("hotspot/log", filters + ("page" to page))
+    suspend fun ads(): AdsData = get("hotspot/ads")
+    suspend fun adForm(id: Long?): AdForm = get(if (id == null) "hotspot/ads/form" else "hotspot/ads/$id/form")
+    suspend fun adSave(id: Long?, body: Map<String, Any?>, image: Upload?) = send(if (id == null) "hotspot/ads" else "hotspot/ads/$id", body, listOfNotNull(image))
+    suspend fun adToggle(id: Long) = act("hotspot/ads/$id/toggle")
+    suspend fun adDelete(id: Long) = act("hotspot/ads/$id/delete")
+    suspend fun adsOrder(ids: List<Long>) = act("hotspot/ads/order", mapOf("ids" to ids))
+    suspend fun adsInterval(seconds: Int) = act("hotspot/ads/settings", mapOf("interval" to seconds))
+    suspend fun loginPage(): LoginPageData = get("hotspot/page")
+    suspend fun readySave(body: Map<String, Any?>, files: List<Upload>) = send("hotspot/page/ready", body, files)
+    /** رفع ملفات «صفحتي» على دفعات: الدفعة الأخيرة تعيد رسالة النتيجة */
+    suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1) =
+        send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches), files)
+    suspend fun customRead(routerId: Long) = act("hotspot/page/custom/read", mapOf("router" to routerId))
+    suspend fun customSelectors(body: Map<String, Any?>) = act("hotspot/page/custom/selectors", body)
+    suspend fun customDelete() = act("hotspot/page/custom/delete")
+    suspend fun customFileDelete(id: Long) = act("hotspot/page/custom/file/$id/delete")
+    suspend fun customZip(which: String) = download("hotspot/page/custom/zip/$which")
+    suspend fun customLogin(which: String) = download("hotspot/page/custom/download/$which")
+    suspend fun customFile(id: Long) = download("hotspot/page/custom/file/$id")
+    suspend fun pageDeploy(mode: String, routers: List<Long>) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to routers))
+    suspend fun pageRestore(routers: List<Long>) = act("hotspot/page/restore", mapOf("routers" to routers))
+
+    // بوت تيليجرام
+    suspend fun telegram(): TelegramData = get("telegram")
+    suspend fun telegramSave(body: Map<String, Any?>) = act("telegram", body)
+    suspend fun telegramTest(token: String, chat: String) = act("telegram/test", mapOf("token" to token, "chat" to chat))
+    suspend fun telegramDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("telegram/detect", mapOf("token" to token)))
+    suspend fun telegramCustomerTest(token: String) = act("telegram/customer-test", mapOf("token" to token))
+    suspend fun telegramConnect() = act("telegram/connect")
+    suspend fun telegramReport(type: String) = act("telegram/report", mapOf("type" to type))
+    suspend fun telegramLinks(page: Int, q: String): TgLinksPage = get("telegram/links", mapOf("page" to page, "q" to q))
+    suspend fun telegramUnlink(id: Long) = act("telegram/links/$id/delete")
+
+    // إعدادات الانقطاعات والنظام، النسخ الاحتياطي، والخادم
+    suspend fun outageSettings(): ModuleSettings = get("outages/settings")
+    suspend fun outageSettingsSave(body: Map<String, Any?>) = act("outages/settings", body)
+    suspend fun systemSettings(): SystemSettings = get("settings/system")
+    suspend fun systemSave(section: String, body: Map<String, Any?>, files: List<Upload> = emptyList()) =
+        if (files.isEmpty()) act("settings", body + ("section" to section)) else send("settings", body + ("section" to section), files)
+    suspend fun backups(): BackupsData = get("settings/backups")
+    suspend fun backupCreate() = act("settings/backup")
+    suspend fun backupDownload(name: String) = download("settings/backup/download", mapOf("file" to name))
+    suspend fun backupDelete(name: String) = act("settings/backup/delete", mapOf("file" to name))
+    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files)
+    suspend fun server(): ServerStatus = get("server")
+    suspend fun serverBackup() = act("server/backup")
+    suspend fun serverSettings(body: Map<String, Any?>) = act("server/settings", body)
+    suspend fun serverTest(token: String, chat: String) = act("server/test", mapOf("token" to token, "chat" to chat))
+    suspend fun serverDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("server/detect", mapOf("token" to token)))
     suspend fun monitor(tab: String, page: Int, filters: Map<String, Any?>): MonitorPage = get("monitor", filters + mapOf("tab" to tab, "page" to page))
     suspend fun monitorDelete(ids: List<Long>) = act("monitor/delete", mapOf("ids" to ids))
     suspend fun monitorDeleteMatching(filters: Map<String, Any?>) = act("monitor/delete", filters + ("all_matching" to true))

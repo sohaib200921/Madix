@@ -45,6 +45,13 @@ import kotlinx.serialization.Serializable
 @Serializable data class ShortenerR(val batch: Long? = null)
 @Serializable data class ModuleSettingsR(val module: String)
 
+// Hot Spot
+@Serializable data object HotspotR
+@Serializable data class LoginLogR(val result: String? = null, val reason: String? = null, val router: Long? = null, val q: String? = null)
+@Serializable data object HotspotAdsR
+@Serializable data class AdFormR(val id: Long? = null)
+@Serializable data object LoginPageR
+
 // المشتركون
 @Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)
 @Serializable data class SubscriberR(val id: Long)
@@ -85,6 +92,14 @@ import kotlinx.serialization.Serializable
 @Serializable data class JobR(val id: Long)
 @Serializable data object AssistantR
 @Serializable data object SearchR
+
+// إدارة النظام
+@Serializable data object TelegramR
+@Serializable data object TelegramLinksR
+@Serializable data object OutageSettingsR
+@Serializable data class SystemSettingsR(val section: String? = null)
+@Serializable data object BackupsR
+@Serializable data object ServerR
 
 // الإعدادات
 @Serializable data object SettingsR

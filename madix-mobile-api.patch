@@ -1,7 +1,7 @@
 From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/18] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/20] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1343,7 +1343,7 @@ index 4ad0f7d..4de72ca 100644
 From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/18] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/20] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1394,7 +1394,7 @@ index 7db9c22..f60a974 100644
 From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/18] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/20] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1487,7 +1487,7 @@ index 11ad16d..e6e6eb7 100644
 From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/18] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/20] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1617,7 +1617,7 @@ index a7df34d..df3376a 100644
 From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/18] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/20] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2219,7 +2219,7 @@ index e6e6eb7..8589f15 100644
 From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/18] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/20] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2298,7 +2298,7 @@ index 8d0f4ba..cfd3910 100644
 From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/18] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/20] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2341,7 +2341,7 @@ index 8b6c054..4798d6e 100644
 From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/18] Mobile API: expenses export
+Subject: [PATCH 08/20] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2368,7 +2368,7 @@ index 8589f15..8891a6a 100644
 From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/18] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/20] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2396,7 +2396,7 @@ index 8891a6a..09a3837 100644
 From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/18] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/20] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2507,7 +2507,7 @@ index 18c26fe..959f08b 100644
 From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/18] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/20] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2558,7 +2558,7 @@ index 3006e5d..7ffc1a5 100644
 From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/18] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/20] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2590,7 +2590,7 @@ index 4798d6e..2fb69ba 100644
 From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/18] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/20] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3376,7 +3376,7 @@ index 09a3837..d24689e 100644
 From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/18] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/20] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3419,7 +3419,7 @@ index 6e6f7c2..cee86fb 100644
 From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/18] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/20] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3489,7 +3489,7 @@ index 1f740e5..dc53218 100644
 From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/18] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/20] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3616,7 +3616,7 @@ index d24689e..2afc149 100644
 From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 11:48:20 +0000
-Subject: [PATCH 17/18] Mobile API: card management (full categories, special
+Subject: [PATCH 17/20] Mobile API: card management (full categories, special
  accounts, import with preview, shortener, module settings)
 
 ---
@@ -4195,7 +4195,7 @@ index 2afc149..bf175ce 100644
 From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:15:27 +0000
-Subject: [PATCH 18/18] Mobile API: keep special-account batches out of the
+Subject: [PATCH 18/20] Mobile API: keep special-account batches out of the
  batches list, as on the web
 
 ---
@@ -4223,6 +4223,1119 @@ index dc53218..311fd14 100644
               ORDER BY b.id DESC" . self::offset($page)
          );
          return MobileController::paged(array_map(static fn ($b) => [
+-- 
+2.43.0
+
+
+From 90c7e0b9144b559b54e44f7287dc67862e1ad826 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 12:34:55 +0000
+Subject: [PATCH 19/20] Mobile API: Hot Spot hub, login log, ads and login
+ page; Telegram bot; outage, system settings and backups; server status
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqZrS31waLC2Tuft2r
+---
+ app/Controllers/HotspotController.php       |  19 +-
+ app/Controllers/HotspotPageController.php   |   4 +-
+ app/Controllers/MobileCardsController.php   |   3 +-
+ app/Controllers/MobileController.php        |  11 +-
+ app/Controllers/MobileHotspotController.php | 361 ++++++++++++++++++++
+ app/Controllers/MobileSystemController.php  | 298 ++++++++++++++++
+ app/Controllers/ServerController.php        |   8 +-
+ app/Controllers/TelegramController.php      |   2 +-
+ app/Services/HotspotSdk.php                 |  79 +++++
+ app/Views/hotspot/index.php                 |  77 +----
+ app/routes.php                              |  53 +++
+ 11 files changed, 825 insertions(+), 90 deletions(-)
+ create mode 100644 app/Controllers/MobileHotspotController.php
+ create mode 100644 app/Controllers/MobileSystemController.php
+
+diff --git a/app/Controllers/HotspotController.php b/app/Controllers/HotspotController.php
+index ebf0227..03f1716 100644
+--- a/app/Controllers/HotspotController.php
++++ b/app/Controllers/HotspotController.php
+@@ -93,13 +93,9 @@ final class HotspotController extends Controller
+         return Response::download($content, 'hotspot-' . $slug . '.zip', 'application/zip');
+     }
+ 
+-    /** سجل محاولات الدخول من صفحة Hot Spot وأجهزة MikroTik */
+-    public function log(Request $request): Response
++    /** شرط سجل الدخول من المرشحات، ضمن أجهزة MikroTik المسموحة للموظف (الموقع والتطبيق) @return array{0:string, 1:array} */
++    public static function logWhere(array $f): array
+     {
+-        $f = [];
+-        foreach (self::LOG_FILTERS as $k) {
+-            $f[$k] = $request->str($k);
+-        }
+         [$scope, $params] = Auth::routerScope('l.router_id', true);
+         $where = '1 = 1' . $scope;
+         if ($f['q'] !== '') {
+@@ -128,6 +124,17 @@ final class HotspotController extends Controller
+             $where .= ' AND l.created_at <= ?';
+             $params[] = $f['to'] . ' 23:59:59';
+         }
++        return [$where, $params];
++    }
++
++    /** سجل محاولات الدخول من صفحة Hot Spot وأجهزة MikroTik */
++    public function log(Request $request): Response
++    {
++        $f = [];
++        foreach (self::LOG_FILTERS as $k) {
++            $f[$k] = $request->str($k);
++        }
++        [$where, $params] = self::logWhere($f);
+         $total = (int) DB::value("SELECT COUNT(*) FROM login_log l WHERE $where", $params);
+         $pager = Paginator::fromRequest($request, $total, 100);
+         $rows = DB::rows(
+diff --git a/app/Controllers/HotspotPageController.php b/app/Controllers/HotspotPageController.php
+index 8183eaf..d11f48d 100644
+--- a/app/Controllers/HotspotPageController.php
++++ b/app/Controllers/HotspotPageController.php
+@@ -53,14 +53,14 @@ final class HotspotPageController extends Controller
+             'panel' => Settings::panelUrl(), 'sdkName' => HotspotSdk::sdkName(),
+             'previewHtml' => HotspotPage::previewDocument($files, 'login.html', HotspotPage::logoFile($settings['logo']), $this->previewData(), $this->stayUrl()),
+             'bundle' => $bundle, 'missing' => $custom || $bundle ? HotspotBundle::missingNow($custom) : [],
+-            'linkedPages' => $this->linkedPages($custom, $bundle), 'report' => (array) ($customSettings['report'] ?? []),
++            'linkedPages' => self::linkedPages($custom, $bundle), 'report' => (array) ($customSettings['report'] ?? []),
+             'uploadLimits' => ['files' => max(1, (int) ini_get('max_file_uploads')), 'bytes' => $this->postMax()],
+             'cats' => DB::rows('SELECT id, name, price FROM categories WHERE is_active = 1 AND show_on_hotspot = 1 AND is_custom = 0 ORDER BY sort, price'),
+         ]);
+     }
+ 
+     /** صفحات MikroTik في المجلد وهل يربطها النظام: [مسار => true|false (مربوطة يدوياً)] */
+-    private function linkedPages(?array $custom, array $bundle): array
++    public static function linkedPages(?array $custom, array $bundle): array
+     {
+         $out = [];
+         if ($custom && (string) $custom['original'] !== '') {
+diff --git a/app/Controllers/MobileCardsController.php b/app/Controllers/MobileCardsController.php
+index cb2937b..f02a1cd 100644
+--- a/app/Controllers/MobileCardsController.php
++++ b/app/Controllers/MobileCardsController.php
+@@ -452,7 +452,8 @@ final class MobileCardsController extends Controller
+     // أدوات
+     // ------------------------------------------------------------------
+ 
+-    private static function field(string $key, string $label, string $type, array $choices = [], ?int $min = null, ?int $max = null, string $suffix = '', bool $ltr = false): array
++    /** حقل إعداد يصفه الخادم للتطبيق (يُستعمل أيضاً في إعدادات النظام وتيليجرام) */
++    public static function field(string $key, string $label, string $type, array $choices = [], ?int $min = null, ?int $max = null, string $suffix = '', bool $ltr = false): array
+     {
+         $out = [];
+         foreach ($choices as $k => $l) {
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index 6272f2f..a7848fa 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -28,13 +28,18 @@ final class MobileController extends Controller
+     public const FEATURES = [
+         'biometric', 'account', 'networks', 'undo', 'search', 'power', 'outages', 'maintenance', 'expenses', 'usage', 'net_devices',
+         'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
+-        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings',
++        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings',
+     ];
+ 
+-    /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة) */
++    /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة، وصفحة الخادم) */
+     public static function features(): array
+     {
+-        return array_merge(self::FEATURES, \App\Services\Tunnel::available() ? ['tunnels'] : []);
++        return array_merge(
++            self::FEATURES,
++            \App\Services\Tunnel::available() ? ['tunnels'] : [],
++            // صفحة الخادم: تثبيت شبكة واحدة على خادم يديره محرك MADIX (لمالك النظام)
++            !\App\Core\Platform::enabled() && \App\Core\Server::managed() ? ['server'] : []
++        );
+     }
+ 
+     // ------------------------------------------------------------------
+diff --git a/app/Controllers/MobileHotspotController.php b/app/Controllers/MobileHotspotController.php
+new file mode 100644
+index 0000000..1385acd
+--- /dev/null
++++ b/app/Controllers/MobileHotspotController.php
+@@ -0,0 +1,361 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Auth;
++use App\Core\DB;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Settings;
++use App\Services\CardRules;
++use App\Services\HotspotAds;
++use App\Services\HotspotBundle;
++use App\Services\HotspotPage;
++use App\Services\HotspotSdk;
++use App\Services\HotspotThemes;
++use App\Services\Units;
++
++/**
++ * تطبيق الجوال: Hot Spot — ربط أجهزة MikroTik ونشر ملفاته، سجل الدخول، إعلانات صفحة الدخول،
++ * وصفحة الدخول (الجاهزة وصفحتي) مع حالة النشر على كل جهاز.
++ * القراءة هنا بصيغة JSON خام؛ الكتابة تمر بمتحكمات الموقع نفسها وصلاحياتها.
++ */
++final class MobileHotspotController extends Controller
++{
++    private const LOG_PER = 50;
++
++    /** حالات آخر نشر لصفحة الدخول على جهاز MikroTik */
++    private const DEPLOY_STATES = [
++        'deployed' => 'منشورة', 'failed' => 'فشل النشر', 'restored' => 'مسترجعة', 'restore_failed' => 'فشل الاسترجاع',
++    ];
++
++    // ------------------------------------------------------------------
++    // الربط
++    // ------------------------------------------------------------------
++
++    /** ربط Hot Spot: محاولات الدخول خلال 24 ساعة، أجهزة MikroTik وآخر نشر لملفات الربط، وإعداد المكتبة */
++    public function hub(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        $routers = DB::rows(
++            "SELECT r.id, r.name, r.router_key, r.hotspot_dir, r.status, r.is_active,
++                    (SELECT MAX(a.created_at) FROM audit_log a WHERE a.action = 'hotspot.deploy' AND a.entity_type = 'router' AND a.entity_id = r.id) AS deployed_at
++             FROM routers r WHERE 1 = 1$scope ORDER BY r.name",
++            $params
++        );
++        $since = date('Y-m-d H:i:s', time() - 86400);
++        $stats = DB::row(
++            "SELECT COUNT(*) AS total, COALESCE(SUM(result = 'accept'), 0) AS accepted, COALESCE(SUM(result = 'reject'), 0) AS rejected,
++                    COUNT(DISTINCT mac) AS devices
++             FROM login_log WHERE created_at >= ? AND event <> 'logout'",
++            [$since]
++        );
++        $reasons = DB::rows(
++            "SELECT reason, COUNT(*) AS n FROM login_log WHERE created_at >= ? AND event <> 'logout' AND result = 'reject' AND reason IS NOT NULL
++             GROUP BY reason ORDER BY n DESC LIMIT 6",
++            [$since]
++        );
++        $panel = Settings::panelUrl();
++        $sdk = HotspotSdk::sdkName();
++        return json_response([
++            'ok' => true,
++            'panel' => $panel,
++            'panel_ok' => self::panelOk($panel),
++            'stats' => [
++                'total' => (int) $stats['total'], 'accepted' => (int) $stats['accepted'],
++                'rejected' => (int) $stats['rejected'], 'devices' => (int) $stats['devices'],
++            ],
++            'reasons' => array_map(static fn (array $r): array => [
++                'key' => (string) $r['reason'], 'label' => self::reason((string) $r['reason']), 'n' => (int) $r['n'],
++            ], $reasons),
++            'routers' => array_map(static fn (array $r): array => [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status'], 'active' => (int) $r['is_active'] === 1,
++                'dir' => (string) ($r['hotspot_dir'] ?? ''), 'deployed_at' => $r['deployed_at'], 'key' => (string) $r['router_key'],
++            ], $routers),
++            'sdk' => [
++                'name' => $sdk,
++                'url' => $panel !== '' ? rtrim($panel, '/') . '/hotspot/sdk/' . $sdk : '',
++                'updated' => is_file(HotspotSdk::sdkPath()) ? date('Y-m-d H:i:s', (int) filemtime(HotspotSdk::sdkPath())) : null,
++            ],
++            'config' => [
++                'timeout' => max(2, (int) Settings::get('hotspot.timeout', 8)),
++                'fallback' => Settings::bool('hotspot.fallback'),
++                'local_users' => Settings::bool('hotspot.local_users'),
++            ],
++            'snippets' => HotspotSdk::snippets(),
++            'can' => ['log' => can('hotspot.log'), 'ads' => can('hotspot.ads'), 'settings' => can('settings.manage'), 'routers' => can('routers.view')],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // سجل الدخول
++    // ------------------------------------------------------------------
++
++    /** سجل محاولات الدخول بمرشحات الموقع نفسها، وصفحة من 50 */
++    public function log(Request $request): Response
++    {
++        $f = [];
++        foreach (HotspotController::LOG_FILTERS as $k) {
++            $f[$k] = $request->str($k);
++        }
++        [$where, $params] = HotspotController::logWhere($f);
++        $page = MobileController::page($request);
++        $total = (int) DB::value("SELECT COUNT(*) FROM login_log l WHERE $where", $params);
++        $rows = DB::rows(
++            "SELECT l.*, r.name AS router_name, d.hostname, c.username AS card_username, s.full_name AS subscriber_name
++             FROM login_log l LEFT JOIN routers r ON r.id = l.router_id LEFT JOIN devices d ON d.mac = l.mac
++             LEFT JOIN cards c ON c.id = l.card_id LEFT JOIN subscribers s ON s.id = l.subscriber_id
++             WHERE $where ORDER BY l.id DESC LIMIT " . self::LOG_PER . ' OFFSET ' . (($page - 1) * self::LOG_PER),
++            $params
++        );
++        [$rScope, $rParams] = Auth::routerScope('id');
++        $reasons = [];
++        foreach (CardRules::REASONS as $k => $msg) {
++            $reasons[] = ['key' => (string) $k, 'label' => rtrim($msg, '.')];
++        }
++        return MobileController::paged(array_map(static fn (array $l): array => [
++            'id' => (int) $l['id'],
++            'at' => (string) $l['created_at'],
++            'login' => (string) $l['login'],
++            'card_id' => $l['card_id'] !== null ? (int) $l['card_id'] : null,
++            'card_username' => $l['card_username'],
++            'subscriber_id' => $l['subscriber_id'] !== null ? (int) $l['subscriber_id'] : null,
++            'subscriber_name' => $l['subscriber_name'],
++            'event' => (string) $l['event'],
++            'result' => (string) $l['result'],
++            'reason' => $l['reason'],
++            'reason_label' => $l['reason'] ? self::reason((string) $l['reason']) : null,
++            'hostname' => $l['hostname'],
++            'mac' => $l['mac'],
++            'ip' => $l['ip'],
++            'router' => $l['router_name'],
++            'source' => (string) $l['source'],
++        ], $rows), $total, $page, self::LOG_PER, [
++            'routers' => self::idNames(DB::pairs("SELECT id, name FROM routers WHERE 1 = 1$rScope ORDER BY name", $rParams)),
++            'reasons' => $reasons,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // إعلانات صفحة الدخول
++    // ------------------------------------------------------------------
++
++    public function ads(Request $request): Response
++    {
++        $today = date('Y-m-d');
++        $routers = DB::pairs('SELECT id, name FROM routers ORDER BY name');
++        $custom = HotspotPage::row('custom');
++        $customSettings = $custom ? (array) json_decode((string) $custom['settings'], true) : [];
++        $items = [];
++        foreach (DB::rows('SELECT * FROM hotspot_ads ORDER BY sort, id DESC') as $a) {
++            $items[] = self::ad($request, $a, $routers, $today);
++        }
++        return json_response([
++            'ok' => true,
++            'items' => $items,
++            'interval' => HotspotAds::interval(),
++            'page_ads' => [
++                'ready' => HotspotPage::readySettings()['show_ads'],
++                'custom' => $custom && (string) $custom['original'] !== '' ? (bool) ($customSettings['show_ads'] ?? true) : null,
++            ],
++            'routers' => self::idNames($routers),
++            'can' => ['page' => can('hotspot.manage')],
++        ]);
++    }
++
++    public function adNew(Request $request): Response
++    {
++        $ad = [
++            'id' => 0, 'title' => '', 'body' => null, 'advertiser' => null, 'image' => null, 'link' => null, 'phone' => null, 'routers' => null,
++            'starts_on' => null, 'ends_on' => null, 'is_active' => 1, 'sort' => 0, 'views' => 0, 'clicks' => 0,
++        ];
++        return $this->adReply($request, $ad);
++    }
++
++    public function adForm(Request $request, int $id): Response
++    {
++        $ad = DB::row('SELECT * FROM hotspot_ads WHERE id = ?', [$id]);
++        $this->notFoundUnless($ad);
++        return $this->adReply($request, $ad);
++    }
++
++    private function adReply(Request $request, array $ad): Response
++    {
++        $routers = DB::pairs('SELECT id, name FROM routers ORDER BY name');
++        return json_response(['ok' => true, 'ad' => self::ad($request, $ad, $routers, date('Y-m-d')), 'routers' => self::idNames($routers)]);
++    }
++
++    private static function ad(Request $request, array $a, array $routers, string $today): array
++    {
++        $state = HotspotAds::state($a, $today);
++        $only = HotspotAds::routerIds($a);
++        return [
++            'id' => (int) $a['id'],
++            'title' => (string) $a['title'],
++            'body' => (string) ($a['body'] ?? ''),
++            'advertiser' => (string) ($a['advertiser'] ?? ''),
++            'image' => self::image($request, (string) ($a['image'] ?? '')),
++            'link' => (string) ($a['link'] ?? ''),
++            'phone' => (string) ($a['phone'] ?? ''),
++            'starts_on' => $a['starts_on'],
++            'ends_on' => $a['ends_on'],
++            'routers' => $only,
++            'router_names' => array_values(array_map(static fn (int $id): string => (string) ($routers[$id] ?? ('#' . $id)), $only)),
++            'active' => (int) $a['is_active'] === 1,
++            'state' => $state,
++            'state_label' => HotspotAds::STATES[$state][0],
++            'views' => (int) $a['views'],
++            'clicks' => (int) $a['clicks'],
++            'sort' => (int) $a['sort'],
++        ];
++    }
++
++    // ------------------------------------------------------------------
++    // صفحة الدخول
++    // ------------------------------------------------------------------
++
++    /** «صفحة جاهزة» بإعداداتها وبطاقاتها، و«صفحتي» بملفاتها وفحصها، وآخر نشر على كل جهاز MikroTik */
++    public function page(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        $routers = DB::rows(
++            "SELECT r.id, r.name, r.status, r.is_active,
++                    d.mode AS d_mode, d.dir AS d_dir, d.status AS d_status, d.message AS d_message, d.created_at AS d_at, d.restored_at AS d_restored
++             FROM routers r
++             LEFT JOIN hotspot_page_deploys d ON d.id = (SELECT MAX(x.id) FROM hotspot_page_deploys x WHERE x.router_id = r.id)
++             WHERE 1 = 1$scope ORDER BY r.name",
++            $params
++        );
++        $ready = HotspotPage::row('ready');
++        $custom = HotspotPage::row('custom');
++        $s = HotspotPage::readySettings($ready);
++        $sizes = HotspotPage::sizes(HotspotPage::savedReadyFiles());
++
++        $cards = [];
++        foreach (DB::rows('SELECT * FROM categories WHERE is_active = 1 AND show_on_hotspot = 1 AND is_custom = 0 ORDER BY sort, price') as $c) {
++            $cs = $s['cards'][(string) $c['id']] ?? ['on' => true, 'badge' => '', 'desc' => ''];
++            $cards[] = [
++                'id' => (int) $c['id'], 'name' => (string) $c['name'], 'price' => (float) $c['price'], 'price_text' => money($c['price']),
++                'color' => (string) ($c['color'] ?? ''),
++                'time' => Units::describeSeconds($c['time_limit'] !== null ? (int) $c['time_limit'] : null),
++                'validity' => Units::describeSeconds($c['validity'] !== null ? (int) $c['validity'] : null),
++                'data' => Units::describeBytes($c['data_limit'] !== null ? (int) $c['data_limit'] : null),
++                'speed' => Units::describeRate($c),
++                'on' => (bool) $cs['on'], 'badge' => (string) $cs['badge'], 'desc' => (string) $cs['desc'],
++            ];
++        }
++        $themes = [];
++        foreach (HotspotThemes::THEMES as $k => [$label, $color, $font, $layout]) {
++            $themes[] = ['key' => $k, 'label' => $label, 'color' => $color, 'font' => $font, 'layout' => $layout];
++        }
++        $fonts = [];
++        foreach (HotspotThemes::FONTS as $k => $f) {
++            $fonts[] = ['key' => (string) $k, 'label' => (string) $f[0]];
++        }
++
++        $hasCustom = $custom && (string) $custom['original'] !== '';
++        $customSettings = $custom ? (array) json_decode((string) $custom['settings'], true) : [];
++        $detect = $hasCustom ? HotspotPage::detect((string) $custom['original']) : null;
++        $selectors = $custom ? (array) json_decode((string) ($custom['selectors'] ?? ''), true) : [];
++        $bundle = HotspotBundle::rows();
++        $missing = $custom || $bundle ? HotspotBundle::missingNow($custom) : [];
++        $linked = HotspotPageController::linkedPages($custom, $bundle);
++        $files = [];
++        if ($hasCustom) {
++            $files[] = ['id' => 0, 'path' => 'login.html', 'role' => 'login', 'size' => strlen((string) $custom['original']), 'linked' => $linked['login.html'] ?? null];
++        }
++        foreach ($bundle as $f) {
++            $files[] = ['id' => (int) $f['id'], 'path' => (string) $f['path'], 'role' => (string) $f['role'], 'size' => (int) $f['size'], 'linked' => $linked[(string) $f['path']] ?? null];
++        }
++        $report = (array) ($customSettings['report'] ?? []);
++
++        return json_response([
++            'ok' => true,
++            'panel_ok' => self::panelOk(Settings::panelUrl()),
++            'tab' => $custom && !$ready ? 'custom' : 'ready',
++            'ready' => [
++                'saved' => $ready !== null,
++                'template' => $s['template'], 'name' => $s['name'], 'tagline' => $s['tagline'], 'color' => $s['color'], 'font' => $s['font'],
++                'whatsapp' => $s['whatsapp'], 'phone' => $s['phone'], 'footer' => $s['footer'], 'ticker' => $s['ticker'],
++                'show_prices' => $s['show_prices'], 'show_ads' => $s['show_ads'], 'logo_plain' => $s['logo_plain'],
++                'pay_on' => $s['pay_on'], 'pay_label' => $s['pay_label'], 'pay_link' => $s['pay_link'],
++                'logo' => self::image($request, $s['logo']), 'bg' => self::image($request, $s['bg']), 'pay_icon' => self::image($request, $s['pay_icon']),
++                'cards' => $cards,
++            ],
++            'sizes' => [
++                'login' => (int) $sizes['login'], 'folder' => (int) $sizes['folder'],
++                'login_max' => HotspotPage::LOGIN_BUDGET, 'folder_max' => HotspotPage::FOLDER_BUDGET,
++            ],
++            'themes' => $themes,
++            'colors' => HotspotPage::COLORS,
++            'fonts' => $fonts,
++            'custom' => [
++                'has' => $hasCustom,
++                'name' => $hasCustom ? (string) $custom['original_name'] : '',
++                'from' => $hasCustom ? ((string) $custom['original_from'] === 'upload' ? 'رفع' : (string) $custom['original_from']) : '',
++                'at' => $custom ? ($custom['updated_at'] ?? $custom['created_at'] ?? null) : null,
++                'size' => $hasCustom ? strlen((string) $custom['original']) : 0,
++                'detect' => $detect !== null ? [
++                    'form' => (bool) $detect['form'], 'code' => (bool) $detect['code'] || !empty($selectors['code']),
++                    'password' => (bool) $detect['password'], 'submit' => (bool) $detect['submit'] || !empty($selectors['submit']),
++                    'linked' => (bool) $detect['linked'],
++                ] : null,
++                'selectors' => [
++                    'form' => (string) ($selectors['form'] ?? ''), 'code' => (string) ($selectors['code'] ?? ''), 'password' => (string) ($selectors['password'] ?? ''),
++                    'submit' => (string) ($selectors['submit'] ?? ''), 'adsAfter' => (string) ($selectors['adsAfter'] ?? ''),
++                ],
++                'show_ads' => (bool) ($customSettings['show_ads'] ?? true),
++                'files' => $files,
++                'bytes' => array_sum(array_column($files, 'size')),
++                'missing' => array_slice(array_map('strval', array_keys($missing)), 0, 20),
++                'converted' => array_values(array_map('strval', (array) ($report['converted'] ?? []))),
++                'skipped' => array_values(array_map(static fn ($x): array => ['path' => (string) ($x[0] ?? ''), 'why' => (string) ($x[1] ?? '')], (array) ($report['skipped'] ?? []))),
++                'login_from' => (string) ($report['login_from'] ?? ''),
++                'max_files' => HotspotBundle::COUNT_MAX,
++            ],
++            'routers' => array_map(static fn (array $r): array => [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status'], 'active' => (int) $r['is_active'] === 1,
++                'mode' => $r['d_mode'] && $r['d_status'] === 'deployed' ? (string) $r['d_mode'] : null,
++                'dir' => (string) ($r['d_dir'] ?? ''),
++                'state' => $r['d_status'],
++                'state_label' => $r['d_status'] ? (self::DEPLOY_STATES[$r['d_status']] ?? '') : null,
++                'at' => $r['d_restored'] ?: $r['d_at'],
++                'why' => $r['d_status'] === 'failed' || $r['d_status'] === 'restore_failed' || str_starts_with((string) $r['d_message'], 'تعذّر') ? (string) $r['d_message'] : null,
++            ], $routers),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // أدوات
++    // ------------------------------------------------------------------
++
++    private static function panelOk(string $panel): bool
++    {
++        return $panel !== '' && (bool) preg_match('#^https?://#', $panel);
++    }
++
++    private static function reason(string $key): string
++    {
++        return rtrim(CardRules::message($key), '.');
++    }
++
++    /** رابط صورة مرفوعة كاملاً من نطاق الطلب (التطبيق يحمّلها مباشرة)، أو null إن لم تعد موجودة */
++    private static function image(Request $request, string $rel): ?string
++    {
++        if ($rel === '' || !str_starts_with($rel, 'uploads/') || str_contains($rel, '..') || !is_file(PUBLIC_PATH . '/' . $rel)) {
++            return null;
++        }
++        return MobileController::abs($request, upload_url($rel));
++    }
++
++    /** @param array<int|string, string> $pairs */
++    private static function idNames(array $pairs): array
++    {
++        $out = [];
++        foreach ($pairs as $id => $name) {
++            $out[] = ['id' => (int) $id, 'name' => (string) $name];
++        }
++        return $out;
++    }
++}
+diff --git a/app/Controllers/MobileSystemController.php b/app/Controllers/MobileSystemController.php
+new file mode 100644
+index 0000000..b558e3a
+--- /dev/null
++++ b/app/Controllers/MobileSystemController.php
+@@ -0,0 +1,298 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Auth;
++use App\Core\Config;
++use App\Core\DB;
++use App\Core\HttpException;
++use App\Core\Platform;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Server;
++use App\Core\Settings;
++use App\Services\Ai;
++use App\Services\BackupService;
++use App\Services\CronService;
++use App\Services\OutageService;
++use App\Services\ServerPush;
++use App\Services\SubscriberRules;
++use App\Services\Telegram;
++use App\Support\ArabicSearch;
++
++/**
++ * تطبيق الجوال: بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام بأقسامها، النسخ الاحتياطي، وصفحة الخادم.
++ * القراءة هنا بصيغة JSON خام (الحقول يصفها الخادم)؛ الكتابة تمر بمتحكمات الموقع نفسها وصلاحياتها.
++ */
++final class MobileSystemController extends Controller
++{
++    private const LINKS_PER = 30;
++
++    /** المناطق الزمنية في الموقع نفسها */
++    private const ZONES = [
++        'Asia/Gaza', 'Asia/Hebron', 'Asia/Jerusalem', 'Asia/Amman', 'Africa/Cairo', 'Asia/Riyadh', 'Asia/Baghdad', 'Asia/Damascus',
++        'Asia/Beirut', 'Asia/Dubai', 'Europe/Istanbul', 'UTC',
++    ];
++
++    private const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
++
++    private const STATES = [
++        'active' => 'فعّال', 'expiring' => 'ينتهي قريباً', 'expired' => 'منتهي', 'suspended' => 'موقوف', 'new' => 'بانتظار التفعيل',
++    ];
++
++    // ------------------------------------------------------------------
++    // بوت تيليجرام
++    // ------------------------------------------------------------------
++
++    public function telegram(Request $request): Response
++    {
++        $values = [];
++        foreach (TelegramController::FIELDS as $key => [$rule]) {
++            $values[str_replace('.', '__', $key)] = $rule === 'bool' ? (Settings::bool($key) ? '1' : '0') : (string) Settings::get($key, '');
++        }
++        $offered = Ai::offered();
++        if (!$offered) {
++            // خيار التحليل الذكي لا يظهر والذكاء مطفأ (الحفظ يتركه على قيمته)
++            unset($values['telegram__ai_summary']);
++        }
++        $ai = null;
++        if ($offered) {
++            $ready = Ai::available();
++            $ai = ['available' => $ready, 'label' => $ready ? 'ما حدث · اللافت · المطلوب منك' : Ai::stateLabel(Ai::status())];
++        }
++        return json_response([
++            'ok' => true,
++            'values' => $values,
++            'bot' => (string) Settings::get('telegram.bot_username', ''),
++            'customer_bot' => Telegram::customerToken() !== '' ? (string) Settings::get('telegram.customer_username', '') : '',
++            'enabled' => Telegram::enabled(),
++            'mode' => (string) Settings::get('telegram.mode', ''),
++            'ai' => $ai,
++            'days' => self::DAYS,
++            'stats' => [
++                'links' => (int) DB::value('SELECT COUNT(DISTINCT subscriber_id) FROM telegram_links'),
++                'chats' => (int) DB::value('SELECT COUNT(DISTINCT chat_id) FROM telegram_links'),
++            ],
++        ]);
++    }
++
++    /** المشتركون المرتبطون بالبوت (البحث بالاسم أو اسم المستخدم أو الهاتف أو معرّف المحادثة) */
++    public function telegramLinks(Request $request): Response
++    {
++        $q = trim($request->str('q'));
++        $where = '1 = 1';
++        $params = [];
++        if ($q !== '') {
++            [$c1, $v1] = ArabicSearch::cond('s.full_name', $q);
++            $where .= ' AND (' . $c1 . ' OR s.username LIKE ? OR s.phone LIKE ? OR l.chat_id = ?)';
++            array_push($params, $v1, DB::like($q), DB::like($q), $q);
++        }
++        $page = MobileController::page($request);
++        $total = (int) DB::value("SELECT COUNT(*) FROM telegram_links l JOIN subscribers s ON s.id = l.subscriber_id WHERE $where", $params);
++        $rows = DB::rows(
++            "SELECT l.*, s.full_name, s.username, s.phone, s.expires_at, s.status, p.name AS plan
++             FROM telegram_links l JOIN subscribers s ON s.id = l.subscriber_id JOIN plans p ON p.id = s.plan_id
++             WHERE $where ORDER BY l.linked_at DESC LIMIT " . self::LINKS_PER . ' OFFSET ' . (($page - 1) * self::LINKS_PER),
++            $params
++        );
++        return MobileController::paged(array_map(static function (array $r): array {
++            $state = SubscriberRules::displayState($r);
++            return [
++                'id' => (int) $r['id'], 'subscriber_id' => (int) $r['subscriber_id'], 'name' => (string) $r['full_name'],
++                'username' => (string) $r['username'], 'phone' => $r['phone'], 'plan' => (string) $r['plan'], 'expires_at' => $r['expires_at'],
++                'state' => $state, 'state_label' => self::STATES[$state] ?? $state, 'chat_id' => (string) $r['chat_id'], 'linked_at' => (string) $r['linked_at'],
++            ];
++        }, $rows), $total, $page, self::LINKS_PER);
++    }
++
++    // ------------------------------------------------------------------
++    // إعدادات الانقطاعات
++    // ------------------------------------------------------------------
++
++    public function outageSettings(Request $request): Response
++    {
++        $owner = Auth::isOwner();
++        $rule = OutageService::rule();
++        $num = static fn (float $x): string => rtrim(rtrim(number_format($x, 1, '.', ''), '0'), '.');
++        $flag = static fn (string $k): string => Settings::bool($k) ? '1' : '0';
++        $sections = [[
++            'key' => 'log', 'title' => 'السجل والتنبيهات', 'icon' => 'unplug',
++            'fields' => [
++                self::plain('auto', 'فتح الانقطاع وإغلاقه تلقائياً مع انقطاع جهاز MikroTik وعودته', 'bool', $flag('outages.auto')),
++                self::plain('notify_power', 'تنبيهات انخفاض جهد البطاريات', 'bool', $flag('notify.power')),
++            ],
++        ]];
++        if ($owner) {
++            $sections[] = [
++                'key' => 'comp', 'title' => 'تعويض المشتركين', 'icon' => 'hand-coins',
++                'fields' => [
++                    self::plain('comp_enabled', 'تفعيل تعويض المشتركين عن الانقطاعات', 'bool', $flag('outages.comp_enabled')),
++                    self::plain('min_hours', 'أقل مدة انقطاع تستحق التعويض', 'decimal', $num($rule['min_hours']), min: 0, max: 720, suffix: 'ساعة', when: 'comp_enabled'),
++                    self::plain('hours_per_day', 'يوم تعويض لكل', 'decimal', $num($rule['hours_per_day']), min: 1, max: 720, suffix: 'ساعة انقطاع', when: 'comp_enabled'),
++                    self::plain('max_days', 'أقصى أيام التعويض', 'int', (string) $rule['max_days'], min: 1, max: 60, suffix: 'يوم', when: 'comp_enabled'),
++                    self::plain('comp_auto', 'تطبيق تلقائي عند إغلاق الانقطاع', 'bool', $flag('outages.comp_auto'), when: 'comp_enabled'),
++                ],
++            ];
++        }
++        return json_response([
++            'ok' => true,
++            'title' => 'إعدادات الانقطاعات',
++            'notice' => $owner ? null : ['level' => 'info', 'text' => 'تعويض المشتركين يفعّله مالك الشبكة فقط.'],
++            'badge' => ['text' => Settings::bool('outages.comp_enabled') ? 'التعويض مفعّل' : 'التعويض مطفأ', 'on' => Settings::bool('outages.comp_enabled')],
++            'sections' => $sections,
++            'fields' => [],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // إعدادات النظام والنسخ الاحتياطي
++    // ------------------------------------------------------------------
++
++    /** أقسام إعدادات النظام كما في الموقع، بحقول يرسمها التطبيق ويحفظ كل قسم وحده */
++    public function settings(Request $request): Response
++    {
++        $f = MobileCardsController::field(...);
++        $zones = self::ZONES;
++        $tz = (string) Settings::get('general.timezone', 'UTC');
++        if (!in_array($tz, $zones, true)) {
++            array_unshift($zones, $tz);
++        }
++        $general = [
++            self::sized($f('general.network_name', 'اسم الشبكة', 'text'), 100),
++            $f('general.timezone', 'المنطقة الزمنية', 'select', array_combine($zones, $zones)),
++            self::sized($f('general.currency', 'رمز العملة', 'text'), 8),
++            self::sized($f('general.currency_name', 'اسم العملة', 'text'), 30),
++            self::sized($f('general.phone', 'الهاتف', 'text', ltr: true), 30),
++            self::sized($f('general.whatsapp', 'واتساب', 'text', ltr: true), 30),
++            self::sized($f('general.address', 'العنوان', 'text'), 200),
++        ];
++        if (!Platform::enabled()) {
++            $general[] = self::sized($f('general.panel_url', 'الرابط العام للنظام', 'text', ltr: true), 255);
++        }
++        $general[] = self::sized($f('map.google_key', 'مفتاح خرائط Google', 'text', ltr: true), 120);
++        $general[] = $f('ui.sidebar_hidden', 'إخفاء القائمة الجانبية على الشاشات الكبيرة', 'bool');
++
++        $currency = (string) Settings::get('general.currency', '₪');
++        $sections = [
++            ['key' => 'general', 'title' => 'عام', 'icon' => 'settings', 'fields' => $general],
++            ['key' => 'security', 'title' => 'الأمان', 'icon' => 'shield', 'fields' => [
++                $f('security.idle_minutes', 'مهلة الخمول قبل إنهاء الجلسة', 'int', min: 5, max: 1440, suffix: 'دقيقة'),
++                $f('security.login_max_attempts', 'محاولات الدخول المسموحة', 'int', min: 3, max: 20),
++                $f('security.login_lock_minutes', 'مدة القفل بعد تجاوز المحاولات', 'int', min: 1, max: 1440, suffix: 'دقيقة'),
++                $f('security.require_2fa', 'فرض التحقق بخطوتين على الموظفين', 'bool'),
++            ]],
++            ['key' => 'sync', 'title' => 'المزامنة', 'icon' => 'refresh-cw', 'fields' => [
++                $f('sync.interval', 'مزامنة كل جهاز MikroTik كل', 'int', min: 1, max: 60, suffix: 'دقيقة'),
++                $f('sync.leases_interval', 'جلب أسماء الأجهزة كل', 'int', min: 1, max: 120, suffix: 'دقيقة'),
++                $f('sync.metrics_interval', 'حفظ قياسات الأداء كل', 'int', min: 1, max: 120, suffix: 'دقيقة'),
++                $f('sync.offline_after', 'اعتبار جهاز MikroTik منقطعاً بعد', 'int', min: 1, max: 20, suffix: 'محاولة'),
++                $f('sync.api_timeout', 'مهلة الاتصال بواجهة API', 'int', min: 2, max: 30, suffix: 'ثانية'),
++            ]],
++            ['key' => 'notify', 'title' => 'التنبيهات', 'icon' => 'bell', 'fields' => [
++                $f('notify.router_down', 'انقطاع جهاز MikroTik', 'bool'),
++                $f('notify.router_up', 'عودة جهاز MikroTik للعمل', 'bool'),
++                $f('notify.low_stock', 'انخفاض مخزون باقة', 'bool'),
++                $f('notify.expiring', 'اشتراكات قاربت على الانتهاء', 'bool'),
++                $f('notify.inventory_low', 'انخفاض مخزون المعدات', 'bool'),
++                $f('maintenance.sms', 'رسالة نصية للفنّي عند إسناد مهمة صيانة إليه', 'bool'),
++                $f('notify.cpu_threshold', 'حد حِمل المعالج للتنبيه', 'int', min: 50, max: 100, suffix: '%'),
++                $f('notify.tamper', 'تنبيهات التلاعب: كرت على أجهزة أكثر من المسموح، إلغاءات بيع كثيرة، ودين موزّع يكبر ولا يسدّد', 'bool'),
++                ['when' => 'notify__tamper'] + $f('tamper.cancel_limit', 'إلغاءات موظف خلال 24 ساعة', 'int', min: 2, max: 100, suffix: 'عملية'),
++                ['when' => 'notify__tamper'] + $f('tamper.debt_days', 'دين موزّع بلا سداد منذ', 'int', min: 3, max: 180, suffix: 'يوم'),
++                ['when' => 'notify__tamper'] + $f('tamper.debt_min', 'بدءاً من دين قدره', 'decimal', min: 0, max: 10000000, suffix: $currency),
++            ]],
++            ['key' => 'retention', 'title' => 'الاحتفاظ بالبيانات', 'icon' => 'archive', 'fields' => [
++                $f('retention.metrics_days', 'قياسات أداء أجهزة MikroTik', 'int', min: 1, max: 365, suffix: 'يوم'),
++                $f('retention.sessions_days', 'سجل الجلسات', 'int', min: 7, max: 3650, suffix: 'يوم'),
++                $f('retention.login_log_days', 'سجل محاولات الدخول', 'int', min: 1, max: 365, suffix: 'يوم'),
++                $f('retention.audit_days', 'سجل العمليات', 'int', min: 30, max: 3650, suffix: 'يوم'),
++                $f('retention.tasks_days', 'سجل مهام أجهزة MikroTik', 'int', min: 1, max: 90, suffix: 'يوم'),
++            ]],
++            ['key' => 'backup', 'title' => 'النسخ الاحتياطي', 'icon' => 'database', 'fields' => [
++                $f('backup.auto', 'نسخة احتياطية تلقائية يومية', 'bool'),
++                $f('backup.keep', 'عدد النسخ المحفوظة', 'int', min: 1, max: 90),
++            ]],
++        ];
++        $logo = (string) Settings::get('general.logo', '');
++        $cron = null;
++        if (!CronService::managed()) {
++            $last = (string) Settings::get('cron.last_run', '');
++            $url = Settings::panelUrl() . '/cron?key=' . (string) Config::get('app.cron_key', '');
++            $cron = [
++                'last_run' => $last !== '' ? $last : null,
++                'duration' => Settings::get('cron.last_duration', '') !== '' ? (string) Settings::get('cron.last_duration') : null,
++                'source' => ['cli' => 'سطر الأوامر', 'web' => 'رابط ويب', 'auto' => 'تلقائي من اللوحة'][(string) Settings::get('cron.last_source', '')] ?? null,
++                'healthy' => $last !== '' && time() - (int) strtotime($last) <= 300,
++                'command' => 'php ' . BASE_PATH . '/cli/cron.php >/dev/null 2>&1',
++                'command_alt' => 'wget -q -O /dev/null "' . $url . '"',
++                'url' => $url,
++            ];
++        }
++        return json_response([
++            'ok' => true,
++            'sections' => $sections,
++            'logo' => $logo !== '' && str_starts_with($logo, 'uploads/') && is_file(PUBLIC_PATH . '/' . $logo) ? MobileController::abs($request, upload_url($logo)) : null,
++            'cron' => $cron,
++            'can' => ['backup' => can('backup.manage')],
++        ]);
++    }
++
++    /** النسخ الاحتياطية المحفوظة على الخادم، والاستعادة لمالك النظام */
++    public function backups(Request $request): Response
++    {
++        return json_response([
++            'ok' => true,
++            'items' => array_map(static fn (array $b): array => ['name' => (string) $b['name'], 'size' => (int) $b['size'], 'time' => date('Y-m-d H:i:s', (int) $b['time'])], BackupService::list()),
++            'auto' => Settings::bool('backup.auto'),
++            'keep' => max(1, Settings::int('backup.keep', 14)),
++            'can_restore' => Auth::isOwner(),
++            'confirm_word' => 'استعادة',
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الخادم (تثبيت شبكة واحدة على خادم يديره محرك MADIX)
++    // ------------------------------------------------------------------
++
++    public function server(Request $request): Response
++    {
++        if (Platform::enabled() || !Server::managed()) {
++            throw new HttpException(404);
++        }
++        if (!Auth::isOwner()) {
++            throw new HttpException(403, 'صفحة الخادم متاحة لمالك النظام فقط.');
++        }
++        $sizes = Server::databaseSizes();
++        return json_response(ServerController::payload() + [
++            'database' => array_sum($sizes),
++            'config' => [
++                'token_set' => ServerPush::token() !== '',
++                'chat' => Server::setting('tg_chat'),
++                'alerts' => Server::setting('alerts', '1') === '1',
++                'offsite' => Server::setting('offsite') === '1',
++                'pass_set' => Server::secret('offsite_pass') !== '',
++            ],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // أدوات
++    // ------------------------------------------------------------------
++
++    /** حقل بقيمة وباسم نموذج كما في صفحة الموقع (ليس مفتاح إعداد مباشراً) */
++    private static function plain(string $name, string $label, string $type, string $value, ?int $min = null, ?int $max = null, string $suffix = '', ?string $when = null): array
++    {
++        return [
++            'key' => $name, 'name' => $name, 'label' => $label, 'type' => $type, 'value' => $value, 'choices' => [],
++            'min' => $min, 'max' => $max, 'suffix' => $suffix, 'ltr' => false, 'when' => $when,
++        ];
++    }
++
++    /** أقصى طول للنص في الحقل */
++    private static function sized(array $field, int $length): array
++    {
++        $field['max'] = $length;
++        return $field;
++    }
++}
+diff --git a/app/Controllers/ServerController.php b/app/Controllers/ServerController.php
+index 9c8093b..cbf9ce7 100644
+--- a/app/Controllers/ServerController.php
++++ b/app/Controllers/ServerController.php
+@@ -46,8 +46,8 @@ final class ServerController extends Controller
+         }
+     }
+ 
+-    /** البيانات الحية التي تعرضها الصفحة وتحدّثها دورياً */
+-    private function payload(): array
++    /** البيانات الحية التي تعرضها الصفحة وتحدّثها دورياً (والتطبيق) */
++    public static function payload(): array
+     {
+         $s = Server::status();
+         $alerts = [];
+@@ -100,7 +100,7 @@ final class ServerController extends Controller
+             usort($accounts, static fn ($a, $b) => $b['size'] <=> $a['size']);
+         }
+         return view('server/index', [
+-            'data' => $this->payload(),
++            'data' => self::payload(),
+             'base' => $this->base(),
+             'accounts' => array_slice($accounts, 0, 8),
+             'dbTotal' => array_sum($sizes),
+@@ -117,7 +117,7 @@ final class ServerController extends Controller
+     public function status(Request $request): Response
+     {
+         $this->guard();
+-        return json_response($this->payload());
++        return json_response(self::payload());
+     }
+ 
+     public function backup(Request $request): Response
+diff --git a/app/Controllers/TelegramController.php b/app/Controllers/TelegramController.php
+index 505ba08..4efc5af 100644
+--- a/app/Controllers/TelegramController.php
++++ b/app/Controllers/TelegramController.php
+@@ -21,7 +21,7 @@ final class TelegramController extends Controller
+     private const TOKEN = 'nullable|max:120|regex:/^\\d{5,}:[\\w-]{20,}$/';
+ 
+     /** حقول البوت [المفتاح => [القاعدة، التسمية]] */
+-    private const FIELDS = [
++    public const FIELDS = [
+         'notify.telegram_enabled' => ['bool', 'تفعيل البوت'],
+         'notify.telegram_token'   => [self::TOKEN, 'رمز البوت'],
+         'notify.telegram_chat'    => ['nullable|max:255', 'معرّفات المحادثات'],
+diff --git a/app/Services/HotspotSdk.php b/app/Services/HotspotSdk.php
+index 9bcd959..768c73c 100644
+--- a/app/Services/HotspotSdk.php
++++ b/app/Services/HotspotSdk.php
+@@ -129,6 +129,85 @@ final class HotspotSdk
+         return strlen($s) >= 2 ? $s : '';
+     }
+ 
++    /**
++     * كود ربط صفحة مكتوبة يدوياً بالنظام (login.html وstatus.html وقائمة الأسعار)، بنفسه في الموقع والتطبيق.
++     * @return array{login:string, status:string, info:string}
++     */
++    public static function snippets(): array
++    {
++        $login = <<<'HTML'
++<!-- login.html — مكان إعلانات الصفحة (اختياري، تُدار من «إعلانات الصفحة») -->
++<div id="sn-ads"></div>
++
++<!-- login.html — قبل </body> -->
++<script>
++  window.SN_MT = {
++    linkLogin: '$(link-login-only)',
++    linkOrig: '$(link-orig)',
++    chapId: '$(chap-id)',
++    chapChallenge: '$(chap-challenge)',
++    mac: '$(mac)',
++    ip: '$(ip)',
++    error: '$(error)'
++  };
++</script>
++<script src="sn-config.js"></script>
++<script src="__SDK__"></script>
++<script>
++  // form: نموذج الدخول في صفحتك، code: حقل رقم الكرت، password: حقل كلمة المرور (اختياري)
++  document.getElementById('form').onsubmit = function (e) {
++    e.preventDefault();
++    SNHotspot.login({
++      code: document.getElementById('code').value,
++      password: document.getElementById('password') ? document.getElementById('password').value : '',
++      onLoading: function (busy) { /* إظهار/إخفاء مؤشر التحميل */ },
++      onError: function (err) {
++        // err.code: رمز السبب، err.message: رسالة جاهزة بالعربية، err.needPassword: الكرت يتطلب كلمة مرور
++        document.getElementById('message').textContent = err.message;
++      }
++    });
++  };
++</script>
++HTML;
++        $status = <<<'HTML'
++<!-- status.html — قبل </body> -->
++<script>
++  window.SN_MT = { username: '$(username)', mac: '$(mac)' };
++</script>
++<script src="sn-config.js"></script>
++<script src="__SDK__"></script>
++<script>
++  SNHotspot.status({
++    onResult: function (res) {
++      if (!res.ok) { return; }
++      var i = res.info; // كرت: category, expires_at, remaining_time, remaining_data, used_time, used_data, speed
++                        // مشترك: name, plan, expires_at, remaining_data
++      if (i.remaining_time != null) { document.getElementById('time-left').textContent = SNHotspot.formatDuration(i.remaining_time); }
++      if (i.remaining_data != null) { document.getElementById('data-left').textContent = SNHotspot.formatBytes(i.remaining_data); }
++    }
++  });
++</script>
++HTML;
++        $info = <<<'HTML'
++<!-- قائمة الأسعار من النظام (اختياري) -->
++<script>
++  SNHotspot.info(function (res) {
++    if (!res.ok) { return; }
++    // res.network, res.phone, res.whatsapp, res.currency
++    // res.categories[]: name, price, price_text, time, validity, data, speed, color
++    var html = '';
++    for (var k = 0; k < res.categories.length; k++) {
++      var c = res.categories[k];
++      html += '<li>' + c.name + ' — ' + c.price_text + '</li>';
++    }
++    document.getElementById('prices').innerHTML = html;
++  });
++</script>
++HTML;
++        $name = self::sdkName();
++        return ['login' => str_replace('__SDK__', $name, $login), 'status' => str_replace('__SDK__', $name, $status), 'info' => $info];
++    }
++
+     /** رابط المكتبة باسم الشبكة على النظام */
+     public static function sdkUrl(): string
+     {
+diff --git a/app/Views/hotspot/index.php b/app/Views/hotspot/index.php
+index ac54c9b..51997a7 100644
+--- a/app/Views/hotspot/index.php
++++ b/app/Views/hotspot/index.php
+@@ -10,79 +10,10 @@ if (can('hotspot.log')) {
+ $sdkName = HotspotSdk::sdkName();
+ $sdkUrl = $panel !== '' ? rtrim($panel, '/') . '/hotspot/sdk/' . $sdkName : '';
+ 
+-$loginSnippet = <<<'HTML'
+-<!-- login.html — مكان إعلانات الصفحة (اختياري، تُدار من «إعلانات الصفحة») -->
+-<div id="sn-ads"></div>
+-
+-<!-- login.html — قبل </body> -->
+-<script>
+-  window.SN_MT = {
+-    linkLogin: '$(link-login-only)',
+-    linkOrig: '$(link-orig)',
+-    chapId: '$(chap-id)',
+-    chapChallenge: '$(chap-challenge)',
+-    mac: '$(mac)',
+-    ip: '$(ip)',
+-    error: '$(error)'
+-  };
+-</script>
+-<script src="sn-config.js"></script>
+-<script src="__SDK__"></script>
+-<script>
+-  // form: نموذج الدخول في صفحتك، code: حقل رقم الكرت، password: حقل كلمة المرور (اختياري)
+-  document.getElementById('form').onsubmit = function (e) {
+-    e.preventDefault();
+-    SNHotspot.login({
+-      code: document.getElementById('code').value,
+-      password: document.getElementById('password') ? document.getElementById('password').value : '',
+-      onLoading: function (busy) { /* إظهار/إخفاء مؤشر التحميل */ },
+-      onError: function (err) {
+-        // err.code: رمز السبب، err.message: رسالة جاهزة بالعربية، err.needPassword: الكرت يتطلب كلمة مرور
+-        document.getElementById('message').textContent = err.message;
+-      }
+-    });
+-  };
+-</script>
+-HTML;
+-
+-$statusSnippet = <<<'HTML'
+-<!-- status.html — قبل </body> -->
+-<script>
+-  window.SN_MT = { username: '$(username)', mac: '$(mac)' };
+-</script>
+-<script src="sn-config.js"></script>
+-<script src="__SDK__"></script>
+-<script>
+-  SNHotspot.status({
+-    onResult: function (res) {
+-      if (!res.ok) { return; }
+-      var i = res.info; // كرت: category, expires_at, remaining_time, remaining_data, used_time, used_data, speed
+-                        // مشترك: name, plan, expires_at, remaining_data
+-      if (i.remaining_time != null) { document.getElementById('time-left').textContent = SNHotspot.formatDuration(i.remaining_time); }
+-      if (i.remaining_data != null) { document.getElementById('data-left').textContent = SNHotspot.formatBytes(i.remaining_data); }
+-    }
+-  });
+-</script>
+-HTML;
+-
+-$infoSnippet = <<<'HTML'
+-<!-- قائمة الأسعار من النظام (اختياري) -->
+-<script>
+-  SNHotspot.info(function (res) {
+-    if (!res.ok) { return; }
+-    // res.network, res.phone, res.whatsapp, res.currency
+-    // res.categories[]: name, price, price_text, time, validity, data, speed, color
+-    var html = '';
+-    for (var k = 0; k < res.categories.length; k++) {
+-      var c = res.categories[k];
+-      html += '<li>' + c.name + ' — ' + c.price_text + '</li>';
+-    }
+-    document.getElementById('prices').innerHTML = html;
+-  });
+-</script>
+-HTML;
+-$loginSnippet = str_replace('__SDK__', $sdkName, $loginSnippet);
+-$statusSnippet = str_replace('__SDK__', $sdkName, $statusSnippet);
++$snip = HotspotSdk::snippets();
++$loginSnippet = $snip['login'];
++$statusSnippet = $snip['status'];
++$infoSnippet = $snip['info'];
+ ?>
+ <?php if ($panel === '' || !preg_match('#^https?://#', $panel)): ?>
+   <div class="notice notice-warning mb-3"><?= icon('triangle-alert') ?><div>الرابط العام للنظام غير مضبوط. <?php if (can('settings.manage')): ?><a href="<?= e(url('/settings#hotspot')) ?>">الإعدادات</a><?php endif; ?></div></div>
+diff --git a/app/routes.php b/app/routes.php
+index bf175ce..25b1567 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -322,6 +322,59 @@ return static function (Router $r): void {
+     $r->get($v . '/cables/checks/{id}', [CableController::class, 'show'], $app('routers.cables'));
+     $r->post($v . '/cables/settings', [CableController::class, 'settings'], $app('routers.cables'));
+ 
++    // الإصدار 6 — Hot Spot: الربط ونشر الملفات، سجل الدخول، إعلانات الصفحة، وصفحة الدخول (الجاهزة وصفحتي)
++    $mh = \App\Controllers\MobileHotspotController::class;
++    $hp = \App\Controllers\HotspotPageController::class;
++    $r->get($v . '/hotspot', [$mh, 'hub'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/deploy', [HotspotController::class, 'deploy'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/log', [$mh, 'log'], $app('hotspot.log'));
++    $r->get($v . '/hotspot/ads', [$mh, 'ads'], $app('hotspot.ads'));
++    $r->get($v . '/hotspot/ads/form', [$mh, 'adNew'], $app('hotspot.ads'));
++    $r->get($v . '/hotspot/ads/{id}/form', [$mh, 'adForm'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads', [HotspotAdController::class, 'store'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads/settings', [HotspotAdController::class, 'settings'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads/order', [HotspotAdController::class, 'order'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads/{id}', [HotspotAdController::class, 'update'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads/{id}/toggle', [HotspotAdController::class, 'toggle'], $app('hotspot.ads'));
++    $r->post($v . '/hotspot/ads/{id}/delete', [HotspotAdController::class, 'destroy'], $app('hotspot.ads'));
++    $r->get($v . '/hotspot/page', [$mh, 'page'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/ready', [$hp, 'saveReady'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/custom', [$hp, 'upload'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/custom/read', [$hp, 'readFromRouter'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/custom/selectors', [$hp, 'saveSelectors'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/custom/delete', [$hp, 'deleteCustom'], $app('hotspot.manage'));
++    $r->post($v . '/hotspot/page/custom/file/{id}/delete', [$hp, 'fileDelete'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/page/custom/zip/{which:orig|linked}', [$hp, 'zip'], $app('hotspot.manage'));
++
++    // الإصدار 6 — بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام والنسخ الاحتياطي، وصفحة الخادم
++    $ms = \App\Controllers\MobileSystemController::class;
++    $r->get($v . '/telegram', [$ms, 'telegram'], $app('telegram.manage'));
++    $r->post($v . '/telegram', [TelegramController::class, 'save'], $app('telegram.manage'));
++    $r->post($v . '/telegram/test', [TelegramController::class, 'test'], $app('telegram.manage'));
++    $r->post($v . '/telegram/detect', [TelegramController::class, 'detect'], $app('telegram.manage'));
++    $r->post($v . '/telegram/customer-test', [TelegramController::class, 'customerTest'], $app('telegram.manage'));
++    $r->post($v . '/telegram/connect', [TelegramController::class, 'connect'], $app('telegram.manage'));
++    $r->post($v . '/telegram/report', [TelegramController::class, 'report'], $app('telegram.manage'));
++    $r->get($v . '/telegram/links', [$ms, 'telegramLinks'], $app('telegram.manage'));
++    $r->post($v . '/telegram/links/{id}/delete', [TelegramController::class, 'unlink'], $app('telegram.manage'));
++    $r->get($v . '/outages/settings', [$ms, 'outageSettings'], $app('settings.manage'));
++    $r->post($v . '/outages/settings', [\App\Controllers\OutageController::class, 'settingsSave'], $app('settings.manage'));
++    $r->get($v . '/settings/system', [$ms, 'settings'], $app('settings.manage'));
++    $r->post($v . '/settings', [SettingsController::class, 'update'], $app('settings.manage'));
++    $r->get($v . '/settings/backups', [$ms, 'backups'], $app('backup.manage'));
++    $r->post($v . '/settings/backup', [SettingsController::class, 'backupCreate'], $app('backup.manage'));
++    $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
++    $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
++    $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));
++    if (!\App\Core\Platform::enabled()) {
++        // صفحة الخادم لمالك النظام فقط (المتحكم يتحقق من المالك ومن الخادم المُدار)
++        $r->get($v . '/server', [$ms, 'server'], $app('settings.manage'));
++        $r->post($v . '/server/backup', [ServerController::class, 'backup'], $app('settings.manage'));
++        $r->post($v . '/server/settings', [ServerController::class, 'settings'], $app('settings.manage'));
++        $r->post($v . '/server/test', [ServerController::class, 'test'], $app('settings.manage'));
++        $r->post($v . '/server/detect', [ServerController::class, 'detect'], $app('settings.manage'));
++    }
++
+     // ------------------------------------------------------------------
+     // الدخول والحساب
+     // ------------------------------------------------------------------
+-- 
+2.43.0
+
+
+From 61dfe87cb3fc7646e2546461218d5eb3b4cf95ea Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 13:25:21 +0000
+Subject: [PATCH 20/20] Mobile API: download single files and login.html of the
+ custom Hot Spot page
+
+---
+ app/routes.php | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/app/routes.php b/app/routes.php
+index 25b1567..bcae5ae 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -345,6 +345,8 @@ return static function (Router $r): void {
+     $r->post($v . '/hotspot/page/custom/delete', [$hp, 'deleteCustom'], $app('hotspot.manage'));
+     $r->post($v . '/hotspot/page/custom/file/{id}/delete', [$hp, 'fileDelete'], $app('hotspot.manage'));
+     $r->get($v . '/hotspot/page/custom/zip/{which:orig|linked}', [$hp, 'zip'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/page/custom/download/{which:orig|linked}', [$hp, 'download'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/page/custom/file/{id}', [$hp, 'fileDownload'], $app('hotspot.manage'));
+ 
+     // الإصدار 6 — بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام والنسخ الاحتياطي، وصفحة الخادم
+     $ms = \App\Controllers\MobileSystemController::class;
 -- 
 2.43.0
 

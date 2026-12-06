@@ -196,13 +196,68 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - التطبيق: الفئات تذاكر ملوّنة بمخزونها وطيف المخزون، نموذج فئة بمعاينة حية وترتيب، الحسابات الخاصة (قائمة بعدادات الوقت والبيانات وتفعيل/إيقاف مباشر، ونموذج كامل)، استيراد من ملف Excel/CSV/TXT أو لصق مع جدول معاينة وتحديد الأعمدة، مختصر الأرقام (نسبة التغطية، بحث، تخصيص وإزالة)، وإعدادات الكروت والمشتركين.
 - `ModuleSettingsR("hotspot")` جاهزة لصفحة Hot Spot في المهمة 3.
 
-### المهمة 3: صفحات Hot Spot والإعدادات (#17)
-- صفحات Hot Spot وإعلاناتها وإعداداتها.
-- بوت تيليجرام.
-- إعدادات الانقطاعات.
-- إدارة المناطق.
-- إعدادات النظام والنسخ الاحتياطي.
-- حالة الخادم.
+### المهمة 3: صفحات Hot Spot والإعدادات (#17) — قيد العمل (~60%)
+**الخادم (اكتمل):** commits `90c7e0b` و `61dfe87` في `/srv/madix`، والباتش مُعاد تصديره.
+
+**التطبيق: مكتوب ويُبنى بلا أخطاء، لكنه غير موصول بعد بـ `App.kt` و `More.kt`:**
+- `settings/ModuleSettings.kt`: نموذج إعدادات عام (أقسام، `when`، أرقام عشرية، حد النص) و `OutageSettingsScreen()`.
+- `settings/System.kt`: `SystemSettingsScreen(section)` (اللوحة وكل قسم، مع رفع الشعار).
+- `settings/Backups.kt`: `BackupsScreen()` (إنشاء، تنزيل، حذف، استعادة بتأكيد الكلمة).
+- `admin/Server.kt`: `ServerScreen()`. `admin/Telegram.kt`: `TelegramScreen()` و `TelegramLinksScreen()`.
+- `hotspot/Hotspot.kt`: `HotspotScreen()` (نبض 24 ساعة، أسباب الرفض، الأجهزة ونشر الملفات، كود الربط، الإعداد).
+- `hotspot/LoginLog.kt`: `LoginLogScreen(result, reason, router, q)`.
+- `hotspot/Ads.kt`: `HotspotAdsScreen()` و `AdFormScreen(id)` (معاينة حية، صورة، مدة، نطاق الأجهزة).
+- `hotspot/PagePreview.kt`: معاينة أصلية للصفحة الجاهزة `PagePreview(spec, page, onPage)` (الدخول، البطاقات، بعد الدخول، الحالة، الخروج، الخطأ).
+- `hotspot/HotspotKit.kt`: `CheckRow`، `RoutersSheet`، `RouterOption`، `statusColor`.
+- أدوات: `ImagePick`، `TimeField` (في `Inputs.kt`)، `CopyCode` (في `network/RouterAdmin.kt`)، `core/Picked.kt`.
+- البيانات: `data/Hotspot.kt`، `data/System.kt`، دوال `Repo`، والمسارات في `Routes.kt` (HotspotR، LoginLogR، HotspotAdsR، AdFormR، LoginPageR، TelegramR، TelegramLinksR، OutageSettingsR، SystemSettingsR، BackupsR، ServerR).
+
+**المتبقي بالترتيب:**
+1. `hotspot/LoginPage.kt`: `LoginPageScreen()`.
+   - تبويبا «صفحة جاهزة» و«صفحتي»، والبداية من `data.tab`.
+   - الصفحة الجاهزة (ViewModel):
+     - التصميم من `themes`، الاسم (60)، الوصف (80)، الهاتف وواتساب (25)، الشريط (160)، التذييل (300، متعدد الأسطر).
+     - اللون: `""` = لون التصميم، أو أحد `colors` الثمانية، أو hex مخصص. الخط: `""` = خط التصميم، أو أحد `fonts`.
+     - الصور عبر `Picked.image`:
+       - الشعار: edge 192، حد 512KB، alpha، مع `logo_plain` و `remove_logo`.
+       - الخلفية: edge 1280، حد 3MB، مع `remove_bg`.
+       - أيقونة زر الدفع: edge 96، حد 256KB، alpha، مع `remove_pay_icon`.
+     - زر الدفع: `pay_on`، `pay_label` (40)، `pay_link` (300).
+     - البطاقات: `show_prices` و `cards[id][on|badge(24)|desc(160)]`. والإعلانات: `show_ads`.
+     - الحفظ: `readySave(body, files)` مع إرسال كل القيم المنطقية. مقياسا الحجم من `sizes`. المعاينة بـ `PagePreview`.
+   - صفحتي:
+     - الرفع: `OpenMultipleDocuments`، الملف حتى 2MB والـ zip حتى 24MB، على دفعات من 18 ملفاً كحد أقصى بالحقل `files[]` عبر `customUpload(files, batch, batches)`.
+     - القراءة من جهاز MikroTik بتأكيد: `customRead(id)`.
+     - شرائح الفحص من `detect`.
+     - قائمة الملفات:
+       - التنزيل: `customFile(id)`، و `customLogin("orig")` للملف رقم 0.
+       - الحذف: `customFileDelete(id)`.
+       - الحزمة: `customZip("orig"|"linked")`.
+     - المحدِّدات (code، password، submit، form، adsAfter) مع `show_ads`، تُحفظ عبر `customSelectors(body)`.
+     - حذف الكل بتأكيد: `customDelete()`.
+     - الملاحظات: missing، converted، skipped، login_from.
+   - لوحة الأجهزة:
+     - حالة آخر نشر من `PageRouter`.
+     - «نشر»: `pageDeploy(mode, ids)` ثم `JobR`.
+     - «استرجاع»: `pageRestore(ids)` ثم `JobR`.
+     - الاختيار عبر `RoutersSheet`.
+2. **التوصيل:**
+   - `composable` لكل مسار في `App.kt`.
+   - مداخل `More.kt` حسب الصلاحية والميزة:
+     - `hotspot.manage` + `hotspot_admin`، و `hotspot.log`، و `hotspot.ads`.
+     - `telegram.manage` + `telegram`.
+     - `settings.manage` + `system_settings`، و `backup.manage`.
+     - الخادم: `is_owner` + `server`.
+   - زر في شاشة الانقطاعات إلى `OutageSettingsR`.
+   - روابط `routeFor`:
+     - Hot Spot: `hotspot`، `hotspot/log`، `hotspot/ads`، `hotspot/ads/create`، `hotspot/ads/{id}/edit`، `hotspot/page`، `hotspot/settings`.
+     - الإدارة: `telegram`، `telegram/links`، `settings`، `server`.
+     - الإعدادات: `outages/settings`، و `subscribers/settings` إلى `ModuleSettingsR("subscribers")`.
+3. **الاختبارات:**
+   - اختبار تكامل مقابل الخادم المحلي.
+   - إدخالات `RoutesTest`.
+   - لقطات الجولة. الخادم المحلي نسخة PLATFORM فيرد `/server` بـ 404، فلقطة الخادم تحتاج JSON ثابتاً.
+4. **المناطق:** شاشة `AreasR` موجودة. قارنها بالموقع وأكمل ما ينقص.
 
 ### المهمة 4: ميزات المنصة (#13)
 - صندوق رسائل المشتركين.
@@ -251,7 +306,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
-نسبة الإنجاز التقريبية عند التسليم: 77%.
+نسبة الإنجاز التقريبية عند التسليم: 81%.
 
 ## 7. سجل التسليم
 

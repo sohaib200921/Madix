@@ -112,11 +112,17 @@ class ApiClient(private val endpoint: () -> Endpoint) {
     }
 
     /** طلب multipart: حقول نصية مع ملف اختياري */
-    suspend fun upload(path: String, fields: Map<String, String> = emptyMap(), file: Upload? = null): JsonObject {
+    suspend fun upload(path: String, fields: Map<String, String> = emptyMap(), file: Upload? = null): JsonObject =
+        upload(path, fields.toList(), listOfNotNull(file))
+
+    /** طلب multipart بحقول قد يتكرر اسمها (مثل routers[]) وعدة ملفات */
+    suspend fun upload(path: String, fields: List<Pair<String, String>>, files: List<Upload>): JsonObject {
         val e = endpoint()
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             fields.forEach { (k, v) -> addFormDataPart(k, v) }
-            if (file != null) addFormDataPart(file.field, file.name, file.bytes.toRequestBody(file.mime.toMediaTypeOrNull()))
+            files.forEach { f -> addFormDataPart(f.field, f.name, f.bytes.toRequestBody(f.mime.toMediaTypeOrNull())) }
+            // طلب بلا أجزاء يرفضه OkHttp
+            if (fields.isEmpty() && files.isEmpty()) addFormDataPart("_", "")
         }.build()
         val req = Request.Builder()
             .url(url(path, override = e))
@@ -219,4 +225,23 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont 
         }
     })
     cont.invokeOnCancellation { runCatching { cancel() } }
+}
+
+/**
+ * حقول نموذج multipart من جسم الطلب كما يرسله act: القوائم بأسماء name[]، والخرائط بأسماء name[key]،
+ * والقيم المنطقية 1 أو 0، وما قيمته null لا يُرسل.
+ */
+fun formFields(body: Map<String, Any?>): List<Pair<String, String>> {
+    val out = ArrayList<Pair<String, String>>()
+    fun add(name: String, v: Any?) {
+        when (v) {
+            null -> Unit
+            is Boolean -> out += name to if (v) "1" else "0"
+            is Map<*, *> -> v.forEach { (k, x) -> add("$name[$k]", x) }
+            is Iterable<*> -> v.forEach { x -> add("$name[]", x) }
+            else -> out += name to v.toString()
+        }
+    }
+    body.forEach { (k, v) -> add(k, v) }
+    return out
 }
