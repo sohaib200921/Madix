@@ -7,11 +7,11 @@ import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.nav.AccountFormR
 import com.madixnexus.android.ui.nav.AccountsR
 import com.madixnexus.android.ui.nav.AdFormR
+import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.BillingR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
 import com.madixnexus.android.ui.nav.CardR
-import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.CategoriesR
 import com.madixnexus.android.ui.nav.CategoryFormR
 import com.madixnexus.android.ui.nav.ChatR
@@ -124,7 +124,7 @@ class RoutesTest {
         assertEquals(ModuleSettingsR("cards"), routeFor("$base/cards/settings"))
         assertEquals(ShortenerR(), routeFor("$base/shortener"))
         assertEquals(ShortenerR(6), routeFor("$base/shortener?batch=6"))
-        assertEquals(CardsR(batch = 6), routeFor("$base/batches/6"))
+        assertEquals(BatchR(6), routeFor("$base/batches/6"))
         assertEquals(CardR(240), routeFor("$base/cards/240"))
     }
 

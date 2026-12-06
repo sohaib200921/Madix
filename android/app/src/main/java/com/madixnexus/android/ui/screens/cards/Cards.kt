@@ -45,6 +45,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
@@ -55,14 +56,18 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
+import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.LookupR
+import com.madixnexus.android.ui.nav.NewSaleR
+import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.more.modulesFor
@@ -113,6 +118,9 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var menu by rememberSaveable { mutableStateOf(false) }
     var op by rememberSaveable { mutableStateOf<String?>(null) }
+    // تصدير «all» لكل نتائج القائمة أو «selected» للمحدد منها
+    var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    val exporter = rememberExporter()
     val selecting = selected.isNotEmpty() || allMatching
     val count = if (allMatching) st.total else selected.size
     val n = Fmt.int(count)
@@ -123,13 +131,18 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     fun clear() { selected = emptySet(); allMatching = false }
     BackHandler(selecting) { clear() }
 
+    /** التحديد كما يرسله الموقع في الإجراءات الجماعية: أرقام الكروت، أو كل نتائج الفلاتر الحالية */
+    fun selection(): Map<String, Any?> = buildMap {
+        if (allMatching) {
+            put("all_matching", true)
+            f.forEach { (k, v) -> if (v != null && v.toString().isNotBlank()) put(k, v) }
+        } else put("ids", selected.toList())
+    }
+
     fun submit(action: String, extra: Map<String, Any?> = emptyMap()) {
         val body = buildMap {
             put("action", action)
-            if (allMatching) {
-                put("all_matching", true)
-                f.forEach { (k, v) -> if (v != null && v.toString().isNotBlank()) put(k, v) }
-            } else put("ids", selected.toList())
+            putAll(selection())
             putAll(extra)
         }
         run.run(key = action, onDone = { r ->
@@ -142,6 +155,17 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     val acts = buildList {
         fun act(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, key: String) =
             add(Act(label, icon, tint) { menu = false; op = key })
+        // كالموقع: الطباعة والبيع والتصدير أولاً، ثم إجراءات الإدارة
+        fun go(route: Any) {
+            menu = false
+            nav.navigate(route)
+            clear()
+        }
+        val ids = selected.sorted().joinToString(",")
+        val filter = if (allMatching) CardFilters.encode(f) else null
+        if (s.can("cards.print")) add(Act("طباعة", Lucide.Printer, c.primary) { go(PrintR(ids = ids.takeIf { filter == null }, filter = filter)) })
+        if (s.can("sales.create")) add(Act("بيع", Lucide.ShoppingCart, c.success) { go(NewSaleR(ids = ids.takeIf { filter == null }, filter = filter)) })
+        if (s.can("cards.export")) add(Act("تصدير", Lucide.Download, c.info) { menu = false; exporting = "selected" })
         if (s.can("cards.manage")) {
             act("تعطيل", Lucide.Ban, c.warning, "disable")
             act("تفعيل", Lucide.CircleCheck, c.success, "enable")
@@ -170,6 +194,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } })
             } else {
                 if (s.can("check.use", "cards.view")) RoundIcon(Lucide.ScanLine, { nav.navigate(LookupR()) })
+                if (s.can("cards.export") && st.total > 0) RoundIcon(Lucide.Download, { exporting = "all" }, tint = if (exporter.busy) c.textFaint else c.text)
                 RoundIcon(Lucide.SlidersHorizontal, { showFilters = true }, badge = activeFilters)
                 if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR(f.l("category"))) }, tint = c.primary)
             }
@@ -238,6 +263,18 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     if (showFilters) FiltersSheet(f, onDismiss = { showFilters = false }) { k, v -> pager.filter(k, v) }
 
     if (menu) Sheet("$n كرت", { menu = false }) { ActionGrid(acts, columns = 4) }
+
+    when (exporting) {
+        "all" -> ExportSheet("تصدير ${Fmt.int(st.total)} كرت", { exporting = null }) { csv ->
+            exporting = null
+            exporter.export("cards/export", f.filterValues { it != null && it.toString().isNotBlank() }, csv)
+        }
+        "selected" -> ExportSheet("تصدير $n كرت", { exporting = null }) { csv ->
+            exporting = null
+            // التحديد في جسم الطلب كما يرسله الموقع (أرقام كثيرة لا يتسع لها الرابط)
+            exporter.exportPost("cards/bulk", selection() + ("action" to "export"), csv)
+        }
+    }
 
     when (val o = op) {
         null -> Unit

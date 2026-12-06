@@ -95,6 +95,7 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.JobR
+import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.network.SessionCard
@@ -149,7 +150,7 @@ fun CardScreen(id: Long) {
             item(key = "hero") { TicketHero(card, currency, copy) }
             card.blockReason?.let { reason -> item(key = "block") { BlockBanner(reason) } }
             item(key = "usage") { UsagePanel(card) }
-            item(key = "acts") { CardActions(data) { op = it } }
+            item(key = "acts") { CardActions(data, { op = it }) { nav.navigate(PrintR(ids = card.id.toString())) } }
             card.notes?.takeIf { it.isNotBlank() }?.let { notes -> item(key = "notes") { NotesCard(notes) } }
             val rows = infoRows(card, currency)
             if (rows.isNotEmpty()) item(key = "info") { InfoCard(rows, title = "التفاصيل") }
@@ -388,7 +389,7 @@ private fun Gauge(label: String, fraction: Float?, center: String, foot: String,
 }
 
 @Composable
-private fun CardActions(d: CardDetail, onOp: (String) -> Unit) {
+private fun CardActions(d: CardDetail, onOp: (String) -> Unit, onPrint: () -> Unit) {
     val app = LocalApp.current
     val s by app.session.state.collectAsState()
     val c = Theme.c
@@ -406,6 +407,7 @@ private fun CardActions(d: CardDetail, onOp: (String) -> Unit) {
             add(Act("إعادة ضبط", Lucide.RotateCcw, c.warning) { onOp("reset") })
         }
         if (use && s.can("cards.manage") && s.can("routers.view")) add(Act("رفع", Lucide.CloudUpload, c.info) { onOp("push") })
+        if (s.can("cards.print")) add(Act("طباعة", Lucide.Printer, c.primary) { onPrint() })
         if (use) add(Act("ملاحظات", Lucide.FileText, c.accent) { onOp("notes") })
         if (use && d.can.delete) add(Act("حذف", Lucide.Trash2, c.danger) { onOp("delete") })
     }

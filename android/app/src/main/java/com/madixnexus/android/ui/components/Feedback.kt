@@ -95,7 +95,7 @@ fun SkeletonList(count: Int = 6, height: Dp = 76.dp) {
 }
 
 @Composable
-fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier) {
+fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, detail: String? = null) {
     val c = Theme.c
     Column(modifier.fillMaxWidth().padding(vertical = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -104,6 +104,10 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier) 
         ) { Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(34.dp)) }
         Spacer(Modifier.height(12.dp))
         Text(title, style = Theme.t.heading, color = c.textDim, textAlign = TextAlign.Center)
+        if (detail != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(detail, style = Theme.t.caption, color = c.textFaint, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        }
     }
 }
 

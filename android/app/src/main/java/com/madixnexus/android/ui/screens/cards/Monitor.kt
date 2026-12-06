@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.Batch
+import com.madixnexus.android.data.Category
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.MonitorCard
 import com.madixnexus.android.data.MonitorPage
@@ -73,8 +75,8 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
+import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.CardR
-import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.rememberPager
@@ -444,21 +446,39 @@ fun BatchesScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
     val s by app.session.state.collectAsState()
-    val pager = rememberPager("batches") { page, _ ->
-        val r = app.repo.batches(page)
+    val pager = rememberPager("batches", mapOf("source" to "", "category" to null)) { page, f ->
+        val r = app.repo.batches(page, f)
         PageResult(r.items, r.hasMore, r.total)
     }
     val st by pager.state.collectAsState()
+    val f by pager.filters.collectAsState()
+    var categories by remember { mutableStateOf<List<Category>>(emptyList()) }
+    LaunchedEffect(Unit) { runCatching { app.repo.categories() }.onSuccess { r -> categories = r.items } }
     Screen(
         "الدفعات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} دفعة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = { if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR()) }, tint = Theme.c.primary) },
     ) {
+        // فلترا صفحة الدفعات في الموقع: المصدر والباقة
+        item(key = "filters") {
+            Column {
+                FilterChips(BatchSources, f.s("source"), { pager.filter("source", it) })
+                if (categories.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Picker(
+                        "الباقة", categories, categories.firstOrNull { it.id == f.l("category") }, Category::name, { pager.filter("category", it.id) },
+                        icon = Lucide.Layers, allowNone = "الكل", onNone = { pager.filter("category", null) },
+                    )
+                }
+            }
+        }
         paged(st, pager::more, pager::retry, Lucide.Boxes, "لا توجد دفعات", key = { it.id }) { b ->
-            BatchCard(b) { nav.navigate(CardsR(batch = b.id, title = b.name)) }
+            BatchCard(b) { nav.navigate(BatchR(b.id)) }
         }
     }
 }
+
+private val BatchSources = listOf("" to "الكل", "generated" to "مولّدة", "imported" to "مستوردة", "router" to "من جهاز MikroTik")
 
 @Composable
 private fun BatchCard(b: Batch, onClick: () -> Unit) {
@@ -473,13 +493,23 @@ private fun BatchCard(b: Batch, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(b.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
+                b.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Spacer(Modifier.height(6.dp))
                 Chips {
                     Tag(b.category, color)
-                    if (b.source.isNotBlank() && b.source != "generated") Tag("مستوردة", c.info)
+                    when (b.source) {
+                        "imported" -> Tag("مستوردة", c.violet)
+                        "router" -> Tag("من جهاز MikroTik", c.info)
+                        else -> Tag("مولّدة", c.primary)
+                    }
                 }
+                // كأعمدة صفحة الدفعات: المستخدمة والمطبوعة والمختصرة
+                Text(
+                    "مستخدمة ${Fmt.int(b.used)} · مطبوعة ${Fmt.int(b.printed)} · مختصرة ${Fmt.int(b.shortCodes)}",
+                    style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp),
+                )
                 val meta = listOfNotNull(b.employee, b.createdAt?.let { Fmt.date(it) }).joinToString(" · ")
-                if (meta.isNotEmpty()) Text(meta, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 4.dp))
+                if (meta.isNotEmpty()) Text(meta, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {

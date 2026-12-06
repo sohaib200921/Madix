@@ -325,12 +325,90 @@ data class Batch(
     val id: Long = 0,
     val name: String = "",
     val category: String = "",
+    @SerialName("category_id") val categoryId: Long = 0,
     val color: String = "#2563eb",
     val source: String = "",
+    val notes: String? = null,
     val cards: Int = 0,
+    /** الجديدة غير المعطّلة، كما في صفحة الدفعات */
     val available: Int = 0,
+    val used: Int = 0,
+    val printed: Int = 0,
+    @SerialName("short_codes") val shortCodes: Int = 0,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class BatchInfo(
+    val id: Long = 0,
+    val name: String = "",
+    val notes: String? = null,
+    val category: String = "",
+    @SerialName("category_id") val categoryId: Long = 0,
+    val color: String? = null,
+    val price: Double = 0.0,
+    val source: String = "",
+    val quantity: Int = 0,
+    val employee: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+@Serializable
+data class BatchStats(
+    val total: Int = 0,
+    val available: Int = 0,
+    val sold: Int = 0,
+    val active: Int = 0,
+    val ended: Int = 0,
+    val disabled: Int = 0,
+    val printed: Int = 0,
+    @SerialName("short_codes") val shortCodes: Int = 0,
+    @SerialName("first_id") val firstId: Long = 0,
+    @SerialName("last_id") val lastId: Long = 0,
+    val bytes: Long = 0,
+    val seconds: Long = 0,
+)
+
+/** من أول كروت الدفعة: كلمة المرور لمن يملك صلاحية رؤيتها، و«نفس الاسم» حين تطابق اسم المستخدم كما في الموقع */
+@Serializable
+data class BatchCard(
+    val id: Long = 0,
+    val username: String = "",
+    val password: String? = null,
+    val same: Boolean = false,
+    @SerialName("short_code") val shortCode: String? = null,
+    @SerialName("short_password") val shortPassword: String? = null,
+    @SerialName("has_short_password") val hasShortPassword: Boolean = false,
+    val status: String = "",
+    val disabled: Boolean = false,
+)
+
+@Serializable
+data class BatchCan(
+    val manage: Boolean = false,
+    val delete: Boolean = false,
+    val export: Boolean = false,
+    val print: Boolean = false,
+    val short: Boolean = false,
+    val sell: Boolean = false,
+    val passwords: Boolean = false,
+)
+
+/** صفحة الدفعة؛ دفعة الحساب الخاص تعيد رقم كرته فقط (account) لأنها تُدار من شاشة الحساب */
+@Serializable
+data class BatchDetail(
+    val batch: BatchInfo? = null,
+    val stats: BatchStats = BatchStats(),
+    /** كروت مستخدمة أو مباعة: حذف الدفعة يحتاج تأكيد الحذف القسري */
+    val locked: Int = 0,
+    val sample: List<BatchCard> = emptyList(),
+    val routers: List<IdName> = emptyList(),
+    val linked: List<Long> = emptyList(),
+    /** أجهزة باقة الدفعة إن كانت الباقة مقيّدة بأجهزة محددة */
+    @SerialName("category_routers") val categoryRouters: List<Long> = emptyList(),
+    val can: BatchCan = BatchCan(),
+    val account: Long? = null,
 )
 
 @Serializable
@@ -593,6 +671,19 @@ data class SalesPage(
 @Serializable data class SaleCategory(val id: Long = 0, val name: String = "", val price: Double = 0.0, val color: String = "#2563eb", val available: Int = 0)
 @Serializable data class DistributorLite(val id: Long = 0, val name: String = "", val balance: Double = 0.0, val discount: Double = 0.0)
 @Serializable data class SaleOptions(val categories: List<SaleCategory> = emptyList(), val distributors: List<DistributorLite> = emptyList())
+
+/** الكروت المتاحة للبيع من كروت محددة في قائمة الكروت، لكل باقة */
+@Serializable
+data class SaleGroup(
+    @SerialName("category_id") val categoryId: Long = 0,
+    val name: String = "",
+    val n: Int = 0,
+    val price: Double = 0.0,
+    val color: String? = null,
+)
+
+/** كروت محددة للبيع: عددها كلها، والمتاح منها مجمّعاً حسب الباقة (البيع يحتاج باقة واحدة) */
+@Serializable data class SaleSelection(val count: Int = 0, val groups: List<SaleGroup> = emptyList())
 
 @Serializable
 data class DistributorRow(

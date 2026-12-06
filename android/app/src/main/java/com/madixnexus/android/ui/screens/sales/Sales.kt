@@ -69,6 +69,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
@@ -84,12 +85,14 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
+import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.DistributorR
 import com.madixnexus.android.ui.nav.NewSaleR
+import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.SaleR
 import com.madixnexus.android.ui.nav.SalesR
 import com.madixnexus.android.ui.rememberLoader
@@ -361,6 +364,8 @@ fun SaleScreen(id: Long) {
     val (state, loader) = rememberLoader("sale:$id") { app.repo.sale(id) }
     val load by state
     var cancel by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val exporter = rememberExporter()
     val currency = s.network?.currency ?: "₪"
 
     fun text(sale: SaleRow, cards: List<CardRow>): String = buildString {
@@ -384,6 +389,9 @@ fun SaleScreen(id: Long) {
                     val dist = sale.distributorId
                     if (dist != null && s.can("distributors.view")) ActionChip(sale.distributor ?: "الموزع", Lucide.Store, { nav.navigate(DistributorR(dist)) }, tint = c.violet)
                     if (d.cards.isNotEmpty()) {
+                        // كصفحة البيع في الموقع: طباعة كروت العملية وتصديرها
+                        if (s.can("cards.print")) ActionChip("طباعة", Lucide.Printer, { nav.navigate(PrintR(sale = id, title = "كروت العملية #$id")) }, tint = c.primary)
+                        if (s.can("cards.export")) ActionChip("تصدير", Lucide.Download, { exporting = true }, tint = c.success, enabled = !exporter.busy)
                         ActionChip("نسخ الكروت", Lucide.ClipboardCopy, { copy(text(sale, d.cards)) }, tint = c.primary)
                         ActionChip("مشاركة", Lucide.Send, {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(sale, d.cards))
@@ -398,6 +406,11 @@ fun SaleScreen(id: Long) {
                 items(d.cards, key = { "c${it.id}" }) { card -> CardItem(card, onClick = { nav.navigate(CardR(card.id)) }) }
             }
         }
+    }
+
+    if (exporting) ExportSheet("تصدير كروت العملية", { exporting = false }) { csv ->
+        exporting = false
+        exporter.export("sales/$id/export", emptyMap(), csv)
     }
 
     if (cancel) {

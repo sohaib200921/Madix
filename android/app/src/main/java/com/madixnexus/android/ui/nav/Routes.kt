@@ -1,6 +1,8 @@
 package com.madixnexus.android.ui.nav
 
 import kotlinx.serialization.Serializable
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 // مسارات التنقل (آمنة النوع)
 
@@ -37,6 +39,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class GenerateR(val category: Long? = null)
 @Serializable data object MonitorR
 @Serializable data object BatchesR
+@Serializable data class BatchR(val id: Long)
 @Serializable data object CategoriesR
 @Serializable data class CategoryFormR(val id: Long? = null)
 @Serializable data object AccountsR
@@ -46,7 +49,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class ModuleSettingsR(val module: String)
 
 // طباعة الكروت وقوالبها
-@Serializable data class PrintR(val batch: Long? = null, val category: Long? = null, val sale: Long? = null, val ids: String? = null, val title: String? = null)
+@Serializable data class PrintR(val batch: Long? = null, val category: Long? = null, val sale: Long? = null, val ids: String? = null, val filter: String? = null, val title: String? = null)
 @Serializable data class TemplateR(val id: Long? = null)
 
 // Hot Spot
@@ -67,7 +70,8 @@ import kotlinx.serialization.Serializable
 // المبيعات
 @Serializable data class SalesR(val distributor: Long? = null)
 @Serializable data class SaleR(val id: Long)
-@Serializable data class NewSaleR(val distributor: Long? = null)
+/** بيع جديد؛ ids أو filter لبيع كروت محددة من قائمة الكروت (بأرقامها أو كل نتائج فلاترها) */
+@Serializable data class NewSaleR(val distributor: Long? = null, val category: Long? = null, val ids: String? = null, val filter: String? = null)
 @Serializable data object DistributorsR
 @Serializable data class DistributorR(val id: Long)
 @Serializable data class DistributorFormR(val id: Long? = null)
@@ -173,7 +177,7 @@ fun routeFor(url: String): Any? {
             else -> RoutersR(area = query["area"]?.toLongOrNull())
         }
         "sales" -> when {
-            create -> NewSaleR()
+            create -> NewSaleR(distributor = query["distributor"]?.toLongOrNull(), category = query["category"]?.toLongOrNull())
             id != null -> SaleR(id)
             else -> SalesR()
         }
@@ -211,7 +215,7 @@ fun routeFor(url: String): Any? {
         "alerts" -> AlertsR
         "reports" -> if (path.getOrNull(1) == "year") YearReviewR() else ReportsR
         "monitor" -> MonitorR
-        "batches" -> if (id != null) CardsR(batch = id) else BatchesR
+        "batches" -> if (id != null) BatchR(id) else BatchesR
         "categories" -> when {
             create -> CategoryFormR()
             edit -> CategoryFormR(id)
@@ -285,4 +289,21 @@ fun routeFor(url: String): Any? {
         }
         else -> null
     }
+}
+
+/**
+ * فلاتر قائمة الكروت في مسار شاشة (طباعة «كل النتائج» أو بيعها) بصيغة الرابط، بمفاتيح فلاتر القائمة نفسها في الخادم
+ */
+object CardFilters {
+    val KEYS = listOf("q", "category", "batch", "status", "distributor", "printed", "from", "to", "short")
+
+    fun encode(filters: Map<String, Any?>): String = KEYS.mapNotNull { k ->
+        filters[k]?.toString()?.takeIf { it.isNotBlank() }?.let { k + "=" + URLEncoder.encode(it, "UTF-8") }
+    }.joinToString("&")
+
+    fun decode(text: String?): Map<String, String> = text.orEmpty().split('&').mapNotNull { p ->
+        val k = p.substringBefore('=')
+        val v = runCatching { URLDecoder.decode(p.substringAfter('=', ""), "UTF-8") }.getOrDefault("")
+        if (k in KEYS && v.isNotBlank()) k to v else null
+    }.toMap()
 }

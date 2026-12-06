@@ -175,4 +175,9 @@ sealed interface PrintSource {
     data class Ids(val ids: List<Long>) : PrintSource {
         override val query get() = mapOf("source" to "ids", "ids" to ids.joinToString(","))
     }
+
+    /** «كل النتائج» في قائمة الكروت بفلاترها: أول الكروت حتى الحد، كتحديدها للطباعة في الموقع */
+    data class Filter(val filters: Map<String, String>) : PrintSource {
+        override val query get() = filters + ("source" to "filter")
+    }
 }

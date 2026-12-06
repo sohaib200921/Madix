@@ -77,6 +77,7 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.nav.TemplateR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.hotspot.CheckRow
@@ -113,7 +114,7 @@ internal fun templateLine(t: PrintTemplate): String {
 }
 
 @Composable
-fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null, ids: String? = null, title: String? = null) {
+fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null, ids: String? = null, filter: String? = null, title: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -128,6 +129,7 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
     val canDesign = info?.can?.templates == true
 
     val picked = remember(ids) { ids?.split(',')?.mapNotNull { it.trim().toLongOrNull() }?.filter { it > 0 }?.distinct().orEmpty() }
+    val filtered = remember(filter) { filter?.let { CardFilters.decode(it) } }
     var mode by rememberSaveable { mutableStateOf(if (category != null) "category" else "batch") }
     var batchId by rememberSaveable { mutableStateOf(batch) }
     var categoryId by rememberSaveable { mutableStateOf(category) }
@@ -148,6 +150,7 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
     val categoryPick = categoryId ?: info?.categories?.firstOrNull()?.id
     val source: PrintSource? = when {
         sale != null -> PrintSource.Sale(sale)
+        filtered != null -> PrintSource.Filter(filtered)
         picked.isNotEmpty() -> PrintSource.Ids(picked.take(max))
         mode == "batch" -> batchPick?.let { PrintSource.Batch(it, unprinted) }
         mode == "category" -> categoryPick?.let { PrintSource.Category(it, count.coerceIn(1, max), unprinted) }
@@ -160,7 +163,7 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
     // القالب: ما اختاره المستخدم، وإلا قالب الباقة المختارة، وإلا الافتراضي
     val template = info?.let { i ->
         i.templates.firstOrNull { it.id == templateId }
-            ?: i.templates.firstOrNull { sale == null && picked.isEmpty() && mode == "category" && categoryPick != null && it.categoryId == categoryPick }
+            ?: i.templates.firstOrNull { sale == null && filtered == null && picked.isEmpty() && mode == "category" && categoryPick != null && it.categoryId == categoryPick }
             ?: i.templates.firstOrNull { it.isDefault } ?: i.templates.firstOrNull()
     }
 
@@ -275,6 +278,7 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
                     Panel(Lucide.Layers, "الكروت") {
                         when {
                             sale != null -> FixedSource(Lucide.ShoppingCart, "كروت عملية البيع", "#${Fmt.int(sale)}")
+                            filtered != null -> FixedSource(Lucide.ListChecks, "كل نتائج البحث", job?.let { "${Fmt.int(it.cards.size)} كرت" } ?: "…")
                             picked.isNotEmpty() -> FixedSource(Lucide.ListChecks, "الكروت المحددة", "${Fmt.int(picked.size)} كرت")
                             else -> SourceForm(
                                 i, mode, { mode = it }, batchPick, { batchId = it }, categoryPick, { categoryId = it },

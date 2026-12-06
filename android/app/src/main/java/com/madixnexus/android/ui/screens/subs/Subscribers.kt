@@ -48,6 +48,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.ErrorState
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
@@ -62,6 +63,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.SubscriberFormR
@@ -115,6 +117,8 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
     val f by pager.filters.collectAsState()
     val counts = st.extra as? SubscriberCounts
     var filters by rememberSaveable { mutableStateOf(false) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    val exporter = rememberExporter()
     val links = remember(s.user, s.features, c, root) {
         if (!root) emptyList() else modulesFor(s, c).firstOrNull { it.title == "المشتركون" }?.items.orEmpty().filter { it.route !is SubscribersR }
     }
@@ -127,6 +131,8 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         bottomPadding = if (root) dockClearance() else 120.dp,
         actions = {
+            // تصدير المشتركين بالفلاتر الحالية، كقائمة «تصدير» في الموقع
+            if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() })
             if (s.can("subscribers.manage")) RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary)
         },
@@ -145,6 +151,11 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         paged(st, pager::more, pager::retry, Lucide.Users, "لا يوجد مشتركون", key = { it.id }, skeletonHeight = 84.dp) { row ->
             SubscriberItem(row, currency) { nav.navigate(SubscriberR(row.id)) }
         }
+    }
+
+    if (exporting) ExportSheet("تصدير ${Fmt.int(st.total)} مشترك", { exporting = false }) { csv ->
+        exporting = false
+        exporter.export("subscribers/export", f.filterValues { it != null && it.toString().isNotBlank() }, csv)
     }
 
     if (filters) SubFiltersSheet(f, { filters = false }) { k, v -> pager.filter(k, v) }

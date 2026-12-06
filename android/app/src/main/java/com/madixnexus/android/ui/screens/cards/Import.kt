@@ -64,7 +64,7 @@ import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.nav.CardsR
+import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.ImportR
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
@@ -199,7 +199,8 @@ fun ImportScreen() {
             val batch = r.newId
             if (batch != null && r.redirect?.startsWith("/batches/") == true) {
                 vm.reset()
-                nav.navigate(CardsR(batch = batch, title = vm.batchName.ifBlank { null })) { popUpTo<ImportR> { inclusive = true } }
+                // كالموقع: صفحة الدفعة المستوردة
+                nav.navigate(BatchR(batch)) { popUpTo<ImportR> { inclusive = true } }
             }
         }) { app.repo.importCommit(token, vm.body()) }
     }

@@ -62,7 +62,7 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.nav.CardsR
+import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.rememberLoader
@@ -164,7 +164,8 @@ fun GenerateScreen(category: Long?) {
             val batch = r.redirect?.takeIf { it.contains("/batches/") }?.let { r.newId }
             when {
                 job != null -> nav.navigate(JobR(job)) { popUpTo<GenerateR> { inclusive = true } }
-                batch != null -> nav.navigate(CardsR(batch = batch, title = vm.batchName.trim().ifBlank { null } ?: "الدفعة الجديدة")) { popUpTo<GenerateR> { inclusive = true } }
+                // كالموقع: صفحة الدفعة الجديدة
+                batch != null -> nav.navigate(BatchR(batch)) { popUpTo<GenerateR> { inclusive = true } }
                 else -> nav.popBackStack()
             }
         }) { app.repo.generate(body) }

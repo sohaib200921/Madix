@@ -1,7 +1,7 @@
 From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/24] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/27] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1343,7 +1343,7 @@ index 4ad0f7d..4de72ca 100644
 From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/24] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/27] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1394,7 +1394,7 @@ index 7db9c22..f60a974 100644
 From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/24] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/27] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1487,7 +1487,7 @@ index 11ad16d..e6e6eb7 100644
 From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/24] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/27] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1617,7 +1617,7 @@ index a7df34d..df3376a 100644
 From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/24] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/27] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2219,7 +2219,7 @@ index e6e6eb7..8589f15 100644
 From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/24] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/27] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2298,7 +2298,7 @@ index 8d0f4ba..cfd3910 100644
 From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/24] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/27] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2341,7 +2341,7 @@ index 8b6c054..4798d6e 100644
 From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/24] Mobile API: expenses export
+Subject: [PATCH 08/27] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2368,7 +2368,7 @@ index 8589f15..8891a6a 100644
 From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/24] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/27] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2396,7 +2396,7 @@ index 8891a6a..09a3837 100644
 From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/24] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/27] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2507,7 +2507,7 @@ index 18c26fe..959f08b 100644
 From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/24] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/27] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2558,7 +2558,7 @@ index 3006e5d..7ffc1a5 100644
 From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/24] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/27] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2590,7 +2590,7 @@ index 4798d6e..2fb69ba 100644
 From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/24] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/27] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3376,7 +3376,7 @@ index 09a3837..d24689e 100644
 From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/24] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/27] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3419,7 +3419,7 @@ index 6e6f7c2..cee86fb 100644
 From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/24] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/27] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3489,7 +3489,7 @@ index 1f740e5..dc53218 100644
 From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/24] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/27] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3616,7 +3616,7 @@ index d24689e..2afc149 100644
 From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 11:48:20 +0000
-Subject: [PATCH 17/24] Mobile API: card management (full categories, special
+Subject: [PATCH 17/27] Mobile API: card management (full categories, special
  accounts, import with preview, shortener, module settings)
 
 ---
@@ -4195,7 +4195,7 @@ index 2afc149..bf175ce 100644
 From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:15:27 +0000
-Subject: [PATCH 18/24] Mobile API: keep special-account batches out of the
+Subject: [PATCH 18/27] Mobile API: keep special-account batches out of the
  batches list, as on the web
 
 ---
@@ -4230,7 +4230,7 @@ index dc53218..311fd14 100644
 From 90c7e0b9144b559b54e44f7287dc67862e1ad826 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:34:55 +0000
-Subject: [PATCH 19/24] Mobile API: Hot Spot hub, login log, ads and login
+Subject: [PATCH 19/27] Mobile API: Hot Spot hub, login log, ads and login
  page; Telegram bot; outage, system settings and backups; server status
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -5316,7 +5316,7 @@ index bf175ce..25b1567 100644
 From 61dfe87cb3fc7646e2546461218d5eb3b4cf95ea Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 13:25:21 +0000
-Subject: [PATCH 20/24] Mobile API: download single files and login.html of the
+Subject: [PATCH 20/27] Mobile API: download single files and login.html of the
  custom Hot Spot page
 
 ---
@@ -5343,7 +5343,7 @@ index 25b1567..bcae5ae 100644
 From 16b12b98cb2c77a8b06174642548c946bef97a5a Mon Sep 17 00:00:00 2001
 From: dev <dev@localhost>
 Date: Sun, 6 Dec 2026 14:09:48 +0000
-Subject: [PATCH 21/24] Mobile API: MikroTik count per area and the area id of
+Subject: [PATCH 21/27] Mobile API: MikroTik count per area and the area id of
  each router, as on the areas page
 
 ---
@@ -5392,7 +5392,7 @@ index 2fb69ba..d248c43 100644
 From 533ba10fd3f5e75d2502b0eb300eb2a786b6a92b Mon Sep 17 00:00:00 2001
 From: dev <dev@localhost>
 Date: Sun, 6 Dec 2026 17:21:15 +0000
-Subject: [PATCH 22/24] =?UTF-8?q?Mobile=20API:=20platform=20features=20?=
+Subject: [PATCH 22/27] =?UTF-8?q?Mobile=20API:=20platform=20features=20?=
  =?UTF-8?q?=E2=80=94=20subscription=20bar,=20subscriber=20messages,=20supp?=
  =?UTF-8?q?ort=20tickets,=20subscription=20and=20invoices;=20billing=20and?=
  =?UTF-8?q?=20support=20stay=20writable=20in=20read-only=20mode;=20reason?=
@@ -5854,7 +5854,7 @@ index bcae5ae..97532de 100644
 From 776f2d8b0767a2bc09d2dbc9c03324b26b8613de Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 19:07:25 +0000
-Subject: [PATCH 23/24] Mobile API: card printing from the app (templates with
+Subject: [PATCH 23/27] Mobile API: card printing from the app (templates with
  their design, cards by source, mark printed, template designer saves and
  uploads) and Excel/CSV exports of cards, subscribers, a sale's cards and
  report tables
@@ -6063,7 +6063,7 @@ index 97532de..3e2c05a 100644
 From 17b61fa6ff1f3cf1d665170106c119e5d3d9f039 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 22:40:58 +0000
-Subject: [PATCH 24/24] Mobile API: cards to print are only the existing ones,
+Subject: [PATCH 24/27] Mobile API: cards to print are only the existing ones,
  unique and in id order, so the ids match the card data one to one (and only
  they are marked printed)
 
@@ -6102,6 +6102,463 @@ index ba44b3d..ac2df4d 100644
      }
  
      /** قالب كما يحتاجه الرسم: المقاسات بالملّيمتر والتصميم بعد تنظيفه */
+-- 
+2.43.0
+
+
+From f85b7da702c8efc8b21177c106bc18274e9729ba Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 22:57:01 +0000
+Subject: [PATCH 25/27] Mobile API: batch page (stats, first cards, linked
+ routers; rename, routers and delete through the website's own actions), batch
+ list filters and counts as on the website, selling selected cards without a
+ session, and printing all results of the cards list by its filters
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqZrS31waLC2Tuft2r
+---
+ app/Controllers/BatchController.php       | 38 ++++++++-----
+ app/Controllers/MobileCardsController.php | 55 +++++++++++++++++++
+ app/Controllers/MobileDataController.php  | 65 ++++++++++++++++++-----
+ app/Controllers/MobilePrintController.php | 10 +++-
+ app/Controllers/SalesController.php       | 36 +++++++++----
+ app/Services/CardQuery.php                | 20 +++++++
+ app/routes.php                            |  5 ++
+ 7 files changed, 193 insertions(+), 36 deletions(-)
+
+diff --git a/app/Controllers/BatchController.php b/app/Controllers/BatchController.php
+index d18f677..5635547 100644
+--- a/app/Controllers/BatchController.php
++++ b/app/Controllers/BatchController.php
+@@ -36,11 +36,20 @@ final class BatchController extends Controller
+              WHERE $where ORDER BY b.id DESC" . $pager->limitSql(),
+             $params
+         );
+-        // أعداد كروت دفعات الصفحة بمرور واحد على الكروت بدل خمسة استعلامات لكل دفعة
++        $rows = self::withStats($rows);
++        $categories = DB::pairs('SELECT id, name FROM categories WHERE is_custom = 0 ORDER BY sort, name');
++        return view('batches/index', compact('rows', 'pager', 'categories'));
++    }
++
++    /**
++     * أعداد كروت الدفعات (الكل، المتاحة، المستخدمة، المطبوعة، المختصرة) بمرور واحد على الكروت بدل خمسة استعلامات لكل دفعة،
++     * من الكاش القصير حتى تتغير الكروت (البيع، الطباعة، التفعيل، الأرقام المختصرة). يستعملها التطبيق أيضاً.
++     */
++    public static function withStats(array $rows): array
++    {
+         $ids = array_map(static fn ($r) => (int) $r['id'], $rows);
+         $stats = [];
+         if ($ids) {
+-            // من الكاش القصير حتى تتغير الكروت (البيع، الطباعة، التفعيل، الأرقام المختصرة)
+             $stats = \App\Core\Cache::remember('batches.stats', [$ids], ['cards'], static function () use ($ids): array {
+                 $out = [];
+                 foreach (DB::rows(
+@@ -60,8 +69,20 @@ final class BatchController extends Controller
+                 $rows[$i][$k] = (int) ($stats[(int) $row['id']][$k] ?? 0);
+             }
+         }
+-        $categories = DB::pairs('SELECT id, name FROM categories WHERE is_custom = 0 ORDER BY sort, name');
+-        return view('batches/index', compact('rows', 'pager', 'categories'));
++        return $rows;
++    }
++
++    /** إحصاءات صفحة الدفعة (يستعملها التطبيق أيضاً) */
++    public static function detailStats(int $id): array
++    {
++        return DB::row(
++            "SELECT COUNT(*) AS total, SUM(status = 'new' AND is_disabled = 0) AS available, SUM(status = 'sold') AS sold,
++                    SUM(status = 'active') AS active, SUM(status IN ('expired','depleted')) AS ended, SUM(is_disabled = 1) AS disabled,
++                    SUM(printed_at IS NOT NULL) AS printed, SUM(short_code IS NOT NULL) AS short_codes,
++                    MIN(id) AS first_id, MAX(id) AS last_id, SUM(used_bytes_in + used_bytes_out) AS bytes, SUM(used_seconds) AS seconds
++             FROM cards WHERE batch_id = ?",
++            [$id]
++        ) ?: [];
+     }
+ 
+     /** دفعة حساب خاص: تُدار من صفحة الحساب نفسه */
+@@ -85,14 +106,7 @@ final class BatchController extends Controller
+             [$id]
+         );
+         $this->notFoundUnless($batch);
+-        $stats = DB::row(
+-            "SELECT COUNT(*) AS total, SUM(status = 'new' AND is_disabled = 0) AS available, SUM(status = 'sold') AS sold,
+-                    SUM(status = 'active') AS active, SUM(status IN ('expired','depleted')) AS ended, SUM(is_disabled = 1) AS disabled,
+-                    SUM(printed_at IS NOT NULL) AS printed, SUM(short_code IS NOT NULL) AS short_codes,
+-                    MIN(id) AS first_id, MAX(id) AS last_id, SUM(used_bytes_in + used_bytes_out) AS bytes, SUM(used_seconds) AS seconds
+-             FROM cards WHERE batch_id = ?",
+-            [$id]
+-        );
++        $stats = self::detailStats($id);
+         $sample = DB::rows('SELECT id, username, password, short_code, short_password, status, is_disabled FROM cards WHERE batch_id = ? ORDER BY id LIMIT 10', [$id]);
+         $templates = DB::pairs('SELECT id, name FROM print_templates ORDER BY is_default DESC, name');
+         $routers = DB::pairs('SELECT id, name FROM routers WHERE is_active = 1 ORDER BY name');
+diff --git a/app/Controllers/MobileCardsController.php b/app/Controllers/MobileCardsController.php
+index f02a1cd..746dee2 100644
+--- a/app/Controllers/MobileCardsController.php
++++ b/app/Controllers/MobileCardsController.php
+@@ -5,6 +5,7 @@ namespace App\Controllers;
+ 
+ use App\Core\Cache;
+ use App\Core\DB;
++use App\Core\HttpException;
+ use App\Core\Request;
+ use App\Core\Response;
+ use App\Core\Settings;
+@@ -145,6 +146,60 @@ final class MobileCardsController extends Controller
+         ]);
+     }
+ 
++    // ------------------------------------------------------------------
++    // الدفعات
++    // ------------------------------------------------------------------
++
++    /**
++     * صفحة الدفعة كما في الموقع: بياناتها وإحصاءات كروتها وأول عشرة كروت، وأجهزة MikroTik المرتبطة بها.
++     * دفعة الحساب الخاص تُدار من شاشة الحساب، فيعود رقم كرته فقط.
++     */
++    public function batch(Request $request, int $id): Response
++    {
++        $batch = DB::row(
++            'SELECT b.*, c.name AS category_name, c.color, c.price, e.name AS employee_name
++             FROM batches b JOIN categories c ON c.id = b.category_id LEFT JOIN employees e ON e.id = b.created_by WHERE b.id = ?',
++            [$id]
++        );
++        if (!$batch) {
++            throw new HttpException(404);
++        }
++        if ($batch['source'] === 'custom') {
++            return json_response(['ok' => true, 'account' => CustomAccounts::cardForBatch($id)]);
++        }
++        $stats = BatchController::detailStats($id);
++        $showPass = can('cards.passwords');
++        $sample = DB::rows('SELECT id, username, password, short_code, short_password, status, is_disabled FROM cards WHERE batch_id = ? ORDER BY id LIMIT 10', [$id]);
++        $routers = DB::rows('SELECT id, name FROM routers WHERE is_active = 1 ORDER BY name');
++        return json_response([
++            'ok' => true,
++            'batch' => [
++                'id' => (int) $batch['id'], 'name' => (string) $batch['name'], 'notes' => $batch['notes'],
++                'category' => (string) $batch['category_name'], 'category_id' => (int) $batch['category_id'], 'color' => $batch['color'],
++                'price' => (float) $batch['price'], 'source' => (string) $batch['source'], 'quantity' => (int) $batch['quantity'],
++                'employee' => $batch['employee_name'], 'created_at' => $batch['created_at'],
++            ],
++            'stats' => array_map('intval', $stats),
++            // كروت مستخدمة أو مباعة: حذف الدفعة يحتاج تأكيد الحذف القسري
++            'locked' => (int) DB::value('SELECT COUNT(*) FROM cards WHERE batch_id = ? AND (first_login_at IS NOT NULL OR sale_id IS NOT NULL)', [$id]),
++            'sample' => array_map(static fn ($c) => [
++                'id' => (int) $c['id'], 'username' => (string) $c['username'],
++                'password' => $showPass ? (string) $c['password'] : null,
++                // كما في الموقع: «نفس الاسم» حين تطابق كلمة المرور اسم المستخدم
++                'same' => $c['password'] === $c['username'],
++                'short_code' => $c['short_code'], 'short_password' => $showPass ? $c['short_password'] : null,
++                'status' => (string) $c['status'], 'disabled' => (bool) $c['is_disabled'],
++            ], $sample),
++            'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name']], $routers),
++            'linked' => array_map('intval', DB::column('SELECT router_id FROM batch_routers WHERE batch_id = ?', [$id])),
++            'category_routers' => array_map('intval', DB::column('SELECT router_id FROM category_routers WHERE category_id = ?', [(int) $batch['category_id']])),
++            'can' => [
++                'manage' => can('cards.manage'), 'delete' => can('cards.delete'), 'export' => can('cards.export'), 'print' => can('cards.print'),
++                'short' => can('cards.short'), 'sell' => can('sales.create'), 'passwords' => $showPass,
++            ],
++        ]);
++    }
++
+     // ------------------------------------------------------------------
+     // الحسابات الخاصة
+     // ------------------------------------------------------------------
+diff --git a/app/Controllers/MobileDataController.php b/app/Controllers/MobileDataController.php
+index 311fd14..c679b89 100644
+--- a/app/Controllers/MobileDataController.php
++++ b/app/Controllers/MobileDataController.php
+@@ -208,22 +208,37 @@ final class MobileDataController extends Controller
+ 
+     public function batches(Request $request): Response
+     {
+-        // دفعات الحسابات الخاصة لا تظهر هنا (كما في الموقع)؛ لها شاشتها
+-        $total = (int) DB::value("SELECT COUNT(*) FROM batches WHERE source <> 'custom'");
++        // دفعات الحسابات الخاصة لا تظهر هنا (كما في الموقع)؛ لها شاشتها. وفلترا الباقة والمصدر وأعداد الكروت كصفحة الدفعات
++        $where = "b.source <> 'custom'";
++        $params = [];
++        if ($request->int('category') > 0) {
++            $where .= ' AND b.category_id = ?';
++            $params[] = $request->int('category');
++        }
++        if (in_array($request->str('source'), ['generated', 'imported', 'router'], true)) {
++            $where .= ' AND b.source = ?';
++            $params[] = $request->str('source');
++        }
++        $total = (int) DB::value("SELECT COUNT(*) FROM batches b WHERE $where", $params);
+         $page = MobileController::page($request);
+-        $rows = DB::rows(
+-            "SELECT b.*, cat.name AS category_name, cat.color AS category_color, e.name AS employee_name,
+-                    (SELECT COUNT(*) FROM cards c WHERE c.batch_id = b.id) AS cards,
+-                    (SELECT COUNT(*) FROM cards c WHERE c.batch_id = b.id AND c.status = 'new') AS available
++        $rows = BatchController::withStats(DB::rows(
++            "SELECT b.*, cat.name AS category_name, cat.color AS category_color, e.name AS employee_name
+              FROM batches b JOIN categories cat ON cat.id = b.category_id LEFT JOIN employees e ON e.id = b.created_by
+-             WHERE b.source <> 'custom'
+-             ORDER BY b.id DESC" . self::offset($page)
+-        );
+-        return MobileController::paged(array_map(static fn ($b) => [
+-            'id' => (int) $b['id'], 'name' => (string) $b['name'], 'category' => $b['category_name'], 'color' => $b['category_color'],
+-            'source' => $b['source'], 'cards' => (int) $b['cards'], 'available' => (int) $b['available'],
++             WHERE $where ORDER BY b.id DESC" . self::offset($page),
++            $params
++        ));
++        return MobileController::paged(array_map([self::class, 'batchRow'], $rows), $total, $page);
++    }
++
++    public static function batchRow(array $b): array
++    {
++        return [
++            'id' => (int) $b['id'], 'name' => (string) $b['name'], 'category' => $b['category_name'], 'category_id' => (int) $b['category_id'],
++            'color' => $b['category_color'], 'source' => $b['source'], 'notes' => $b['notes'] ?? null,
++            'cards' => (int) ($b['cards'] ?? 0), 'available' => (int) ($b['available'] ?? 0), 'used' => (int) ($b['used'] ?? 0),
++            'printed' => (int) ($b['printed'] ?? 0), 'short_codes' => (int) ($b['short_codes'] ?? 0),
+             'employee' => $b['employee_name'], 'created_at' => $b['created_at'],
+-        ], $rows), $total, $page);
++        ];
+     }
+ 
+     // ------------------------------------------------------------------
+@@ -493,6 +508,30 @@ final class MobileDataController extends Controller
+         ]);
+     }
+ 
++    /**
++     * بيع كروت محددة من قائمة الكروت (التحديد يُرسل مع الطلب): المتاح منها للبيع مجمّعاً حسب الباقة، كصفحة البيع في الموقع.
++     */
++    public function saleSelection(Request $request): Response
++    {
++        $ids = CardQuery::requested($request);
++        $groups = SalesController::selectionGroups($ids);
++        $cats = [];
++        if ($groups) {
++            $catIds = array_column($groups, 'category_id');
++            foreach (DB::rows('SELECT id, price, color FROM categories WHERE id IN (' . DB::in($catIds) . ')', $catIds) as $c) {
++                $cats[(int) $c['id']] = $c;
++            }
++        }
++        return json_response([
++            'ok' => true,
++            'count' => count($ids),
++            'groups' => array_map(static fn ($g) => [
++                'category_id' => $g['category_id'], 'name' => (string) $g['name'], 'n' => $g['n'],
++                'price' => (float) ($cats[$g['category_id']]['price'] ?? 0), 'color' => $cats[$g['category_id']]['color'] ?? null,
++            ], $groups),
++        ]);
++    }
++
+     public function distributors(Request $request): Response
+     {
+         $rows = DB::rows(
+diff --git a/app/Controllers/MobilePrintController.php b/app/Controllers/MobilePrintController.php
+index ac2df4d..dcc708d 100644
+--- a/app/Controllers/MobilePrintController.php
++++ b/app/Controllers/MobilePrintController.php
+@@ -7,6 +7,7 @@ use App\Core\DB;
+ use App\Core\Request;
+ use App\Core\Response;
+ use App\Core\Settings;
++use App\Services\CardQuery;
+ use App\Services\PrintTemplates;
+ 
+ /**
+@@ -55,11 +56,16 @@ final class MobilePrintController extends Controller
+     /** بيانات الكروت المطلوب طباعتها حسب المصدر (المحدد منها يُطلب على دفعات من التطبيق) */
+     public function cards(Request $request): Response
+     {
+-        if (!in_array($request->str('source'), ['batch', 'category', 'range', 'ids', 'sale'], true)) {
++        $source = $request->str('source');
++        if (!in_array($source, ['batch', 'category', 'range', 'ids', 'sale', 'filter'], true)) {
+             return json_response(['ok' => false, 'message' => 'اختر مصدر الكروت.'], 422);
+         }
++        // «كل النتائج» في قائمة الكروت بفلاترها، كتحديدها للطباعة في الموقع (أول الكروت حتى الحد)
++        $ids = $source === 'filter'
++            ? CardQuery::ids(CardQuery::filtersOf($request), PrintController::MAX_CARDS)
++            : PrintController::resolveIds($request);
+         // الكروت الموجودة فقط وبترتيب أرقامها، فتطابق الأرقامُ بياناتِ الكروت واحداً بواحد (وتُعلَّم هي وحدها كمطبوعة)
+-        $ids = array_values(array_unique(PrintController::resolveIds($request)));
++        $ids = array_values(array_unique($ids));
+         sort($ids);
+         $found = [];
+         foreach (array_chunk($ids, 1000) as $chunk) {
+diff --git a/app/Controllers/SalesController.php b/app/Controllers/SalesController.php
+index df3376a..e710ed3 100644
+--- a/app/Controllers/SalesController.php
++++ b/app/Controllers/SalesController.php
+@@ -87,14 +87,7 @@ final class SalesController extends Controller
+         $selection = [];
+         $selCategory = null;
+         if ($request->str('source') === 'selection') {
+-            $ids = array_map('intval', (array) Session::get('sale_selection', []));
+-            if ($ids) {
+-                $selection = DB::rows(
+-                    "SELECT c.category_id, cat.name, COUNT(*) AS n FROM cards c JOIN categories cat ON cat.id = c.category_id
+-                     WHERE c.status = 'new' AND c.is_disabled = 0 AND c.id IN (" . DB::in($ids) . ') GROUP BY c.category_id, cat.name',
+-                    $ids
+-                );
+-            }
++            $selection = self::selectionGroups(array_map('intval', (array) Session::get('sale_selection', [])));
+             if (count($selection) === 1) {
+                 $selCategory = (int) $selection[0]['category_id'];
+             }
+@@ -112,6 +105,28 @@ final class SalesController extends Controller
+         ]);
+     }
+ 
++    /**
++     * الكروت المتاحة للبيع (جديدة وغير معطّلة) من كروت محددة، مجمّعة حسب الباقة؛ البيع من التحديد يحتاج باقة واحدة.
++     * يستعملها التطبيق أيضاً.
++     */
++    public static function selectionGroups(array $ids): array
++    {
++        $groups = [];
++        foreach (array_chunk(array_values(array_unique($ids)), 1000) as $chunk) {
++            foreach (DB::rows(
++                "SELECT c.category_id, cat.name, COUNT(*) AS n FROM cards c JOIN categories cat ON cat.id = c.category_id
++                 WHERE c.status = 'new' AND c.is_disabled = 0 AND c.id IN (" . DB::in($chunk) . ') GROUP BY c.category_id, cat.name',
++                $chunk
++            ) as $g) {
++                $k = (int) $g['category_id'];
++                $groups[$k] ??= ['category_id' => $k, 'name' => $g['name'], 'n' => 0];
++                $groups[$k]['n'] += (int) $g['n'];
++            }
++        }
++        ksort($groups);
++        return array_values($groups);
++    }
++
+     public function store(Request $request): Response
+     {
+         $d = $this->validate($request, [
+@@ -130,7 +145,10 @@ final class SalesController extends Controller
+         ]);
+         $cardIds = null;
+         if ($request->str('source') === 'selection') {
+-            $cardIds = array_map('intval', (array) Session::get('sale_selection', []));
++            // التطبيق يرسل التحديد مع الطلب (لا جلسة له)، والموقع يحفظه في الجلسة
++            $cardIds = $request->has('ids') || $request->bool('all_matching')
++                ? CardQuery::requested($request)
++                : array_map('intval', (array) Session::get('sale_selection', []));
+             if (!$cardIds) {
+                 return $this->backWithErrors($request, ['category_id' => 'انتهت صلاحية التحديد. حدّد الكروت مجدداً.'], '/cards');
+             }
+diff --git a/app/Services/CardQuery.php b/app/Services/CardQuery.php
+index 8b6709d..1d5953c 100644
+--- a/app/Services/CardQuery.php
++++ b/app/Services/CardQuery.php
+@@ -4,6 +4,7 @@ declare(strict_types=1);
+ namespace App\Services;
+ 
+ use App\Core\DB;
++use App\Core\Request;
+ 
+ /**
+  * بناء شروط البحث عن الكروت (مشتركة بين القائمة والتصدير والطباعة والإجراءات الجماعية).
+@@ -82,6 +83,25 @@ final class CardQuery
+         return array_map('intval', DB::column("SELECT c.id FROM cards c WHERE $where ORDER BY c.id LIMIT " . (int) $limit, $params));
+     }
+ 
++    /** فلاتر قائمة الكروت من الطلب */
++    public static function filtersOf(Request $request): array
++    {
++        $f = [];
++        foreach (self::FILTERS as $k) {
++            $f[$k] = $request->str($k);
++        }
++        return $f;
++    }
++
++    /**
++     * الكروت المحددة في طلب من التطبيق (لا جلسة له): أرقامها (ids)، أو كل نتائج فلاتر القائمة (all_matching)
++     * كما في الإجراءات الجماعية.
++     */
++    public static function requested(Request $request, int $limit = 50000): array
++    {
++        return $request->bool('all_matching') ? self::ids(self::filtersOf($request), $limit) : array_slice($request->ids('ids'), 0, $limit);
++    }
++
+     public static function exportRows(array $ids, bool $withPasswords): \Generator
+     {
+         foreach (array_chunk($ids, 1000) as $chunk) {
+diff --git a/app/routes.php b/app/routes.php
+index 3e2c05a..5330ea3 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -127,6 +127,10 @@ return static function (Router $r): void {
+     $r->get($v . '/batches', [MobileDataController::class, 'batches'], $app('cards.view'));
+     // إدارة الكروت: الباقات كاملة، الحسابات الخاصة، الاستيراد، مختصِر الأرقام، وإعدادات الأقسام
+     $mc = \App\Controllers\MobileCardsController::class;
++    $r->get($v . '/batches/{id}', [$mc, 'batch'], $app('cards.view'));
++    $r->post($v . '/batches/{id}', [BatchController::class, 'update'], $app('cards.manage'));
++    $r->post($v . '/batches/{id}/routers', [BatchController::class, 'routers'], $app('cards.manage'));
++    $r->post($v . '/batches/{id}/delete', [BatchController::class, 'destroy'], $app('cards.delete'));
+     $r->get($v . '/categories/manage', [$mc, 'categories'], $app('categories.view'));
+     $r->get($v . '/categories/form', [$mc, 'categoryNew'], $app('categories.manage'));
+     $r->get($v . '/categories/{id}/form', [$mc, 'categoryForm'], $app('categories.manage'));
+@@ -164,6 +168,7 @@ return static function (Router $r): void {
+     $r->post($v . '/subscribers/{id}/action', [SubscriberController::class, 'action'], $app('subscribers.manage'));
+     $r->get($v . '/sales', [MobileDataController::class, 'sales'], $app('sales.view'));
+     $r->get($v . '/sales/options', [MobileDataController::class, 'saleOptions'], $app('sales.create'));
++    $r->post($v . '/sales/selection', [MobileDataController::class, 'saleSelection'], $app('sales.create'));
+     $r->post($v . '/sales', [SalesController::class, 'store'], $app('sales.create'));
+     $r->get($v . '/sales/{id}', [MobileDataController::class, 'sale'], $app('sales.view'));
+     $r->get($v . '/sales/{id}/export', [SalesController::class, 'export'], $app('cards.export'));
+-- 
+2.43.0
+
+
+From 577867cbc2f49133086ba0528a558b1000ef7df9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 23:17:00 +0000
+Subject: [PATCH 26/27] Mobile API: batch page says whether each first card has
+ a short password, also when the employee may not see it
+
+---
+ app/Controllers/MobileCardsController.php | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/app/Controllers/MobileCardsController.php b/app/Controllers/MobileCardsController.php
+index 746dee2..90b5f4e 100644
+--- a/app/Controllers/MobileCardsController.php
++++ b/app/Controllers/MobileCardsController.php
+@@ -188,6 +188,7 @@ final class MobileCardsController extends Controller
+                 // كما في الموقع: «نفس الاسم» حين تطابق كلمة المرور اسم المستخدم
+                 'same' => $c['password'] === $c['username'],
+                 'short_code' => $c['short_code'], 'short_password' => $showPass ? $c['short_password'] : null,
++                'has_short_password' => (string) ($c['short_password'] ?? '') !== '',
+                 'status' => (string) $c['status'], 'disabled' => (bool) $c['is_disabled'],
+             ], $sample),
+             'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name']], $routers),
+-- 
+2.43.0
+
+
+From 7abe4431d03d1bb0b2c73f42f6363a5fa4dfd814 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 23:17:00 +0000
+Subject: [PATCH 27/27] Report exports end with the table's total row, as it
+ shows under the table
+
+---
+ app/Controllers/ReportController.php | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/app/Controllers/ReportController.php b/app/Controllers/ReportController.php
+index d61f976..97368c3 100644
+--- a/app/Controllers/ReportController.php
++++ b/app/Controllers/ReportController.php
+@@ -221,7 +221,9 @@ final class ReportController extends Controller
+         $this->notFoundUnless($table);
+         $header = array_map(static fn ($c) => $c[0], $table['columns']);
+         $rows = [];
+-        foreach ($table['rows'] as $row) {
++        // سطر الإجمالي في آخر الملف كما يظهر تحت الجدول
++        $source = !empty($table['total']) ? [...$table['rows'], $table['total']] : $table['rows'];
++        foreach ($source as $row) {
+             $out = [];
+             foreach ($table['columns'] as $i => [, $kind]) {
+                 $out[] = self::exportValue($row[$i] ?? null, $kind);
 -- 
 2.43.0
 

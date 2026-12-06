@@ -105,10 +105,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
 
     suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
         val e = override ?: endpoint()
-        val json = AppJson.encodeToString(JsonObject.serializer(), toJson(body.filterValues { it != null }).jsonObject)
         val req = Request.Builder()
             .url(url(path, root, override = e))
-            .post(json.toRequestBody(JSON))
+            .post(jsonOf(body).toRequestBody(JSON))
             .header("Idempotency-Key", idempotencyKey())
             .auth(e)
             .build()
@@ -140,13 +139,20 @@ class ApiClient(private val endpoint: () -> Endpoint) {
     suspend fun <T> get(strategy: DeserializationStrategy<T>, path: String, query: Map<String, Any?> = emptyMap()): T =
         withContext(Dispatchers.Default) { AppJson.decodeFromJsonElement(strategy, get(path, query)) }
 
+    /** جسم الطلب JSON دون الحقول الفارغة (null) */
+    private fun jsonOf(body: Map<String, Any?>): String =
+        AppJson.encodeToString(JsonObject.serializer(), toJson(body.filterValues { it != null }).jsonObject)
+
     private fun Request.Builder.auth(e: Endpoint): Request.Builder =
         if (e.token.isNullOrBlank()) this else header("Authorization", "Bearer ${e.token}")
 
     /** ملف يولّده الخادم (تصدير Excel أو CSV)؛ أخطاء الخادم تُرفع كما في الطلبات العادية */
-    suspend fun download(path: String, query: Map<String, Any?> = emptyMap()): Download = withContext(Dispatchers.IO) {
+    suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = withContext(Dispatchers.IO) {
         val e = endpoint()
-        val req = Request.Builder().url(url(path, query = query, override = e)).get().auth(e).build()
+        val builder = Request.Builder().url(url(path, query = query, override = e))
+        // مع body يُرسل الطلب POST (أرقام كروت كثيرة لا يتسع لها الرابط)، بلا مفتاح منع التكرار: التنزيل لا يغيّر شيئاً
+        // ولا يُحفظ الملف على الخادم لإعادته
+        val req = (if (body == null) builder.get() else builder.post(jsonOf(body).toRequestBody(JSON))).auth(e).build()
         call(req).use { r ->
             val type = r.header("Content-Type").orEmpty()
             // صفحة HTML مرفقة للتنزيل (مثل login.html) ملف، وغير المرفقة صفحة خطأ

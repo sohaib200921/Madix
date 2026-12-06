@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.data.Repo
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.friendly
@@ -32,12 +33,19 @@ class Exporter internal constructor(
     var busy by mutableStateOf(false)
         private set
 
-    fun export(path: String, query: Map<String, Any?>, csv: Boolean) {
+    fun export(path: String, query: Map<String, Any?>, csv: Boolean) = launch { repo.download(path, query + format(csv)) }
+
+    /** تصدير بطلب POST: تحديد بأرقام كثيرة لا يتسع لها الرابط */
+    fun exportPost(path: String, body: Map<String, Any?>, csv: Boolean) = launch { repo.download(path, body = body + format(csv)) }
+
+    private fun format(csv: Boolean) = "format" to if (csv) "csv" else null
+
+    private fun launch(download: suspend () -> Download) {
         if (busy) return
         busy = true
         scope.launch {
             try {
-                val d = repo.download(path, query + ("format" to if (csv) "csv" else null))
+                val d = download()
                 Share.file(context, d.name, d.bytes, d.mime)
             } catch (e: CancellationException) {
                 throw e

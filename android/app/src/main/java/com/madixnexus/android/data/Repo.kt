@@ -145,7 +145,15 @@ class Repo(private val api: ApiClient) {
     suspend fun cardAction(id: Long, op: String, extra: Map<String, Any?> = emptyMap()) = act("cards/$id/action", extra + ("op" to op))
     suspend fun cardsBulk(body: Map<String, Any?>) = act("cards/bulk", body)
     suspend fun categories(): CategoriesList = get("categories")
-    suspend fun batches(page: Int): BatchesPage = get("batches", mapOf("page" to page))
+    suspend fun batches(page: Int, filters: Map<String, Any?> = emptyMap()): BatchesPage = get("batches", filters + ("page" to page))
+    suspend fun batch(id: Long): BatchDetail = get("batches/$id")
+    suspend fun batchSave(id: Long, name: String, notes: String) = act("batches/$id", mapOf("name" to name, "notes" to notes))
+    /** كل الأجهزة (routers فارغة) أو أجهزة محددة، مع رفع الكروت إلى الأجهزة المضافة */
+    suspend fun batchRouters(id: Long, routers: List<Long>, pushNow: Boolean) = act(
+        "batches/$id/routers",
+        if (routers.isEmpty()) mapOf("router_mode" to "all") else mapOf("router_mode" to "selected", "routers" to routers, "push_now" to pushNow),
+    )
+    suspend fun batchDelete(id: Long, force: Boolean) = act("batches/$id/delete", mapOf("force" to if (force) 1 else null))
     suspend fun generateOptions(): GenerateOptions = get("cards/options")
     suspend fun generate(body: Map<String, Any?>) = act("cards/generate", body)
 
@@ -298,6 +306,9 @@ class Repo(private val api: ApiClient) {
     suspend fun sale(id: Long): SaleDetail = get("sales/$id")
     suspend fun saleOptions(): SaleOptions = get("sales/options")
     suspend fun saleCreate(body: Map<String, Any?>) = act("sales", body)
+    /** التحديد يُرسل في جسم الطلب: أرقام الكروت (ids) أو كل نتائج فلاتر القائمة (all_matching) */
+    suspend fun saleSelection(selection: Map<String, Any?>): SaleSelection =
+        AppJson.decodeFromJsonElement(SaleSelection.serializer(), api.post("sales/selection", selection))
     suspend fun saleCancel(id: Long) = act("sales/$id/cancel")
     suspend fun distributors(): DistributorsList = get("distributors")
     suspend fun distributor(id: Long): DistributorDetail = get("distributors/$id")
@@ -348,7 +359,7 @@ class Repo(private val api: ApiClient) {
     suspend fun taskRemovePart(id: Long, partId: Long) = act("maintenance/$id/parts/$partId/delete")
     suspend fun taskDelete(id: Long) = act("maintenance/$id/delete")
     suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
-    suspend fun download(path: String, query: Map<String, Any?> = emptyMap()): Download = api.download(path, query)
+    suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = api.download(path, query, body)
     suspend fun expenseSave(body: Map<String, Any?>) = act("expenses", body)
     suspend fun expenseDelete(id: Long) = act("expenses/$id/delete")
     suspend fun partnerSave(body: Map<String, Any?>) = act("expenses/partners", body)

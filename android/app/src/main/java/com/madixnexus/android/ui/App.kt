@@ -46,6 +46,7 @@ import com.madixnexus.android.ui.screens.auth.LockScreen
 import com.madixnexus.android.ui.screens.auth.LoginScreen
 import com.madixnexus.android.ui.screens.cards.AccountFormScreen
 import com.madixnexus.android.ui.screens.cards.AccountsScreen
+import com.madixnexus.android.ui.screens.cards.BatchScreen
 import com.madixnexus.android.ui.screens.cards.BatchesScreen
 import com.madixnexus.android.ui.screens.cards.CardScreen
 import com.madixnexus.android.ui.screens.cards.CardsScreen
@@ -248,11 +249,12 @@ private fun MainNav() {
             composable<GenerateR> { GenerateScreen(it.toRoute<GenerateR>().category) }
             composable<MonitorR> { MonitorScreen() }
             composable<BatchesR> { BatchesScreen() }
+            composable<BatchR> { BatchScreen(it.toRoute<BatchR>().id) }
             composable<CategoriesR> { CategoriesScreen() }
             composable<CategoryFormR> { CategoryFormScreen(it.toRoute<CategoryFormR>().id) }
             composable<AccountsR> { AccountsScreen() }
             composable<AccountFormR> { AccountFormScreen(it.toRoute<AccountFormR>().id) }
-            composable<PrintR> { val r = it.toRoute<PrintR>(); PrintScreen(batch = r.batch, category = r.category, sale = r.sale, ids = r.ids, title = r.title) }
+            composable<PrintR> { val r = it.toRoute<PrintR>(); PrintScreen(batch = r.batch, category = r.category, sale = r.sale, ids = r.ids, filter = r.filter, title = r.title) }
             composable<TemplateR> { TemplateScreen(it.toRoute<TemplateR>().id) }
             composable<ImportR> { ImportScreen() }
             composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
@@ -273,7 +275,7 @@ private fun MainNav() {
 
             composable<SalesR> { SalesScreen(distributor = it.toRoute<SalesR>().distributor) }
             composable<SaleR> { SaleScreen(it.toRoute<SaleR>().id) }
-            composable<NewSaleR> { NewSaleScreen(it.toRoute<NewSaleR>().distributor) }
+            composable<NewSaleR> { val r = it.toRoute<NewSaleR>(); NewSaleScreen(r.distributor, r.category, r.ids, r.filter) }
             composable<DistributorsR> { DistributorsScreen() }
             composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
             composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
