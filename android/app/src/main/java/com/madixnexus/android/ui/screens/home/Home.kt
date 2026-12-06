@@ -75,6 +75,7 @@ import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SettingsR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -89,6 +90,7 @@ fun HomeScreen() {
     val load by state
     val c = Theme.c
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val clearance = dockClearance()
 
     // تحديث صامت كل 30 ثانية ما دامت الشاشة ظاهرة
     LaunchedEffect(Unit) {
@@ -110,7 +112,7 @@ fun HomeScreen() {
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = top + 10.dp, bottom = 130.dp),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = top + 10.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(key = "header") {

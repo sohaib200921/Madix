@@ -21,9 +21,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -34,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -58,10 +62,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.softShadow
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
@@ -81,26 +94,75 @@ enum class Tab(val label: String, val icon: ImageVector) {
 
 data class QuickAction(val label: String, val icon: ImageVector, val tint: Color, val onClick: () -> Unit)
 
-/** الشريط العائم: تبويبات مع "نواة" مركزية تفتح الإجراءات السريعة */
+/** ما تتركه شاشات التبويبات أسفل محتواها كي لا يغطي الشريط وتذييله آخر عنصر */
+@Composable
+fun dockClearance(): Dp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 140.dp
+
+/** الشريط العائم: تبويبات مع "نواة" مركزية تفتح الإجراءات السريعة، وفوقه تذييل المنتج */
 @Composable
 fun Dock(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, orbOpen: Boolean, onOrb: () -> Unit, modifier: Modifier = Modifier) {
+    // التذييل يختفي حين تنفتح الإجراءات السريعة كي لا يغطي أقواسها
+    val footer by animateFloatAsState(if (orbOpen) 0f else 1f, tween(200), label = "footer")
+    Column(
+        modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        DockFooter(Modifier.graphicsLayer { alpha = footer })
+        // النواة تعلو الشريط 24dp، فالمسافة تبقيها بعيدة عن التذييل
+        Spacer(Modifier.height(30.dp))
+        DockBar(tabs, selected, onSelect, orbOpen, onOrb)
+    }
+}
+
+/** توقيع المنتج فوق الشريط */
+@Composable
+private fun DockFooter(modifier: Modifier = Modifier) {
     val c = Theme.c
+    val shape = RoundedCornerShape(50)
+    val text = remember(c) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = c.textFaint)) { append("Products  ") }
+            withStyle(SpanStyle(brush = Brush.linearGradient(listOf(Brand.Electric, Brand.Cyan)), fontWeight = FontWeight.Bold)) { append("Madix") }
+            withStyle(SpanStyle(color = c.textFaint.copy(alpha = 0.6f))) { append("  |  ") }
+            withStyle(SpanStyle(color = c.textDim)) { append("by Sohaib Qudeih") }
+        }
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            modifier
+                .height(24.dp)
+                .then(if (c.dark) Modifier else Modifier.softShadow(shape, elevation = 6.dp))
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.stroke, shape)
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun DockBar(tabs: List<Tab>, selected: Tab, onSelect: (Tab) -> Unit, orbOpen: Boolean, onOrb: () -> Unit) {
+    val c = Theme.c
+    val dark = c.dark
     val shape = RoundedCornerShape(30.dp)
     val split = (tabs.size + 1) / 2
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(68.dp)
                 .shadow(
                     24.dp, shape,
-                    ambientColor = if (c.dark) Color.Black.copy(alpha = 0.4f) else Brand.Royal.copy(alpha = 0.16f),
-                    spotColor = c.glow.copy(alpha = if (c.dark) 0.35f else 0.28f),
+                    ambientColor = if (dark) Color.Black.copy(alpha = 0.4f) else Brand.Royal.copy(alpha = 0.16f),
+                    spotColor = c.glow.copy(alpha = if (dark) 0.35f else 0.28f),
                 )
                 .clip(shape)
-                .background(c.surface.copy(alpha = if (c.dark) 0.94f else 1f))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.dark) 0.05f else 0.6f), Color.Transparent)))
-                .border(1.dp, if (c.dark) SolidColor(c.strokeStrong) else Brush.verticalGradient(listOf(Color.White, c.strokeStrong)), shape)
+                .background(c.surface.copy(alpha = if (dark) 0.94f else 1f))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (dark) 0.05f else 0.6f), Color.Transparent)))
+                .border(1.dp, if (dark) SolidColor(c.strokeStrong) else Brush.verticalGradient(listOf(Color.White, c.strokeStrong)), shape)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -80,6 +80,7 @@ import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.shell.HideDock
+import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.delay
@@ -147,7 +148,7 @@ fun MonitorScreen(root: Boolean = false) {
         back = !root || selecting,
         onBack = if (selecting) ({ clear() }) else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root && !selecting) 130.dp else 120.dp,
+        bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
         actions = {
             if (selecting) RoundIcon(Lucide.ListChecks, { selected = selected + st.items.mapNotNull { (it as? MonItem.Live)?.card?.id } })
             else RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = activeFilters)

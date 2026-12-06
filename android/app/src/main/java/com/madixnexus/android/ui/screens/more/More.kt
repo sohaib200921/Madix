@@ -41,6 +41,7 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.*
 import com.madixnexus.android.ui.shell.Tab
+import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
@@ -117,7 +118,7 @@ fun MoreScreen(tabs: List<Tab>) {
     val c = Theme.c
     val groups = remember(s.user, s.features, c) { modulesFor(s, c, tabs) }
 
-    Screen("المزيد", back = false, bottomPadding = 130.dp) {
+    Screen("المزيد", back = false, bottomPadding = dockClearance()) {
         item(key = "profile") { Profile(s) { nav.navigate(SettingsR) } }
         groups.forEach { g ->
             item(key = "g-${g.title}") {

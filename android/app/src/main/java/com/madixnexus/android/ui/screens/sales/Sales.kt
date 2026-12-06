@@ -64,11 +64,11 @@ import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.DateField
+import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
@@ -79,12 +79,12 @@ import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
-import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.CardR
@@ -97,6 +97,7 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.CardItem
 import com.madixnexus.android.ui.screens.more.modulesFor
+import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
@@ -146,7 +147,7 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null,
         back = !root,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root) 130.dp else 120.dp,
+        bottomPadding = if (root) dockClearance() else 120.dp,
         actions = {
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { k -> f.s(k).isNotBlank() && !(k == "distributor" && distributor != null) })
             if (canSell) RoundIcon(Lucide.Plus, { nav.navigate(NewSaleR(distributor)) }, tint = c.primary)

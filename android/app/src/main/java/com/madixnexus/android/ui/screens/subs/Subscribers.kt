@@ -71,6 +71,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.more.modulesFor
+import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 
@@ -124,7 +125,7 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} مشترك" else null,
         back = !root,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root) 130.dp else 120.dp,
+        bottomPadding = if (root) dockClearance() else 120.dp,
         actions = {
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() })
             if (s.can("subscribers.manage")) RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary)
