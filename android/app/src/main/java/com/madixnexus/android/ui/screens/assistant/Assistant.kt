@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.bool
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.net.ApiException
@@ -428,7 +429,7 @@ private fun UsagePill(used: Int, limit: Int) {
     ) {
         Meter(f, Modifier.width(34.dp), color = tint, height = 5.dp)
         Spacer(Modifier.width(8.dp))
-        Text("⁦$used / $limit⁩", style = Theme.t.label, color = c.textDim, maxLines = 1)
+        Text(Fmt.ltr("$used / $limit"), style = Theme.t.label, color = c.textDim, maxLines = 1)
     }
 }
 
