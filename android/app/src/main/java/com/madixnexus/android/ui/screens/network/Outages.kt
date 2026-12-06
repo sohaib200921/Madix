@@ -60,6 +60,7 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.OutageFormR
 import com.madixnexus.android.ui.nav.OutageR
+import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
@@ -96,10 +97,14 @@ fun OutagesScreen() {
     val st by pager.state.collectAsState()
     val f by pager.filters.collectAsState()
     val extra = st.extra as? OutagesPage
+    val s by app.session.state.collectAsState()
 
     Screen(
         "الانقطاعات", refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary) },
+        actions = {
+            if (s.can("settings.manage") && s.has("system_settings")) RoundIcon(Lucide.SlidersHorizontal, { nav.navigate(OutageSettingsR) })
+            if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary)
+        },
     ) {
         extra?.let { e ->
             item(key = "stats") {

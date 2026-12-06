@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.screens.subs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,12 +13,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
@@ -25,6 +28,7 @@ import com.madixnexus.android.data.Area
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
@@ -38,17 +42,20 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.nav.RoutersR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Theme
 
-/** المناطق: عدد المشتركين والموزعين في كل منطقة، مع الإضافة والتعديل والحذف */
+/** المناطق: أجهزة MikroTik والمشتركون والموزعون في كل منطقة، مع الإضافة والتعديل والحذف */
 @Composable
 fun AreasScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
+    val s by app.session.state.collectAsState()
     val c = Theme.c
     val run = rememberRunner()
     val (state, loader) = rememberLoader("areas") { app.repo.areas() }
@@ -71,7 +78,13 @@ fun AreasScreen() {
             val list = d.items.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.MapPin, "لا توجد مناطق") }
             items(list, key = { it.id }) { a ->
-                AreaCard(a, onOpen = { nav.navigate(SubscribersR(area = a.id, title = a.name)) }, onEdit = if (manage) ({ editing = a.id }) else null)
+                val edit = if (manage) ({ editing = a.id }) else null
+                AreaCard(
+                    a,
+                    onOpen = if (s.can("subscribers.view")) ({ nav.navigate(SubscribersR(area = a.id, title = a.name)) }) else edit,
+                    onRouters = if (s.can("routers.view") && a.routers > 0) ({ nav.navigate(RoutersR(area = a.id, title = a.name)) }) else null,
+                    onEdit = edit,
+                )
             }
         }
     }
@@ -97,7 +110,7 @@ fun AreasScreen() {
 }
 
 @Composable
-private fun AreaCard(a: Area, onOpen: () -> Unit, onEdit: (() -> Unit)?) {
+private fun AreaCard(a: Area, onOpen: (() -> Unit)?, onRouters: (() -> Unit)?, onEdit: (() -> Unit)?) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(22.dp), padding = PaddingValues(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -107,7 +120,11 @@ private fun AreaCard(a: Area, onOpen: () -> Unit, onEdit: (() -> Unit)?) {
                 Text(a.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 a.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (a.routers > 0) {
+                        val tap = onRouters?.let { Modifier.clip(ChipShape).pressable(onClick = it) } ?: Modifier
+                        Tag("${Fmt.int(a.routers)} جهاز", c.primary, tap, icon = Lucide.Router)
+                    }
                     Tag("${Fmt.int(a.subscribers)} مشترك", c.info, icon = Lucide.Users)
                     if (a.distributors > 0) Tag("${Fmt.int(a.distributors)} موزع", c.violet, icon = Lucide.Store)
                 }

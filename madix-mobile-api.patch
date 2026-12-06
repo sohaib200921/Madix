@@ -1,7 +1,7 @@
-From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
+From c3d984e911d0eeb5a46436cedc3dc66aa1033f51 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/20] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/21] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1340,10 +1340,10 @@ index 4ad0f7d..4de72ca 100644
 2.43.0
 
 
-From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
+From cbb9d2c097d284f47493b60cb260d00768ceb9c0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/20] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/21] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1391,10 +1391,10 @@ index 7db9c22..f60a974 100644
 2.43.0
 
 
-From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
+From f607676f9b94e9e8fa556d070e9c0232f1eb54d0 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/20] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/21] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1484,10 +1484,10 @@ index 11ad16d..e6e6eb7 100644
 2.43.0
 
 
-From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
+From d0fdbdc0412c5e039457af00f91b33370afc8316 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/20] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/21] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1614,10 +1614,10 @@ index a7df34d..df3376a 100644
 2.43.0
 
 
-From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
+From 22894b184b27b0bbfeacf20e7bac57076de44226 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/20] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/21] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2216,10 +2216,10 @@ index e6e6eb7..8589f15 100644
 2.43.0
 
 
-From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
+From c95e91f737941bea64787fe22d6f511b4a4e5de9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/20] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/21] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2295,10 +2295,10 @@ index 8d0f4ba..cfd3910 100644
 2.43.0
 
 
-From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
+From 8c41ef321affb787e49118e8e7d3bdc001121d18 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/20] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/21] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2338,10 +2338,10 @@ index 8b6c054..4798d6e 100644
 2.43.0
 
 
-From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
+From 3e023fa3e2e652a28b17360c111c4700c09e7ddf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/20] Mobile API: expenses export
+Subject: [PATCH 08/21] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2365,10 +2365,10 @@ index 8589f15..8891a6a 100644
 2.43.0
 
 
-From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
+From 0e22bb931cc1617dcefed3a694358abadd4c668b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/20] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/21] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2393,10 +2393,10 @@ index 8891a6a..09a3837 100644
 2.43.0
 
 
-From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
+From 3d64962ec644be739bf0d68cf8548eef32a92750 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/20] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/21] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2504,10 +2504,10 @@ index 18c26fe..959f08b 100644
 2.43.0
 
 
-From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
+From 7eaae20389bcf70bfcd255c5aff0245fe6e96129 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/20] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/21] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2555,10 +2555,10 @@ index 3006e5d..7ffc1a5 100644
 2.43.0
 
 
-From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
+From 08e0b4409040e563e26a511b9e134c6199daf504 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/20] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/21] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2587,10 +2587,10 @@ index 4798d6e..2fb69ba 100644
 2.43.0
 
 
-From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
+From f6aad5caebc2dd4361c86b5dec666a01a1cb8a65 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/20] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/21] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3373,10 +3373,10 @@ index 09a3837..d24689e 100644
 2.43.0
 
 
-From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
+From 9b85ef7b98291fc55ade7a0e076106054b43e7bf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/20] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/21] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3416,10 +3416,10 @@ index 6e6f7c2..cee86fb 100644
 2.43.0
 
 
-From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
+From f8a442d7fc6a616ed131de8f9d685f2a2d7c9d4b Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/20] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/21] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3486,10 +3486,10 @@ index 1f740e5..dc53218 100644
 2.43.0
 
 
-From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
+From 7ae0f2f94fbab71bc1e95db782e03c377afd07ed Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/20] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/21] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3613,10 +3613,10 @@ index d24689e..2afc149 100644
 2.43.0
 
 
-From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
+From 88a99f9168dd80a39ce044cf898a99c797546728 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 11:48:20 +0000
-Subject: [PATCH 17/20] Mobile API: card management (full categories, special
+Subject: [PATCH 17/21] Mobile API: card management (full categories, special
  accounts, import with preview, shortener, module settings)
 
 ---
@@ -4192,10 +4192,10 @@ index 2afc149..bf175ce 100644
 2.43.0
 
 
-From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
+From 484aba4de359e3b306e4ea63fc7ded5e3ebf92cd Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:15:27 +0000
-Subject: [PATCH 18/20] Mobile API: keep special-account batches out of the
+Subject: [PATCH 18/21] Mobile API: keep special-account batches out of the
  batches list, as on the web
 
 ---
@@ -4227,10 +4227,10 @@ index dc53218..311fd14 100644
 2.43.0
 
 
-From 90c7e0b9144b559b54e44f7287dc67862e1ad826 Mon Sep 17 00:00:00 2001
+From 9970612c6959db6f6342585cd104a36e249701f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:34:55 +0000
-Subject: [PATCH 19/20] Mobile API: Hot Spot hub, login log, ads and login
+Subject: [PATCH 19/21] Mobile API: Hot Spot hub, login log, ads and login
  page; Telegram bot; outage, system settings and backups; server status
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -5313,10 +5313,10 @@ index bf175ce..25b1567 100644
 2.43.0
 
 
-From 61dfe87cb3fc7646e2546461218d5eb3b4cf95ea Mon Sep 17 00:00:00 2001
+From e8b0ad448f02cae024554e69e434045fa01bc0d3 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 13:25:21 +0000
-Subject: [PATCH 20/20] Mobile API: download single files and login.html of the
+Subject: [PATCH 20/21] Mobile API: download single files and login.html of the
  custom Hot Spot page
 
 ---
@@ -5336,6 +5336,55 @@ index 25b1567..bcae5ae 100644
  
      // الإصدار 6 — بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام والنسخ الاحتياطي، وصفحة الخادم
      $ms = \App\Controllers\MobileSystemController::class;
+-- 
+2.43.0
+
+
+From eeae2b4ff21b8797b23a0a6cca6c687fc910d02a Mon Sep 17 00:00:00 2001
+From: dev <dev@localhost>
+Date: Sun, 6 Dec 2026 14:09:48 +0000
+Subject: [PATCH 21/21] Mobile API: MikroTik count per area and the area id of
+ each router, as on the areas page
+
+---
+ app/Controllers/MobileController.php    |  1 +
+ app/Controllers/MobileOpsController.php | 10 +++++++---
+ 2 files changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index a7848fa..df9026d 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -300,6 +300,7 @@ final class MobileController extends Controller
+             'ppp'         => (int) ($r['active_ppp'] ?? 0),
+             'last_seen'   => $r['last_seen_at'] ?? null,
+             'area'        => $r['area_name'] ?? null,
++            'area_id'     => self::i($r['area_id'] ?? null),
+             'host'        => $r['host'] ?? null,
+             'model'       => $r['board_name'] ?? null,
+             'version'     => $r['version'] ?? null,
+diff --git a/app/Controllers/MobileOpsController.php b/app/Controllers/MobileOpsController.php
+index 2fb69ba..d248c43 100644
+--- a/app/Controllers/MobileOpsController.php
++++ b/app/Controllers/MobileOpsController.php
+@@ -714,10 +714,14 @@ final class MobileOpsController extends Controller
+ 
+     public function areasList(Request $request): Response
+     {
+-        $rows = DB::rows('SELECT a.*, (SELECT COUNT(*) FROM subscribers s WHERE s.area_id = a.id) AS subscribers,
+-                (SELECT COUNT(*) FROM distributors d WHERE d.area_id = a.id) AS distributors FROM areas a ORDER BY a.name');
++        // أجهزة MikroTik في المنطقة كما في صفحة المناطق، ضمن الأجهزة المسموحة للموظف
++        [$scope, $params] = Auth::routerScope('r.id');
++        $rows = DB::rows("SELECT a.*, (SELECT COUNT(*) FROM routers r WHERE r.area_id = a.id$scope) AS routers,
++                (SELECT COUNT(*) FROM subscribers s WHERE s.area_id = a.id) AS subscribers,
++                (SELECT COUNT(*) FROM distributors d WHERE d.area_id = a.id) AS distributors FROM areas a ORDER BY a.name", $params);
+         return json_response(['ok' => true, 'items' => array_map(static fn ($a) => [
+-            'id' => (int) $a['id'], 'name' => (string) $a['name'], 'notes' => $a['notes'], 'subscribers' => (int) $a['subscribers'], 'distributors' => (int) $a['distributors'],
++            'id' => (int) $a['id'], 'name' => (string) $a['name'], 'notes' => $a['notes'], 'routers' => (int) $a['routers'],
++            'subscribers' => (int) $a['subscribers'], 'distributors' => (int) $a['distributors'],
+         ], $rows), 'can' => ['manage' => can('areas.manage')]]);
+     }
+ 
 -- 
 2.43.0
 

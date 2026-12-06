@@ -6,7 +6,7 @@
 
 1. **الفرع:** ابدأ من فرع العمل الحالي، وارفع شغلك على الفرع المخصص لجلستك فقط. لا تكتب على `main`، ولا تفتح Pull Request إلا إذا طلبه المستخدم.
    ```bash
-   git fetch origin claude/android-app-continuation-jcfx15
+   git fetch origin ccr-07618ce5-41a088
    git checkout -B <فرع-جلستك> FETCH_HEAD
    ```
 2. **أدوات أندرويد:** شغّل `dev/android-sdk.sh`. يحتاج أن تسمح شبكة البيئة بـ `dl.google.com` ومدراء الحزم. السكربت يكتب `android/local.properties`، وهذا الملف لا يُرفع أبداً.
@@ -159,7 +159,7 @@ cd android
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
-# 3ب) جولة على 52 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+# 3ب) جولة على 65 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
 #     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
@@ -175,6 +175,10 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - مثال جاهز: `ui/shots/CableShots.kt`.
 - الإعداد: `@Config(sdk = [35], qualifiers = "w400dp-h2600dp-xxhdpi", application = android.app.Application::class)`. الـ application العادي يتجاوز `MadixApp` الذي يحتاج AndroidKeyStore.
 - انظر إلى الصور فعلاً قبل أن تحكم على التصميم.
+- **دخول اختبارات التكامل:** عبر `LocalServer.signIn(app)` في `app/src/test/java/com/madixnexus/android/LocalServer.kt`، ومعه `LocalServer.up()`.
+  - السبب: الخادم يقبل 30 محاولة دخول كل 10 دقائق من العنوان نفسه.
+  - الجلسة واحدة لكل الاختبارات، محفوظة في `app/build/local-server-session.json`، ولا تُطلب جديدة إلا إن رفضها الخادم.
+  - لا تستدعِ `auth.login` في اختبار جديد.
 - اختبار التكامل `data/CardAdminFlowTest.kt` يعمل مقابل الخادم المحلي (يُتخطى إن لم يعمل) ويضيف في كل تشغيل دفعة استيراد صغيرة وعملية مزامنة سرعة إلى قاعدة التجربة؛ هذا مقصود، والواجهة يجب أن تعرض الأسماء الطويلة دون قص.
 
 ### مطبّات معروفة
@@ -184,6 +188,8 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **مفاتيح LazyColumn:** يجب أن تكون فريدة؛ استعمل `distinctBy`.
 - **القياس الذاتي:** لا تضع `BoxWithConstraints` ولا `LazyRow` داخل صف يُقاس بـ `IntrinsicSize`، فهذا يسبب انهياراً.
 - **ردود الخادم:** دائماً `ok` + بيانات، والنماذج بقيم افتراضية حتى لا يكسرها حقل ناقص.
+- **كشف النص المقصوص في الجولة:** بالنقاط فقط (`isLineEllipsized`). جرّبتُ `hasVisualOverflow` و `multiParagraph.didExceedMaxLines` تحت Robolectric، فعلّما على كل النصوص تقريباً. النص المقصوص بلا نقاط يُكشف بالنظر إلى الصور، مثل شرائح بطاقة جهاز MikroTik، وقد صارت `FlowRow`.
+- **«محاولات كثيرة» من الخادم المحلي:** نافذة الدخول ثابتة لعشر دقائق، في جدول `throttle` في `mnx_platform`. وقت النافذة بتوقيت Asia/Gaza، وMariaDB بتوقيت UTC. انتظر حتى تنتهي.
 - **Maven Central يرد 429:** إن رفض تنزيل `org.robolectric:nativeruntime-dist-compat` (حد الطلبات)، يمكن، بموافقة المستخدم، إضافة سكربت init في `~/.gradle/init.d/` خارج المستودع يجلب هذا الملف وحده من مرآة Google الرسمية `https://maven-central.storage-download.googleapis.com/maven2/` عبر `exclusiveContent`. لا يُرفع هذا السكربت.
 
 ## 5. المهام المتبقية (بالترتيب)
@@ -196,73 +202,83 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - التطبيق: الفئات تذاكر ملوّنة بمخزونها وطيف المخزون، نموذج فئة بمعاينة حية وترتيب، الحسابات الخاصة (قائمة بعدادات الوقت والبيانات وتفعيل/إيقاف مباشر، ونموذج كامل)، استيراد من ملف Excel/CSV/TXT أو لصق مع جدول معاينة وتحديد الأعمدة، مختصر الأرقام (نسبة التغطية، بحث، تخصيص وإزالة)، وإعدادات الكروت والمشتركين.
 - `ModuleSettingsR("hotspot")` جاهزة لصفحة Hot Spot في المهمة 3.
 
-### المهمة 3: صفحات Hot Spot والإعدادات (#17) — قيد العمل (~60%)
-**الخادم (اكتمل):** commits `90c7e0b` و `61dfe87` في `/srv/madix`، والباتش مُعاد تصديره.
+### المهمة 3: صفحات Hot Spot والإعدادات (#17) — اكتملت
+**الخادم:** في الباتش، commits «Hot Spot hub, login log, ads and login page; Telegram bot; outage, system settings and backups; server status»، و«download single files and login.html of the custom Hot Spot page»، و«MikroTik count per area and the area id of each router».
 
-**التطبيق: مكتوب ويُبنى بلا أخطاء، لكنه غير موصول بعد بـ `App.kt` و `More.kt`:**
-- `settings/ModuleSettings.kt`: نموذج إعدادات عام (أقسام، `when`، أرقام عشرية، حد النص) و `OutageSettingsScreen()`.
-- `settings/System.kt`: `SystemSettingsScreen(section)` (اللوحة وكل قسم، مع رفع الشعار).
-- `settings/Backups.kt`: `BackupsScreen()` (إنشاء، تنزيل، حذف، استعادة بتأكيد الكلمة).
-- `admin/Server.kt`: `ServerScreen()`. `admin/Telegram.kt`: `TelegramScreen()` و `TelegramLinksScreen()`.
-- `hotspot/Hotspot.kt`: `HotspotScreen()` (نبض 24 ساعة، أسباب الرفض، الأجهزة ونشر الملفات، كود الربط، الإعداد).
-- `hotspot/LoginLog.kt`: `LoginLogScreen(result, reason, router, q)`.
-- `hotspot/Ads.kt`: `HotspotAdsScreen()` و `AdFormScreen(id)` (معاينة حية، صورة، مدة، نطاق الأجهزة).
-- `hotspot/PagePreview.kt`: معاينة أصلية للصفحة الجاهزة `PagePreview(spec, page, onPage)` (الدخول، البطاقات، بعد الدخول، الحالة، الخروج، الخطأ).
-- `hotspot/HotspotKit.kt`: `CheckRow`، `RoutersSheet`، `RouterOption`، `statusColor`.
-- أدوات: `ImagePick`، `TimeField` (في `Inputs.kt`)، `CopyCode` (في `network/RouterAdmin.kt`)، `core/Picked.kt`.
-- البيانات: `data/Hotspot.kt`، `data/System.kt`، دوال `Repo`، والمسارات في `Routes.kt` (HotspotR، LoginLogR، HotspotAdsR، AdFormR، LoginPageR، TelegramR، TelegramLinksR، OutageSettingsR، SystemSettingsR، BackupsR، ServerR).
+**التطبيق:**
+- **Hot Spot:**
+  - `HotspotScreen` للربط، و `LoginLogScreen` لسجل الدخول.
+  - `HotspotAdsScreen` و `AdFormScreen` للإعلانات.
+  - `ModuleSettingsR("hotspot")` للإعدادات.
+- **صفحة الدخول** `hotspot/LoginPage.kt` (`LoginPageScreen(tab)`):
+  - **الصفحة الجاهزة** (`ReadyPageModel`):
+    - التصميم.
+    - اللون: لون التصميم، أو 8 ألوان، أو لون مخصص بلوحة وحقل HEX.
+    - الخط، وبيانات الشبكة، والصور.
+    - زر الدفع، والبطاقات، والإعلانات.
+    - معاينة أصلية `PagePreview` ومقياسا الحجم.
+  - **صفحتي** (`CustomPageModel`):
+    - الرفع: ملفات، أو مجلد كامل عبر `Picked.tree`. الدفعات مثل الموقع (`pageBatches`)، ويُحدَّد جذر المجلد بـ `pageRoot`.
+    - القراءة من MikroTik.
+    - شرائح الفحص.
+    - الملفات: تنزيل وحذف، والحزمة الأصلية والمربوطة.
+    - المحدِّدات مع «مكان الإعلانات».
+  - **الأجهزة:** حالة آخر نشر، والنشر والاسترجاع عبر `RoutersSheet` ثم `JobR`.
+- **الإدارة:**
+  - تيليجرام وروابطه.
+  - إعدادات النظام بأقسامها، والنسخ الاحتياطي.
+  - حالة الخادم: للمالك، على الخادم غير المنصة.
+  - إعدادات الانقطاعات، من زر في شاشة الانقطاعات.
+- **التوصيل:**
+  - كل المسارات في `App.kt`.
+  - في `More.kt`: مجموعة «Hot Spot» ومداخل الإدارة، كلها حسب الصلاحية والميزة.
+  - روابط `routeFor`: hotspot/*، telegram، settings?tab=، server، outages/settings، subscribers/settings، routers?area=، subscribers?area=.
+- **المناطق:**
+  - عدد أجهزة MikroTik في كل منطقة كالموقع، وشريحته تفتح `RoutersR(area)`.
+  - البطاقة تفتح المشتركين لمن يملك `subscribers.view`، وإلا التعديل.
+- **التنزيل:** `Api.download()` يقبل صفحة HTML مرفقة للتنزيل، مثل login.html.
+- **الاختبارات:**
+  - `ui/hotspot/LoginPageTest`: الدفعات، وجذر المجلد، والألوان، وحقول الحفظ.
+  - `data/LoginPageFlowTest`: تكامل مع الخادم المحلي.
+  - إدخالات `RoutesTest`.
+  - 65 شاشة في الجولة.
+  - لقطة الخادم غير مضمّنة، لأن النسخة المحلية منصة فيرد `/server` بـ 404.
 
-**المتبقي بالترتيب:**
-1. `hotspot/LoginPage.kt`: `LoginPageScreen()`.
-   - تبويبا «صفحة جاهزة» و«صفحتي»، والبداية من `data.tab`.
-   - الصفحة الجاهزة (ViewModel):
-     - التصميم من `themes`، الاسم (60)، الوصف (80)، الهاتف وواتساب (25)، الشريط (160)، التذييل (300، متعدد الأسطر).
-     - اللون: `""` = لون التصميم، أو أحد `colors` الثمانية، أو hex مخصص. الخط: `""` = خط التصميم، أو أحد `fonts`.
-     - الصور عبر `Picked.image`:
-       - الشعار: edge 192، حد 512KB، alpha، مع `logo_plain` و `remove_logo`.
-       - الخلفية: edge 1280، حد 3MB، مع `remove_bg`.
-       - أيقونة زر الدفع: edge 96، حد 256KB، alpha، مع `remove_pay_icon`.
-     - زر الدفع: `pay_on`، `pay_label` (40)، `pay_link` (300).
-     - البطاقات: `show_prices` و `cards[id][on|badge(24)|desc(160)]`. والإعلانات: `show_ads`.
-     - الحفظ: `readySave(body, files)` مع إرسال كل القيم المنطقية. مقياسا الحجم من `sizes`. المعاينة بـ `PagePreview`.
-   - صفحتي:
-     - الرفع: `OpenMultipleDocuments`، الملف حتى 2MB والـ zip حتى 24MB، على دفعات من 18 ملفاً كحد أقصى بالحقل `files[]` عبر `customUpload(files, batch, batches)`.
-     - القراءة من جهاز MikroTik بتأكيد: `customRead(id)`.
-     - شرائح الفحص من `detect`.
-     - قائمة الملفات:
-       - التنزيل: `customFile(id)`، و `customLogin("orig")` للملف رقم 0.
-       - الحذف: `customFileDelete(id)`.
-       - الحزمة: `customZip("orig"|"linked")`.
-     - المحدِّدات (code، password، submit، form، adsAfter) مع `show_ads`، تُحفظ عبر `customSelectors(body)`.
-     - حذف الكل بتأكيد: `customDelete()`.
-     - الملاحظات: missing، converted، skipped، login_from.
-   - لوحة الأجهزة:
-     - حالة آخر نشر من `PageRouter`.
-     - «نشر»: `pageDeploy(mode, ids)` ثم `JobR`.
-     - «استرجاع»: `pageRestore(ids)` ثم `JobR`.
-     - الاختيار عبر `RoutersSheet`.
-2. **التوصيل:**
-   - `composable` لكل مسار في `App.kt`.
-   - مداخل `More.kt` حسب الصلاحية والميزة:
-     - `hotspot.manage` + `hotspot_admin`، و `hotspot.log`، و `hotspot.ads`.
-     - `telegram.manage` + `telegram`.
-     - `settings.manage` + `system_settings`، و `backup.manage`.
-     - الخادم: `is_owner` + `server`.
-   - زر في شاشة الانقطاعات إلى `OutageSettingsR`.
-   - روابط `routeFor`:
-     - Hot Spot: `hotspot`، `hotspot/log`، `hotspot/ads`، `hotspot/ads/create`، `hotspot/ads/{id}/edit`، `hotspot/page`، `hotspot/settings`.
-     - الإدارة: `telegram`، `telegram/links`، `settings`، `server`.
-     - الإعدادات: `outages/settings`، و `subscribers/settings` إلى `ModuleSettingsR("subscribers")`.
-3. **الاختبارات:**
-   - اختبار تكامل مقابل الخادم المحلي.
-   - إدخالات `RoutesTest`.
-   - لقطات الجولة. الخادم المحلي نسخة PLATFORM فيرد `/server` بـ 404، فلقطة الخادم تحتاج JSON ثابتاً.
-4. **المناطق:** شاشة `AreasR` موجودة. قارنها بالموقع وأكمل ما ينقص.
-
-### المهمة 4: ميزات المنصة (#13)
-- صندوق رسائل المشتركين.
-- تذاكر الدعم.
-- الفوترة.
+### المهمة 4: ميزات المنصة (#13) — التالية (درستُ الموقع، ولم يُكتب شيء بعد)
+- **الشروط:** الثلاثة على نسخة المنصة فقط، داخل `if (\App\Core\Platform::enabled())` في `app/routes.php`. الخادم المحلي منصة، فتعمل عليه.
+- **ما ينقص:** لا واجهة لها في تطبيق الجوال بعد.
+  - المقترح متحكم جديد `MobilePlatformController`.
+  - مفاتيح ميزات: `inbox` (حين `InboxController::available()`)، و `support` و `billing` (حين المنصة مفعّلة والشبكة معروفة).
+- **رسائل المشتركين** (`InboxController`، صلاحية `subscribers.messages`):
+  - **القائمة:**
+    - فلاتر: waiting «بانتظار ردك»، و open «المفتوحة»، و all «الكل». الافتراضي waiting إن وُجد منها.
+    - 30 في الصفحة، والاسم من `subscribers` حسب `subscriber_id`.
+    - الشارات: بانتظار ردك، معك، مع فريق المنصة، مغلقة، مع المساعد الآلي. وعدد غير المقروء.
+  - **المحادثة:**
+    - الرسائل من `platform_bot_messages`، وأدوارها user وbot وstaff وnote.
+    - التحديث بـ `AdminBotController::pollData($chat, $after, true, true)`.
+    - الرد بـ `BotAgent::staffReply($chat, $body, $name, 'network')`، حتى 4000 حرف.
+    - استلام المحادثة أو إعادتها للمساعد: `mode` بقيمة human أو bot. والإغلاق: `close`.
+    - تحذير واتساب يبقى (مهم): «مرّ أكثر من 24 ساعة على آخر رسالة منه…» حين `last_inbound_at` أقدم من يوم.
+    - المشترك يُعرف من `BotAgent::meta($chat)['id']['subs']`: باقته، حالته، انتهاؤه، والمستحق عليه.
+- **الدعم** (`SupportController`، صلاحية `support.use`):
+  - القائمة: آخر 100 تذكرة، مع شارة «رد جديد» من `tenant_unread`.
+  - تذكرة جديدة: العنوان 160، والتصنيف من `Support::CATEGORIES`، والتفاصيل 5000.
+  - المحادثة: `Support::thread`، و«الدعم» لرسائل admin.
+  - الرد، والإغلاق بتأكيد «إغلاق التذكرة؟». الحالات من `Support::STATUS`.
+- **الاشتراك** (`BillingController`، صلاحية `billing.manage`):
+  - **الحالة:**
+    - المرحلة من `Tenant::phase`: ok، grace، readonly، blocked. وتاريخ الانتهاء والأيام المتبقية.
+    - شارة «طلب بانتظار الموافقة».
+    - رابط واتساب المنصة من `platform.whatsapp_intl`، يُفتح في واتساب.
+  - **الباقات:** `Billing::plans(true)` بسعرها ومدتها (`Billing::monthsLabel`)، وسطور `planLimits` و `planFeatures`، و«باقتك الحالية» و«الأكثر طلباً».
+  - **طلب التحويل:**
+    - الحقول: `plan_id`، `periods` من 1 إلى 12، `amount`، `bank_account_id`، `reference` 80، `sender_name` 120، `note` 255.
+    - ملف `receipt` بصيغة صورة أو PDF، ويُرسل multipart.
+    - الحسابات البنكية من `Billing::banks()`، مع نسخ الرقم.
+  - **طلباتي:** حالاتها من `Billing::TRANSFER_STATUS`، وصورة التحويل من `/billing/receipt/{id}`.
+  - **الفواتير:** `tenant_payments`. صفحة الموقع HTML (`platform/invoice` مع `Billing::invoice($id)`)؛ في التطبيق تُعرض أصلياً أو تصير PDF.
+  - **بريد الفواتير:** `email`.
 
 ### المهمة 5: الطباعة والتصدير (#14)
 - طباعة الكروت: قوالب الموقع تتحول إلى PDF أصلي.
@@ -302,11 +318,12 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - الاستهلاك، والأجهزة.
   - فحص الكابلات.
 - **التشغيل:** التقارير والحصاد السنوي، التنبيهات، الصيانة، المصاريف، المخزون، والرسائل القصيرة وإعداداتها.
-- **الإدارة:** الموظفون، السجل، والمهام الخلفية.
+- **Hot Spot:** الربط، سجل الدخول، الإعلانات، الإعدادات، ومصمم صفحة الدخول (الجاهزة وصفحتي والنشر).
+- **الإدارة:** الموظفون، السجل، المهام الخلفية، بوت تيليجرام، إعدادات النظام، النسخ الاحتياطي، وحالة الخادم.
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
-نسبة الإنجاز التقريبية عند التسليم: 81%.
+نسبة الإنجاز التقريبية عند التسليم: 86%.
 
 ## 7. سجل التسليم
 

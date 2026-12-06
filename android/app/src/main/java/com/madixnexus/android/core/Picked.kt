@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.madixnexus.android.core.net.Upload
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,36 @@ object Picked {
 
     /** حجم مقروء للرسائل: 512KB أو 3MB */
     fun limit(bytes: Long): String = if (bytes >= 1_048_576 && bytes % 1_048_576 == 0L) "${bytes / 1_048_576}MB" else "${bytes / 1024}KB"
+
+    /** ملف داخل مجلد اختاره المستخدم: مساره فيه، ورابطه، وحجمه (-1 إن لم يُعرف) */
+    data class TreeFile(val path: String, val uri: Uri, val size: Long)
+
+    /**
+     * ملفات مجلد يختاره المستخدم (OpenDocumentTree) بمساراتها داخله، حتى [limit] ملف وعمق [depth].
+     * الملفات والمجلدات المخفية (تبدأ بنقطة) تُترك.
+     */
+    suspend fun tree(context: Context, tree: Uri, limit: Int = 400, depth: Int = 8): List<TreeFile> = withContext(Dispatchers.IO) {
+        val out = ArrayList<TreeFile>()
+        val cols = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
+        )
+        fun walk(doc: String, prefix: String, level: Int) {
+            if (level > depth || out.size >= limit) return
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, doc)
+            context.contentResolver.query(children, cols, null, null, null)?.use { c ->
+                while (c.moveToNext() && out.size < limit) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    if (name.startsWith('.')) continue
+                    if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) walk(id, "$prefix$name/", level + 1)
+                    else out += TreeFile("$prefix$name", DocumentsContract.buildDocumentUriUsingTree(tree, id), if (c.isNull(3)) -1 else c.getLong(3))
+                }
+            }
+        }
+        walk(DocumentsContract.getTreeDocumentId(tree), "", 0)
+        out
+    }
 
     /** الملف كما هو، بحد أقصى للحجم */
     suspend fun file(context: Context, uri: Uri, field: String, max: Long, fallbackName: String = "file"): Upload = withContext(Dispatchers.IO) {

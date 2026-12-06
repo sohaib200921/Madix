@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object MainR
 
 // الشبكة
-@Serializable data object RoutersR
+@Serializable data class RoutersR(val area: Long? = null, val title: String? = null)
 @Serializable data class RouterR(val id: Long)
 @Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null)
 @Serializable data class RouterConnectR(val id: Long? = null)
@@ -114,6 +114,7 @@ fun routeFor(url: String): Any? {
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
+        "hotspot", "telegram", "settings", "server",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -145,17 +146,18 @@ fun routeFor(url: String): Any? {
         }
         "check" -> path.getOrNull(2)?.toLongOrNull()?.let { CardR(it) } ?: LookupR(q)
         "subscribers" -> when {
+            path.getOrNull(1) == "settings" -> ModuleSettingsR("subscribers")
             create -> SubscriberFormR()
             edit -> SubscriberFormR(id)
             id != null -> SubscriberR(id)
-            else -> SubscribersR()
+            else -> SubscribersR(area = query["area"]?.toLongOrNull())
         }
         "routers" -> when {
             create -> RouterFormR()
             path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
             edit -> RouterFormR(id)
             id != null -> query["tab"]?.takeIf { it.isNotBlank() && it != "overview" }?.let { RouterTabR(id, it) } ?: RouterR(id)
-            else -> RoutersR
+            else -> RoutersR(area = query["area"]?.toLongOrNull())
         }
         "sales" -> when {
             create -> NewSaleR()
@@ -175,6 +177,7 @@ fun routeFor(url: String): Any? {
             else -> TasksR
         }
         "outages" -> when {
+            path.getOrNull(1) == "settings" -> OutageSettingsR
             create -> OutageFormR()
             id != null -> OutageR(id)
             else -> OutagesR
@@ -229,6 +232,32 @@ fun routeFor(url: String): Any? {
             "checks" -> path.getOrNull(2)?.toLongOrNull()?.let { CableCheckR(it) } ?: CablesR()
             else -> CablesR(query["router"]?.toLongOrNull())
         }
+        "hotspot" -> when (path.getOrNull(1)) {
+            "log" -> LoginLogR(q = q)
+            "ads" -> {
+                val ad = path.getOrNull(2)?.toLongOrNull()
+                when {
+                    path.getOrNull(2) == "create" -> AdFormR()
+                    ad != null -> AdFormR(ad)
+                    else -> HotspotAdsR
+                }
+            }
+            "page" -> LoginPageR
+            "settings" -> ModuleSettingsR("hotspot")
+            else -> HotspotR
+        }
+        "telegram" -> if (path.getOrNull(1) == "links") TelegramLinksR else TelegramR
+        "settings" -> {
+            // تبويبات صفحة الإعدادات في الموقع، وما انتقل منها إلى صفحات أخرى
+            val tab = query["tab"].orEmpty()
+            when (tab) {
+                "cards", "subscribers", "hotspot" -> ModuleSettingsR(tab)
+                "telegram" -> TelegramR
+                "general", "security", "sync", "notify", "retention", "backup" -> SystemSettingsR(tab)
+                else -> SystemSettingsR()
+            }
+        }
+        "server" -> ServerR
         else -> null
     }
 }

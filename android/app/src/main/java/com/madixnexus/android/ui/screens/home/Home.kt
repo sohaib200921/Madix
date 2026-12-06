@@ -161,7 +161,7 @@ private fun Header(name: String, network: String, alerts: Int, showAlerts: Boole
 private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboard, currency: String, reports: Boolean, go: (Any) -> Unit) {
     val k = d.kpi
     item(key = "pulse") { Pulse(d) { go(SessionsR()) } }
-    item(key = "health") { Health(d, onRouters = { go(RoutersR) }) }
+    item(key = "health") { Health(d, onRouters = { go(RoutersR()) }) }
     item(key = "cards-title") { SectionTitle("الكروت") }
     item(key = "cards") {
         val c = Theme.c
@@ -191,7 +191,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
     if (d.routers.isNotEmpty()) {
         item(key = "routers-title") {
             SectionTitle("أجهزة MikroTik") {
-                Text("الكل", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(RoutersR) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                Text("الكل", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(RoutersR()) }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
         item(key = "routers") { Routers(d.routers.take(6)) { go(RouterR(it)) } }

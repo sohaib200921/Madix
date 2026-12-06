@@ -150,7 +150,7 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
                         if (device.isNotEmpty()) {
                             Text(
                                 device.joinToString(" · "), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.width(8.dp))
                         }

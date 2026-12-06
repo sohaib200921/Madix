@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,7 +90,7 @@ fun NetworkScreen() {
     val nav = LocalNav.current
     val s by app.session.state.collectAsState()
     val c = Theme.c
-    val links = remember(s.user, s.features, c) { modulesFor(s, c).firstOrNull { it.title == "الشبكة" }?.items.orEmpty().filter { it.route != RoutersR } }
+    val links = remember(s.user, s.features, c) { modulesFor(s, c).firstOrNull { it.title == "الشبكة" }?.items.orEmpty().filter { it.route !is RoutersR } }
     val (state, loader) = rememberLoader("routers") { app.repo.routersAll() }
     val load by state
     var add by remember { mutableStateOf(false) }
@@ -117,8 +118,9 @@ fun NetworkScreen() {
     if (add) AddRouterSheet { add = false }
 }
 
+/** أجهزة MikroTik، وأجهزة منطقة واحدة حين تُفتح من المناطق */
 @Composable
-fun RoutersScreen() {
+fun RoutersScreen(area: Long? = null, title: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Theme.c
@@ -127,14 +129,18 @@ fun RoutersScreen() {
     var add by remember { mutableStateOf(false) }
     Every(30_000) { loader.refresh(silent = true) }
     RefreshOnReturn { loader.refresh(silent = true) }
+    val shown = load.data?.items?.filter { area == null || it.areaId == area }
     Screen(
-        "أجهزة MikroTik", refreshing = load.refreshing, onRefresh = { loader.refresh() },
+        "أجهزة MikroTik",
+        subtitle = if (area == null) null else title ?: shown?.firstNotNullOfOrNull { it.area },
+        refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
     ) {
-        loaded(load, { loader.refresh() }, skeletonHeight = 150.dp) { data ->
-            item(key = "summary") { Summary(data.items) }
-            if (data.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Router, "لا توجد أجهزة") }
-            data.items.forEach { r -> item(key = "r${r.id}") { RouterCard(r) { nav.navigate(routerTarget(r)) } } }
+        loaded(load, { loader.refresh() }, skeletonHeight = 150.dp) { _ ->
+            val list = shown.orEmpty()
+            item(key = "summary") { Summary(list) }
+            if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Router, "لا توجد أجهزة") }
+            list.forEach { r -> item(key = "r${r.id}") { RouterCard(r) { nav.navigate(routerTarget(r)) } } }
         }
     }
     if (add) AddRouterSheet { add = false }
@@ -205,7 +211,7 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                    Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (r.connecting) Tag("قيد الربط", c.warning, icon = Lucide.Waypoints) else Tag("معطّل", c.textDim, icon = Lucide.Power)
             }
@@ -218,7 +224,7 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(r.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · ").ifBlank { st.label }, style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · ").ifBlank { st.label }, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(Fmt.int(r.hotspot + r.ppp), style = Theme.t.number, color = if (r.online) c.text else c.textFaint)
@@ -232,11 +238,11 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
                 Gauge("الذاكرة", r.memory, Modifier.weight(1f))
             }
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 r.uptime?.let { Tag("يعمل منذ ${Fmt.duration(it)}", c.success, icon = Lucide.Clock) }
                 r.version?.takeIf { it.isNotBlank() }?.let { Tag("v$it", c.textDim) }
                 if (r.pendingTasks > 0) Tag("${Fmt.int(r.pendingTasks)} مهمة معلّقة", c.warning, icon = Lucide.ListChecks)
-                else if (r.hotspot > 0 && r.ppp > 0) Tag("${r.hotspot} هوتسبوت · ${r.ppp} PPPoE", c.info)
+                else if (r.hotspot > 0 && r.ppp > 0) Tag("${Fmt.int(r.hotspot)} هوتسبوت · ${Fmt.int(r.ppp)} PPPoE", c.info)
             }
         } else {
             Spacer(Modifier.height(10.dp))

@@ -3,7 +3,7 @@ package com.madixnexus.android.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.AppContainer
-import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.LocalServer
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.ui.screens.cards.AccountFormModel
 import com.madixnexus.android.ui.screens.cards.CategoryFormModel
@@ -23,8 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * إدارة الكروت من التطبيق مقابل الخادم المحلي (dev/local-server.sh): كل نموذج يرسل ما يقبله الخادم،
@@ -38,14 +36,9 @@ class CardAdminFlowTest {
 
     @Before
     fun signIn() {
-        assumeTrue("الخادم المحلي لا يعمل", serverUp())
+        assumeTrue("الخادم المحلي لا يعمل", LocalServer.up())
         app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
-        runBlocking {
-            app.session.load()
-            val outcome = app.auth.login(SERVER, "owner1", "Owner12345", "galaxy-net")
-            check(outcome == LoginOutcome.Success) { "تعذّر الدخول: $outcome" }
-            app.auth.refreshIdentity()
-        }
+        runBlocking { LocalServer.signIn(app) }
     }
 
     /** رقم مختلف في كل تشغيل كي لا تتعارض البيانات مع تشغيل سابق */
@@ -205,16 +198,5 @@ class CardAdminFlowTest {
             app.repo.moduleSettingsSave(module, d.fields.associate { it.name to it.value })
             assertEquals(d.fields.map { it.value }, app.repo.moduleSettings(module).fields.map { it.value })
         }
-    }
-
-    private companion object {
-        const val SERVER = "http://127.0.0.1:8090"
-
-        fun serverUp(): Boolean = runCatching {
-            val c = URL("$SERVER/api/app/v1/info").openConnection() as HttpURLConnection
-            c.connectTimeout = 1500
-            c.readTimeout = 4000
-            c.responseCode == 200
-        }.getOrDefault(false)
     }
 }

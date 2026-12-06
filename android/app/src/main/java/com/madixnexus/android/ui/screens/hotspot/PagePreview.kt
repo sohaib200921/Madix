@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.screens.hotspot
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,7 +221,11 @@ private fun Ticker(spec: PreviewSpec, color: Color, family: FontFamily) {
     ) {
         Icon(Lucide.Zap, null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
-        Text(spec.ticker.ifBlank { "أهلاً بك في ${spec.name}" }, style = txt(family, 11.sp, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // شريط متحرك كما في الصفحة نفسها
+        Text(
+            spec.ticker.ifBlank { "أهلاً بك في ${spec.name}" }, style = txt(family, 11.sp, FontWeight.Medium), maxLines = 1,
+            modifier = Modifier.weight(1f).basicMarquee(iterations = Int.MAX_VALUE),
+        )
         Spacer(Modifier.width(8.dp))
         Text("09:41", style = txt(family, 11.sp, FontWeight.Bold, color, ltr = true))
     }

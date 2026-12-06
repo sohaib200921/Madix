@@ -6,23 +6,34 @@ import com.madixnexus.android.ui.components.joinRate
 import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.nav.AccountFormR
 import com.madixnexus.android.ui.nav.AccountsR
+import com.madixnexus.android.ui.nav.AdFormR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.CategoriesR
 import com.madixnexus.android.ui.nav.CategoryFormR
+import com.madixnexus.android.ui.nav.HotspotAdsR
+import com.madixnexus.android.ui.nav.HotspotR
 import com.madixnexus.android.ui.nav.ImportR
+import com.madixnexus.android.ui.nav.LoginLogR
+import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.ModuleSettingsR
+import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.ServerR
 import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SitesR
+import com.madixnexus.android.ui.nav.SubscribersR
+import com.madixnexus.android.ui.nav.SystemSettingsR
+import com.madixnexus.android.ui.nav.TelegramLinksR
+import com.madixnexus.android.ui.nav.TelegramR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.routeFor
 import com.madixnexus.android.ui.screens.cards.bytes
@@ -39,7 +50,9 @@ class RoutesTest {
     @Test
     fun routerLinksOpenNativeScreens() {
         val base = "https://madix.kozow.com/NEXUS/galaxy-net"
-        assertEquals(RoutersR, routeFor("$base/routers"))
+        assertEquals(RoutersR(), routeFor("$base/routers"))
+        assertEquals(RoutersR(area = 3), routeFor("$base/routers?area=3"))
+        assertEquals(SubscribersR(area = 3), routeFor("$base/subscribers?area=3"))
         assertEquals(RouterR(7), routeFor("$base/routers/7"))
         assertEquals(RouterR(7), routeFor("$base/routers/7?tab=overview"))
         assertEquals(RouterTabR(7, "users"), routeFor("$base/routers/7?tab=users"))
@@ -63,6 +76,29 @@ class RoutesTest {
         assertEquals(CablesR(7), routeFor("$base/cables?router=7"))
         assertEquals(CableCheckR(5), routeFor("$base/cables/checks/5"))
         assertEquals(CablesR(), routeFor("$base/cables/checks/x"))
+    }
+
+    @Test
+    fun hotspotAndSystemLinks() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(HotspotR, routeFor("$base/hotspot"))
+        assertEquals(LoginLogR(), routeFor("$base/hotspot/log"))
+        assertEquals(LoginLogR(q = "ab12"), routeFor("$base/hotspot/log?q=ab12"))
+        assertEquals(HotspotAdsR, routeFor("$base/hotspot/ads"))
+        assertEquals(AdFormR(), routeFor("$base/hotspot/ads/create"))
+        assertEquals(AdFormR(9), routeFor("$base/hotspot/ads/9/edit"))
+        assertEquals(LoginPageR, routeFor("$base/hotspot/page?tab=custom"))
+        assertEquals(ModuleSettingsR("hotspot"), routeFor("$base/hotspot/settings"))
+        assertEquals(TelegramR, routeFor("$base/telegram"))
+        assertEquals(TelegramLinksR, routeFor("$base/telegram/links"))
+        assertEquals(OutageSettingsR, routeFor("$base/outages/settings"))
+        assertEquals(ModuleSettingsR("subscribers"), routeFor("$base/subscribers/settings"))
+        assertEquals(SystemSettingsR(), routeFor("$base/settings"))
+        assertEquals(SystemSettingsR("notify"), routeFor("$base/settings?tab=notify"))
+        assertEquals(ModuleSettingsR("cards"), routeFor("$base/settings?tab=cards"))
+        assertEquals(TelegramR, routeFor("$base/settings?tab=telegram"))
+        assertEquals(SystemSettingsR(), routeFor("$base/settings?tab=cron"))
+        assertEquals(ServerR, routeFor("$base/server"))
     }
 
     @Test

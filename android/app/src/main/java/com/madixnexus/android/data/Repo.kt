@@ -183,8 +183,9 @@ class Repo(private val api: ApiClient) {
     suspend fun loginPage(): LoginPageData = get("hotspot/page")
     suspend fun readySave(body: Map<String, Any?>, files: List<Upload>) = send("hotspot/page/ready", body, files)
     /** رفع ملفات «صفحتي» على دفعات: الدفعة الأخيرة تعيد رسالة النتيجة */
-    suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1) =
-        send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches), files)
+    /** دفعة من ملفات «صفحتي»: paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
+    suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1, paths: Map<Int, String> = emptyMap()) =
+        send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches, "paths" to paths), files)
     suspend fun customRead(routerId: Long) = act("hotspot/page/custom/read", mapOf("router" to routerId))
     suspend fun customSelectors(body: Map<String, Any?>) = act("hotspot/page/custom/selectors", body)
     suspend fun customDelete() = act("hotspot/page/custom/delete")

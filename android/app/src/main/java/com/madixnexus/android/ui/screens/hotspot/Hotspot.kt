@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
 import com.madixnexus.android.data.HotspotHub
@@ -256,7 +259,10 @@ private fun Shortcuts(d: HotspotHub, onOpen: (Any) -> Unit) {
                 IconOrb(s.icon, s.tint, size = 38.dp, iconSize = 18.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(s.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(
+                        s.title, style = Theme.t.bodyStrong.copy(color = c.text), maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = Theme.t.bodyStrong.fontSize),
+                    )
                     s.sub?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 1) }
                 }
             }

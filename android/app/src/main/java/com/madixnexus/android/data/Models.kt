@@ -97,6 +97,7 @@ data class RouterRow(
     val ppp: Int = 0,
     @SerialName("last_seen") val lastSeen: String? = null,
     val area: String? = null,
+    @SerialName("area_id") val areaId: Long? = null,
     val host: String? = null,
     val model: String? = null,
     val version: String? = null,
@@ -544,7 +545,7 @@ data class Plan(
 @Serializable data class ManageCan(val manage: Boolean = false)
 @Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: ManageCan = ManageCan())
 
-@Serializable data class Area(val id: Long = 0, val name: String = "", val notes: String? = null, val subscribers: Int = 0, val distributors: Int = 0)
+@Serializable data class Area(val id: Long = 0, val name: String = "", val notes: String? = null, val routers: Int = 0, val subscribers: Int = 0, val distributors: Int = 0)
 @Serializable data class AreasList(val items: List<Area> = emptyList(), val can: ManageCan = ManageCan())
 
 // ---------------------------------------------------------------------

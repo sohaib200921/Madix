@@ -53,7 +53,7 @@ data class ModuleGroup(val title: String, val items: List<Module>)
 fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<ModuleGroup> {
     fun f(feature: String) = s.has(feature)
     val network = buildList {
-        if (s.can("routers.view") && Tab.Network !in tabs) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR))
+        if (s.can("routers.view") && Tab.Network !in tabs) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR()))
         if (s.can("sessions.view")) add(Module("المتصلون", Lucide.Activity, c.success, SessionsR()))
         if (s.can("sessions.view") && f("history")) add(Module("سجل الجلسات", Lucide.History, c.info, HistoryR()))
         if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR()))
@@ -76,6 +76,17 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("cards.import") && f("cards_admin")) add(Module("استيراد كروت", Lucide.FileUp, c.primary, ImportR))
         if (s.can("cards.short") && f("cards_admin")) add(Module("مختصر الأرقام", Lucide.Scissors, c.violet, ShortenerR()))
         if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات الكروت", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("cards")))
+    }
+    val hotspot = buildList {
+        if (s.can("hotspot.manage") && f("hotspot_admin")) {
+            add(Module("ربط Hot Spot", Lucide.Wifi, c.primary, HotspotR))
+            add(Module("صفحة الدخول", Lucide.LayoutTemplate, c.violet, LoginPageR))
+        }
+        if (s.can("hotspot.log") && f("hotspot_admin")) add(Module("سجل الدخول", Lucide.LogIn, c.info, LoginLogR()))
+        if (s.can("hotspot.ads") && f("hotspot_admin")) add(Module("الإعلانات", Lucide.Megaphone, c.warning, HotspotAdsR))
+        if (s.can("settings.manage") && f("module_settings") && f("hotspot_admin")) {
+            add(Module("إعدادات Hot Spot", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("hotspot")))
+        }
     }
     val subs = buildList {
         if (s.can("subscribers.view") && Tab.Subscribers !in tabs) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
@@ -102,10 +113,14 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("audit.view") && f("audit")) add(Module("سجل النشاط", Lucide.ListChecks, c.violet, AuditR))
         if (s.can("jobs.view") && f("jobs")) add(Module("العمليات", Lucide.ListTodo, c.info, JobsR))
         if (s.can("assistant.use") && f("assistant")) add(Module("المساعد الذكي", Lucide.Sparkles, c.accent, AssistantR))
+        if (s.can("telegram.manage") && f("telegram")) add(Module("بوت تيليجرام", Lucide.Send, c.info, TelegramR))
+        if (s.can("settings.manage") && f("system_settings")) add(Module("إعدادات النظام", Lucide.ServerCog, c.primary, SystemSettingsR()))
+        if (s.can("backup.manage") && f("system_settings")) add(Module("النسخ الاحتياطي", Lucide.Archive, c.success, BackupsR))
+        if (s.user?.isOwner == true && f("server")) add(Module("الخادم", Lucide.Server, c.violet, ServerR))
         add(Module("الإعدادات", Lucide.Settings, c.textDim, SettingsR))
     }
     return listOf(
-        ModuleGroup("الشبكة", network), ModuleGroup("الكروت", cards), ModuleGroup("المشتركون", subs),
+        ModuleGroup("الشبكة", network), ModuleGroup("الكروت", cards), ModuleGroup("Hot Spot", hotspot), ModuleGroup("المشتركون", subs),
         ModuleGroup("المالية", money), ModuleGroup("التشغيل", ops), ModuleGroup("الإدارة", admin),
     ).filter { it.items.isNotEmpty() }
 }

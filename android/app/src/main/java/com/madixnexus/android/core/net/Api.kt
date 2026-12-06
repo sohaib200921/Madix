@@ -145,7 +145,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         val req = Request.Builder().url(url(path, query = query, override = e)).get().auth(e).build()
         call(req).use { r ->
             val type = r.header("Content-Type").orEmpty()
-            if (!r.isSuccessful || type.startsWith("application/json") || type.startsWith("text/html")) {
+            // صفحة HTML مرفقة للتنزيل (مثل login.html) ملف، وغير المرفقة صفحة خطأ
+            val attached = r.header("Content-Disposition").orEmpty().startsWith("attachment", ignoreCase = true)
+            if (!r.isSuccessful || type.startsWith("application/json") || (type.startsWith("text/html") && !attached)) {
                 parse(r, r.body.string(), authed = e.token != null)
                 throw ApiException(r.code, "رد غير متوقع من الخادم.")
             }

@@ -37,6 +37,9 @@ import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
 import com.madixnexus.android.ui.screens.admin.JobScreen
 import com.madixnexus.android.ui.screens.admin.JobsScreen
+import com.madixnexus.android.ui.screens.admin.ServerScreen
+import com.madixnexus.android.ui.screens.admin.TelegramLinksScreen
+import com.madixnexus.android.ui.screens.admin.TelegramScreen
 import com.madixnexus.android.ui.screens.assistant.AssistantScreen
 import com.madixnexus.android.ui.screens.assistant.SearchScreen
 import com.madixnexus.android.ui.screens.auth.LockScreen
@@ -53,6 +56,11 @@ import com.madixnexus.android.ui.screens.cards.ImportScreen
 import com.madixnexus.android.ui.screens.cards.LookupScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
+import com.madixnexus.android.ui.screens.hotspot.AdFormScreen
+import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
+import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
+import com.madixnexus.android.ui.screens.hotspot.LoginLogScreen
+import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.android.ui.screens.network.CableCheckScreen
 import com.madixnexus.android.ui.screens.network.CableTestScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
@@ -99,10 +107,13 @@ import com.madixnexus.android.ui.screens.sales.SaleScreen
 import com.madixnexus.android.ui.screens.sales.SalesScreen
 import com.madixnexus.android.ui.screens.settings.AboutScreen
 import com.madixnexus.android.ui.screens.settings.AccountScreen
+import com.madixnexus.android.ui.screens.settings.BackupsScreen
 import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.android.ui.screens.settings.NetworksScreen
+import com.madixnexus.android.ui.screens.settings.OutageSettingsScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
+import com.madixnexus.android.ui.screens.settings.SystemSettingsScreen
 import com.madixnexus.android.ui.screens.subs.AreasScreen
 import com.madixnexus.android.ui.screens.subs.PlanFormScreen
 import com.madixnexus.android.ui.screens.subs.PlansScreen
@@ -190,7 +201,7 @@ private fun MainNav() {
         ) {
             composable<MainR> { MainShell() }
 
-            composable<RoutersR> { RoutersScreen() }
+            composable<RoutersR> { val r = it.toRoute<RoutersR>(); RoutersScreen(r.area, r.title) }
             composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }
             composable<RouterFormR> { it.toRoute<RouterFormR>().let { r -> RouterFormScreen(r.id, r.host, r.name) } }
             composable<RouterConnectR> { RouterConnectScreen(it.toRoute<RouterConnectR>().id) }
@@ -227,6 +238,12 @@ private fun MainNav() {
             composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
             composable<ModuleSettingsR> { ModuleSettingsScreen(it.toRoute<ModuleSettingsR>().module) }
 
+            composable<HotspotR> { HotspotScreen() }
+            composable<LoginLogR> { val r = it.toRoute<LoginLogR>(); LoginLogScreen(r.result, r.reason, r.router, r.q) }
+            composable<HotspotAdsR> { HotspotAdsScreen() }
+            composable<AdFormR> { AdFormScreen(it.toRoute<AdFormR>().id) }
+            composable<LoginPageR> { LoginPageScreen() }
+
             composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
             composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
             composable<SubscriberFormR> { SubscriberFormScreen(it.toRoute<SubscriberFormR>().id) }
@@ -262,6 +279,12 @@ private fun MainNav() {
             composable<AuditR> { AuditScreen() }
             composable<JobsR> { JobsScreen() }
             composable<JobR> { JobScreen(it.toRoute<JobR>().id) }
+            composable<TelegramR> { TelegramScreen() }
+            composable<TelegramLinksR> { TelegramLinksScreen() }
+            composable<OutageSettingsR> { OutageSettingsScreen() }
+            composable<SystemSettingsR> { SystemSettingsScreen(it.toRoute<SystemSettingsR>().section) }
+            composable<BackupsR> { BackupsScreen() }
+            composable<ServerR> { ServerScreen() }
             composable<AssistantR> { AssistantScreen() }
             composable<SearchR> { SearchScreen() }
 
