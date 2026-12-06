@@ -1,7 +1,7 @@
 From b93b78f60c6b6d58f0383ddcfc6c6e9684948bcb Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 3 Dec 2026 15:21:45 +0000
-Subject: [PATCH 1/2] Hotspot ready page no longer freezes the panel; pictures
+Subject: [PATCH 1/4] Hotspot ready page no longer freezes the panel; pictures
  processed once; keep-alive 120 s; waiting MikroTik tasks indexed
 
 - preview and save release the session first: other pages and later previews
@@ -637,7 +637,7 @@ index 062e56c..67fcf68 100644
 From dfb5129a793f705f5f3c02bcffdf9bb33ec15b9e Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 3 Dec 2026 21:19:18 +0000
-Subject: [PATCH 2/2] Phone pages draw lighter: a menu hidden off screen sleeps
+Subject: [PATCH 2/4] Phone pages draw lighter: a menu hidden off screen sleeps
  until first opened
 
 - the side menu hidden off screen (phones, and "hide the side menu", the
@@ -1200,6 +1200,2367 @@ index 9341ba1..fb2f5e9 100644
      'English JavaScript builds match the current scripts' => static function (Env $env): void {
          // المستخدم بالإنجليزية يأخذ نسخاً مولّدة من ملفات JS: أي تعديل على ملف دون إعادة توليدها يعطيه نسخة قديمة
          exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(BASE_PATH . '/cli/i18n.php') . ' check 2>&1', $out, $code);
+-- 
+2.43.0
+
+From 38b675ef7db75a8c6dac6121e52bc58d6f14b220 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 4 Dec 2026 15:46:34 +0000
+Subject: [PATCH 3/4] Legal pages: privacy policy, terms of use and data deletion
+ (/privacy, /terms, /privacy/data-deletion)
+
+Meta needs a privacy policy URL and a data deletion URL before a WhatsApp
+app can go live, and the platform had neither.
+
+- three public pages in the landing page design (classic and pastel),
+  Arabic and English; the text lives in App\Platform\Legal (too long for
+  the dictionary), contact details come from the platform settings
+  (WhatsApp number and contact email), every setting value is escaped
+- platform settings: a new contact email field (platform.email, default
+  madix.nexus@madix.org); when it is emptied the pages fall back to the
+  mail sender
+- the privacy policy describes what the platform really does: account and
+  network data, WhatsApp and site chat messages, the AI providers that
+  write the assistant's replies (Anthropic, Google), SMS, necessary
+  cookies only, a separate database per network, deletion within 30 days
+- links at the foot of both landing designs, and a consent line under the
+  signup form
+- landing layout: a page may set its own title, description and styles
+- 'privacy' and 'terms' were already reserved account names, so no
+  network can take these paths; the deletion page sits under /privacy
+- four dictionary entries; the English JavaScript builds are unchanged
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHjReHmSgxopTzPNtD96x9
+---
+ .../app/Controllers/AdminController.php       |   6 +-
+ .../app/Controllers/LegalController.php       |  36 ++
+ network-system/app/Core/Platform.php          |   1 +
+ network-system/app/Lang/en.php                |   4 +
+ network-system/app/Platform/Legal.php         | 470 ++++++++++++++++++
+ network-system/app/Views/admin/settings.php   |   3 +-
+ network-system/app/Views/layouts/landing.php  |  12 +-
+ .../app/Views/platform/home-classic.php       |   1 +
+ network-system/app/Views/platform/home.php    |   1 +
+ network-system/app/Views/platform/legal.php   |  84 ++++
+ network-system/app/Views/platform/signup.php  |   1 +
+ network-system/app/routes_platform.php        |   5 +
+ network-system/public/assets/css/legal.css    | 259 ++++++++++
+ 13 files changed, 875 insertions(+), 8 deletions(-)
+ create mode 100644 network-system/app/Controllers/LegalController.php
+ create mode 100644 network-system/app/Platform/Legal.php
+ create mode 100644 network-system/app/Views/platform/legal.php
+ create mode 100644 network-system/public/assets/css/legal.css
+
+diff --git a/network-system/app/Controllers/AdminController.php b/network-system/app/Controllers/AdminController.php
+index c88cce8..2cb98cd 100644
+--- a/network-system/app/Controllers/AdminController.php
++++ b/network-system/app/Controllers/AdminController.php
+@@ -746,13 +746,13 @@ final class AdminController extends Controller
+     public function settingsSave(Request $request): Response
+     {
+         $d = $this->validate($request, [
+-            'platform_name' => 'required|max:60', 'whatsapp' => 'nullable|max:30', 'whatsapp_intl' => 'nullable|max:20', 'facebook' => 'nullable|max:255',
++            'platform_name' => 'required|max:60', 'whatsapp' => 'nullable|max:30', 'whatsapp_intl' => 'nullable|max:20', 'email' => 'nullable|email|max:120', 'facebook' => 'nullable|max:255',
+             'trial_days' => 'required|int|between:1,90', 'timezone' => 'required|max:64', 'announcement' => 'nullable|max:300', 'announcement_level' => 'required|in:info,warning,success',
+             'currency' => 'required|max:8', 'google_maps_key' => 'nullable|max:120|regex:/^[A-Za-z0-9_\-]*$/',
+-        ], ['platform_name' => 'اسم المنصة', 'trial_days' => 'أيام التجربة', 'announcement' => 'الإعلان', 'currency' => 'عملة الاشتراكات', 'google_maps_key' => 'مفتاح خرائط Google']);
++        ], ['platform_name' => 'اسم المنصة', 'email' => 'البريد الإلكتروني للتواصل', 'trial_days' => 'أيام التجربة', 'announcement' => 'الإعلان', 'currency' => 'عملة الاشتراكات', 'google_maps_key' => 'مفتاح خرائط Google']);
+         Platform::setSettings([
+             'platform.name' => $d['platform_name'], 'platform.whatsapp' => (string) $d['whatsapp'], 'platform.whatsapp_intl' => preg_replace('/\D/', '', (string) $d['whatsapp_intl']),
+-            'platform.facebook' => (string) $d['facebook'], 'platform.trial_days' => (string) $d['trial_days'], 'platform.timezone' => $d['timezone'],
++            'platform.email' => trim((string) $d['email']), 'platform.facebook' => (string) $d['facebook'], 'platform.trial_days' => (string) $d['trial_days'], 'platform.timezone' => $d['timezone'],
+             'platform.signup' => $request->bool('signup') ? '1' : '0', 'platform.announcement' => (string) $d['announcement'], 'platform.announcement_level' => $d['announcement_level'],
+             'platform.currency' => $d['currency'], 'maps.google_key' => trim((string) $d['google_maps_key']),
+         ]);
+diff --git a/network-system/app/Controllers/LegalController.php b/network-system/app/Controllers/LegalController.php
+new file mode 100644
+index 0000000..16e3cc7
+--- /dev/null
++++ b/network-system/app/Controllers/LegalController.php
+@@ -0,0 +1,36 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Request;
++use App\Core\Response;
++use App\Platform\Legal;
++
++/**
++ * الصفحات القانونية العامة للمنصة (بلا دخول): سياسة الخصوصية، وشروط الاستخدام، وتعليمات حذف البيانات.
++ * روابطها تُوضع في إعدادات تطبيق Meta (واتساب)، وفي أسفل الصفحة الرئيسية وصفحة التسجيل.
++ */
++final class LegalController extends Controller
++{
++    public function privacy(Request $request): Response
++    {
++        return $this->show('privacy');
++    }
++
++    public function terms(Request $request): Response
++    {
++        return $this->show('terms');
++    }
++
++    public function deletion(Request $request): Response
++    {
++        return $this->show('deletion');
++    }
++
++    private function show(string $page): Response
++    {
++        $doc = Legal::page($page);
++        return view('platform/legal', ['page' => $page, 'doc' => $doc, 'ui' => Legal::ui(), 'metaDescription' => $doc['description']], 'landing');
++    }
++}
+diff --git a/network-system/app/Core/Platform.php b/network-system/app/Core/Platform.php
+index 4ecb53a..9963cda 100644
+--- a/network-system/app/Core/Platform.php
++++ b/network-system/app/Core/Platform.php
+@@ -29,6 +29,7 @@ final class Platform
+         'platform.name'          => 'MADIX NEXUS',
+         'platform.whatsapp'      => '0595679770',
+         'platform.whatsapp_intl' => '970595679770',
++        'platform.email'         => 'madix.nexus@madix.org',
+         'platform.facebook'      => 'https://www.facebook.com/share/19Ln63g4xe/',
+         'platform.trial_days'    => '14',
+         'platform.signup'        => '1',
+diff --git a/network-system/app/Lang/en.php b/network-system/app/Lang/en.php
+index 04a285e..3ef5f23 100644
+--- a/network-system/app/Lang/en.php
++++ b/network-system/app/Lang/en.php
+@@ -912,6 +912,7 @@ return [
+     'البريد (اختياري)' => 'Email (optional)',
+     'البريد أو العنوان أو الحساب' => 'Email, subject or account',
+     'البريد الإلكتروني' => 'Email',
++    'البريد الإلكتروني للتواصل' => 'Contact email',
+     'البنك أو المحفظة' => 'Bank or wallet',
+     'البوت' => 'Bot',
+     'البوت لا يملك صلاحية الإرسال في هذه المجموعة أو القناة.' => 'The bot has no permission to post in this group or channel.',
+@@ -1695,6 +1696,7 @@ return [
+     'انقطع الرابط' => 'Link dropped',
+     'بأجهزة MikroTik' => 'with MikroTik devices',
+     'بإعدادات التوليد الافتراضية' => 'with the default generation settings',
++    'بإنشاء الحساب فإنك توافق على' => 'By creating an account you agree to our',
+     'بائع' => 'Seller',
+     'بادئة ثابتة' => 'Fixed prefix',
+     'بادئة رقم الفاتورة' => 'Invoice number prefix',
+@@ -3136,6 +3138,7 @@ return [
+     'سنتان' => 'two years',
+     'سولار ووقود' => 'Diesel & fuel',
+     'سويتشات' => 'Switches',
++    'سياسة الخصوصية' => 'Privacy policy',
+     'سياسة المنصة' => 'Platform policy',
+     'سيتم استبدال جميع البيانات الحالية. متابعة؟' => 'All current data will be replaced. Continue?',
+     'سيتم حذف الكروت المنتهية المحددة نهائياً من النظام ومن أجهزة' => 'The selected expired cards will be deleted permanently from the system and from devices',
+@@ -3167,6 +3170,7 @@ return [
+     'شبكتك كلها على خريطة حيّة' => 'Your whole network on a live map',
+     'شبكه' => 'network',
+     'شبه عريض' => 'Semibold',
++    'شروط الاستخدام' => 'Terms of use',
+     'شريحة هذا المنفذ لا تدعم فحص الأزواج، والتشخيص من حالة الرابط والأخطاء.' => 'This port’s chip does not support pair testing; the diagnosis is based on link state and errors.',
+     'شريك' => 'Partner',
+     'شريك جديد' => 'New partner',
+diff --git a/network-system/app/Platform/Legal.php b/network-system/app/Platform/Legal.php
+new file mode 100644
+index 0000000..e25c92b
+--- /dev/null
++++ b/network-system/app/Platform/Legal.php
+@@ -0,0 +1,470 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Platform;
++
++use App\Controllers\BotPublicController;
++use App\Core\Lang;
++use App\Core\Platform;
++use App\Services\YearSummary;
++
++/**
++ * الصفحات القانونية العامة للمنصة: سياسة الخصوصية، وشروط الاستخدام، وتعليمات حذف البيانات.
++ * تطلبها Meta لنشر تطبيق واتساب (Privacy policy URL و Terms of service URL و User data deletion URL)،
++ * ويطلبها أي متجر تطبيقات أو مزوّد دفع.
++ *
++ * النص طويل فهو مكتوب هنا باللغتين ولا يمر على قاموس الترجمة. القيم المتغيرة تُقرأ من إعدادات المنصة:
++ * اسم المنصة، ورابط الموقع، وطرق التواصل (رقم واتساب من الإعدادات العامة، والبريد من إعدادات البريد).
++ * كل قيمة متغيرة تُهرَّب قبل إدراجها، والنص الثابت نفسه HTML بسيط (روابط وخط عريض).
++ */
++final class Legal
++{
++    /** تاريخ آخر تعديل على النص: يُغيَّر مع كل تعديل جوهري */
++    public const UPDATED = '2026-12-04';
++
++    /** المسارات العامة (privacy و terms محجوزتان من أسماء الحسابات في Platform::RESERVED) */
++    public const PATHS = ['privacy' => '/privacy', 'terms' => '/terms', 'deletion' => '/privacy/data-deletion'];
++
++    public static function exists(string $page): bool
++    {
++        return isset(self::PATHS[$page]);
++    }
++
++    /**
++     * الصفحة بلغة الواجهة الحالية.
++     * @return array{title:string, description:string, intro:string, sections:list<array{id:string, title:string, body:list<string|array>}>}
++     */
++    public static function page(string $page): array
++    {
++        $doc = (Lang::isEn() ? self::english() : self::arabic())[$page];
++        $vars = self::vars();
++        $fill = static fn (string $s): string => strtr($s, $vars);
++        $doc['description'] = str_replace('{name_plain}', Platform::setting('platform.name'), $doc['description']);
++        $doc['intro'] = $fill($doc['intro']);
++        foreach ($doc['sections'] as &$section) {
++            foreach ($section['body'] as &$block) {
++                if (is_array($block)) {
++                    foreach ($block as $kind => $items) {
++                        $block[$kind] = array_map($fill, $items);
++                    }
++                } else {
++                    $block = $fill($block);
++                }
++            }
++            unset($block);
++        }
++        unset($section);
++        return $doc;
++    }
++
++    /** نصوص الواجهة حول المحتوى */
++    public static function ui(): array
++    {
++        $en = Lang::isEn();
++        return [
++            'nav' => $en
++                ? ['privacy' => 'Privacy policy', 'terms' => 'Terms of use', 'deletion' => 'Data deletion']
++                : ['privacy' => 'سياسة الخصوصية', 'terms' => 'شروط الاستخدام', 'deletion' => 'حذف البيانات'],
++            'updated' => $en ? 'Last updated' : 'آخر تحديث',
++            'date' => self::date(),
++            'toc' => $en ? 'Contents' : 'المحتويات',
++            'home' => $en ? 'Back to the website' : 'العودة إلى الموقع',
++            'skip' => $en ? 'Skip to content' : 'تخطَّ إلى المحتوى',
++            'legal' => $en ? 'Legal pages' : 'الصفحات القانونية',
++            'top' => $en ? 'Back to top' : 'العودة إلى الأعلى',
++        ];
++    }
++
++    /** تاريخ آخر تحديث بلغة الصفحة: «4 ديسمبر 2026» أو «December 4, 2026» */
++    private static function date(): string
++    {
++        [$y, $m, $d] = array_map('intval', explode('-', self::UPDATED));
++        if (Lang::isEn()) {
++            return date('F', (int) mktime(0, 0, 0, $m, 1, 2000)) . ' ' . $d . ', ' . $y;
++        }
++        return $d . ' ' . YearSummary::MONTHS[$m - 1] . ' ' . $y;
++    }
++
++    /** القيم المتغيرة في النص، جاهزة HTML (مهرّبة) */
++    private static function vars(): array
++    {
++        $en = Lang::isEn();
++        $name = e(Platform::setting('platform.name'));
++        $home = absolute_url('/');
++        $host = (string) (parse_url($home, PHP_URL_HOST) ?: $home);
++        $link = static fn (string $page, string $label): string => '<a href="' . e(url(self::PATHS[$page])) . '">' . e($label) . '</a>';
++        $nav = self::ui()['nav'];
++        return [
++            '{name}' => '<b>' . $name . '</b>',
++            '{name_plain}' => $name,
++            '{site}' => '<a href="' . e($home) . '" dir="ltr">' . e($host) . '</a>',
++            '{contact}' => self::contact($en),
++            '{privacy}' => $link('privacy', $nav['privacy']),
++            '{terms}' => $link('terms', $nav['terms']),
++            '{deletion}' => $link('deletion', $nav['deletion']),
++        ];
++    }
++
++    /** طرق التواصل المضبوطة في المنصة: واتساب ثم البريد، وإلا نافذة المحادثة في الموقع */
++    private static function contact(bool $en): string
++    {
++        $parts = [];
++        $intl = preg_replace('/\D/', '', Platform::setting('platform.whatsapp_intl'));
++        if ($intl !== '') {
++            $shown = trim(Platform::setting('platform.whatsapp'));
++            $shown = $shown !== '' ? $shown : '+' . $intl;
++            $parts[] = ($en ? 'on WhatsApp ' : 'عبر واتساب ') . '<a href="' . e(Platform::whatsappLink()) . '" target="_blank" rel="noopener" dir="ltr">' . e($shown) . '</a>';
++        }
++        // بريد التواصل من الإعدادات العامة، وإن فُرّغ فمرسل البريد في إعدادات البريد
++        $mail = trim(Platform::setting('platform.email'));
++        if ($mail === '' || !filter_var($mail, FILTER_VALIDATE_EMAIL)) {
++            $mail = trim(Platform::setting('mail.from'));
++        }
++        if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL)) {
++            $parts[] = ($en ? 'by email ' : 'بالبريد الإلكتروني ') . '<a href="mailto:' . e($mail) . '" dir="ltr">' . e($mail) . '</a>';
++        }
++        if (!$parts) {
++            $href = BotPublicController::webOn() ? url('/help') : url('/');
++            return $en ? 'through the <a href="' . e($href) . '">chat on our website</a>' : 'عبر <a href="' . e($href) . '">نافذة المحادثة في موقعنا</a>';
++        }
++        return implode($en ? ' or ' : ' أو ', $parts);
++    }
++
++    private static function arabic(): array
++    {
++        return [
++            'privacy' => [
++                'title' => 'سياسة الخصوصية',
++                'description' => 'كيف تجمع {name_plain} البيانات وتستخدمها وتحميها، وحقوقك فيها.',
++                'intro' => 'توضّح هذه السياسة كيف تجمع {name} البيانات وتستخدمها وتحميها، عند استخدامك موقعنا {site} ونظام إدارة الشبكات، أو عند مراسلتنا عبر واتساب أو نافذة المحادثة في الموقع.',
++                'sections' => [
++                    ['id' => 'who', 'title' => 'من نحن', 'body' => [
++                        '{name} منصة سحابية لإدارة شبكات الإنترنت: أجهزة MikroTik، والكروت وصفحات Hot Spot، والمشتركين والمبيعات والتقارير. نوفّر لكل صاحب شبكة نظاماً خاصاً بشبكته، ونقدّم خدمة العملاء عبر واتساب ونافذة المحادثة في الموقع.',
++                    ]],
++                    ['id' => 'collect', 'title' => 'البيانات التي نجمعها', 'body' => [
++                        ['ul' => [
++                            '<b>بيانات الحساب:</b> الاسم، واسم المستخدم، ورقم الهاتف، واسم الشبكة، وكلمة المرور التي تُحفظ مشفّرة بطريقة لا تسمح لأحد بقراءتها.',
++                            '<b>بيانات الشبكة التي تُدخلها:</b> المشتركون والكروت والأجهزة والمبيعات والمصاريف والمواقع على الخريطة وغيرها. هذه بياناتك، ونعالجها فقط لنقدّم لك الخدمة.',
++                            '<b>رسائل خدمة العملاء:</b> عند مراسلتنا عبر واتساب أو نافذة المحادثة: رقم هاتفك، واسمك الظاهر في واتساب، ونص رسائلك والردود عليها.',
++                            '<b>الاشتراك والفواتير:</b> الباقة وتواريخ الاشتراك والمدفوعات المسجّلة. لا نجمع أرقام البطاقات البنكية ولا نخزّنها.',
++                            '<b>بيانات تقنية:</b> عنوان IP، ونوع المتصفح والجهاز، وسجلات الدخول والعمليات، وقياسات سرعة تحميل الصفحات.',
++                        ]],
++                    ]],
++                    ['id' => 'use', 'title' => 'كيف نستخدم البيانات', 'body' => [
++                        ['ul' => [
++                            'تشغيل حسابك ونظام شبكتك وتقديم ميزاته.',
++                            'التحقق من رقم هاتفك برسالة SMS عند التسجيل وعند استعادة كلمة المرور.',
++                            'الرد على استفساراتك عبر واتساب ونافذة المحادثة، والتعرّف على حسابك أو اشتراكك من رقم هاتفك لنجيبك بدقة.',
++                            'إرسال إشعارات الخدمة، مثل قرب انتهاء الاشتراك والفواتير وتنبيهات الشبكة.',
++                            'حماية الحسابات ومنع إساءة الاستخدام، وتحسين أداء النظام وإصلاح أعطاله.',
++                        ]],
++                        'لا نستخدم بياناتك في الإعلانات، ولا نبيعها لأي جهة.',
++                    ]],
++                    ['id' => 'ai', 'title' => 'المساعد الآلي والذكاء الاصطناعي', 'body' => [
++                        'قد يرد على رسائلك مساعد آلي يعمل بالذكاء الاصطناعي. لتوليد الرد تُرسَل رسالتك وسياق المحادثة إلى مزوّد خدمة ذكاء اصطناعي، مثل Anthropic أو Google، ويُستخدم ذلك لتوليد الرد فقط.',
++                        'يمكنك في أي وقت أن تطلب التحدث مع أحد أفراد فريقنا. وقد يطّلع فريقنا على المحادثات لمتابعة طلبك وتحسين جودة الخدمة.',
++                    ]],
++                    ['id' => 'share', 'title' => 'مشاركة البيانات', 'body' => [
++                        'لا نشارك بياناتك إلا مع مزوّدي خدمات يساعدوننا في تشغيل المنصة، وبالقدر اللازم فقط:',
++                        ['ul' => [
++                            '<b>Meta</b> (منصة WhatsApp Business): لاستقبال رسائل واتساب والرد عليها.',
++                            '<b>مزوّدو الذكاء الاصطناعي:</b> لتوليد ردود المساعد الآلي.',
++                            '<b>مزوّد الرسائل النصية (SMS):</b> لإرسال رموز التحقق والإشعارات.',
++                            '<b>خدمات البريد الإلكتروني والاستضافة والنسخ الاحتياطي.</b>',
++                            '<b>Telegram وخرائط Google:</b> عند تفعيلك إشعارات تيليجرام أو استخدامك الخريطة.',
++                        ]],
++                        'وقد نكشف عن بيانات إذا ألزمنا القانون بذلك أو طلبتها جهة رسمية مختصة.',
++                    ]],
++                    ['id' => 'cookies', 'title' => 'ملفات تعريف الارتباط (Cookies)', 'body' => [
++                        'نستخدم ملفات ضرورية فقط: لإبقائك مسجّلاً، وحفظ اللغة والمظهر اللذين تختارهما، وحماية النماذج من الطلبات المزوّرة. لا نستخدم ملفات تتبّع إعلانية.',
++                    ]],
++                    ['id' => 'retention', 'title' => 'مدة الاحتفاظ بالبيانات', 'body' => [
++                        ['ul' => [
++                            'نحتفظ ببيانات الحساب والشبكة ما دام حسابك قائماً.',
++                            'نحتفظ بمحادثات خدمة العملاء المدة اللازمة لخدمتك ومتابعة طلباتك، ويمكنك طلب حذفها في أي وقت.',
++                            'عند حذف حساب أو بيانات، تُحذف خلال 30 يوماً، وتختفي من النسخ الاحتياطية عند استبدالها دورياً. وقد نحتفظ بسجلات الفواتير المدة التي يفرضها القانون.',
++                        ]],
++                    ]],
++                    ['id' => 'security', 'title' => 'حماية البيانات', 'body' => [
++                        'نحمي البيانات بالاتصال المشفّر (HTTPS)، وتشفير كلمات المرور والمفاتيح السرية، وقاعدة بيانات مستقلة لكل شبكة، وصلاحيات محددة لكل موظف، ونسخ احتياطية منتظمة. لا توجد وسيلة حماية كاملة، لكننا نعمل باستمرار على حماية بياناتك.',
++                    ]],
++                    ['id' => 'rights', 'title' => 'حقوقك', 'body' => [
++                        ['ul' => [
++                            'الاطلاع على بياناتك والحصول على نسخة منها.',
++                            'تصحيح البيانات غير الدقيقة.',
++                            'حذف بياناتك أو حسابك.',
++                            'الاعتراض على معالجة معيّنة أو طلب تقييدها.',
++                        ]],
++                        'لاستخدام أي من هذه الحقوق، تواصل معنا {contact}.',
++                    ]],
++                    ['id' => 'data-deletion', 'title' => 'حذف البيانات', 'body' => [
++                        'يمكنك طلب حذف بياناتك، ومنها محادثات واتساب، في أي وقت ومجاناً. الخطوات في صفحة {deletion}.',
++                    ]],
++                    ['id' => 'subscribers', 'title' => 'إذا كنت مشتركاً لدى شبكة', 'body' => [
++                        'إذا كنت مشتركاً لدى شبكة إنترنت تستخدم {name}، فصاحب الشبكة هو المسؤول عن بياناتك، ونحن نعالجها نيابة عنه لتشغيل نظامه. لأي طلب يخص بياناتك تواصل مع شبكتك أولاً، ويمكنك التواصل معنا أيضاً وسنساعدك.',
++                    ]],
++                    ['id' => 'children', 'title' => 'الأطفال', 'body' => [
++                        'خدماتنا موجّهة لأصحاب الشبكات والأعمال، وليست موجّهة لمن هم دون 13 عاماً، ولا نجمع بياناتهم عن قصد.',
++                    ]],
++                    ['id' => 'changes', 'title' => 'التعديلات على هذه السياسة', 'body' => [
++                        'قد نحدّث هذه السياسة. ننشر النسخة الجديدة في هذه الصفحة مع تاريخ آخر تحديث، وإذا كان التغيير جوهرياً نُعلن عنه داخل النظام.',
++                    ]],
++                    ['id' => 'contact', 'title' => 'تواصل معنا', 'body' => [
++                        'لأي سؤال عن الخصوصية أو عن بياناتك، تواصل معنا {contact}.',
++                    ]],
++                ],
++            ],
++            'terms' => [
++                'title' => 'شروط الاستخدام',
++                'description' => 'شروط استخدام {name_plain}: الحساب، والاستخدام المقبول، والاشتراك، والمسؤولية.',
++                'intro' => 'باستخدامك موقع {site} أو إنشائك حساباً في {name}، فإنك توافق على هذه الشروط وعلى {privacy}. إذا لم توافق عليها، فلا تستخدم الخدمة.',
++                'sections' => [
++                    ['id' => 'service', 'title' => 'الخدمة', 'body' => [
++                        '{name} نظام سحابي لإدارة شبكات الإنترنت. نوفّر لكل شبكة نظاماً خاصاً بها على موقعنا، ونطوّر ميزاته ونحدّثه باستمرار.',
++                    ]],
++                    ['id' => 'account', 'title' => 'الحساب', 'body' => [
++                        ['ul' => [
++                            'قدّم بيانات صحيحة عند التسجيل، وحدّثها عند تغيّرها.',
++                            'أنت مسؤول عن سرية كلمة المرور، وعن كل ما يجري في حسابك وحسابات موظفيك.',
++                            'أبلغنا فوراً إذا شككت في دخول أحد إلى حسابك دون إذنك.',
++                        ]],
++                    ]],
++                    ['id' => 'acceptable-use', 'title' => 'الاستخدام المقبول', 'body' => [
++                        'توافق على ألا تستخدم الخدمة في:',
++                        ['ul' => [
++                            'أي نشاط يخالف القانون في بلدك أو يعتدي على حقوق الآخرين.',
++                            'إرسال رسائل مزعجة أو احتيالية عبر SMS أو واتساب أو غيرهما.',
++                            'محاولة اختراق النظام أو تعطيله، أو الوصول إلى بيانات شبكات أخرى.',
++                            'إعادة بيع الخدمة أو نسخها دون اتفاق مكتوب معنا.',
++                        ]],
++                    ]],
++                    ['id' => 'your-data', 'title' => 'بياناتك وبيانات مشتركيك', 'body' => [
++                        'تبقى بيانات شبكتك ومشتركيك ملكاً لك، ونعالجها فقط لتقديم الخدمة وفق {privacy}. وأنت مسؤول عن أن يكون جمعك لبيانات مشتركيك واستخدامها موافقاً للقانون، وعن إعلامهم بذلك.',
++                    ]],
++                    ['id' => 'billing', 'title' => 'الاشتراك والدفع', 'body' => [
++                        ['ul' => [
++                            'قد يبدأ الحساب بفترة تجربة مجانية، ثم يحتاج إلى اشتراك في إحدى الباقات المعلنة.',
++                            'الأسعار والمزايا كما تظهر في الموقع، أو في صفحة الاشتراك داخل النظام وقت الدفع.',
++                            'إذا انتهى الاشتراك دون تجديد، قد يتوقف الحساب مؤقتاً، وتبقى بياناته محفوظة مدة معقولة لتتمكن من التجديد.',
++                        ]],
++                    ]],
++                    ['id' => 'availability', 'title' => 'توفر الخدمة', 'body' => [
++                        'نعمل على أن تبقى الخدمة متاحة وآمنة على مدار الساعة، ونأخذ نسخاً احتياطية منتظمة. لكن قد تتوقف الخدمة أحياناً للصيانة أو لأسباب خارجة عن إرادتنا، ولا نضمن أن تعمل دون انقطاع أو أخطاء. ويعتمد التحكم في أجهزتك على اتصالها بالإنترنت.',
++                    ]],
++                    ['id' => 'liability', 'title' => 'حدود المسؤولية', 'body' => [
++                        'تُقدَّم الخدمة «كما هي». وبالقدر الذي يسمح به القانون، لا نتحمل المسؤولية عن الخسائر غير المباشرة، مثل خسارة الأرباح أو البيانات الناتجة عن انقطاع الخدمة أو سوء استخدامها.',
++                    ]],
++                    ['id' => 'termination', 'title' => 'إيقاف الحساب', 'body' => [
++                        ['ul' => [
++                            'يمكنك التوقف عن استخدام الخدمة وطلب حذف حسابك في أي وقت، من صفحة {deletion}.',
++                            'يحق لنا إيقاف أي حساب يخالف هذه الشروط أو يضر بالخدمة أو بالآخرين، وسنحاول إبلاغك قبل ذلك متى أمكن.',
++                        ]],
++                    ]],
++                    ['id' => 'changes', 'title' => 'تعديل الشروط', 'body' => [
++                        'قد نعدّل هذه الشروط. ننشر النسخة الجديدة هنا مع تاريخ آخر تحديث، واستمرارك في استخدام الخدمة بعدها يعني موافقتك عليها.',
++                    ]],
++                    ['id' => 'contact', 'title' => 'تواصل معنا', 'body' => [
++                        'لأي سؤال عن هذه الشروط، تواصل معنا {contact}.',
++                    ]],
++                ],
++            ],
++            'deletion' => [
++                'title' => 'حذف البيانات',
++                'description' => 'كيف تطلب حذف بياناتك من {name_plain}، ومنها محادثات واتساب.',
++                'intro' => 'يمكنك طلب حذف بياناتك من {name} في أي وقت ومجاناً. توضّح هذه الصفحة طريقة الطلب، وما يُحذف، والمدة.',
++                'sections' => [
++                    ['id' => 'whatsapp', 'title' => 'حذف محادثاتك وبياناتك (واتساب ونافذة المحادثة)', 'body' => [
++                        ['ol' => [
++                            'تواصل معنا {contact}، واكتب: «أريد حذف بياناتي». إذا راسلتنا عبر واتساب، فاستخدم رقم الهاتف نفسه الذي تواصلت منه من قبل.',
++                            'يتحقق فريقنا من أن الطلب صادر من صاحب الرقم، ثم يحذف محادثاتك ورقم هاتفك واسمك من سجلات خدمة العملاء.',
++                            'نرسل لك تأكيداً بالحذف خلال 30 يوماً كحد أقصى، وغالباً أسرع من ذلك.',
++                        ]],
++                    ]],
++                    ['id' => 'account', 'title' => 'حذف حساب شبكة', 'body' => [
++                        ['ol' => [
++                            'إن احتجت بياناتك، نزّل نسخة احتياطية منها أولاً من نظامك: الإعدادات ثم النسخ الاحتياطي.',
++                            'تواصل معنا {contact}، واذكر اسم الحساب أو رابط نظامك، ورقم الهاتف المسجّل فيه.',
++                            'بعد التحقق نحذف الحساب وقاعدة بيانات الشبكة كاملة، بما فيها المشتركون والكروت والمبيعات، خلال 30 يوماً، ونرسل لك تأكيداً.',
++                        ]],
++                    ]],
++                    ['id' => 'subscribers', 'title' => 'إذا كنت مشتركاً لدى شبكة', 'body' => [
++                        'بياناتك عند الشبكة التي تشترك فيها يديرها صاحبها. اطلب منه حذفها، أو تواصل معنا وسنوصل طلبك إليه ونساعد في تنفيذه.',
++                    ]],
++                    ['id' => 'kept', 'title' => 'ما الذي قد يبقى بعد الحذف', 'body' => [
++                        'لا نحتفظ بعد الحذف إلا بما يفرض القانون حفظه، مثل سجلات الفواتير والمدفوعات. وتختفي البيانات المحذوفة من النسخ الاحتياطية عند استبدالها دورياً.',
++                        'لمعرفة المزيد عن البيانات التي نجمعها وكيف نستخدمها، اقرأ {privacy}.',
++                    ]],
++                ],
++            ],
++        ];
++    }
++
++    private static function english(): array
++    {
++        return [
++            'privacy' => [
++                'title' => 'Privacy policy',
++                'description' => 'How {name_plain} collects, uses and protects data, and your rights over it.',
++                'intro' => 'This policy explains how {name} collects, uses and protects data when you use our website {site} and the network management system, or when you message us on WhatsApp or through the chat on our website.',
++                'sections' => [
++                    ['id' => 'who', 'title' => 'Who we are', 'body' => [
++                        '{name} is a cloud platform for managing internet networks: MikroTik devices, cards and Hotspot pages, subscribers, sales and reports. Each network owner gets a system of their own, and we provide customer service on WhatsApp and through the chat on our website.',
++                    ]],
++                    ['id' => 'collect', 'title' => 'Data we collect', 'body' => [
++                        ['ul' => [
++                            '<b>Account data:</b> name, username, phone number, network name, and your password, which is stored hashed so that no one can read it.',
++                            '<b>Network data you enter:</b> subscribers, cards, devices, sales, expenses, map locations and more. This data is yours, and we process it only to provide the service to you.',
++                            '<b>Customer service messages:</b> when you message us on WhatsApp or through the chat: your phone number, your WhatsApp profile name, and the text of your messages and our replies.',
++                            '<b>Subscription and invoices:</b> your plan, subscription dates and recorded payments. We do not collect or store bank card numbers.',
++                            '<b>Technical data:</b> IP address, browser and device type, sign-in and activity logs, and page load speed measurements.',
++                        ]],
++                    ]],
++                    ['id' => 'use', 'title' => 'How we use data', 'body' => [
++                        ['ul' => [
++                            'To run your account and your network system and provide its features.',
++                            'To verify your phone number by SMS when you sign up and when you reset your password.',
++                            'To answer your questions on WhatsApp and in the chat, and to recognize your account or subscription from your phone number so we can answer accurately.',
++                            'To send service notifications, such as an upcoming subscription end, invoices and network alerts.',
++                            'To protect accounts, prevent abuse, improve performance and fix problems.',
++                        ]],
++                        'We do not use your data for advertising, and we do not sell it to anyone.',
++                    ]],
++                    ['id' => 'ai', 'title' => 'The automated assistant and AI', 'body' => [
++                        'An AI-powered assistant may reply to your messages. To generate a reply, your message and the conversation context are sent to an AI service provider, such as Anthropic or Google, and are used only to generate that reply.',
++                        'You can ask to talk to a member of our team at any time. Our team may read conversations to follow up on your request and to improve the quality of the service.',
++                    ]],
++                    ['id' => 'share', 'title' => 'Sharing data', 'body' => [
++                        'We share your data only with service providers that help us run the platform, and only as much as needed:',
++                        ['ul' => [
++                            '<b>Meta</b> (WhatsApp Business Platform): to receive and answer WhatsApp messages.',
++                            '<b>AI providers:</b> to generate the assistant’s replies.',
++                            '<b>SMS provider:</b> to send verification codes and notifications.',
++                            '<b>Email, hosting and backup services.</b>',
++                            '<b>Telegram and Google Maps:</b> when you turn on Telegram notifications or use the map.',
++                        ]],
++                        'We may also disclose data when the law requires it or a competent authority requests it.',
++                    ]],
++                    ['id' => 'cookies', 'title' => 'Cookies', 'body' => [
++                        'We use only necessary cookies: to keep you signed in, to remember the language and appearance you choose, and to protect forms against forged requests. We do not use advertising or tracking cookies.',
++                    ]],
++                    ['id' => 'retention', 'title' => 'How long we keep data', 'body' => [
++                        ['ul' => [
++                            'We keep account and network data for as long as your account exists.',
++                            'We keep customer service conversations as long as needed to serve you and follow up on your requests, and you can ask us to delete them at any time.',
++                            'When an account or data is deleted, it is removed within 30 days, and it disappears from backups as they are regularly replaced. We may keep invoice records for as long as the law requires.',
++                        ]],
++                    ]],
++                    ['id' => 'security', 'title' => 'How we protect data', 'body' => [
++                        'We protect data with encrypted connections (HTTPS), hashed passwords and encrypted secret keys, a separate database for each network, specific permissions for each staff member, and regular backups. No protection is perfect, but we keep working to protect your data.',
++                    ]],
++                    ['id' => 'rights', 'title' => 'Your rights', 'body' => [
++                        ['ul' => [
++                            'To access your data and get a copy of it.',
++                            'To correct inaccurate data.',
++                            'To delete your data or your account.',
++                            'To object to a specific processing or ask us to restrict it.',
++                        ]],
++                        'To use any of these rights, contact us {contact}.',
++                    ]],
++                    ['id' => 'data-deletion', 'title' => 'Deleting your data', 'body' => [
++                        'You can ask us to delete your data, including WhatsApp conversations, at any time and free of charge. The steps are on the {deletion} page.',
++                    ]],
++                    ['id' => 'subscribers', 'title' => 'If you subscribe to a network', 'body' => [
++                        'If you subscribe to an internet network that uses {name}, the network owner is responsible for your data, and we process it on their behalf to run their system. For any request about your data, contact your network first; you can also contact us and we will help.',
++                    ]],
++                    ['id' => 'children', 'title' => 'Children', 'body' => [
++                        'Our services are meant for network owners and businesses. They are not directed to children under 13, and we do not knowingly collect their data.',
++                    ]],
++                    ['id' => 'changes', 'title' => 'Changes to this policy', 'body' => [
++                        'We may update this policy. We publish the new version on this page with its last updated date, and we announce significant changes inside the system.',
++                    ]],
++                    ['id' => 'contact', 'title' => 'Contact us', 'body' => [
++                        'For any question about privacy or your data, contact us {contact}.',
++                    ]],
++                ],
++            ],
++            'terms' => [
++                'title' => 'Terms of use',
++                'description' => 'Terms of use of {name_plain}: your account, acceptable use, subscription and liability.',
++                'intro' => 'By using the website {site} or creating an account on {name}, you agree to these terms and to the {privacy}. If you do not agree, do not use the service.',
++                'sections' => [
++                    ['id' => 'service', 'title' => 'The service', 'body' => [
++                        '{name} is a cloud system for managing internet networks. Each network gets a system of its own on our website, and we keep developing and updating its features.',
++                    ]],
++                    ['id' => 'account', 'title' => 'Your account', 'body' => [
++                        ['ul' => [
++                            'Give accurate information when you sign up, and keep it up to date.',
++                            'You are responsible for keeping your password secret, and for everything done in your account and your staff accounts.',
++                            'Tell us right away if you suspect that someone accessed your account without your permission.',
++                        ]],
++                    ]],
++                    ['id' => 'acceptable-use', 'title' => 'Acceptable use', 'body' => [
++                        'You agree not to use the service for:',
++                        ['ul' => [
++                            'Any activity that breaks the law in your country or violates the rights of others.',
++                            'Sending spam or fraudulent messages by SMS, WhatsApp or any other channel.',
++                            'Trying to break into or disrupt the system, or to access the data of other networks.',
++                            'Reselling or copying the service without a written agreement with us.',
++                        ]],
++                    ]],
++                    ['id' => 'your-data', 'title' => 'Your data and your subscribers’ data', 'body' => [
++                        'Your network and subscriber data remain yours, and we process them only to provide the service, as described in the {privacy}. You are responsible for collecting and using your subscribers’ data lawfully, and for informing them about it.',
++                    ]],
++                    ['id' => 'billing', 'title' => 'Subscription and payment', 'body' => [
++                        ['ul' => [
++                            'An account may start with a free trial, and then needs a subscription to one of the published plans.',
++                            'Prices and features are as shown on the website, or on the subscription page inside the system at the time of payment.',
++                            'If a subscription ends without renewal, the account may be paused, and its data is kept for a reasonable period so you can renew.',
++                        ]],
++                    ]],
++                    ['id' => 'availability', 'title' => 'Availability', 'body' => [
++                        'We work to keep the service available and secure around the clock, and we take regular backups. The service may still stop at times for maintenance or for reasons beyond our control, and we do not guarantee that it will run without interruptions or errors. Controlling your devices depends on their internet connection.',
++                    ]],
++                    ['id' => 'liability', 'title' => 'Limitation of liability', 'body' => [
++                        'The service is provided “as is”. To the extent permitted by law, we are not liable for indirect losses, such as lost profits or data resulting from service interruptions or misuse.',
++                    ]],
++                    ['id' => 'termination', 'title' => 'Closing an account', 'body' => [
++                        ['ul' => [
++                            'You can stop using the service and ask us to delete your account at any time, as described on the {deletion} page.',
++                            'We may suspend any account that breaks these terms or harms the service or others, and we will try to notify you beforehand when possible.',
++                        ]],
++                    ]],
++                    ['id' => 'changes', 'title' => 'Changes to these terms', 'body' => [
++                        'We may change these terms. We publish the new version here with its last updated date, and continuing to use the service after that means you accept it.',
++                    ]],
++                    ['id' => 'contact', 'title' => 'Contact us', 'body' => [
++                        'For any question about these terms, contact us {contact}.',
++                    ]],
++                ],
++            ],
++            'deletion' => [
++                'title' => 'Data deletion',
++                'description' => 'How to ask {name_plain} to delete your data, including WhatsApp conversations.',
++                'intro' => 'You can ask {name} to delete your data at any time, free of charge. This page explains how to ask, what is deleted, and how long it takes.',
++                'sections' => [
++                    ['id' => 'whatsapp', 'title' => 'Deleting your conversations and data (WhatsApp and website chat)', 'body' => [
++                        ['ol' => [
++                            'Contact us {contact} and write: “Please delete my data”. On WhatsApp, use the same phone number you messaged us from before.',
++                            'Our team checks that the request comes from the owner of the number, then deletes your conversations, phone number and name from our customer service records.',
++                            'We send you a confirmation within 30 days at most, and usually much sooner.',
++                        ]],
++                    ]],
++                    ['id' => 'account', 'title' => 'Deleting a network account', 'body' => [
++                        ['ol' => [
++                            'If you need your data, first download a backup from your system: Settings, then Backup.',
++                            'Contact us {contact}, and give the account name or the link to your system, and the phone number registered on it.',
++                            'After checking the request, we delete the account and the whole network database, including subscribers, cards and sales, within 30 days, and send you a confirmation.',
++                        ]],
++                    ]],
++                    ['id' => 'subscribers', 'title' => 'If you subscribe to a network', 'body' => [
++                        'Your data at the network you subscribe to is managed by its owner. Ask them to delete it, or contact us and we will pass your request on and help carry it out.',
++                    ]],
++                    ['id' => 'kept', 'title' => 'What may remain after deletion', 'body' => [
++                        'After deletion we keep only what the law requires us to keep, such as invoice and payment records. Deleted data disappears from backups as they are regularly replaced.',
++                        'To learn more about the data we collect and how we use it, read the {privacy}.',
++                    ]],
++                ],
++            ],
++        ];
++    }
++}
+diff --git a/network-system/app/Views/admin/settings.php b/network-system/app/Views/admin/settings.php
+index 8d6f9e1..8ab6671 100644
+--- a/network-system/app/Views/admin/settings.php
++++ b/network-system/app/Views/admin/settings.php
+@@ -17,7 +17,8 @@ $zones = ['Asia/Gaza', 'Asia/Hebron', 'Asia/Jerusalem', 'Asia/Amman', 'Africa/Ca
+         <div class="field col-6"><label>مدة التجربة المجانية</label><div class="input-group"><input class="input" name="trial_days" value="<?= e(old('trial_days', Platform::setting('platform.trial_days'))) ?>" inputmode="numeric"><span class="input-addon">يوم</span></div></div>
+         <div class="field col-6"><label>رقم واتساب (للعرض)</label><input class="input input-ltr" name="whatsapp" value="<?= e(old('whatsapp', Platform::setting('platform.whatsapp'))) ?>" maxlength="30"></div>
+         <div class="field col-6"><label>رقم واتساب الدولي</label><input class="input input-ltr" name="whatsapp_intl" value="<?= e(old('whatsapp_intl', Platform::setting('platform.whatsapp_intl'))) ?>" maxlength="20" placeholder="970595679770"></div>
+-        <div class="field col-12"><label>رابط فيسبوك</label><input class="input input-ltr" name="facebook" value="<?= e(old('facebook', Platform::setting('platform.facebook'))) ?>" maxlength="255"></div>
++        <div class="field col-6"><label>البريد الإلكتروني للتواصل</label><input class="input input-ltr" type="email" name="email" value="<?= e(old('email', Platform::setting('platform.email'))) ?>" maxlength="120" placeholder="madix.nexus@madix.org"><?= error_html('email') ?></div>
++        <div class="field col-6"><label>رابط فيسبوك</label><input class="input input-ltr" name="facebook" value="<?= e(old('facebook', Platform::setting('platform.facebook'))) ?>" maxlength="255"></div>
+         <div class="field col-6"><label>عملة الاشتراكات</label><input class="input" name="currency" value="<?= e(old('currency', Platform::setting('platform.currency'))) ?>" required maxlength="8"><?= error_html('currency') ?></div>
+         <div class="field col-6"><label>المنطقة الزمنية للحسابات الجديدة</label><select class="input" name="timezone"><?php foreach ($zones as $z): ?><option value="<?= e($z) ?>"<?= selected(Platform::setting('platform.timezone'), $z) ?>><?= e($z) ?></option><?php endforeach; ?></select></div>
+         <div class="field col-12"><label class="switch"><input type="checkbox" name="signup" value="1"<?= checked(Platform::setting('platform.signup') === '1') ?>><span class="track"></span><span>السماح بإنشاء حسابات جديدة</span></label></div>
+diff --git a/network-system/app/Views/layouts/landing.php b/network-system/app/Views/layouts/landing.php
+index cb3c85b..ed52464 100644
+--- a/network-system/app/Views/layouts/landing.php
++++ b/network-system/app/Views/layouts/landing.php
+@@ -15,21 +15,24 @@ $flash = Session::pull('_flash', []) ?: [];
+ $classic = Landing::style() === 'classic';
+ // مساعد الموقع (إن فُعّل) في الزاوية المقابلة لزر واتساب العائم حتى لا يتراكبا
+ $bot = \App\Controllers\BotPublicController::webOn();
++// صفحات أخرى بتصميم الصفحة الرئيسية (الصفحات القانونية): عنوانها ووصفها
++$description = $metaDescription ?? Landing::get('hero_text');
++$pageTitle = $v->title !== '' ? $v->title . ' · ' . Brand::NAME : Brand::NAME . ' — ' . Landing::get('hero_title');
+ ?><!doctype html>
+ <html <?= \App\Core\Lang::htmlAttrs() ?><?= Theme::attrs() ?>>
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+-<meta name="description" content="<?= e(Landing::get('hero_text')) ?>">
+-<meta property="og:title" content="<?= e(Brand::NAME . ' — ' . Landing::get('hero_title')) ?>">
+-<meta property="og:description" content="<?= e(Landing::get('hero_text')) ?>">
++<meta name="description" content="<?= e($description) ?>">
++<meta property="og:title" content="<?= e($pageTitle) ?>">
++<meta property="og:description" content="<?= e($description) ?>">
+ <meta property="og:type" content="website">
+ <meta property="og:image" content="<?= e(absolute_url('assets/img/landing/og.jpg')) ?>">
+ <meta property="og:image:width" content="1200">
+ <meta property="og:image:height" content="630">
+ <meta name="twitter:card" content="summary_large_image">
+ <meta name="theme-color" content="<?= $classic ? '#05070f' : '#f7f6ff' ?>">
+-<title><?= e(Brand::NAME . ' — ' . Brand::TAGLINE) ?></title>
++<title><?= e($v->title !== '' ? $pageTitle : Brand::NAME . ' — ' . Brand::TAGLINE) ?></title>
+ <?= $v->partial('rum', ['area' => 'landing']) ?>
+ <?php if ($classic): ?>
+ <link rel="stylesheet" href="<?= e(asset('css/landing-classic.css')) ?>">
+@@ -38,6 +41,7 @@ $bot = \App\Controllers\BotPublicController::webOn();
+ <script>document.documentElement.classList.add('lp-js');</script>
+ <link rel="stylesheet" href="<?= e(asset('css/landing.css')) ?>">
+ <?php endif; ?>
++<?= $v->styleTags() ?>
+ <?= Theme::style() ?>
+ <?= Brand::headTags() ?>
+ </head>
+diff --git a/network-system/app/Views/platform/home-classic.php b/network-system/app/Views/platform/home-classic.php
+index c8b22af..3c41725 100644
+--- a/network-system/app/Views/platform/home-classic.php
++++ b/network-system/app/Views/platform/home-classic.php
+@@ -387,6 +387,7 @@ $try = \App\Platform\Demo::landingUrl();
+   </div>
+   <div class="lp-wrap lp-footer-bar">
+     <span>&copy; <?= date('Y') ?> <span dir="ltr"><?= e(Brand::NAME) ?></span></span>
++    <span class="lp-legal"><a href="<?= e(url('/privacy')) ?>">سياسة الخصوصية</a> · <a href="<?= e(url('/terms')) ?>">شروط الاستخدام</a></span>
+     <span class="lp-credit" dir="ltr">Powered by <?= Brand::mark(14) ?><b>Madix</b> — Developed by <?= Brand::developer(14) ?></span>
+   </div>
+ </footer>
+diff --git a/network-system/app/Views/platform/home.php b/network-system/app/Views/platform/home.php
+index 9d4ab73..45efc91 100644
+--- a/network-system/app/Views/platform/home.php
++++ b/network-system/app/Views/platform/home.php
+@@ -341,6 +341,7 @@ $cta = $signup ? url('/signup') : url('/login');
+   </div>
+   <div class="lp-wrap lp-footer-bar">
+     <span>&copy; <?= date('Y') ?> <span dir="ltr"><?= e(Brand::NAME) ?></span></span>
++    <span class="lp-legal"><a href="<?= e(url('/privacy')) ?>">سياسة الخصوصية</a> · <a href="<?= e(url('/terms')) ?>">شروط الاستخدام</a></span>
+     <span class="lp-credit" dir="ltr">Powered by <?= Brand::mark(14) ?><b>Madix</b> — Developed by <?= Brand::developer(14) ?></span>
+   </div>
+ </footer>
+diff --git a/network-system/app/Views/platform/legal.php b/network-system/app/Views/platform/legal.php
+new file mode 100644
+index 0000000..19839c1
+--- /dev/null
++++ b/network-system/app/Views/platform/legal.php
+@@ -0,0 +1,84 @@
++<?php
++/**
++ * صفحة قانونية بتصميم الصفحة الرئيسية: سياسة الخصوصية، أو شروط الاستخدام، أو تعليمات حذف البيانات.
++ * المحتوى من App\Platform\Legal (HTML جاهز، والقيم المتغيرة فيه مهرّبة هناك).
++ * @var App\Core\View $v
++ * @var string $page privacy | terms | deletion
++ * @var array $doc Legal::page()
++ * @var array $ui Legal::ui()
++ */
++use App\Core\Brand;
++use App\Core\Lang;
++use App\Platform\Legal;
++
++$v->title = $doc['title'];
++$v->style('css/legal.css');
++$tabIcons = ['privacy' => 'shield-check', 'terms' => 'file-text', 'deletion' => 'trash-2'];
++// كتلة نص: فقرة، أو قائمة نقطية (ul)، أو خطوات مرقّمة (ol)
++$block = static function (string|array $b): string {
++    if (is_string($b)) {
++        return '<p>' . $b . '</p>';
++    }
++    $out = '';
++    foreach ($b as $tag => $items) {
++        $tag = $tag === 'ol' ? 'ol' : 'ul';
++        $out .= '<' . $tag . '>' . implode('', array_map(static fn (string $li) => '<li>' . $li . '</li>', $items)) . '</' . $tag . '>';
++    }
++    return $out;
++};
++?>
++<a class="lp-skip" href="#main"><?= e($ui['skip']) ?></a>
++
++<header class="lg-head">
++  <div class="lp-wrap lg-head-in">
++    <a class="lp-brand" href="<?= e(url('/')) ?>" aria-label="<?= e(Brand::NAME) ?>"><?= Brand::mark(34) ?><?= Brand::wordmark() ?></a>
++    <div class="lg-head-cta">
++      <?php if (Lang::switchable()): ?><a class="lp-btn lp-btn-ghost" href="<?= e(Lang::switchUrl(Lang::isEn() ? 'ar' : 'en')) ?>" title="Language / اللغة"><?= icon('globe') ?><?= Lang::isEn() ? '<span lang="ar">العربية</span>' : '<span lang="en" dir="ltr">English</span>' ?></a><?php endif; ?>
++      <a class="lp-btn lp-btn-primary" href="<?= e(url('/')) ?>" aria-label="<?= e($ui['home']) ?>"><?= icon('house') ?><span class="lg-head-label"><?= e($ui['home']) ?></span></a>
++    </div>
++  </div>
++</header>
++
++<main id="main" class="lg-main">
++  <div class="lp-wrap lg-wrap">
++    <nav class="lg-tabs" aria-label="<?= e($ui['legal']) ?>">
++      <?php foreach (Legal::PATHS as $key => $path): ?>
++      <a href="<?= e(url($path)) ?>"<?= $key === $page ? ' aria-current="page"' : '' ?>><?= icon($tabIcons[$key]) ?><?= e($ui['nav'][$key]) ?></a>
++      <?php endforeach; ?>
++    </nav>
++
++    <article class="lg-doc">
++      <header class="lg-doc-head">
++        <h1><?= e($doc['title']) ?></h1>
++        <p class="lg-updated"><?= icon('calendar') ?><?= e($ui['updated']) ?>: <time datetime="<?= e(Legal::UPDATED) ?>"><?= e($ui['date']) ?></time></p>
++        <p class="lg-intro"><?= $doc['intro'] ?></p>
++      </header>
++
++      <?php if (count($doc['sections']) > 5): ?>
++      <nav class="lg-toc" aria-labelledby="lg-toc-title">
++        <h2 id="lg-toc-title"><?= e($ui['toc']) ?></h2>
++        <ol>
++          <?php foreach ($doc['sections'] as $s): ?><li><a href="#<?= e($s['id']) ?>"><?= e($s['title']) ?></a></li><?php endforeach; ?>
++        </ol>
++      </nav>
++      <?php endif; ?>
++
++      <?php foreach ($doc['sections'] as $i => $s): ?>
++      <section class="lg-section" id="<?= e($s['id']) ?>" aria-labelledby="lg-h-<?= e($s['id']) ?>">
++        <h2 id="lg-h-<?= e($s['id']) ?>"><span class="lg-num" aria-hidden="true"><?= $i + 1 ?></span><?= e($s['title']) ?></h2>
++        <?php foreach ($s['body'] as $b): ?><?= $block($b) ?><?php endforeach; ?>
++      </section>
++      <?php endforeach; ?>
++    </article>
++  </div>
++</main>
++
++<footer class="lp-footer lg-foot">
++  <div class="lp-wrap lp-footer-bar">
++    <span>&copy; <?= date('Y') ?> <span dir="ltr"><?= e(Brand::NAME) ?></span></span>
++    <nav class="lg-foot-links" aria-label="<?= e($ui['legal']) ?>">
++      <?php foreach (Legal::PATHS as $key => $path): ?><a href="<?= e(url($path)) ?>"><?= e($ui['nav'][$key]) ?></a><?php endforeach; ?>
++    </nav>
++    <span class="lp-credit" dir="ltr">Powered by <?= Brand::mark(14) ?><b>Madix</b> — Developed by <?= Brand::developer(14) ?></span>
++  </div>
++</footer>
+diff --git a/network-system/app/Views/platform/signup.php b/network-system/app/Views/platform/signup.php
+index e056484..ab3a314 100644
+--- a/network-system/app/Views/platform/signup.php
++++ b/network-system/app/Views/platform/signup.php
+@@ -55,4 +55,5 @@ $v->script('js/signup.js');
+   </div>
+   <button type="submit" class="btn btn-primary btn-lg btn-block login-submit"><?= icon('user-plus') ?>إنشاء الحساب</button>
+ </form>
++<div class="login-alt login-terms">بإنشاء الحساب فإنك توافق على <a href="<?= e(url('/terms')) ?>" target="_blank">شروط الاستخدام</a> · <a href="<?= e(url('/privacy')) ?>" target="_blank">سياسة الخصوصية</a></div>
+ <div class="login-alt">لديك حساب؟ <a href="<?= e(url('/login')) ?>">تسجيل الدخول</a></div>
+diff --git a/network-system/app/routes_platform.php b/network-system/app/routes_platform.php
+index 17d1afe..9c666a2 100644
+--- a/network-system/app/routes_platform.php
++++ b/network-system/app/routes_platform.php
+@@ -10,6 +10,7 @@ use App\Controllers\AdminSmsController;
+ use App\Controllers\BotPublicController;
+ use App\Controllers\BrandController;
+ use App\Controllers\DesignController;
++use App\Controllers\LegalController;
+ use App\Controllers\MobileController;
+ use App\Controllers\PlatformController;
+ use App\Controllers\ServerController;
+@@ -43,6 +44,10 @@ return static function (Router $r): void {
+     $r->get('/lang/{code:ar|en}', [\App\Controllers\LangController::class, 'switch'], ['auth' => false, 'csrf' => false]);
+     $r->get('/cron', [PlatformController::class, 'cron'], ['auth' => false, 'csrf' => false]);
+     $r->get('/health', [PlatformController::class, 'health'], ['auth' => false, 'csrf' => false]);
++    // الصفحات القانونية: روابطها في إعدادات تطبيق Meta (واتساب) وأسفل الصفحة الرئيسية وصفحة التسجيل
++    $r->get('/privacy', [LegalController::class, 'privacy'], $pub);
++    $r->get('/privacy/data-deletion', [LegalController::class, 'deletion'], $pub);
++    $r->get('/terms', [LegalController::class, 'terms'], $pub);
+     // بوت خدمة الزبائن: Webhook واتساب، ونافذة المحادثة (في موقع المنصة أو أي موقع)، وصفحة المحادثة
+     $open = ['auth' => false, 'csrf' => false];
+     $r->get('/api/whatsapp/{hook:[a-f0-9]{32}}', [BotPublicController::class, 'whatsappVerify'], $open);
+diff --git a/network-system/public/assets/css/legal.css b/network-system/public/assets/css/legal.css
+new file mode 100644
+index 0000000..d4bb442
+--- /dev/null
++++ b/network-system/public/assets/css/legal.css
+@@ -0,0 +1,259 @@
++/*
++ * الصفحات القانونية (سياسة الخصوصية، شروط الاستخدام، حذف البيانات) فوق أنماط الصفحة الرئيسية.
++ * تُحمَّل بعد landing.css أو landing-classic.css وتعتمد متغيراتهما (--lp-*)، فتظهر بالتصميمين الفاتح والداكن.
++ */
++.lg-head {
++  padding: 16px 0 6px;
++}
++
++.lg-head-in {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 12px;
++}
++
++.lg-head-cta {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++}
++
++.lg-head-cta .lp-btn {
++  min-height: 40px;
++  padding: 0 14px;
++  font-size: 14px;
++  border-radius: 12px;
++}
++
++.lg-head-cta .icon {
++  width: 17px;
++  height: 17px;
++}
++
++.lg-main {
++  padding: 10px 0 64px;
++}
++
++.lg-wrap {
++  width: min(880px, 100% - 32px);
++}
++
++.lg-tabs {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++}
++
++.lg-tabs a {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  min-height: 38px;
++  padding: 0 14px;
++  border-radius: 999px;
++  border: 1px solid var(--lp-line-2);
++  color: var(--lp-text);
++  font-size: 14px;
++  font-weight: 600;
++  text-decoration: none;
++  transition: background-color .2s, border-color .2s, color .2s;
++}
++
++.lg-tabs a:hover {
++  border-color: var(--b1);
++  color: var(--lp-ink);
++}
++
++.lg-tabs a[aria-current="page"] {
++  background: var(--b1);
++  border-color: var(--b1);
++  color: #fff;
++}
++
++.lg-tabs .icon {
++  width: 16px;
++  height: 16px;
++}
++
++.lg-doc {
++  margin-top: 16px;
++  padding: clamp(22px, 5vw, 48px);
++  border: 1px solid var(--lp-line-2);
++  border-radius: var(--lp-radius, 24px);
++  background: var(--lp-card);
++  box-shadow: var(--lp-shadow, none);
++}
++
++.lg-doc h1 {
++  margin: 0 0 10px;
++  color: var(--lp-ink);
++  font-size: clamp(28px, 5vw, 40px);
++  line-height: 1.25;
++}
++
++.lg-updated {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  margin: 0;
++  color: var(--lp-muted);
++  font-size: 14px;
++}
++
++.lg-updated .icon {
++  width: 16px;
++  height: 16px;
++}
++
++.lg-intro {
++  margin: 16px 0 0;
++  font-size: 17px;
++}
++
++.lg-toc {
++  margin: 28px 0 6px;
++  padding: 18px 22px;
++  border: 1px solid var(--lp-line);
++  border-radius: 18px;
++  background: color-mix(in srgb, var(--b1) 6%, transparent);
++}
++
++.lg-toc h2 {
++  margin: 0 0 8px;
++  color: var(--lp-ink);
++  font-size: 15px;
++}
++
++.lg-toc ol {
++  margin: 0;
++  padding-inline-start: 22px;
++  font-size: 14.5px;
++}
++
++.lg-toc li {
++  break-inside: avoid;
++  margin-bottom: 4px;
++}
++
++.lg-toc a {
++  text-decoration: none;
++}
++
++.lg-toc a:hover {
++  text-decoration: underline;
++}
++
++.lg-section {
++  margin-top: 34px;
++  scroll-margin-top: 16px;
++}
++
++.lg-section h2 {
++  display: flex;
++  align-items: center;
++  gap: 10px;
++  margin: 0 0 10px;
++  color: var(--lp-ink);
++  font-size: clamp(19px, 2.6vw, 22px);
++  line-height: 1.4;
++}
++
++.lg-num {
++  flex: none;
++  display: grid;
++  place-items: center;
++  width: 30px;
++  height: 30px;
++  border-radius: 10px;
++  background: color-mix(in srgb, var(--b1) 13%, transparent);
++  color: var(--a1, var(--b1));
++  font-size: 14px;
++  font-weight: 700;
++}
++
++.lg-section p {
++  margin: 0 0 12px;
++}
++
++.lg-section ul,
++.lg-section ol {
++  margin: 0 0 12px;
++  padding-inline-start: 22px;
++}
++
++.lg-section li {
++  margin-bottom: 7px;
++}
++
++.lg-section li::marker {
++  color: var(--a1, var(--b1));
++  font-weight: 700;
++}
++
++.lg-doc b {
++  color: var(--lp-ink);
++}
++
++.lg-section a,
++.lg-intro a {
++  color: var(--a1, var(--b1));
++  font-weight: 600;
++  text-underline-offset: 3px;
++}
++
++.lg-foot {
++  padding-top: 0;
++}
++
++.lg-foot .lp-footer-bar {
++  margin-top: 0;
++}
++
++.lg-foot-links {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 6px 16px;
++}
++
++.lg-foot-links a {
++  text-decoration: none;
++}
++
++.lg-foot-links a:hover {
++  color: var(--lp-ink);
++  text-decoration: underline;
++}
++
++@media (min-width: 720px) {
++  .lg-toc ol {
++    columns: 2;
++    column-gap: 36px;
++  }
++}
++
++@media (max-width: 520px) {
++  .lg-head-label {
++    display: none;
++  }
++
++  .lg-head-cta .lp-btn-primary {
++    width: 40px;
++    padding: 0;
++  }
++}
++
++@media print {
++  .lg-head,
++  .lg-tabs,
++  .lg-foot,
++  .lp-skip {
++    display: none;
++  }
++
++  .lg-doc {
++    border: 0;
++    box-shadow: none;
++    padding: 0;
++  }
++}
+-- 
+2.43.0
+
+From 8b28fb16fc016074664ccaf94ee0e888d81676a4 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 5 Dec 2026 14:17:30 +0000
+Subject: [PATCH 4/4] WhatsApp: Meta's own delivery reasons, number health page and
+ message log
+
+Replies were accepted by Meta (HTTP 200) and still did not reach the
+customer, and the platform could not say why: it ignored the delivery
+statuses Meta sends to the webhook, and nothing showed the number's
+state at Meta.
+
+- delivery statuses in the webhook (sent, delivered, read, failed) are
+  read; a failed one adds a note to its chat with Meta's code, title and
+  details, plus an Arabic explanation of the common codes (payment
+  method, 24-hour window, not on WhatsApp, account locked, ...), once
+  per message, and a warning in the platform log
+- a daily WhatsApp log (storage/logs/whatsapp-YYYY-MM-DD.log, kept two
+  weeks): message arrived, read receipt, reply accepted or refused, and
+  every delivery status; sender number and message id only, no text
+- new page /admin/bot/whatsapp-status (bot settings, "number status at
+  Meta"): whether the number can send now and why (health_status of the
+  number, the WhatsApp Business account, the business and the app, with
+  Meta's error code and suggested fix), the number's details (name
+  status, mode, messaging limit, webhook URL compared with the
+  platform's own), the business account's review and verification, the
+  apps subscribed to its webhooks, the token's permissions, the messages
+  that did not arrive and the last log lines; every Graph request is
+  separate, so a refusal shows its reason without hiding the rest, and
+  fields an older Graph version does not know are skipped
+- sending: when Meta answers with another WhatsApp number than the one
+  asked (wa_id), the log shows it
+- "unsupported get request" is explained as a wrong phone number ID
+- 91 dictionary entries; the English JavaScript builds are unchanged
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01WHjReHmSgxopTzPNtD96x9
+---
+ .../app/Controllers/AdminBotController.php    |   9 +
+ .../app/Controllers/BotPublicController.php   |  19 ++
+ network-system/app/Lang/en.php                |  91 +++++++
+ network-system/app/Services/BotAgent.php      |  24 ++
+ network-system/app/Services/WhatsApp.php      | 231 +++++++++++++++++-
+ .../app/Views/admin/bot/settings.php          |   3 +-
+ .../app/Views/admin/bot/whatsapp-status.php   | 211 ++++++++++++++++
+ network-system/app/routes_platform.php        |   1 +
+ 8 files changed, 586 insertions(+), 3 deletions(-)
+ create mode 100644 network-system/app/Views/admin/bot/whatsapp-status.php
+
+diff --git a/network-system/app/Controllers/AdminBotController.php b/network-system/app/Controllers/AdminBotController.php
+index 6be1706..b16ae4f 100644
+--- a/network-system/app/Controllers/AdminBotController.php
++++ b/network-system/app/Controllers/AdminBotController.php
+@@ -304,6 +304,15 @@ final class AdminBotController extends Controller
+         return json_response($r, $r['ok'] ? 200 : 422);
+     }
+ 
++    /** حالة رقم واتساب عند Meta: هل يستطيع الإرسال ولماذا، وآخر ما جرى للرسائل، وما لم يصل منها */
++    public function whatsappStatus(Request $request): Response
++    {
++        Session::release();
++        $d = WhatsApp::diagnose();
++        Session::resume();
++        return view('admin/bot/whatsapp-status', ['d' => $d, 'log' => WhatsApp::recentLog(40), 'failures' => BotAgent::recentFailures(15)], 'admin');
++    }
++
+     public function erpTest(Request $request): Response
+     {
+         Session::release();
+diff --git a/network-system/app/Controllers/BotPublicController.php b/network-system/app/Controllers/BotPublicController.php
+index 418f824..c2b64be 100644
+--- a/network-system/app/Controllers/BotPublicController.php
++++ b/network-system/app/Controllers/BotPublicController.php
+@@ -51,6 +51,25 @@ final class BotPublicController extends Controller
+         }
+         $payload = json_decode($raw, true);
+         $messages = is_array($payload) ? WhatsApp::parse($payload) : [];
++        $statuses = is_array($payload) ? WhatsApp::statuses($payload) : [];
++        foreach ($messages as $m) {
++            WhatsApp::trace('in +' . $m['from'] . ' ' . $m['id'] . ' ' . $m['type']);
++        }
++        if ($statuses) {
++            // حالة رسائلنا عند Meta: ما لم يصل يُكتب سببه في محادثته وفي السجل
++            Kernel::afterResponse(static function () use ($statuses): void {
++                foreach ($statuses as $st) {
++                    try {
++                        WhatsApp::traceStatus($st);
++                        if ($st['status'] === 'failed') {
++                            BotAgent::deliveryFailed($st['recipient'], $st['id'], WhatsApp::failureText($st['errors']));
++                        }
++                    } catch (Throwable $e) {
++                        log_message('error', 'whatsapp status: ' . WhatsApp::scrub($e->getMessage()));
++                    }
++                }
++            });
++        }
+         if ($messages && WhatsApp::configured()) {
+             Kernel::afterResponse(static function () use ($messages): void {
+                 foreach ($messages as $m) {
+diff --git a/network-system/app/Lang/en.php b/network-system/app/Lang/en.php
+index 3ef5f23..576bee4 100644
+--- a/network-system/app/Lang/en.php
++++ b/network-system/app/Lang/en.php
+@@ -72,6 +72,7 @@ return [
+     'آخر خطأ اتصال:' => 'Last connection error:',
+     'آخر دخول' => 'Last login',
+     'آخر دفعة' => 'Last payment',
++    'آخر ربط' => 'Last onboarded',
+     'آخر طول مقاس لهذا الكابل' => 'Last measured length of this cable',
+     'آخر ظهور' => 'Last seen',
+     'آخر عمليات الدخول' => 'Latest logins',
+@@ -81,6 +82,7 @@ return [
+     'آخر فحص دوري:' => 'Last periodic check:',
+     'آخر قراءة' => 'Last reading',
+     'آخر كرت' => 'Last card',
++    'آخر ما جرى للرسائل' => 'Recent message activity',
+     'آخر ما عُرف عليه' => 'Last known',
+     'آخر محاولات الدخول' => 'Latest login attempts',
+     'آخر محاولات الدخول من صفحة Hot Spot' => 'Latest login attempts from the hotspot page',
+@@ -351,6 +353,7 @@ return [
+     'إرسال رسالة نصية إلى' => 'Send SMS to',
+     'إرسال رمز التحقق' => 'Send verification code',
+     'إرسال طلب اشتراك بتحويل بنكي' => 'Send a subscription request by bank transfer',
++    'إرسال محدود' => 'Limited sending',
+     'إرسال هذا البريد إلى كل المستلمين المختارين؟' => 'Send this email to all selected recipients?',
+     'إزالة' => 'Remove',
+     'إزالة الأرقام المختصرة' => 'Remove short numbers',
+@@ -555,6 +558,7 @@ return [
+     'اتصال مشفّر' => 'Encrypted connection',
+     'اتصال مشفّر (API-SSL)' => 'Encrypted connection (API-SSL)',
+     'اتصال مشفّر وآمن' => 'Encrypted, secure connection',
++    'اختارت Meta ألا تسلّمها للحفاظ على تجربة المستخدمين' => 'Meta chose not to deliver it to protect the user experience',
+     'اختبار الاتصال' => 'Test connection',
+     'اختر' => 'Choose',
+     'اختر اسم شبكتك واحصل على رابطك الخاص فوراً.' => 'Choose your network name and get your own link instantly.',
+@@ -657,6 +661,8 @@ return [
+     'اسم الشريك' => 'Partner name',
+     'اسم الصنف' => 'Item name',
+     'اسم الصنف أو الرمز' => 'Item name or code',
++    'اسم العرض' => 'Display name',
++    'اسم العرض يحتاج موافقة Meta قبل الإرسال' => 'the display name needs Meta approval before sending',
+     'اسم العملة' => 'Currency name',
+     'اسم القالب' => 'Template name',
+     'اسم المالك' => 'Owner name',
+@@ -754,6 +760,7 @@ return [
+     'الأجهزة:' => 'Devices:',
+     'الأحد' => 'Sunday',
+     'الأحداث' => 'Events',
++    'الأحدث أولاً، بلا نص الرسائل.' => 'Newest first, without message text.',
+     'الأخطاء' => 'Errors',
+     'الأدنى في المدة' => 'Lowest in the period',
+     'الأدوات' => 'Tools',
+@@ -810,6 +817,7 @@ return [
+     'الإحداثيات خارج النطاق.' => 'Coordinates out of range.',
+     'الإحداثيات غير صحيحة.' => 'Invalid coordinates.',
+     'الإدارة' => 'Administration',
++    'الإرسال محظور' => 'Sending blocked',
+     'الإرسال موقوف من حساب الرسائل.' => 'Sending is stopped by the messaging account.',
+     'الإشارة المرسلة' => 'Transmit power',
+     'الإشارة الواصلة' => 'Receive power',
+@@ -854,7 +862,9 @@ return [
+     'الاسم أو اسم المستخدم أو الهاتف أو معرّف المحادثة' => 'Name, username, phone or chat ID',
+     'الاسم أو العنوان' => 'Name or address',
+     'الاسم أو الهاتف' => 'Name or phone',
++    'الاسم الجديد:' => 'New name:',
+     'الاسم الكامل' => 'Full name',
++    'الاسم الموثّق' => 'Verified name',
+     'الاسم طويل (100 حرف على الأكثر).' => 'The name is too long (100 characters at most).',
+     'الاسم على الخريطة' => 'Name on the map',
+     'الاسم مطلوب.' => 'Name is required.',
+@@ -963,8 +973,10 @@ return [
+     'التصميم' => 'Design',
+     'التصنيف' => 'Category',
+     'التصنيف:' => 'Category:',
++    'التطبيق' => 'App',
+     'التطبيق:' => 'Application:',
+     'التطبيقات' => 'Apps',
++    'التطبيقات المشتركة' => 'Subscribed apps',
+     'التعويض' => 'Compensation',
+     'التعويض غير مفعّل.' => 'Compensation is not enabled.',
+     'التعيين' => 'Assignment',
+@@ -1047,6 +1059,7 @@ return [
+     'الحساب غير مفعّل؛ فعّله أولاً.' => 'The account is not active; activate it first.',
+     'الحساب غير موجود.' => 'Account not found.',
+     'الحساب في وضع القراءة فقط حتى تجديد الاشتراك.' => 'The account is read-only until the subscription is renewed.',
++    'الحساب محظور مؤقتاً لمخالفة سياسات Meta' => 'the account is temporarily blocked for violating Meta policies',
+     'الحساب ملغى' => 'The account is cancelled',
+     'الحساب موقوف' => 'The account is suspended',
+     'الحسابات' => 'Accounts',
+@@ -1055,6 +1068,7 @@ return [
+     'الحسابات والاشتراكات والدفعات ومراسلة الزبائن' => 'Accounts, subscriptions, payments and customer messaging',
+     'الحسابات:' => 'Accounts:',
+     'الحصة من الصافي' => 'Share of net',
++    'الحل المقترح:' => 'Suggested solution:',
+     'الحماية من التخمين' => 'Brute-force protection',
+     'الحمل' => 'Load',
+     'الحي' => 'Neighborhood',
+@@ -1129,6 +1143,7 @@ return [
+     'الربط مع' => 'Integration with',
+     'الربط يعمل.' => 'The connection works.',
+     'الرد' => 'Reply',
++    'الرد الأصلي من' => 'Original response from',
+     'الرد على الأوامر (التقارير، أجهزة' => 'Reply to commands (reports, devices',
+     'الرد على الأوامر (التقارير، أجهزة MikroTik، فحص الكروت، المشتركين...)' => 'Reply to commands (reports, MikroTik devices, card check, subscribers...)',
+     'الرسائل' => 'Messages',
+@@ -1136,6 +1151,7 @@ return [
+     'الرسائل النصية' => 'SMS',
+     'الرسائل النصية غير مضبوطة' => 'SMS is not configured',
+     'الرسائل النصية غير مضبوطة.' => 'SMS is not set up.',
++    'الرسائل تصل ولا يرد عليها أحد.' => 'messages arrive and nobody answers them.',
+     'الرسالة' => 'Message',
+     'الرصيد' => 'Balance',
+     'الرصيد الافتتاحي' => 'Opening balance',
+@@ -1185,6 +1201,7 @@ return [
+     'السجل' => 'Log',
+     'السجل الكامل' => 'Full log',
+     'السجل فارغ.' => 'The log is empty.',
++    'السجل فارغ. يبدأ مع أول رسالة تصل أو تُرسل بعد هذا التحديث.' => 'The log is empty. It starts with the first message received or sent after this update.',
+     'السجل والتنبيهات' => 'Log & alerts',
+     'السرعات' => 'Speeds',
+     'السرعة' => 'Speed',
+@@ -2109,6 +2126,7 @@ return [
+     'تعذّر الاتصال بخدمة الذكاء الاصطناعي.' => 'Could not connect to the AI service.',
+     'تعذّر الاتصال بخوادم تيليجرام من الخادم:' => 'Could not reach Telegram servers from the server:',
+     'تعذّر الاتصال بقاعدة البيانات أو إنشاء الجداول:' => 'Could not connect to the database or create tables:',
++    'تعذّر الاستعلام عن الرقم من' => 'Could not query the number from',
+     'تعذّر التحقق بالبصمة.' => 'Fingerprint verification failed.',
+     'تعذّر التشفير مع خادم البريد (شهادة غير صالحة أو إعداد خاطئ).' => 'Encryption with the mail server failed (invalid certificate or wrong setting).',
+     'تعذّر التعرف على نقطة الاتصال.' => 'Could not identify the access point.',
+@@ -2123,6 +2141,7 @@ return [
+     'تعذّر تحميل خرائط Google، فتظهر الخريطة العادية. تحقق من مفتاح Google وتفعيل' => 'Google Maps could not load, so the regular map is shown. Check the Google key and enable',
+     'تعذّر تحويل الملف إلى صورة. ارفع الشعار بصيغة' => 'The file could not be converted to an image. Upload the logo as',
+     'تعذّر تخصيص أرقام مختصرة فريدة.' => 'Could not assign unique short numbers.',
++    'تعذّر تسليمها لهذا الرقم: قد لا يكون على واتساب، أو تطبيقه قديم، أو لم يقبل شروط واتساب الجديدة' => 'it could not be delivered to this number: it may not be on WhatsApp, its app may be outdated, or it has not accepted the new WhatsApp terms',
+     'تعذّر تشغيل أداة التشفير.' => 'Could not run the encryption tool.',
+     'تعذّر تشغيل الجلسات على الخادم. اجعل المجلد' => 'Could not start sessions on the server. Make the folder',
+     'تعذّر تشفير النسخة الاحتياطية.' => 'Could not encrypt the backup.',
+@@ -2227,6 +2246,7 @@ return [
+     'تقرير صافي الربح' => 'Net profit report',
+     'تقطيع متكرر — رأس مرتخٍ أو كابل متضرر أو ضعف في تغذية' => 'Repeated flapping — a loose connector, a damaged cable or weak power over',
+     'تقطيع متكرر — رأس مرتخٍ أو كابل متضرر أو ضعف في تغذية PoE.' => 'Repeated flapping — a loose connector, a damaged cable or weak PoE power.',
++    'تقييم الجودة' => 'Quality rating',
+     'تكبير' => 'Zoom in',
+     'تكبير ناعم' => 'Soft zoom',
+     'تكرار بتاريخ اليوم' => 'Repeat with today’s date',
+@@ -2519,6 +2539,8 @@ return [
+     'تواصل عبر واتساب' => 'Contact us on WhatsApp',
+     'تواصل معنا' => 'Contact us',
+     'تواصل معنا عبر واتساب ويتم التفعيل مباشرة.' => 'Contact us on WhatsApp and activation is immediate.',
++    'توثيق الرقم' => 'Number verification',
++    'توثيق النشاط' => 'Business verification',
+     'توجد باقة بهذا الاسم.' => 'A plan with this name already exists.',
+     'توجد منطقة بهذا الاسم.' => 'An area with this name already exists.',
+     'توسيط' => 'Center',
+@@ -2613,17 +2635,22 @@ return [
+     'جولة في النظام' => 'Product tour',
+     'جيجا' => 'Giga',
+     'حادّة' => 'Sharp',
++    'حافظة الأعمال' => 'Business portfolio',
+     'حالة أجهزة' => 'Device status',
+     'حالة أجهزة MikroTik' => 'MikroTik device status',
+     'حالة أحرف الرمز المُدخل' => 'Letter case of the entered code',
+     'حالة الأحرف' => 'Letter case',
++    'حالة الإرسال غير متاحة من' => 'Sending status unavailable from',
+     'حالة الحساب:' => 'Account status:',
+     'حالة الرابط' => 'Link state',
+     'حالة الرابط والسرعة وتغذية' => 'Link state, speed and power over',
+     'حالة الرابط والسرعة وتغذية PoE وعدّادات الأخطاء ومرات الانقطاع' => 'Link state, speed, PoE power, error counters and link drops',
+     'حالة الرابط والسرعة وعدّادات الأخطاء ومرات الانقطاع' => 'Link state, speed, error counters and link drops',
++    'حالة الرقم' => 'Number status',
++    'حالة الرقم عند' => 'Number status at',
+     'حالة الصفحة' => 'Page status',
+     'حالة المشتركين بالألوان' => 'Color-coded subscriber status',
++    'حالة رقم واتساب عند' => 'WhatsApp number status at',
+     'حالة غير صالحة.' => 'Invalid status.',
+     'حان موعد الانتهاء' => 'Expiry time reached',
+     'حاول بعد' => 'Try again in',
+@@ -2649,6 +2676,7 @@ return [
+     'حد الدين' => 'Debt limit',
+     'حد المحاولات الفاشلة' => 'Failed attempts limit',
+     'حد المحاولات الفاشلة لكل جهاز' => 'Failed attempts limit per device',
++    'حد المراسلة' => 'Messaging limit',
+     'حد المشتركين' => 'Subscriber limit',
+     'حد الموظفين' => 'Staff limit',
+     'حد الوقت' => 'Time limit',
+@@ -2762,6 +2790,10 @@ return [
+     'حساب بنكي' => 'Bank account',
+     'حساب جديد' => 'New account',
+     'حساب محذوف' => 'Deleted account',
++    'حساب واتساب للأعمال' => 'WhatsApp Business account',
++    'حساب واتساب للأعمال مقفل' => 'the WhatsApp Business account is locked',
++    'حساب واتساب للأعمال ممنوع من مراسلة هذا البلد' => 'the WhatsApp Business account may not message this country',
++    'حساب واتساب للأعمال والصلاحيات' => 'WhatsApp Business account and permissions',
+     'حساب وصل إلى حدّه' => 'Account reached its limit',
+     'حسابات' => 'accounts',
+     'حسابات PPP' => 'PPP accounts',
+@@ -2812,6 +2844,8 @@ return [
+     'حفظ وتطبيق' => 'Save and apply',
+     'حقل' => 'Field',
+     'حقل الكمية مطلوب.' => 'The quantity field is required.',
++    'حقول لا تدعمها هذه النسخة:' => 'Fields this version does not support:',
++    'حقيقي' => 'Live',
+     'حمل زائد على تغذية' => 'Overload on power',
+     'حمل زائد على تغذية PoE: الجهاز الآخر يسحب أكثر من قدرة المنفذ، أو في الكابل تسريب كهربائي.' => 'Overload on PoE power: the other device draws more than the port can supply, or the cable has electrical leakage.',
+     'حمل زائد — موقوفة' => 'Overload — stopped',
+@@ -2835,7 +2869,9 @@ return [
+     'خدمة الذكاء الاصطناعي مشغولة حالياً. حاول بعد قليل.' => 'The AI service is busy right now. Try again shortly.',
+     'خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)' => 'Customer service via Telegram (card balance, subscription status, account linking)',
+     'خدمة الزبائن غير مفعّلة: فعّلها واحفظ.' => 'Customer service is not enabled: enable it and save.',
++    'خدمة واتساب غير متاحة مؤقتاً' => 'the WhatsApp service is temporarily unavailable',
+     'خرائط Google' => 'Google Maps',
++    'خرج من' => 'left',
+     'خروج' => 'Logout',
+     'خريطة' => 'Map',
+     'خريطة الشبكة' => 'Network map',
+@@ -2846,6 +2882,7 @@ return [
+     'خط جانبي' => 'Side line',
+     'خطآن' => 'two errors',
+     'خطأ' => 'errors',
++    'خطأ غير معروف من Meta' => 'an unknown error from Meta',
+     'خطأ واحد' => 'one error',
+     'خطأ.' => 'errors.',
+     'خطأً' => 'errors',
+@@ -2915,6 +2952,7 @@ return [
+     'ذمم مستحقة' => 'Receivables due',
+     'ذهبي' => 'Gold',
+     'رابط' => 'Link',
++    'رابط الاستقبال' => 'Webhook URL',
+     'رابط التشغيل (كل دقيقة)' => 'Run link (every minute)',
+     'رابط الدخول' => 'Login link',
+     'رابط الدخول:' => 'Login link:',
+@@ -2945,6 +2983,7 @@ return [
+     'ربط بوت تيليجرام' => 'Link Telegram bot',
+     'ربط جهاز' => 'Bind device',
+     'رجوع' => 'Back',
++    'رد أُرسل وقبلته' => 'a reply was sent and accepted by',
+     'رد جديد' => 'New reply',
+     'رد جديد على تذكرتك:' => 'New reply to your ticket:',
+     'رد على:' => 'Re:',
+@@ -2956,6 +2995,8 @@ return [
+     'رسائل الذكاء الاصطناعي' => 'AI messages',
+     'رسائل الذكاء شهرياً' => 'AI messages per month',
+     'رسائل تلقائية مفعّلة' => 'Automatic messages enabled',
++    'رسائل كثيرة للزبون نفسه خلال وقت قصير' => 'too many messages to the same customer in a short time',
++    'رسائل لم تصل' => 'Undelivered messages',
+     'رسائل هذا الشهر' => 'Messages this month',
+     'رسالة' => 'message',
+     'رسالة تجريبية' => 'Test message',
+@@ -2970,6 +3011,7 @@ return [
+     'رسالة ذكاء اصطناعي شهرياً' => 'AI messages per month',
+     'رسالة للفنّي عند إسناد مهمة' => 'Message to the technician when a task is assigned',
+     'رسالة نصية للفنّي عند إسناد مهمة صيانة إليه' => 'SMS to the technician when a maintenance task is assigned to them',
++    'رسالة وصلت من زبون' => 'a message arrived from a customer',
+     'رصيد' => 'Balance',
+     'رصيد افتتاحي' => 'Opening balance',
+     'رصيد الرسائل' => 'SMS balance',
+@@ -3006,6 +3048,7 @@ return [
+     'رقم الجوال' => 'Mobile number',
+     'رقم الجوال غير صالح.' => 'Invalid mobile number.',
+     'رقم الحساب' => 'Account number',
++    'رقم الزبون ضمن تجربة من Meta' => 'the customer’s number is part of a Meta experiment',
+     'رقم العملية' => 'Transaction number',
+     'رقم العملية مكرر' => 'Duplicate transaction number',
+     'رقم العملية:' => 'Transaction number:',
+@@ -3048,6 +3091,7 @@ return [
+     'رمز التحقق الخاص بك:' => 'Your verification code:',
+     'رمز التحقق غير صحيح أو منتهي الصلاحية.' => 'The verification code is incorrect or expired.',
+     'رمز التحقق غير صحيح.' => 'Incorrect verification code.',
++    'رمز الخطأ' => 'Error code',
+     'رمز العملة' => 'Currency symbol',
+     'رمز بوت الزبائن' => 'Customer bot token',
+     'رمز بوت منفصل للزبائن' => 'A separate bot token for customers',
+@@ -3110,6 +3154,7 @@ return [
+     'سجل مهام أجهزة' => 'Device task log',
+     'سجّل الدخول من جديد.' => 'Sign in again.',
+     'سجّله' => 'Record it',
++    'سرعة الإرسال' => 'Throughput',
+     'سرعة التنزيل' => 'Download speed',
+     'سرعة التنزيل بعد الاستهلاك' => 'Download speed after quota',
+     'سرعة الدفعة تنزيل' => 'Burst download speed',
+@@ -3221,6 +3266,7 @@ return [
+     'صفحة الهبوط' => 'Landing page',
+     'صفحة واحدة' => 'one page',
+     'صفحتان' => 'two pages',
++    'صلاحيات الرمز' => 'Token permissions',
+     'صلاحية' => 'Validity',
+     'صلب' => 'Solid',
+     'صمّم كروتك واطبعها بنفسك' => 'Design and print your own cards',
+@@ -3369,6 +3415,7 @@ return [
+     'عزيزنا' => 'Dear',
+     'عشوائي' => 'Random',
+     'عطل' => 'Fault',
++    'علامة التوثيق' => 'Verified badge',
+     'علبة' => 'box',
+     'على' => 'on',
+     'على أجهزة' => 'on devices',
+@@ -3384,6 +3431,7 @@ return [
+     'على هذا المنفذ. جرّب' => 'on this port. Try',
+     'على هذا المنفذ. جرّب SSL على المنفذ 465.' => 'on this port. Try SSL on port 465.',
+     'عليه' => 'owes',
++    'عليه إنذار' => 'Flagged',
+     'عليهم مستحقات' => 'With balance due',
+     'عملة الاشتراكات' => 'Subscription currency',
+     'عمليات البيع' => 'Sales operations',
+@@ -3456,6 +3504,7 @@ return [
+     'غير متوفر' => 'Unavailable',
+     'غير محدد' => 'Not set',
+     'غير محددة' => 'Not set',
++    'غير محددة بعد' => 'Not rated yet',
+     'غير محدود' => 'Unlimited',
+     'غير محدودة' => 'Unlimited',
+     'غير مدعوم' => 'Not supported',
+@@ -3464,6 +3513,7 @@ return [
+     'غير مستخدم' => 'Unused',
+     'غير مستخدم في منفذ 100 ميغا' => 'Unused on a 100 Mbps port',
+     'غير مسجّل' => 'Unregistered',
++    'غير مسجّل للإرسال عبر API' => 'Not registered for sending via API',
+     'غير مسموح عبر المساعد. المسموح:' => 'is not allowed through the assistant. Allowed:',
+     'غير مسندة' => 'Unassigned',
+     'غير مشمولة' => 'Not included',
+@@ -3477,6 +3527,8 @@ return [
+     'غير مفعّل' => 'Not enabled',
+     'غير مفعّل للحساب' => 'not enabled for the account',
+     'غير مفعّل لهذا الحساب' => 'not enabled for this account',
++    'غير موثّق' => 'Not verified',
++    'غير موثّقة' => 'Not verified',
+     'غير موجود على الجهاز، أو ليس منفذ' => 'does not exist on the device, or is not a port',
+     'غير موجود على الجهاز، أو ليس منفذ Ethernet.' => 'does not exist on the device, or is not an Ethernet port.',
+     'غير موجود.' => 'not found.',
+@@ -3630,7 +3682,9 @@ return [
+     'قياس الطول ومكان العطل غير متاح على هذا المنفذ' => 'Measuring length and fault location is not available on this port',
+     'قياسات أجهزة' => 'Device metrics',
+     'قياسات أداء أجهزة' => 'Device performance metrics',
++    'قيد الانتظار' => 'Pending',
+     'قيد التنفيذ' => 'In progress',
++    'قيد المراجعة' => 'Under review',
+     'قيد جديد' => 'New entry',
+     'قيد مالي' => 'Financial entry',
+     'قيد مستحق' => 'Charge entry',
+@@ -3644,6 +3698,7 @@ return [
+     'قيمة المصروف:' => 'Expense value:',
+     'قيمة غير صالحة.' => 'Invalid value.',
+     'قيمتها' => 'worth',
++    'قُرئ' => 'was read',
+     'قِس طول الكابل ومكان أي قطع أو تماس بالمتر' => 'Measure the cable length and the location of any cut or short in meters',
+     'كابل' => 'Cable',
+     'كامل' => 'Full',
+@@ -3746,6 +3801,7 @@ return [
+     'لإدارة شبكات الإنترنت بأجهزة' => 'for managing internet networks with devices',
+     'لإدارة شبكات الإنترنت بأجهزة MikroTik (كروت، مشتركون، مبيعات، خريطة، مخزون، تقارير).' => 'for managing internet networks with MikroTik devices (cards, subscribers, sales, map, inventory, reports).',
+     'لإنشاء حساب جديد تواصل معنا.' => 'Contact us to create a new account.',
++    'لا' => 'No',
+     'لا أخطاء مسجّلة على المنفذ منذ تشغيل الجهاز.' => 'No errors recorded on the port since the device booted.',
+     'لا تصل إشارة إلى وحدة' => 'No signal reaches the module',
+     'لا تصل إشارة إلى وحدة SFP: انقطاع في الألياف أو الطرف الآخر مطفأ.' => 'No signal reaches the SFP module: a fiber break, or the other end is off.',
+@@ -3862,6 +3918,7 @@ return [
+     'لا توجد وحدة SFP في المنفذ.' => 'No SFP module in the port.',
+     'لا رابط' => 'No link',
+     'لا رسائل في السجل' => 'No messages in the log',
++    'لا شيء. هنا تظهر كل رسالة لم تُسلَّم، مع سببها ورمزه.' => 'Nothing. Every undelivered message appears here, with its reason and code.',
+     'لا قطع ولا تماس' => 'No cut or short',
+     'لا قياسات' => 'No metrics',
+     'لا كابل' => 'No cable',
+@@ -3886,6 +3943,7 @@ return [
+     'لا يمكن حذف موزع له عمليات بيع. يمكنك إيقافه بدلاً من ذلك.' => 'A distributor with sales cannot be deleted. You can suspend them instead.',
+     'لا يمكنك إيقاف حسابك.' => 'You cannot suspend your own account.',
+     'لا يمكنك حذف حسابك.' => 'You cannot delete your own account.',
++    'لا يوجد' => 'None',
+     'لا يوجد استهلاك في هذا الشهر' => 'No usage this month',
+     'لا يوجد جهاز معروف لهذا المشترك.' => 'No known device for this subscriber.',
+     'لا يوجد رابط' => 'No link',
+@@ -3951,6 +4009,7 @@ return [
+     'لم تبدأ محادثة مع البوت أو قمت بحظره: افتح البوت في تيليجرام واضغط ابدأ' => 'You have not started a chat with the bot or you blocked it: open the bot in Telegram and press Start',
+     'لم تتم الموافقة على تحويل' => 'Transfer not approved for',
+     'لم تُرسل' => 'Not sent',
++    'لم تُرسل بعد' => 'Not submitted yet',
+     'لم تُصرف قطع.' => 'No parts used.',
+     'لم تُطبَّق على أي جهاز' => 'Not applied on any device',
+     'لم تُطبَّق على أي جهاز MikroTik بعد.' => 'Not applied on any MikroTik device yet.',
+@@ -3965,6 +4024,7 @@ return [
+     'لم يدخل بعد' => 'Has not signed in yet',
+     'لم يدخل منذ' => 'Has not signed in since',
+     'لم يدفع أي دفعة' => 'has made no payment',
++    'لم يصل' => 'did not arrive',
+     'لم يصل رد من النموذج.' => 'No reply came from the model.',
+     'لم يضف أي جهاز' => 'Has not added any device',
+     'لم يعمل بعد' => 'Has not run yet',
+@@ -3986,6 +4046,7 @@ return [
+     'لمشروع المفتاح).' => 'for the key’s project).',
+     'لمهمة الصيانة' => 'for the maintenance task',
+     'لموزع' => 'To distributor',
++    'لن تصل رسائل الزبائن إلى أي تطبيق.' => 'Customer messages will not reach any app.',
+     'له' => 'is owed',
+     'لها رقم مختصر' => 'Has a short number',
+     'لوحة التحكم' => 'Dashboard',
+@@ -4007,6 +4068,7 @@ return [
+     'ما الحسابات الخاملة منذ أكثر من أسبوعين؟' => 'Which accounts have been idle for more than two weeks?',
+     'ما الذي تم؟' => 'What was done?',
+     'ما تتركه فارغاً هنا يظهر للزائر الإنجليزي بترجمة النص العربي الافتراضي من قاموس النظام. إن عدّلت النص العربي فاكتب نسخته الإنجليزية هنا.' => 'Fields left empty here show English visitors the system dictionary’s translation of the default Arabic text. If you changed the Arabic text, write its English version here.',
++    'ما جرى للرد بعدها:' => 'what happened to the reply next:',
+     'ما حالة أجهزة' => 'What is the status of devices',
+     'ما حالة أجهزة MikroTik الآن؟' => 'What is the status of the MikroTik devices now?',
+     'ما حدث' => 'What happened',
+@@ -4036,6 +4098,7 @@ return [
+     'متابعة الكروت (النشطة والمنتهية والمُدخلة خطأ في Hot Spot)' => 'Card monitoring (active, expired and mistyped at the hotspot)',
+     'متابعة؟' => 'Continue?',
+     'متاح' => 'Available',
++    'متاح بلا مراجعة' => 'Available without review',
+     'متاحة' => 'Available',
+     'متبقي' => 'left',
+     'متبقٍ' => 'remaining',
+@@ -4101,7 +4164,9 @@ return [
+     'محتوى ملف' => 'File content',
+     'محتوى ملف Excel غير صالح.' => 'Invalid Excel file content.',
+     'محددة' => 'Specific',
++    'محدود السرعة' => 'Rate limited',
+     'محدّث' => 'Up to date',
++    'محذوف' => 'Deleted',
+     'محذوفة' => 'Deleted',
+     'محرّر مرئي للكرت: الرقم وكلمة المرور والسعر والصلاحية ورمز QR وشعارك، بالمقاس الذي تريده.' => 'A visual card editor: number, password, price, validity, QR code and your logo, at the size you want.',
+     'محطة' => 'Station',
+@@ -4157,6 +4222,7 @@ return [
+     'مرات الانقطاع' => 'Link drops',
+     'مرات الانقطاع منذ تشغيل الجهاز' => 'Link drops since device boot',
+     'مرات انقطاع الرابط منذ تشغيل الجهاز' => 'Link drops since device boot',
++    'مراجعة الحساب' => 'Account review',
+     'مراجعة وإرسال' => 'Review and send',
+     'مراقب' => 'Viewer',
+     'مراقبة' => 'Monitoring',
+@@ -4241,6 +4307,7 @@ return [
+     'مشكلة' => 'Problem',
+     'مشكلة تقنية' => 'Technical problem',
+     'مشكلة في طباعة الكروت' => 'A problem printing cards',
++    'مشكلة في طريقة الدفع على حساب واتساب للأعمال' => 'a payment method problem on the WhatsApp Business account',
+     'مصاريف' => 'expenses',
+     'مصدر الكروت' => 'Card source',
+     'مصروف جديد' => 'New expense',
+@@ -4354,6 +4421,7 @@ return [
+     'ملي أمبير' => 'mA',
+     'ملي ثانية' => 'ms',
+     'مم' => 'mm',
++    'ممنوحة' => 'Granted',
+     'ممنوع عبر المساعد حتى لا ينقطع اتصال النظام بالجهاز أو تتغير حماياته.' => 'is blocked through the assistant so the system’s connection to the device and its protections stay intact.',
+     'مميّزة' => 'Featured',
+     'من' => 'from',
+@@ -4405,6 +4473,7 @@ return [
+     'منحنى 24 ساعة لكل برج' => 'A 24-hour curve for every tower',
+     'منخفض' => 'Low',
+     'منخفض: مزوّد الكهرباء للجهاز ضعيف، أو الكابل طويل جداً أو أسلاكه رفيعة (ليست نحاساً خالصاً).' => 'is low: the device power supply is weak, or the cable is very long or has thin wires (not pure copper).',
++    'منخفضة' => 'Low',
+     'منذ' => 'ago',
+     'منذ {0} أيام' => '{0} days ago',
+     'منذ {0} دقائق' => '{0} minutes ago',
+@@ -4426,6 +4495,7 @@ return [
+     'منشأة في الفترة' => 'Created in period',
+     'منصات: ويب، ويندوز، أندرويد' => 'Platforms: Web, Windows, Android',
+     'منصة إدارة الشبكات' => 'Network management platform',
++    'منصة الإرسال' => 'Sending platform',
+     'منطقة جديدة' => 'New area',
+     'منع' => 'Deny',
+     'منفذ' => 'Port',
+@@ -4439,6 +4509,7 @@ return [
+     'منقطع' => 'Down',
+     'منقطعاً' => 'down',
+     'منقطعاً بعد' => 'down after',
++    'منقول' => 'Migrated',
+     'منها حرجة:' => 'of which critical:',
+     'مهام الصيانة' => 'Maintenance tasks',
+     'مهام معلّقة' => 'Pending tasks',
+@@ -4482,6 +4553,8 @@ return [
+     'موافق، ولّد الكروت' => 'OK, generate the cards',
+     'موافقة' => 'Approve',
+     'موبايل' => 'Mobile',
++    'موثّق' => 'Verified',
++    'موثّقة' => 'Verified',
+     'موجود' => 'Present',
+     'موجود مسبقاً.' => 'already exist.',
+     'موجودة' => 'Present',
+@@ -4511,6 +4584,7 @@ return [
+     'مُدار من النظام' => 'Managed by the system',
+     'ناعم' => 'Soft',
+     'نافذة المحاولات' => 'Attempts window',
++    'ناقصة:' => 'Missing:',
+     'نتائج البحث' => 'Search results',
+     'نتائج الفحص تُحفظ هنا لتقارن بها الفحوص التالية.' => 'Check results are saved here to compare later checks with.',
+     'نتائج مطابقة' => 'matching results',
+@@ -4671,6 +4745,7 @@ return [
+     'هذه واجهة مؤقتة ينشئها الجهاز تلقائياً، فلا تُعطَّل.' => 'This is a temporary interface the device creates by itself, so it cannot be disabled.',
+     'هل أحتاج بطاقة دفع للتجربة؟' => 'Do I need a payment card for the trial?',
+     'هل بياناتي منفصلة عن غيري؟' => 'Is my data separate from others?',
++    'هل يستطيع الرقم الإرسال الآن؟' => 'Can the number send now?',
+     'هل يعمل مع أي جهاز' => 'Does it work with any device',
+     'هل يعمل مع أي جهاز MikroTik؟' => 'Does it work with any MikroTik device?',
+     'هو أو السلك' => 'it or wire',
+@@ -4733,9 +4808,11 @@ return [
+     'وصف التطبيقات' => 'Apps description',
+     'وصف المكان' => 'Place description',
+     'وصف المميزات' => 'Features description',
++    'وصل للجوال' => 'reached the phone',
+     'وصلات وقطع' => 'Connectors & parts',
+     'وصلة ألياف متسخة أو مثنية أو طويلة.' => 'A dirty, bent or long fiber link.',
+     'وصلت حد الخطر' => 'reached the critical threshold',
++    'وضع الحساب' => 'Account mode',
+     'وضع المنصة غير مفعّل.' => 'Platform mode is not enabled.',
+     'وضع جهاز MikroTik' => 'Placed MikroTik device',
+     'وطول الكابل نحو' => 'and the cable length is about',
+@@ -4957,10 +5034,12 @@ return [
+     'تشغيل البوت' => 'Run the bot',
+     'تنبيه تيليجرام' => 'Telegram alert',
+     'حد الرسائل اليومي للزبون' => 'Customer daily message limit',
++    'الرد على واتساب غير مفعّل في' => 'WhatsApp replies are turned off in',
+     'الرد في تيليجرام' => 'Reply in Telegram',
+     'نافذة الموقع' => 'Website window',
+     'رمز الوصول' => 'Access token',
+     'الرقم يعمل' => 'The number works',
++    'أدخل معرّف رقم الهاتف ورمز الوصول في إعدادات البوت أولاً.' => 'Enter the phone number ID and access token in the bot settings first.',
+     'أدخل معرّف رقم الهاتف ورمز الوصول.' => 'Enter the phone number ID and access token.',
+     'تنبيه: المفتاح يملك صلاحيات لا يحتاجها البوت' => 'Warning: the key has permissions the bot does not need',
+     'استعمل «مفتاح بوت»' => 'use a "bot key"',
+@@ -5016,6 +5095,8 @@ return [
+     'لا رقم موثّقاً لهذه المحادثة.' => 'This chat has no verified number.',
+     'صاحب شبكة.' => 'a network owner.',
+     'مشترك في شبكة.' => 'a subscriber of a network.',
++    'الرقم غير مسجّل بشكل صحيح على Cloud API' => 'the number is not registered correctly on the Cloud API',
++    'الرقم غير مسجّل على Cloud API' => 'the number is not registered on the Cloud API',
+     'الرقم غير مسجّل لصاحب شبكة ولا لمشترك.' => 'The number is not registered to a network owner or a subscriber.',
+     'أُعيد التعرّف على الرقم:' => 'The number was identified again:',
+     'لم يرد البوت (المحادثة حُوّلت).' => 'The bot did not answer (the chat was handed over).',
+@@ -5040,6 +5121,7 @@ return [
+     'إعداد الذكاء الاصطناعي' => 'AI setup',
+     'حد رسائل المرسل اليومي' => 'Daily message limit per sender',
+     'الاحتفاظ بالمحادثات' => 'Keep chats for',
++    'إشعار القراءة (العلامتان الزرقاوان)' => 'read receipt (the blue ticks)',
+     'إشعار المحادثات التي تحتاج رداً من الفريق يصل على تيليجرام من' => 'Chats that need a reply from the team are announced on Telegram from',
+     '، ورسائل المشتركين تصل أصحاب شبكاتهم في صفحة «رسائل المشتركين» في أنظمتهم.' => ', and subscriber messages reach their network owners on the «Subscriber messages» page in their systems.',
+     'معرّف رقم الهاتف (Phone number ID)' => 'Phone number ID',
+@@ -5086,6 +5168,7 @@ return [
+     'فحص الاتصال' => 'Check the connection',
+     'واتساب (WhatsApp Cloud API)' => 'WhatsApp (WhatsApp Cloud API)',
+     'MADIX ERP (لوحة MADIX Cloud)' => 'MADIX ERP (MADIX Cloud panel)',
++    'مرّ أكثر من 24 ساعة على آخر رسالة من الزبون' => 'more than 24 hours have passed since the customer’s last message',
+     'مرّ أكثر من 24 ساعة على آخر رسالة منه؛ واتساب لا يسمح بالرد الحر حتى يراسلنا من جديد.' => 'More than 24 hours have passed since their last message; WhatsApp does not allow a free reply until they write again.',
+     // الإضافات: الحسابات الخاصة، ربط جهاز MikroTik بـ 3 خطوات، إعلانات صفحة Hot Spot، الاستهلاك الزائد، ومستخدمو MikroTik المحليون
+     'الحد الافتراضي رقم من 0 إلى 1000000.' => 'The default limit is a number from 0 to 1000000.',
+@@ -5116,8 +5199,10 @@ return [
+     'أمر واحد في' => 'One command in',
+     'متابعة حية حتى يجهز للكروت' => 'Live tracking until ready for cards',
+     'ابدأ الربط' => 'Start connecting',
++    'مقيّد' => 'Restricted',
+     'مكان إعلانات الصفحة (اختياري، تُدار من «إعلانات الصفحة»)' => 'Page ads placeholder (optional, managed from “Page ads”)',
+     'مستخدمو MikroTik المحليون' => 'Local MikroTik users',
++    'يختلف عن رابط Madix: الرسائل تذهب لمكان آخر.' => 'Differs from the Madix URL: messages go somewhere else.',
+     'يدخلون مباشرة عبر الجهاز' => 'Log in directly through the device',
+     'مرفوضون' => 'Rejected',
+     'أكمل الربط' => 'Finish connecting',
+@@ -5187,6 +5272,7 @@ return [
+     'خادم Hot Spot' => 'hotspot server(s)',
+     'حتى أرفعه' => 'Until I lift it',
+     'تحديد تلقائي بعد سحب' => 'Automatic limit after downloading at',
++    'يستطيع الإرسال' => 'Can send',
+     'يسحب تحميلاً ضخماً على' => 'is pulling a huge download on',
+     'متواصلة' => 'continuously',
+     'من حمل الجهاز)' => 'of the device load)',
+@@ -5291,6 +5377,7 @@ return [
+     'كل النتائج' => 'All results',
+     'بحث عن صفحة، مشترك، كرت، جهاز MikroTik...' => 'Search pages, subscribers, cards, MikroTik devices...',
+     'تم التراجع.' => 'Undone.',
++    'لم يظهر معرّفه في حالة الإرسال.' => 'Its ID did not appear in the sending status.',
+     'لم يعد التراجع متاحاً.' => 'Undo is no longer available.',
+     'لا تملك صلاحية التراجع عن هذه العملية.' => 'You do not have permission to undo this action.',
+     'تم التراجع عن هذه العملية من قبل.' => 'This action was already undone.',
+@@ -5525,6 +5612,8 @@ return [
+     'غير موجود:' => 'Missing:',
+     'غير موجودة في المجلد:' => 'Missing from the folder:',
+     'حُوّلت إلى' => 'Converted to',
++    'لم تصل رسالة واتساب إلى الزبون' => 'The WhatsApp message did not reach the customer',
++    'لم تصل رسالة واتساب إلى الزبون، دون سبب من واتساب.' => 'The WhatsApp message did not reach the customer, and WhatsApp gave no reason.',
+     'لم تُحفظ {0}' => 'Not saved: {0}',
+     'من صفحتي؟' => 'from my page?',
+     'قراءة الصفحة' => 'Read the page',
+@@ -5578,7 +5667,9 @@ return [
+     'تغيّرت الصفحة أثناء النشر، انشرها من جديد.' => 'The page changed during the deployment; deploy it again.',
+     'تم الاسترجاع:' => 'Restored:',
+     'تعذّر الاسترجاع:' => 'Restore failed:',
++    'على تطبيق الأعمال أيضاً' => 'Also on the Business app',
+     'على جهاز MikroTik.' => 'on the MikroTik device.',
++    'تجاوز حد الإرسال بسبب بلاغات أو حظر من المستخدمين' => 'the sending limit was hit because of reports or blocks from users',
+     'تجاوز حد المجلد' => 'Over the folder limit',
+     'حجم غير مقبول' => 'Size not accepted',
+     'تعذّرت قراءته كاملاً' => 'Could not be read completely',
+diff --git a/network-system/app/Services/BotAgent.php b/network-system/app/Services/BotAgent.php
+index 99abb37..82c1d5d 100644
+--- a/network-system/app/Services/BotAgent.php
++++ b/network-system/app/Services/BotAgent.php
+@@ -334,6 +334,24 @@ final class BotAgent
+         return $id;
+     }
+ 
++    /** رسالة واتساب لم تصل (حالة failed من Meta): ملاحظة بالسبب في محادثتها، مرة واحدة لكل رسالة */
++    public static function deliveryFailed(string $external, string $messageId, string $reason): void
++    {
++        $key = 'wa-fail:' . mb_substr($messageId, 0, 90);
++        $chat = $external === '' ? null : Platform::row("SELECT * FROM platform_bot_chats WHERE channel = 'whatsapp' AND external_id = ?", [$external]);
++        if (!$chat || Platform::value('SELECT id FROM platform_bot_messages WHERE external_id = ?', [$key])) {
++            return;
++        }
++        self::store($chat, 'note', mb_substr($reason, 0, 1000), ['external_id' => $key]);
++    }
++
++    /** آخر رسائل واتساب التي لم تصل، لصفحة «حالة الرقم عند Meta» */
++    public static function recentFailures(int $limit = 15): array
++    {
++        return Platform::rows("SELECT m.chat_id, m.body, m.created_at, c.name, c.phone, c.external_id FROM platform_bot_messages m JOIN platform_bot_chats c ON c.id = m.chat_id
++            WHERE m.role = 'note' AND m.external_id LIKE 'wa-fail:%' ORDER BY m.id DESC LIMIT " . max(1, min(100, $limit)));
++    }
++
+     /**
+      * رسالة واردة: تُحفظ، ثم يرد البوت إن كانت المحادثة معه.
+      * @param array{name?:string, phone?:string, message_id?:string, media?:bool} $info media: صورة أو صوت (يُحفظ وصفها ولا يقرؤها البوت)
+@@ -659,5 +677,11 @@ final class BotAgent
+         Platform::exec('DELETE FROM platform_bot_messages WHERE created_at < ?', [$before]);
+         Platform::exec('DELETE c FROM platform_bot_chats c LEFT JOIN platform_bot_messages m ON m.chat_id = c.id WHERE m.id IS NULL AND c.last_at < ?', [$before]);
+         Platform::exec("UPDATE platform_bot_chats SET status = 'closed' WHERE status = 'open' AND needs_human = 0 AND last_at < ?", [date('Y-m-d H:i:s', time() - 7 * 86400)]);
++        // سجل واتساب اليومي: أسبوعان
++        foreach (glob(STORAGE_PATH . '/logs/whatsapp-*.log') ?: [] as $f) {
++            if ((int) @filemtime($f) < time() - 14 * 86400) {
++                @unlink($f);
++            }
++        }
+     }
+ }
+diff --git a/network-system/app/Services/WhatsApp.php b/network-system/app/Services/WhatsApp.php
+index e504ab9..5457e45 100644
+--- a/network-system/app/Services/WhatsApp.php
++++ b/network-system/app/Services/WhatsApp.php
+@@ -16,6 +16,28 @@ final class WhatsApp
+     public const GRAPH = 'https://graph.facebook.com/v23.0';
+     /** أقصى طول لرسالة نصية في واتساب */
+     private const MAX = 4000;
++    /** حقول الرقم في صفحة «حالة الرقم عند Meta»؛ ما لا تعرفه نسخة Graph يُتخطّى ولا يُفشل الباقي */
++    private const PHONE_FIELDS = ['display_phone_number', 'verified_name', 'quality_rating', 'name_status', 'new_name_status', 'status', 'platform_type',
++        'code_verification_status', 'account_mode', 'messaging_limit_tier', 'throughput', 'is_official_business_account', 'is_on_biz_app', 'last_onboarded_time', 'webhook_configuration'];
++    private const WABA_FIELDS = ['name', 'account_review_status', 'business_verification_status', 'ownership_type', 'currency', 'timezone_id'];
++    /** شرح عربي لأشهر رموز فشل التسليم من Meta؛ نص Meta الأصلي ورمزه يُعرضان معه دائماً */
++    private const FAILURES = [
++        131042 => 'مشكلة في طريقة الدفع على حساب واتساب للأعمال',
++        131047 => 'مرّ أكثر من 24 ساعة على آخر رسالة من الزبون',
++        131026 => 'تعذّر تسليمها لهذا الرقم: قد لا يكون على واتساب، أو تطبيقه قديم، أو لم يقبل شروط واتساب الجديدة',
++        131049 => 'اختارت Meta ألا تسلّمها للحفاظ على تجربة المستخدمين',
++        131031 => 'حساب واتساب للأعمال مقفل',
++        131045 => 'الرقم غير مسجّل بشكل صحيح على Cloud API',
++        133010 => 'الرقم غير مسجّل على Cloud API',
++        131037 => 'اسم العرض يحتاج موافقة Meta قبل الإرسال',
++        131056 => 'رسائل كثيرة للزبون نفسه خلال وقت قصير',
++        131048 => 'تجاوز حد الإرسال بسبب بلاغات أو حظر من المستخدمين',
++        130472 => 'رقم الزبون ضمن تجربة من Meta',
++        130497 => 'حساب واتساب للأعمال ممنوع من مراسلة هذا البلد',
++        368 => 'الحساب محظور مؤقتاً لمخالفة سياسات Meta',
++        131016 => 'خدمة واتساب غير متاحة مؤقتاً',
++        131000 => 'خطأ غير معروف من Meta',
++    ];
+ 
+     /** عنوان Graph API (قابل للتغيير في ملف الإعداد للاختبار) */
+     private static function graph(): string
+@@ -128,6 +150,111 @@ final class WhatsApp
+         return $out;
+     }
+ 
++    /**
++     * حالات الرسائل المرسلة في تحديث Webhook (sent / delivered / read / failed) وأسباب الفشل كما ترسلها Meta.
++     * @return list<array{id:string, status:string, recipient:string, errors:list<array{code:int, title:string, details:string}>}>
++     */
++    public static function statuses(array $payload): array
++    {
++        $out = [];
++        $phoneId = self::phoneId();
++        foreach ((array) ($payload['entry'] ?? []) as $entry) {
++            foreach ((array) ($entry['changes'] ?? []) as $change) {
++                $value = (array) ($change['value'] ?? []);
++                $to = (string) ($value['metadata']['phone_number_id'] ?? '');
++                if ($phoneId !== '' && $to !== '' && $to !== $phoneId) {
++                    continue;
++                }
++                foreach ((array) ($value['statuses'] ?? []) as $st) {
++                    $st = (array) $st;
++                    $id = mb_substr(self::oneLine((string) ($st['id'] ?? '')), 0, 120);
++                    $status = strtolower((string) ($st['status'] ?? ''));
++                    if ($id === '' || !preg_match('/^[a-z_]{1,20}$/', $status)) {
++                        continue;
++                    }
++                    $errors = [];
++                    foreach ((array) ($st['errors'] ?? []) as $err) {
++                        $err = is_array($err) ? $err : [];
++                        $e = [
++                            'code' => is_numeric($err['code'] ?? null) ? (int) $err['code'] : 0,
++                            'title' => mb_substr(self::oneLine(is_scalar($err['title'] ?? null) ? (string) $err['title'] : (is_scalar($err['message'] ?? null) ? (string) $err['message'] : '')), 0, 200),
++                            'details' => mb_substr(self::oneLine(is_scalar($err['error_data']['details'] ?? null) ? (string) $err['error_data']['details'] : ''), 0, 400),
++                        ];
++                        if ($e['code'] !== 0 || $e['title'] !== '' || $e['details'] !== '') {
++                            $errors[] = $e;
++                        }
++                    }
++                    $out[] = ['id' => $id, 'status' => $status, 'recipient' => (string) preg_replace('/\D/', '', (string) ($st['recipient_id'] ?? '')), 'errors' => $errors];
++                }
++            }
++        }
++        return $out;
++    }
++
++    /** سبب عدم وصول رسالة: شرح عربي لأشهر الرموز، ونص Meta الأصلي ورمزه دائماً */
++    public static function failureText(array $errors): string
++    {
++        if (!$errors) {
++            return 'لم تصل رسالة واتساب إلى الزبون، دون سبب من واتساب.';
++        }
++        $e = $errors[0];
++        $hint = self::FAILURES[$e['code']] ?? '';
++        $meta = 'Meta ' . $e['code'] . ($e['title'] !== '' ? ': ' . $e['title'] : '') . ($e['details'] !== '' && $e['details'] !== $e['title'] ? ' — ' . $e['details'] : '');
++        return 'لم تصل رسالة واتساب إلى الزبون' . ($hint !== '' ? ': ' . $hint : '') . '. (' . $meta . ')';
++    }
++
++    /**
++     * سطر في سجل واتساب اليومي (storage/logs/whatsapp-YYYY-MM-DD.log): وصول الرسائل، والإرسال، وإشعار القراءة، وحالات التسليم.
++     * بلا نص الرسائل؛ رقم المرسل ومعرّف الرسالة فقط. يُعرض آخره في صفحة «حالة الرقم عند Meta».
++     */
++    public static function trace(string $line): void
++    {
++        $dir = STORAGE_PATH . '/logs';
++        if (!is_dir($dir)) {
++            @mkdir($dir, 0775, true);
++        }
++        @file_put_contents($dir . '/whatsapp-' . date('Y-m-d') . '.log', '[' . date('Y-m-d H:i:s') . '] ' . self::oneLine($line) . PHP_EOL, FILE_APPEND | LOCK_EX);
++    }
++
++    /** حالة تسليم في سجل واتساب، والفشل في سجل التحذيرات أيضاً */
++    public static function traceStatus(array $st): void
++    {
++        $why = implode(' | ', array_map(static fn (array $e) => $e['code'] . ' ' . $e['title'] . ($e['details'] !== '' ? ' — ' . $e['details'] : ''), $st['errors']));
++        self::trace('status ' . $st['status'] . ' +' . $st['recipient'] . ' ' . $st['id'] . ($why !== '' ? ' | ' . $why : ''));
++        if ($st['status'] === 'failed') {
++            log_message('warning', 'whatsapp delivery failed to +' . $st['recipient'] . ': ' . ($why !== '' ? $why : 'no reason given'));
++        }
++    }
++
++    /** آخر أسطر سجل واتساب (اليوم وأمس)، الأحدث أولاً */
++    public static function recentLog(int $limit = 40): array
++    {
++        $lines = [];
++        foreach ([date('Y-m-d', time() - 86400), date('Y-m-d')] as $day) {
++            $file = STORAGE_PATH . '/logs/whatsapp-' . $day . '.log';
++            $size = is_file($file) ? (int) filesize($file) : 0;
++            $h = $size > 0 ? @fopen($file, 'rb') : false;
++            if (!$h) {
++                continue;
++            }
++            if ($size > 65536) {
++                fseek($h, -65536, SEEK_END);
++            }
++            $part = preg_split('/\R/', trim((string) stream_get_contents($h))) ?: [];
++            fclose($h);
++            if ($size > 65536) {
++                array_shift($part);
++            }
++            $lines = array_merge($lines, $part);
++        }
++        return array_reverse(array_slice(array_values(array_filter($lines, static fn ($l) => $l !== '')), -$limit));
++    }
++
++    private static function oneLine(string $s): string
++    {
++        return trim((string) preg_replace('/\s+/u', ' ', $s));
++    }
++
+     /**
+      * @param array{phone_id?:string, token?:string} $with قيم مكتوبة قبل الحفظ
+      * @return array{status:int, data:?array, error:string}
+@@ -170,7 +297,7 @@ final class WhatsApp
+             $res['status'] === 0 => 'تعذّر الاتصال بخوادم واتساب.',
+             $res['status'] === 401 || str_contains($e, 'access token') => 'رمز الوصول (Access Token) غير صحيح أو منتهي.',
+             str_contains($e, 're-engagement') || str_contains($e, '24 hours') => 'مرّ أكثر من 24 ساعة على آخر رسالة من الزبون؛ واتساب لا يسمح بالرد الحر بعدها.',
+-            str_contains($e, 'unsupported post request') || $res['status'] === 404 => 'معرّف رقم الهاتف (Phone number ID) غير صحيح.',
++            str_contains($e, 'unsupported post request') || str_contains($e, 'unsupported get request') || $res['status'] === 404 => 'معرّف رقم الهاتف (Phone number ID) غير صحيح.',
+             $res['status'] === 429 => 'تم تجاوز حد الإرسال في واتساب. حاول بعد قليل.',
+             default => 'تعذّر الإرسال عبر واتساب: ' . mb_substr($res['error'], 0, 160),
+         };
+@@ -212,9 +339,14 @@ final class WhatsApp
+             ]);
+             if ($res['status'] !== 200) {
+                 log_message('warning', 'whatsapp send: HTTP ' . $res['status'] . ' ' . $res['error']);
++                self::trace('out +' . $to . ' HTTP ' . $res['status'] . ' ' . $res['error']);
+                 return ['ok' => false, 'message' => self::explain($res), 'id' => $id];
+             }
+             $id = (string) ($res['data']['messages'][0]['id'] ?? $id);
++            // Meta تعيد رقم واتساب الذي فهمته للمستلم: إن اختلف عن المطلوب يظهر في السجل
++            $waId = preg_replace('/\D/', '', (string) ($res['data']['contacts'][0]['wa_id'] ?? ''));
++            $state = (string) ($res['data']['messages'][0]['message_status'] ?? '');
++            self::trace('out +' . $to . ' accepted ' . $id . ($waId !== '' && $waId !== $to ? ' wa_id +' . $waId : '') . ($state !== '' ? ' ' . $state : ''));
+         }
+         return ['ok' => true, 'message' => '', 'id' => $id];
+     }
+@@ -225,7 +357,8 @@ final class WhatsApp
+         if (!self::configured() || $messageId === '') {
+             return;
+         }
+-        self::http('POST', self::phoneId() . '/messages', ['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $messageId], [], 6);
++        $res = self::http('POST', self::phoneId() . '/messages', ['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $messageId], [], 6);
++        self::trace('read ' . $messageId . ' ' . ($res['status'] === 200 ? 'ok' : 'HTTP ' . $res['status'] . ' ' . $res['error']));
+     }
+ 
+     /**
+@@ -248,4 +381,98 @@ final class WhatsApp
+         $parts = array_filter([(string) ($d['verified_name'] ?? ''), (string) ($d['display_phone_number'] ?? '')]);
+         return ['ok' => true, 'message' => 'الرقم يعمل' . ($parts ? ': ' . implode(' · ', $parts) : '') . '.'];
+     }
++
++    /**
++     * حالة الرقم كما تراها Meta: بياناته، وهل يستطيع الإرسال الآن ولماذا (health_status)،
++     * وحساب واتساب للأعمال وتطبيقاته المشتركة في Webhook، وصلاحيات الرمز. كل طلب مستقل: فشل أحدها يظهر سببه ولا يمنع الباقي.
++     */
++    public static function diagnose(): array
++    {
++        $out = ['ok' => false, 'error' => '', 'phone' => [], 'skipped' => [], 'health' => null, 'health_error' => '', 'waba_id' => '',
++            'waba' => null, 'waba_error' => '', 'apps' => null, 'apps_error' => '', 'permissions' => null, 'permissions_error' => ''];
++        $phoneId = self::phoneId();
++        if ($phoneId === '' || self::token() === '') {
++            $out['error'] = 'أدخل معرّف رقم الهاتف ورمز الوصول في إعدادات البوت أولاً.';
++            return $out;
++        }
++        [$phone, $skipped, $err] = self::fields($phoneId, self::PHONE_FIELDS);
++        if ($err !== '') {
++            $out['error'] = $err;
++            return $out;
++        }
++        $out['ok'] = true;
++        $out['phone'] = $phone;
++        $out['skipped'] = $skipped;
++
++        $res = self::http('GET', $phoneId . '?fields=health_status', null, [], 10);
++        if ($res['status'] === 200 && is_array($res['data']['health_status'] ?? null)) {
++            $out['health'] = $res['data']['health_status'];
++        } else {
++            $out['health_error'] = self::explain($res);
++        }
++        // حساب واتساب للأعمال لا يظهر في بيانات الرقم؛ معرّفه في نتيجة الصحة
++        foreach ((array) ($out['health']['entities'] ?? []) as $ent) {
++            if (is_array($ent) && ($ent['entity_type'] ?? '') === 'WABA' && preg_match('/^\d{5,25}$/', (string) ($ent['id'] ?? ''))) {
++                $out['waba_id'] = (string) $ent['id'];
++            }
++        }
++        if ($out['waba_id'] !== '') {
++            [$waba, , $werr] = self::fields($out['waba_id'], self::WABA_FIELDS);
++            if ($werr !== '') {
++                $out['waba_error'] = $werr;
++            } else {
++                $out['waba'] = $waba;
++            }
++            $res = self::http('GET', $out['waba_id'] . '/subscribed_apps', null, [], 10);
++            if ($res['status'] === 200) {
++                $out['apps'] = [];
++                foreach ((array) ($res['data']['data'] ?? []) as $a) {
++                    $app = (array) (is_array($a) ? ($a['whatsapp_business_api_data'] ?? []) : []);
++                    $out['apps'][] = ['name' => (string) ($app['name'] ?? ''), 'id' => (string) ($app['id'] ?? '')];
++                }
++            } else {
++                $out['apps_error'] = self::explain($res);
++            }
++        }
++        $res = self::http('GET', 'me/permissions', null, [], 10);
++        if ($res['status'] === 200) {
++            $out['permissions'] = [];
++            foreach ((array) ($res['data']['data'] ?? []) as $p) {
++                if (is_array($p) && isset($p['permission'])) {
++                    $out['permissions'][] = ['permission' => (string) $p['permission'], 'status' => (string) ($p['status'] ?? '')];
++                }
++            }
++        } else {
++            $out['permissions_error'] = self::explain($res);
++        }
++        return $out;
++    }
++
++    /**
++     * حقول عقدة في Graph دفعة واحدة؛ إن رفضت Meta حقلاً (لا تعرفه هذه النسخة أو لا يسمح به الرمز) يُطلب كل حقل وحده ويُتخطّى المرفوض.
++     * @return array{0:array, 1:list<string>, 2:string} القيم، والحقول المتخطّاة، والخطأ
++     */
++    private static function fields(string $node, array $fields): array
++    {
++        $res = self::http('GET', $node . '?fields=' . implode(',', $fields), null, [], 10);
++        if ($res['status'] === 200 && is_array($res['data'])) {
++            return [$res['data'], [], ''];
++        }
++        if ($res['status'] !== 400 || !str_contains(strtolower($res['error']), 'field')) {
++            return [[], [], self::explain($res)];
++        }
++        $data = [];
++        $skipped = [];
++        $first = '';
++        foreach ($fields as $f) {
++            $r = self::http('GET', $node . '?fields=' . $f, null, [], 10);
++            if ($r['status'] === 200 && is_array($r['data'])) {
++                $data += $r['data'];
++            } else {
++                $skipped[] = $f;
++                $first = $first !== '' ? $first : self::explain($r);
++            }
++        }
++        return $data ? [$data, $skipped, ''] : [[], $skipped, $first];
++    }
+ }
+diff --git a/network-system/app/Views/admin/bot/settings.php b/network-system/app/Views/admin/bot/settings.php
+index 3350a32..b46454c 100644
+--- a/network-system/app/Views/admin/bot/settings.php
++++ b/network-system/app/Views/admin/bot/settings.php
+@@ -85,8 +85,9 @@ $aiOk = $aiState === 'ok';
+       </div>
+       <div class="field col-6"><?= $secret('bot.wa_token', 'رمز الوصول الدائم (Access Token)', 'EAA…') ?></div>
+       <div class="field col-6"><?= $secret('bot.wa_secret', 'سر التطبيق (App Secret)', 'لفحص توقيع رسائل Meta') ?></div>
+-      <div class="field col-6 bot-test-cell">
++      <div class="field col-6 bot-test-cell" style="gap:8px;flex-wrap:wrap">
+         <button type="button" class="btn" data-bot-test="<?= e(url('/admin/bot/settings/whatsapp-test')) ?>" data-fields='{"phone_id":"#<?= e($name('bot.wa_phone_id')) ?>","token":"#<?= e($name('bot.wa_token')) ?>"}'><?= icon('scan-line') ?>فحص الرقم</button>
++        <a class="btn" href="<?= e(url('/admin/bot/whatsapp-status')) ?>"><?= icon('activity') ?>حالة الرقم عند Meta</a>
+       </div>
+       <div class="field col-12">
+         <label>رابط Webhook (Callback URL)</label>
+diff --git a/network-system/app/Views/admin/bot/whatsapp-status.php b/network-system/app/Views/admin/bot/whatsapp-status.php
+new file mode 100644
+index 0000000..203f617
+--- /dev/null
++++ b/network-system/app/Views/admin/bot/whatsapp-status.php
+@@ -0,0 +1,211 @@
++<?php
++/**
++ * لوحة المسؤول: حالة رقم واتساب كما تراها Meta — هل يستطيع الإرسال ولماذا، وبيانات الرقم وحساب الأعمال وصلاحيات الرمز،
++ * وآخر ما جرى للرسائل (سجل واتساب)، والرسائل التي لم تصل. قيمة Meta الأصلية تظهر بجانب شرحها دائماً.
++ * @var App\Core\View $v
++ * @var array $d WhatsApp::diagnose() @var list<string> $log @var array $failures
++ */
++use App\Core\Platform;
++use App\Services\WhatsApp;
++
++$v->title = 'حالة رقم واتساب عند Meta';
++$v->breadcrumbs = [['محادثات البوت', '/admin/bot'], ['الإعدادات', '/admin/bot/settings'], ['حالة الرقم', null]];
++$v->actions = '<a class="btn" href="' . e(url('/admin/bot/whatsapp-status')) . '">' . icon('refresh-cw') . 'تحديث</a>'
++    . '<a class="btn" href="' . e(url('/admin/bot/settings')) . '">' . icon('settings') . 'الإعدادات</a>';
++
++$names = [
++    'can' => ['AVAILABLE' => 'يستطيع الإرسال', 'LIMITED' => 'إرسال محدود', 'BLOCKED' => 'الإرسال محظور'],
++    'entity' => ['PHONE_NUMBER' => 'الرقم', 'WABA' => 'حساب واتساب للأعمال', 'BUSINESS' => 'حافظة الأعمال', 'APP' => 'التطبيق'],
++    'name_status' => ['APPROVED' => 'مقبول', 'AVAILABLE_WITHOUT_REVIEW' => 'متاح بلا مراجعة', 'DECLINED' => 'مرفوض', 'EXPIRED' => 'منتهي', 'PENDING_REVIEW' => 'قيد المراجعة', 'NONE' => 'لا يوجد'],
++    'status' => ['CONNECTED' => 'متصل', 'PENDING' => 'قيد الانتظار', 'DISCONNECTED' => 'غير متصل', 'FLAGGED' => 'عليه إنذار', 'RESTRICTED' => 'مقيّد', 'RATE_LIMITED' => 'محدود السرعة', 'BANNED' => 'محظور', 'DELETED' => 'محذوف', 'MIGRATED' => 'منقول', 'UNVERIFIED' => 'غير موثّق', 'UNKNOWN' => 'غير معروف'],
++    'platform_type' => ['CLOUD_API' => 'Cloud API', 'ON_PREMISE' => 'On-Premises', 'NOT_APPLICABLE' => 'غير مسجّل للإرسال عبر API'],
++    'code_verification_status' => ['VERIFIED' => 'موثّق', 'NOT_VERIFIED' => 'غير موثّق', 'EXPIRED' => 'منتهي'],
++    'account_mode' => ['LIVE' => 'حقيقي', 'SANDBOX' => 'تجريبي'],
++    'quality_rating' => ['GREEN' => 'عالية', 'YELLOW' => 'متوسطة', 'RED' => 'منخفضة', 'UNKNOWN' => 'غير محددة بعد', 'NA' => 'غير محددة بعد'],
++    'account_review_status' => ['APPROVED' => 'مقبول', 'PENDING' => 'قيد المراجعة', 'REJECTED' => 'مرفوض'],
++    'business_verification_status' => ['verified' => 'موثّقة', 'not_verified' => 'غير موثّقة', 'pending' => 'قيد المراجعة', 'pending_submission' => 'لم تُرسل بعد', 'failed' => 'مرفوضة', 'rejected' => 'مرفوضة', 'expired' => 'منتهية'],
++    'permission' => ['granted' => 'ممنوحة', 'declined' => 'مرفوضة', 'expired' => 'منتهية'],
++];
++$good = ['AVAILABLE', 'APPROVED', 'AVAILABLE_WITHOUT_REVIEW', 'CONNECTED', 'CLOUD_API', 'VERIFIED', 'LIVE', 'GREEN', 'verified', 'granted'];
++$bad = ['BLOCKED', 'DECLINED', 'EXPIRED', 'DISCONNECTED', 'FLAGGED', 'RESTRICTED', 'BANNED', 'DELETED', 'NOT_APPLICABLE', 'REJECTED', 'RED', 'SANDBOX', 'failed', 'rejected', 'declined', 'expired'];
++// شارة بشرح عربي، ثم قيمة Meta الأصلية كما هي
++$state = static function (string $group, mixed $raw) use ($names, $good, $bad): string {
++    $raw = is_scalar($raw) ? trim((string) $raw) : '';
++    if ($raw === '') {
++        return '<span class="text-muted">—</span>';
++    }
++    $cls = in_array($raw, $good, true) ? 'badge-success' : (in_array($raw, $bad, true) ? 'badge-danger' : 'badge-warning');
++    $label = $names[$group][$raw] ?? '';
++    return ($label !== '' ? '<span class="badge ' . $cls . '">' . e($label) . '</span> ' : '') . '<span class="mono text-muted text-sm">' . e($raw) . '</span>';
++};
++$plain = static fn (mixed $raw): string => is_scalar($raw) && trim((string) $raw) !== '' ? '<span class="mono">' . e(ltr(trim((string) $raw))) . '</span>' : '<span class="text-muted">—</span>';
++$yesNo = static fn (mixed $raw): string => is_bool($raw) ? ($raw ? 'نعم' : 'لا') : '<span class="text-muted">—</span>';
++
++$p = $d['phone'];
++$health = is_array($d['health']) ? $d['health'] : null;
++$hooks = is_array($p['webhook_configuration'] ?? null) ? $p['webhook_configuration'] : [];
++$ourHook = WhatsApp::webhookUrl();
++// Meta ترسل إلى أدق رابط مضبوط: رابط الرقم، ثم حساب الأعمال، ثم التطبيق؛ التنبيه للرابط المستعمل وحده
++$usedHook = '';
++foreach (['phone_number', 'whatsapp_business_account', 'application'] as $lv) {
++    if (is_scalar($hooks[$lv] ?? null) && trim((string) $hooks[$lv]) !== '') {
++        $usedHook = $lv;
++        break;
++    }
++}
++?>
++<?php if (Platform::setting('bot.whatsapp') !== '1'): ?>
++<div class="notice notice-warning"><?= icon('triangle-alert') ?><div>الرد على واتساب غير مفعّل في <a href="<?= e(url('/admin/bot/settings')) ?>">إعدادات البوت</a>: الرسائل تصل ولا يرد عليها أحد.</div></div>
++<?php endif; ?>
++
++<?php if (!$d['ok']): ?>
++<div class="notice notice-danger"><?= icon('circle-x') ?><div><b>تعذّر الاستعلام عن الرقم من Meta.</b> <?= e($d['error']) ?></div></div>
++<?php else: ?>
++
++<div class="panel">
++  <div class="panel-head"><h3><?= icon('activity') ?>هل يستطيع الرقم الإرسال الآن؟</h3></div>
++  <div class="panel-body">
++    <?php if ($health === null): ?>
++      <div class="notice notice-warning" style="margin:0"><?= icon('triangle-alert') ?><div>حالة الإرسال غير متاحة من Meta: <?= e($d['health_error']) ?></div></div>
++    <?php else: ?>
++      <p style="margin-top:0"><?= $state('can', $health['can_send_message'] ?? '') ?></p>
++      <dl class="kv">
++        <?php foreach ((array) ($health['entities'] ?? []) as $ent): if (!is_array($ent)) { continue; } $type = (string) ($ent['entity_type'] ?? ''); ?>
++        <dt><?= e($names['entity'][$type] ?? $type) ?><?php if (!empty($ent['id'])): ?><div class="mono text-sm"><?= e(ltr((string) $ent['id'])) ?></div><?php endif; ?></dt>
++        <dd>
++          <?= $state('can', $ent['can_send_message'] ?? '') ?>
++          <?php foreach ((array) ($ent['errors'] ?? []) as $er): if (!is_array($er)) { continue; } ?>
++            <div class="text-sm" style="margin-top:8px"><b>رمز الخطأ <span class="mono"><?= e((string) ($er['error_code'] ?? '')) ?></span></b></div>
++            <div class="text-sm" dir="auto"><?= e((string) ($er['error_description'] ?? '')) ?></div>
++            <?php if (!empty($er['possible_solution'])): ?><div class="text-sm text-muted" style="margin-top:4px">الحل المقترح:</div><div class="text-sm text-muted" dir="auto"><?= e((string) $er['possible_solution']) ?></div><?php endif; ?>
++          <?php endforeach; ?>
++          <?php foreach ((array) ($ent['additional_info'] ?? []) as $info): if (!is_scalar($info)) { continue; } ?>
++            <div class="text-sm text-muted" style="margin-top:8px" dir="auto"><?= e((string) $info) ?></div>
++          <?php endforeach; ?>
++        </dd>
++        <?php endforeach; ?>
++      </dl>
++    <?php endif; ?>
++  </div>
++</div>
++
++<div class="panel">
++  <div class="panel-head"><h3><?= icon('phone') ?>الرقم</h3></div>
++  <div class="panel-body">
++    <dl class="kv">
++      <dt>الرقم</dt><dd><?= $plain($p['display_phone_number'] ?? '') ?></dd>
++      <dt>الاسم الموثّق</dt><dd><?= e((string) ($p['verified_name'] ?? '')) ?: '<span class="text-muted">—</span>' ?></dd>
++      <dt>اسم العرض</dt><dd><?= $state('name_status', $p['name_status'] ?? '') ?><?php if (($p['new_name_status'] ?? 'NONE') !== 'NONE' && is_scalar($p['new_name_status'] ?? null)): ?><div class="text-sm">الاسم الجديد: <?= $state('name_status', $p['new_name_status']) ?></div><?php endif; ?></dd>
++      <dt>حالة الرقم</dt><dd><?= $state('status', $p['status'] ?? '') ?></dd>
++      <dt>منصة الإرسال</dt><dd><?= $state('platform_type', $p['platform_type'] ?? '') ?></dd>
++      <dt>توثيق الرقم</dt><dd><?= $state('code_verification_status', $p['code_verification_status'] ?? '') ?></dd>
++      <dt>وضع الحساب</dt><dd><?= $state('account_mode', $p['account_mode'] ?? '') ?></dd>
++      <dt>تقييم الجودة</dt><dd><?= $state('quality_rating', $p['quality_rating'] ?? '') ?></dd>
++      <dt>حد المراسلة</dt><dd><?= $plain($p['messaging_limit_tier'] ?? '') ?></dd>
++      <dt>سرعة الإرسال</dt><dd><?= $plain(is_array($p['throughput'] ?? null) ? ($p['throughput']['level'] ?? '') : '') ?></dd>
++      <dt>على تطبيق الأعمال أيضاً</dt><dd><?= $yesNo($p['is_on_biz_app'] ?? null) ?></dd>
++      <dt>علامة التوثيق</dt><dd><?= $yesNo($p['is_official_business_account'] ?? null) ?></dd>
++      <dt>آخر ربط</dt><dd><?= is_string($p['last_onboarded_time'] ?? null) && ($ts = strtotime($p['last_onboarded_time'])) ? e(fmt_dt(date('Y-m-d H:i:s', $ts))) : '<span class="text-muted">—</span>' ?></dd>
++      <dt>رابط الاستقبال</dt>
++      <dd>
++        <?php if (!$hooks): ?><span class="text-muted">—</span><?php endif; ?>
++        <?php foreach ($hooks as $level => $url): if (!is_scalar($url)) { continue; } ?>
++          <div class="mono text-sm" dir="ltr" style="overflow-wrap:anywhere"><?= e((string) $level) ?>: <?= e((string) $url) ?></div>
++          <?php if ((string) $level === $usedHook && (string) $url !== $ourHook): ?><div class="text-sm" style="color:var(--danger)">يختلف عن رابط Madix: الرسائل تذهب لمكان آخر.</div><?php endif; ?>
++        <?php endforeach; ?>
++      </dd>
++    </dl>
++    <?php if ($d['skipped']): ?><div class="text-sm text-muted" style="margin-top:10px">حقول لا تدعمها هذه النسخة: <span class="mono" dir="ltr"><?= e(implode(', ', $d['skipped'])) ?></span></div><?php endif; ?>
++  </div>
++</div>
++
++<div class="panel">
++  <div class="panel-head"><h3><?= icon('shield-check') ?>حساب واتساب للأعمال والصلاحيات</h3></div>
++  <div class="panel-body">
++    <dl class="kv">
++      <?php if ($d['waba_id'] === ''): ?>
++        <dt>الحساب</dt><dd class="text-muted">لم يظهر معرّفه في حالة الإرسال.</dd>
++      <?php elseif ($d['waba'] === null): ?>
++        <dt>الحساب</dt><dd><?= $plain($d['waba_id']) ?><div class="text-sm" style="color:var(--danger)"><?= e($d['waba_error']) ?></div></dd>
++      <?php else: $w = $d['waba']; ?>
++        <dt>الحساب</dt><dd><?= e((string) ($w['name'] ?? '')) ?> <?= $plain($d['waba_id']) ?></dd>
++        <dt>مراجعة الحساب</dt><dd><?= $state('account_review_status', $w['account_review_status'] ?? '') ?></dd>
++        <dt>توثيق النشاط</dt><dd><?= $state('business_verification_status', $w['business_verification_status'] ?? '') ?></dd>
++        <dt>العملة</dt><dd><?= $plain($w['currency'] ?? '') ?></dd>
++      <?php endif; ?>
++      <dt>التطبيقات المشتركة</dt>
++      <dd>
++        <?php if ($d['apps'] === null): ?>
++          <?= $d['apps_error'] !== '' ? '<span class="text-sm" style="color:var(--danger)">' . e($d['apps_error']) . '</span>' : '<span class="text-muted">—</span>' ?>
++        <?php elseif (!$d['apps']): ?>
++          <span class="badge badge-danger">لا يوجد</span> <span class="text-sm">لن تصل رسائل الزبائن إلى أي تطبيق.</span>
++        <?php else: ?>
++          <?php foreach ($d['apps'] as $a): ?><div><?= e($a['name']) ?> <?= $plain($a['id']) ?></div><?php endforeach; ?>
++        <?php endif; ?>
++      </dd>
++      <dt>صلاحيات الرمز</dt>
++      <dd>
++        <?php if ($d['permissions'] === null): ?>
++          <span class="text-sm" style="color:var(--danger)"><?= e($d['permissions_error']) ?></span>
++        <?php else: $granted = array_column(array_filter($d['permissions'], static fn ($x) => $x['status'] === 'granted'), 'permission'); ?>
++          <?php foreach (['whatsapp_business_messaging', 'whatsapp_business_management'] as $need): if (!in_array($need, $granted, true)): ?>
++            <div class="text-sm" style="color:var(--danger)">ناقصة: <span class="mono"><?= e($need) ?></span></div>
++          <?php endif; endforeach; ?>
++          <?php foreach ($d['permissions'] as $perm): ?><div class="text-sm" style="margin-bottom:4px"><?= $state('permission', $perm['status']) ?><div class="mono" dir="ltr" style="text-align:start;overflow-wrap:anywhere"><?= e($perm['permission']) ?></div></div><?php endforeach; ?>
++        <?php endif; ?>
++      </dd>
++    </dl>
++  </div>
++</div>
++<?php endif; ?>
++
++<div class="panel">
++  <div class="panel-head"><h3><?= icon('circle-alert') ?>رسائل لم تصل</h3></div>
++  <?php if (!$failures): ?>
++  <div class="panel-body text-muted">لا شيء. هنا تظهر كل رسالة لم تُسلَّم، مع سببها ورمزه.</div>
++  <?php else: ?>
++  <div class="table-wrap">
++    <table class="table">
++      <thead><tr><th>الوقت</th><th>المحادثة</th><th>السبب</th></tr></thead>
++      <tbody>
++      <?php foreach ($failures as $f): ?>
++        <tr>
++          <td class="nowrap text-sm"><?= e(fmt_dt($f['created_at'])) ?></td>
++          <td class="text-sm"><a href="<?= e(url('/admin/bot/chats/' . $f['chat_id'])) ?>"><?= e($f['name'] ?: ($f['phone'] ?: $f['external_id'])) ?></a></td>
++          <td class="text-sm" dir="auto"><?= e($f['body']) ?></td>
++        </tr>
++      <?php endforeach; ?>
++      </tbody>
++    </table>
++  </div>
++  <?php endif; ?>
++</div>
++
++<div class="panel">
++  <div class="panel-head"><h3><?= icon('list-checks') ?>آخر ما جرى للرسائل</h3></div>
++  <div class="panel-body">
++    <ul class="text-sm text-muted" style="margin:0 0 12px;padding-inline-start:18px">
++      <li><span>الأحدث أولاً، بلا نص الرسائل.</span></li>
++      <li><span class="mono">in</span> <span>رسالة وصلت من زبون</span></li>
++      <li><span class="mono">read</span> <span>إشعار القراءة (العلامتان الزرقاوان)</span></li>
++      <li><span class="mono">out</span> <span>رد أُرسل وقبلته Meta</span></li>
++      <li><span class="mono">status</span> <span>ما جرى للرد بعدها:</span> <span class="mono">sent</span> <span>خرج من Meta</span>، <span class="mono">delivered</span> <span>وصل للجوال</span>، <span class="mono">read</span> <span>قُرئ</span>، <span class="mono">failed</span> <span>لم يصل</span></li>
++    </ul>
++    <?php if (!$log): ?>
++      <div class="text-muted">السجل فارغ. يبدأ مع أول رسالة تصل أو تُرسل بعد هذا التحديث.</div>
++    <?php else: ?>
++      <pre class="code-block is-wrap" dir="ltr" style="max-height:420px"><?= e(implode("\n", $log)) ?></pre>
++    <?php endif; ?>
++  </div>
++</div>
++
++<?php if ($d['ok']): ?>
++<div class="panel">
++  <div class="panel-body">
++    <details class="tpl-edit">
++      <summary><?= icon('info', 'icon-sm') ?>الرد الأصلي من Meta</summary>
++      <pre class="code-block is-wrap" dir="ltr"><?= e(WhatsApp::scrub((string) json_encode(['phone' => $d['phone'], 'health_status' => $d['health'], 'waba' => $d['waba'], 'subscribed_apps' => $d['apps'], 'permissions' => $d['permissions']], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))) ?></pre>
++    </details>
++  </div>
++</div>
++<?php endif; ?>
+diff --git a/network-system/app/routes_platform.php b/network-system/app/routes_platform.php
+index 9c666a2..4ad0f7d 100644
+--- a/network-system/app/routes_platform.php
++++ b/network-system/app/routes_platform.php
+@@ -162,6 +162,7 @@ return static function (Router $r): void {
+     $r->post('/admin/bot/settings', [AdminBotController::class, 'save'], $bm);
+     $r->post('/admin/bot/settings/try', [AdminBotController::class, 'try'], $bm);
+     $r->post('/admin/bot/settings/whatsapp-test', [AdminBotController::class, 'whatsappTest'], $bm);
++    $r->get('/admin/bot/whatsapp-status', [AdminBotController::class, 'whatsappStatus'], $bm);
+     $r->post('/admin/bot/settings/erp-test', [AdminBotController::class, 'erpTest'], $bm);
+     $r->post('/admin/bot/settings/web-key', [AdminBotController::class, 'webKey'], $bm);
+     // الأمان والإشعارات
 -- 
 2.43.0
 
