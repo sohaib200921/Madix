@@ -221,7 +221,7 @@ private fun MainNav() {
             composable<InventoryUnitsR> { val r = it.toRoute<InventoryUnitsR>(); InventoryUnitsScreen(r.item, r.status) }
             composable<InventoryUnitR> { InventoryUnitScreen(it.toRoute<InventoryUnitR>().id) }
             composable<InventoryMovesR> { InventoryMovesScreen(it.toRoute<InventoryMovesR>().item) }
-            composable<SmsR> { SmsScreen() }
+            composable<SmsR> { SmsScreen(it.toRoute<SmsR>().text) }
             composable<SmsLogR> { SmsLogScreen() }
             composable<SmsMessageR> { SmsMessageScreen(it.toRoute<SmsMessageR>().id) }
             composable<SmsSettingsR> { SmsSettingsScreen() }

@@ -210,7 +210,7 @@ private data class SmsCount(val subscribers: Int, val numbers: Int, val invalid:
 
 /** إرسال رسالة نصية: المستلمون حسب الحالة والباقة والمنطقة والجهاز أو اختياراً، مع القوالب والمتغيرات والجدولة */
 @Composable
-fun SmsScreen() {
+fun SmsScreen(text: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Theme.c
@@ -224,7 +224,10 @@ fun SmsScreen() {
     var router by rememberSaveable { mutableStateOf<Long?>(null) }
     var picked by rememberSaveable(stateSaver = PickedSaver) { mutableStateOf(emptyList()) }
     var numbers by rememberSaveable { mutableStateOf("") }
-    var body by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue("")) }
+    var body by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        val t = text?.take(1000).orEmpty()
+        mutableStateOf(TextFieldValue(t, TextRange(t.length)))
+    }
     var later by rememberSaveable { mutableStateOf(false) }
     var at by rememberSaveable { mutableStateOf("") }
     var keep by rememberSaveable { mutableStateOf(false) }
@@ -630,7 +633,7 @@ fun SmsLogScreen() {
         actions = {
             if (s.can("sms.send")) {
                 RoundIcon(Lucide.Send, {
-                    nav.navigate(SmsR) {
+                    nav.navigate(SmsR()) {
                         launchSingleTop = true
                         popUpTo<SmsR>()
                     }

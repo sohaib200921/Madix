@@ -58,7 +58,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class InventoryUnitsR(val item: Long? = null, val status: String? = null)
 @Serializable data class InventoryUnitR(val id: Long)
 @Serializable data class InventoryMovesR(val item: Long? = null)
-@Serializable data object SmsR
+@Serializable data class SmsR(val text: String? = null)
 @Serializable data object SmsLogR
 @Serializable data class SmsMessageR(val id: Long)
 @Serializable data object SmsSettingsR
@@ -84,37 +84,77 @@ fun routeFor(url: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites",
     )
-    val query = url.substringAfter('?', "")
-    val q = query.split('&').firstOrNull { it.startsWith("q=") }?.substringAfter("q=")?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+    val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
+        p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
+    }
+    val q = query["q"]?.takeIf { it.isNotBlank() }
     val all = url.substringBefore('?').substringAfter("://").split('/').filter { it.isNotBlank() }
     val start = all.indexOfFirst { it in known }
     if (start < 0) return null
     val path = all.drop(start)
     val id = path.getOrNull(1)?.toLongOrNull()
+    val create = path.getOrNull(1) == "create"
+    val edit = id != null && path.getOrNull(2) == "edit"
     return when (path[0]) {
-        "cards" -> if (id != null) CardR(id) else CardsR()
-        "check" -> path.getOrNull(2)?.toLongOrNull()?.let { CardR(it) } ?: LookupR()
-        "subscribers" -> if (id != null) SubscriberR(id) else SubscribersR()
+        "cards" -> when {
+            path.getOrNull(1) == "generate" -> GenerateR()
+            path.getOrNull(1) == "monitor" -> MonitorR
+            id != null -> CardR(id)
+            else -> CardsR()
+        }
+        "check" -> path.getOrNull(2)?.toLongOrNull()?.let { CardR(it) } ?: LookupR(q)
+        "subscribers" -> when {
+            create -> SubscriberFormR()
+            edit -> SubscriberFormR(id)
+            id != null -> SubscriberR(id)
+            else -> SubscribersR()
+        }
         "routers" -> if (id != null) RouterR(id) else RoutersR
-        "sales" -> if (id != null) SaleR(id) else SalesR()
-        "distributors" -> if (id != null) DistributorR(id) else DistributorsR
-        "maintenance" -> if (id != null) TaskR(id) else TasksR
-        "outages" -> if (id != null) OutageR(id) else OutagesR
+        "sales" -> when {
+            create -> NewSaleR()
+            id != null -> SaleR(id)
+            else -> SalesR()
+        }
+        "distributors" -> when {
+            create -> DistributorFormR()
+            edit -> DistributorFormR(id)
+            id != null -> DistributorR(id)
+            else -> DistributorsR
+        }
+        "maintenance" -> when {
+            create -> TaskFormR()
+            edit -> TaskFormR(id)
+            id != null -> TaskR(id)
+            else -> TasksR
+        }
+        "outages" -> when {
+            create -> OutageFormR()
+            id != null -> OutageR(id)
+            else -> OutagesR
+        }
         "power" -> if (id != null) PowerDetailR(id) else PowerR
         "inventory" -> when (path.getOrNull(1)) {
             "units" -> path.getOrNull(2)?.toLongOrNull()?.let { InventoryUnitR(it) } ?: InventoryUnitsR()
             "movements" -> InventoryMovesR()
             else -> if (id != null) InventoryItemR(id) else InventoryR
         }
-        "employees" -> if (id != null) EmployeeFormR(id) else EmployeesR
+        "employees" -> when {
+            create -> EmployeeFormR()
+            id != null -> EmployeeFormR(id)
+            else -> EmployeesR
+        }
         "jobs" -> if (id != null) JobR(id) else JobsR
         "sessions" -> if (path.getOrNull(1) == "history") HistoryR(q) else SessionsR()
         "alerts" -> AlertsR
-        "reports" -> ReportsR
+        "reports" -> if (path.getOrNull(1) == "year") YearReviewR() else ReportsR
         "monitor" -> MonitorR
-        "batches" -> BatchesR
+        "batches" -> if (id != null) CardsR(batch = id) else BatchesR
         "categories" -> CategoriesR
-        "plans" -> PlansR
+        "plans" -> when {
+            create -> PlanFormR()
+            edit -> PlanFormR(id)
+            else -> PlansR
+        }
         "areas" -> AreasR
         "expenses" -> ExpensesR
         "usage" -> UsageR
@@ -123,7 +163,7 @@ fun routeFor(url: String): Any? {
         "sms" -> when (path.getOrNull(1)) {
             "log" -> path.getOrNull(2)?.toLongOrNull()?.let { SmsMessageR(it) } ?: SmsLogR
             "settings" -> SmsSettingsR
-            else -> SmsR
+            else -> SmsR(query["text"]?.takeIf { it.isNotBlank() })
         }
         "map", "sites" -> MapR
         else -> null

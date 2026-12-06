@@ -47,6 +47,7 @@ class Repo(private val api: ApiClient) {
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("networks/$id/switch", mapOf("code" to code)))
     suspend fun undo(token: String) = act("undo/$token")
     suspend fun search(q: String): SearchResult = get("search", mapOf("q" to q))
+    suspend fun searchActions(): SearchResult = get("search", mapOf("q" to "", "actions" to 1))
 
     // لوحة التحكم والشبكة ---------------------------------------------
     suspend fun dashboard(): Dashboard = get("dashboard")
@@ -188,6 +189,8 @@ class Repo(private val api: ApiClient) {
 
     // المساعد ----------------------------------------------------------
     suspend fun assistantInfo(): AssistantInfo = get("assistant")
-    suspend fun assistantAsk(messages: List<Map<String, String>>): JsonObject = api.post("assistant", mapOf("messages" to messages))
-    suspend fun assistantConfirm(id: String, values: Map<String, Any?> = emptyMap()): JsonObject = api.post("assistant/confirm", mapOf("id" to id, "values" to values))
+    suspend fun assistantAsk(messages: List<Map<String, String>>): AiReply =
+        AppJson.decodeFromJsonElement(AiReply.serializer(), api.post("assistant", mapOf("messages" to messages)))
+    suspend fun assistantConfirm(id: String, values: Map<String, Any?>): AiResult =
+        AppJson.decodeFromJsonElement(AiResult.serializer(), api.post("assistant/confirm", mapOf("id" to id, "values" to values)))
 }

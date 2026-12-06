@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 // ---------------------------------------------------------------------
 // مشتركة
@@ -1322,7 +1323,7 @@ data class MapData(
 )
 
 @Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: String = "", val sub: String? = null, val url: String = "")
-@Serializable data class SearchResult(val items: List<SearchItem> = emptyList())
+@Serializable data class SearchResult(val items: List<SearchItem> = emptyList(), val actions: List<SearchItem> = emptyList())
 
 @Serializable
 data class AssistantInfo(
@@ -1330,6 +1331,59 @@ data class AssistantInfo(
     val state: String = "",
     @SerialName("state_label") val stateLabel: String = "",
     val samples: List<String> = emptyList(),
+    val used: Int = 0,
+    val limit: Int = 0,
+)
+
+/** خيار في حقل إجراء: القيمة كما يرسلها الخادم (رقم أو نص) والتسمية */
+@Serializable data class AiOption(val v: JsonPrimitive = JsonPrimitive(""), val l: String = "")
+
+/** حقل في نافذة إجراء جهّزه المساعد */
+@Serializable
+data class AiField(
+    val name: String = "",
+    val label: String = "",
+    val type: String = "text",
+    val value: JsonElement? = null,
+    val options: List<AiOption> = emptyList(),
+    val required: Boolean = false,
+    val readonly: Boolean = false,
+    val mono: Boolean = false,
+    val min: Double? = null,
+    val max: Double? = null,
+    val step: JsonElement? = null,
+)
+
+/** إجراء جهّزه المساعد: يُنفَّذ بالتأكيد فقط، أو رابط مراجعة (مثل نص رسالة) */
+@Serializable
+data class AiAction(
+    val id: String = "",
+    val type: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val fields: List<AiField> = emptyList(),
+    val button: String = "",
+    val danger: Boolean = false,
+    val url: String? = null,
+)
+
+@Serializable
+data class AiReply(
+    val ok: Boolean = false,
+    val text: String = "",
+    val message: String = "",
+    val actions: List<AiAction> = emptyList(),
+    val used: Int? = null,
+    val limit: Int? = null,
+)
+
+@Serializable
+data class AiResult(
+    val ok: Boolean = false,
+    val message: String = "",
+    val rows: List<JsonObject> = emptyList(),
+    val url: String? = null,
+    val retry: Boolean = false,
 )
 
 // ---------------------------------------------------------------------
