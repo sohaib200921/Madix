@@ -30,6 +30,24 @@ object Fmt {
         return if (currency.isBlank()) s else "$s $currency"
     }
 
+    /** مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم */
+    fun ltr(s: String): String = "\u2066$s\u2069"
+
+    /** رقم بإشارته: +5 أو −12.5 */
+    fun signed(v: Number?, suffix: String = ""): String {
+        if (v == null) return "—"
+        val d = v.toDouble()
+        val sign = if (d > 0) "+" else if (d < 0) "−" else ""
+        return ltr(sign + num2.format(abs(d)) + suffix)
+    }
+
+    /** مبلغ بإشارته، والعملة في موضعها المعتاد */
+    fun signedMoney(v: Number?, currency: String): String {
+        if (v == null) return "—"
+        val s = signed(v)
+        return if (currency.isBlank()) s else "$s $currency"
+    }
+
     /** اختصار الأرقام الكبيرة: 12.4K */
     fun compact(v: Double): String = when {
         abs(v) >= 1_000_000 -> num1.format(v / 1_000_000) + "M"

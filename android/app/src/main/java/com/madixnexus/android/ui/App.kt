@@ -63,7 +63,10 @@ import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryItemScreen
+import com.madixnexus.android.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
+import com.madixnexus.android.ui.screens.ops.InventoryUnitScreen
+import com.madixnexus.android.ui.screens.ops.InventoryUnitsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsLogScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
@@ -213,6 +216,9 @@ private fun MainNav() {
             composable<ExpensesR> { ExpensesScreen() }
             composable<InventoryR> { InventoryScreen() }
             composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }
+            composable<InventoryUnitsR> { val r = it.toRoute<InventoryUnitsR>(); InventoryUnitsScreen(r.item, r.status) }
+            composable<InventoryUnitR> { InventoryUnitScreen(it.toRoute<InventoryUnitR>().id) }
+            composable<InventoryMovesR> { InventoryMovesScreen(it.toRoute<InventoryMovesR>().item) }
             composable<SmsR> { SmsScreen() }
             composable<SmsLogR> { SmsLogScreen() }
             composable<EmployeesR> { EmployeesScreen() }

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -115,6 +116,29 @@ fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
         Text(message, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(16.dp))
         Button("إعادة المحاولة", onRetry, icon = Lucide.RefreshCw, tone = Tone.Neutral, height = 44.dp)
+    }
+}
+
+/** تعذّر التحديث والبيانات السابقة ما تزال معروضة */
+@Composable
+fun StaleBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Theme.c
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.danger.copy(alpha = 0.10f))
+            .border(1.dp, c.danger.copy(alpha = 0.30f), shape)
+            .pressable(onClick = onRetry)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lucide.WifiOff, null, tint = c.danger, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(10.dp))
+        Text(message, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Icon(Lucide.RefreshCw, null, tint = c.danger, modifier = Modifier.size(16.dp))
     }
 }
 

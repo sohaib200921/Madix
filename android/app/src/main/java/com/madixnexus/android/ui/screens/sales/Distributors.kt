@@ -405,7 +405,7 @@ private fun StatementItem(row: StatementRow, currency: String, onOpen: (() -> Un
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    (if (debit) "+ " else "− ") + Fmt.money(if (debit) row.debit else row.credit, currency),
+                    Fmt.signedMoney(if (debit) row.debit else -row.credit, currency),
                     style = Theme.t.bodyStrong, color = if (debit) c.text else c.success, maxLines = 1,
                 )
                 Text(balanceText(row.balance, currency), style = Theme.t.caption, color = balanceColor(row.balance), maxLines = 1)

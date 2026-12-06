@@ -55,6 +55,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object ExpensesR
 @Serializable data object InventoryR
 @Serializable data class InventoryItemR(val id: Long)
+@Serializable data class InventoryUnitsR(val item: Long? = null, val status: String? = null)
+@Serializable data class InventoryUnitR(val id: Long)
+@Serializable data class InventoryMovesR(val item: Long? = null)
 @Serializable data object SmsR
 @Serializable data object SmsLogR
 @Serializable data object EmployeesR
@@ -96,7 +99,11 @@ fun routeFor(url: String): Any? {
         "maintenance" -> if (id != null) TaskR(id) else TasksR
         "outages" -> if (id != null) OutageR(id) else OutagesR
         "power" -> if (id != null) PowerDetailR(id) else PowerR
-        "inventory" -> if (id != null) InventoryItemR(id) else InventoryR
+        "inventory" -> when (path.getOrNull(1)) {
+            "units" -> path.getOrNull(2)?.toLongOrNull()?.let { InventoryUnitR(it) } ?: InventoryUnitsR()
+            "movements" -> InventoryMovesR()
+            else -> if (id != null) InventoryItemR(id) else InventoryR
+        }
         "employees" -> if (id != null) EmployeeFormR(id) else EmployeesR
         "jobs" -> if (id != null) JobR(id) else JobsR
         "sessions" -> if (path.getOrNull(1) == "history") HistoryR(q) else SessionsR()

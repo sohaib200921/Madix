@@ -146,6 +146,14 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
         if (debounce) load(1, 380) else load(1)
     }
 
+    /** تغيير عدة فلاتر معاً بتحميل واحد (مثل الفترة: من وإلى) */
+    fun filterAll(values: Params) {
+        val next = _filters.value + values
+        if (next == _filters.value) return
+        _filters.value = next
+        load(1)
+    }
+
     private fun load(page: Int, wait: Long = 0, silent: Boolean = false) {
         job?.cancel()
         _state.update { it.copy(loading = true, error = null, refreshing = !silent && page == 1 && it.items.isNotEmpty() && wait == 0L) }

@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.net.ApiException
+import com.madixnexus.android.data.Repo
 import com.madixnexus.android.data.SubLookup
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ChipShape
@@ -133,6 +135,27 @@ internal fun <T> Rail(
     }
 }
 
+/** فلتر فعّال يُزال بلمسة */
+@Composable
+internal fun ClearChip(label: String, tint: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, onClear: () -> Unit) {
+    Row(
+        modifier
+            .clip(ChipShape)
+            .background(tint.copy(alpha = 0.14f))
+            .pressable(onClick = onClear)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label, style = Theme.t.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(6.dp))
+        Icon(Lucide.X, null, tint = tint, modifier = Modifier.size(14.dp))
+    }
+}
+
 /** اسم وحدة القياس */
 internal fun unitLabel(unit: String): String = when (unit) {
     "piece" -> "قطعة"
@@ -140,6 +163,15 @@ internal fun unitLabel(unit: String): String = when (unit) {
     "box" -> "علبة"
     "roll" -> "لفّة"
     else -> unit
+}
+
+/** معرّف المشترك: المختار من الاقتراحات، وإلا المطابق تماماً لما كُتب (اسم الدخول أو الهاتف) */
+internal suspend fun Repo.subscriberId(text: String, picked: Long?, field: String = "subscriber"): Long? {
+    if (picked != null) return picked
+    val q = text.trim()
+    if (q.isEmpty()) return null
+    return subscriberLookup(q).items.firstOrNull { it.username.equals(q, ignoreCase = true) || it.phone == q }?.id
+        ?: throw ApiException(422, "المشترك غير موجود.", mapOf(field to "المشترك غير موجود."))
 }
 
 /** حقل المشترك: اسم الدخول أو الهاتف، مع اقتراحات من الخادم أثناء الكتابة */

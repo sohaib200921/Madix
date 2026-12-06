@@ -188,7 +188,11 @@ fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
 fun <T> LazyListScope.loaded(load: Load<T>, onRetry: () -> Unit, skeleton: Int = 4, skeletonHeight: Dp = 96.dp, content: LazyListScope.(T) -> Unit) {
     val d = load.data
     when {
-        d != null -> content(d)
+        d != null -> {
+            val error = load.error
+            if (error != null) item(key = "__stale") { StaleBanner(error, onRetry, Modifier.padding(bottom = 10.dp)) }
+            content(d)
+        }
         load.error != null -> item(key = "__error") { ErrorState(load.error, onRetry) }
         else -> items(skeleton, key = { "__sk$it" }) { Skeleton(height = skeletonHeight) }
     }

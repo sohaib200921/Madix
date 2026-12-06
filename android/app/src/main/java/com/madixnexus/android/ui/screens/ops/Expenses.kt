@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,13 +35,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
-import com.madixnexus.android.core.Share
-import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.data.Expense
 import com.madixnexus.android.data.ExpensesPage
 import com.madixnexus.android.data.IdName
@@ -54,12 +50,12 @@ import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
-import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -71,13 +67,13 @@ import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
@@ -114,9 +110,6 @@ fun ExpensesScreen() {
     val app = LocalApp.current
     val c = Theme.c
     val run = rememberRunner()
-    val notice = LocalNotice.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val s by app.session.state.collectAsState()
     val currency = s.network?.currency ?: "₪"
     val pager = rememberPager("expenses", mapOf("month" to "")) { page, f ->
@@ -134,32 +127,14 @@ fun ExpensesScreen() {
     var partner by remember { mutableStateOf<Partner?>(null) }
     var picking by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    var downloading by remember { mutableStateOf(false) }
+    val exporter = rememberExporter()
     RefreshOnReturn { pager.refresh(silent = true) }
-
-    fun export(csv: Boolean) {
-        exporting = false
-        if (downloading) return
-        downloading = true
-        scope.launch {
-            try {
-                val d = app.repo.download("expenses/export", mapOf("month" to month, "category" to category, "q" to f.s("q"), "format" to if (csv) "csv" else null))
-                Share.file(context, d.name, d.bytes, d.mime)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                notice.error(e.friendly())
-            } finally {
-                downloading = false
-            }
-        }
-    }
 
     Screen(
         "المصاريف والأرباح",
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (downloading) c.textFaint else c.text)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
             if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { editing = Expense(category = "", spentOn = LocalDate.now().toString()) }, tint = c.primary)
         },
         spacing = 0.dp,
@@ -196,20 +171,7 @@ fun ExpensesScreen() {
                 if (category.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
                     val label = meta?.categories?.firstOrNull { it.key == category }?.label ?: category
-                    Row(
-                        Modifier
-                            .clip(CircleShape)
-                            .background(categoryColor(c, category).copy(alpha = 0.14f))
-                            .pressable { pager.filter("category", "") }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(categoryIcon(category), null, tint = categoryColor(c, category), modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(label, style = Theme.t.label, color = categoryColor(c, category))
-                        Spacer(Modifier.width(6.dp))
-                        Icon(Lucide.X, null, tint = categoryColor(c, category), modifier = Modifier.size(14.dp))
-                    }
+                    ClearChip(label, categoryColor(c, category), icon = categoryIcon(category)) { pager.filter("category", "") }
                 }
             }
         }
@@ -247,10 +209,9 @@ fun ExpensesScreen() {
     }
     if (picking) MonthSheet(month, { picking = false }) { picking = false; pager.filter("month", it) }
     if (exporting) {
-        Sheet("تصدير ${Fmt.month(month)}", { exporting = false }) {
-            Button("Excel", { export(false) }, Modifier.fillMaxWidth(), icon = Lucide.FileSpreadsheet)
-            Spacer(Modifier.height(10.dp))
-            Button("CSV", { export(true) }, Modifier.fillMaxWidth(), icon = Lucide.FileText, tone = Tone.Neutral)
+        ExportSheet("تصدير ${Fmt.month(month)}", { exporting = false }) { csv ->
+            exporting = false
+            exporter.export("expenses/export", mapOf("month" to month, "category" to category, "q" to f.s("q")), csv)
         }
     }
 }
@@ -295,7 +256,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
             }
             if (diff != null) {
                 val up = diff > 0
-                Tag((if (up) "+" else "") + "${diff.roundToInt()}%", if (up) c.danger else c.success, icon = if (up) Lucide.TrendingUp else Lucide.TrendingDown)
+                Tag(Fmt.signed(diff.roundToInt(), "%"), if (up) c.danger else c.success, icon = if (up) Lucide.TrendingUp else Lucide.TrendingDown)
             }
         }
         Spacer(Modifier.height(10.dp))

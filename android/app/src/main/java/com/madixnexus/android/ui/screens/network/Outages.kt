@@ -252,7 +252,7 @@ private fun CompList(rows: List<CompRow>) {
                     Text(r.username, style = Theme.t.caption, color = c.textFaint)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("+${r.days} يوم", style = Theme.t.label, color = c.success)
+                    Text("${Fmt.signed(r.days)} يوم", style = Theme.t.label, color = c.success)
                     Text("${Fmt.date(r.expiresAt)} ← ${Fmt.date(r.newExpiresAt)}", style = Theme.t.caption, color = c.textDim)
                 }
             }
