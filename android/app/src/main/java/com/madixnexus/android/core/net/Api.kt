@@ -40,6 +40,7 @@ class ApiException(
     val twoFactorRequired: Boolean get() = body?.bool("two_factor_required") == true
     val reset: Boolean get() = body?.bool("reset") == true
     val readonly: Boolean get() = body?.bool("readonly") == true
+    val blocked: Boolean get() = status == 403 && body?.bool("blocked") == true
     val unauthorized: Boolean get() = status == 401
 }
 
@@ -59,6 +60,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
 
     /** يُستدعى عند انتهاء صلاحية رمز الدخول */
     @Volatile var onUnauthorized: (() -> Unit)? = null
+
+    /** يُستدعى حين يرد الخادم بأن الحساب كله متوقف (انتهى الاشتراك أو أُوقف)، ومعه السبب ورابط التواصل */
+    @Volatile var onBlocked: ((JsonObject) -> Unit)? = null
 
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -180,6 +184,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             })
         }
         val ok = obj["ok"]?.let { obj.bool("ok") } ?: r.isSuccessful
+        if (r.code == 403 && obj.bool("blocked")) {
+            onBlocked?.invoke(obj)
+        }
         if (!r.isSuccessful || !ok) {
             val errors = obj.obj("errors")?.mapValues { (_, v) ->
                 (v as? kotlinx.serialization.json.JsonPrimitive)?.content

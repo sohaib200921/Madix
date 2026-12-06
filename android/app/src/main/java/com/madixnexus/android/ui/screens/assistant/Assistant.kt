@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,10 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,6 +70,7 @@ import com.madixnexus.android.data.AssistantInfo
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
+import com.madixnexus.android.ui.components.Composer
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
@@ -360,7 +356,7 @@ fun AssistantScreen() {
         },
         bottomPadding = 104.dp,
         bottomBar = if (info?.visible == true) ({
-            Composer(input, { input = it.take(2000) }, enabled = ready, busy = chat.busy) { ask(input) }
+            Composer(input, { input = it.take(2000) }, enabled = ready, busy = chat.busy, placeholder = "سؤالك") { ask(input) }
         }) else null,
     ) {
         loaded(load, { loader.refresh() }, skeleton = 2, skeletonHeight = 160.dp) { d ->
@@ -806,64 +802,5 @@ private fun RowsTable(rows: List<JsonObject>) {
     }
     if (rows.size > shown.size) {
         Text("+${rows.size - shown.size}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-    }
-}
-
-/** شريط الكتابة: حقل يتمدد حتى خمسة أسطر وزر إرسال */
-@Composable
-private fun BoxScope.Composer(value: String, onChange: (String) -> Unit, enabled: Boolean, busy: Boolean, onSend: () -> Unit) {
-    val c = Theme.c
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val canSend = enabled && !busy && value.isNotBlank()
-    Row(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg)))
-            .navigationBarsPadding()
-            .padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Box(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 52.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .background(c.surfaceHigh)
-                .border(1.dp, c.stroke, RoundedCornerShape(26.dp))
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            if (value.isEmpty()) Text("سؤالك", style = Theme.t.body, color = c.textFaint, maxLines = 1)
-            BasicTextField(
-                value = value,
-                onValueChange = onChange,
-                enabled = enabled,
-                maxLines = 5,
-                textStyle = Theme.t.body.copy(color = c.text, textDirection = TextDirection.Content),
-                cursorBrush = SolidColor(c.primary),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = true),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(if (canSend) c.brandBrush else SolidColor(c.surfaceHigh))
-                .border(1.dp, if (canSend) Color.Transparent else c.stroke, CircleShape)
-                .pressable(enabled = canSend, onClick = onSend),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (busy) {
-                CircularProgressIndicator(Modifier.size(20.dp), color = c.primary, strokeWidth = 2.2.dp)
-            } else {
-                Icon(
-                    Lucide.Send, "إرسال", tint = if (canSend) Color.White else c.textFaint,
-                    modifier = Modifier.size(20.dp).graphicsLayer { if (rtl) scaleX = -1f },
-                )
-            }
-        }
     }
 }

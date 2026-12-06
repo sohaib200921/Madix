@@ -256,4 +256,8 @@ object Lucide {
     val PanelLeft: ImageVector by lazy { lucide("PanelLeft", "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z", "M15 3v18") }
     val PanelTop: ImageVector by lazy { lucide("PanelTop", "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z", "M3 9h18") }
     val Blend: ImageVector by lazy { lucide("Blend", "M2 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z", "M8 15a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z") }
+    val Share2: ImageVector by lazy { lucide("Share2", "M15 5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M3 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M15 19a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "M8.59 13.51L15.42 17.49", "M15.41 6.51L8.59 10.49") }
+    val Inbox: ImageVector by lazy { lucide("Inbox", "M22 12L16 12L14 15L10 15L8 12L2 12", "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z") }
+    val LifeBuoy: ImageVector by lazy { lucide("LifeBuoy", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z", "m4.93 4.93 4.24 4.24", "m14.83 9.17 4.24-4.24", "m14.83 14.83 4.24 4.24", "m9.17 14.83-4.24 4.24") }
+    val Paperclip: ImageVector by lazy { lucide("Paperclip", "m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48") }
 }

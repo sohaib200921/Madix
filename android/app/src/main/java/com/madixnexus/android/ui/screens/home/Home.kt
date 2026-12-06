@@ -75,6 +75,8 @@ import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SettingsR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.platform.PlatformBanners
+import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
@@ -92,11 +94,16 @@ fun HomeScreen() {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val clearance = dockClearance()
 
-    // تحديث صامت كل 30 ثانية ما دامت الشاشة ظاهرة
+    val platform by app.platform.status.collectAsState()
+    val dismissed by app.platform.dismissed.collectAsState()
+
+    // تحديث صامت كل 30 ثانية ما دامت الشاشة ظاهرة، ومعه شريط الاشتراك وإعلانات المنصة
     LaunchedEffect(Unit) {
+        app.platform.refresh()
         while (true) {
             delay(30_000)
             loader.refresh(silent = true)
+            app.platform.refresh()
         }
     }
 
@@ -104,7 +111,7 @@ fun HomeScreen() {
         val ptr = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = load.refreshing,
-            onRefresh = { loader.refresh() },
+            onRefresh = { loader.refresh(); app.platform.refresh(force = true) },
             state = ptr,
             indicator = {
                 PullToRefreshDefaults.Indicator(state = ptr, isRefreshing = load.refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top + 8.dp), containerColor = c.surfaceHigh, color = c.primary)
@@ -122,6 +129,7 @@ fun HomeScreen() {
                         onSearch = { nav.navigate(SearchR) }, onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
                     )
                 }
+                if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
                 when {
                     d != null -> dashboard(d, s.network?.currency ?: "₪", s.can("reports.view")) { r -> nav.navigate(r) }

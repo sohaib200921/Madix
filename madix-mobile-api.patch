@@ -1,7 +1,7 @@
-From c3d984e911d0eeb5a46436cedc3dc66aa1033f51 Mon Sep 17 00:00:00 2001
+From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/21] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/22] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1340,10 +1340,10 @@ index 4ad0f7d..4de72ca 100644
 2.43.0
 
 
-From cbb9d2c097d284f47493b60cb260d00768ceb9c0 Mon Sep 17 00:00:00 2001
+From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/21] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/22] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1391,10 +1391,10 @@ index 7db9c22..f60a974 100644
 2.43.0
 
 
-From f607676f9b94e9e8fa556d070e9c0232f1eb54d0 Mon Sep 17 00:00:00 2001
+From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/21] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/22] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1484,10 +1484,10 @@ index 11ad16d..e6e6eb7 100644
 2.43.0
 
 
-From d0fdbdc0412c5e039457af00f91b33370afc8316 Mon Sep 17 00:00:00 2001
+From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/21] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/22] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1614,10 +1614,10 @@ index a7df34d..df3376a 100644
 2.43.0
 
 
-From 22894b184b27b0bbfeacf20e7bac57076de44226 Mon Sep 17 00:00:00 2001
+From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/21] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/22] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2216,10 +2216,10 @@ index e6e6eb7..8589f15 100644
 2.43.0
 
 
-From c95e91f737941bea64787fe22d6f511b4a4e5de9 Mon Sep 17 00:00:00 2001
+From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/21] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/22] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2295,10 +2295,10 @@ index 8d0f4ba..cfd3910 100644
 2.43.0
 
 
-From 8c41ef321affb787e49118e8e7d3bdc001121d18 Mon Sep 17 00:00:00 2001
+From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/21] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/22] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2338,10 +2338,10 @@ index 8b6c054..4798d6e 100644
 2.43.0
 
 
-From 3e023fa3e2e652a28b17360c111c4700c09e7ddf Mon Sep 17 00:00:00 2001
+From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/21] Mobile API: expenses export
+Subject: [PATCH 08/22] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2365,10 +2365,10 @@ index 8589f15..8891a6a 100644
 2.43.0
 
 
-From 0e22bb931cc1617dcefed3a694358abadd4c668b Mon Sep 17 00:00:00 2001
+From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/21] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/22] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2393,10 +2393,10 @@ index 8891a6a..09a3837 100644
 2.43.0
 
 
-From 3d64962ec644be739bf0d68cf8548eef32a92750 Mon Sep 17 00:00:00 2001
+From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/21] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/22] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2504,10 +2504,10 @@ index 18c26fe..959f08b 100644
 2.43.0
 
 
-From 7eaae20389bcf70bfcd255c5aff0245fe6e96129 Mon Sep 17 00:00:00 2001
+From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/21] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/22] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2555,10 +2555,10 @@ index 3006e5d..7ffc1a5 100644
 2.43.0
 
 
-From 08e0b4409040e563e26a511b9e134c6199daf504 Mon Sep 17 00:00:00 2001
+From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/21] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/22] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2587,10 +2587,10 @@ index 4798d6e..2fb69ba 100644
 2.43.0
 
 
-From f6aad5caebc2dd4361c86b5dec666a01a1cb8a65 Mon Sep 17 00:00:00 2001
+From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/21] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/22] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3373,10 +3373,10 @@ index 09a3837..d24689e 100644
 2.43.0
 
 
-From 9b85ef7b98291fc55ade7a0e076106054b43e7bf Mon Sep 17 00:00:00 2001
+From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/21] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/22] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3416,10 +3416,10 @@ index 6e6f7c2..cee86fb 100644
 2.43.0
 
 
-From f8a442d7fc6a616ed131de8f9d685f2a2d7c9d4b Mon Sep 17 00:00:00 2001
+From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/21] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/22] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3486,10 +3486,10 @@ index 1f740e5..dc53218 100644
 2.43.0
 
 
-From 7ae0f2f94fbab71bc1e95db782e03c377afd07ed Mon Sep 17 00:00:00 2001
+From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/21] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/22] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3613,10 +3613,10 @@ index d24689e..2afc149 100644
 2.43.0
 
 
-From 88a99f9168dd80a39ce044cf898a99c797546728 Mon Sep 17 00:00:00 2001
+From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 11:48:20 +0000
-Subject: [PATCH 17/21] Mobile API: card management (full categories, special
+Subject: [PATCH 17/22] Mobile API: card management (full categories, special
  accounts, import with preview, shortener, module settings)
 
 ---
@@ -4192,10 +4192,10 @@ index 2afc149..bf175ce 100644
 2.43.0
 
 
-From 484aba4de359e3b306e4ea63fc7ded5e3ebf92cd Mon Sep 17 00:00:00 2001
+From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:15:27 +0000
-Subject: [PATCH 18/21] Mobile API: keep special-account batches out of the
+Subject: [PATCH 18/22] Mobile API: keep special-account batches out of the
  batches list, as on the web
 
 ---
@@ -4227,10 +4227,10 @@ index dc53218..311fd14 100644
 2.43.0
 
 
-From 9970612c6959db6f6342585cd104a36e249701f5 Mon Sep 17 00:00:00 2001
+From 90c7e0b9144b559b54e44f7287dc67862e1ad826 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:34:55 +0000
-Subject: [PATCH 19/21] Mobile API: Hot Spot hub, login log, ads and login
+Subject: [PATCH 19/22] Mobile API: Hot Spot hub, login log, ads and login
  page; Telegram bot; outage, system settings and backups; server status
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -5313,10 +5313,10 @@ index bf175ce..25b1567 100644
 2.43.0
 
 
-From e8b0ad448f02cae024554e69e434045fa01bc0d3 Mon Sep 17 00:00:00 2001
+From 61dfe87cb3fc7646e2546461218d5eb3b4cf95ea Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 13:25:21 +0000
-Subject: [PATCH 20/21] Mobile API: download single files and login.html of the
+Subject: [PATCH 20/22] Mobile API: download single files and login.html of the
  custom Hot Spot page
 
 ---
@@ -5340,10 +5340,10 @@ index 25b1567..bcae5ae 100644
 2.43.0
 
 
-From eeae2b4ff21b8797b23a0a6cca6c687fc910d02a Mon Sep 17 00:00:00 2001
+From 16b12b98cb2c77a8b06174642548c946bef97a5a Mon Sep 17 00:00:00 2001
 From: dev <dev@localhost>
 Date: Sun, 6 Dec 2026 14:09:48 +0000
-Subject: [PATCH 21/21] Mobile API: MikroTik count per area and the area id of
+Subject: [PATCH 21/22] Mobile API: MikroTik count per area and the area id of
  each router, as on the areas page
 
 ---
@@ -5385,6 +5385,468 @@ index 2fb69ba..d248c43 100644
          ], $rows), 'can' => ['manage' => can('areas.manage')]]);
      }
  
+-- 
+2.43.0
+
+
+From 533ba10fd3f5e75d2502b0eb300eb2a786b6a92b Mon Sep 17 00:00:00 2001
+From: dev <dev@localhost>
+Date: Sun, 6 Dec 2026 17:21:15 +0000
+Subject: [PATCH 22/22] =?UTF-8?q?Mobile=20API:=20platform=20features=20?=
+ =?UTF-8?q?=E2=80=94=20subscription=20bar,=20subscriber=20messages,=20supp?=
+ =?UTF-8?q?ort=20tickets,=20subscription=20and=20invoices;=20billing=20and?=
+ =?UTF-8?q?=20support=20stay=20writable=20in=20read-only=20mode;=20reason?=
+ =?UTF-8?q?=20and=20contact=20link=20when=20the=20account=20is=20stopped?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ app/Controllers/MobileController.php         |   5 +-
+ app/Controllers/MobilePlatformController.php | 350 +++++++++++++++++++
+ app/Core/Kernel.php                          |   4 +-
+ app/Core/Tenant.php                          |   3 +-
+ app/routes.php                               |  24 ++
+ 5 files changed, 383 insertions(+), 3 deletions(-)
+ create mode 100644 app/Controllers/MobilePlatformController.php
+
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index df9026d..c4bef7e 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -38,7 +38,10 @@ final class MobileController extends Controller
+             self::FEATURES,
+             \App\Services\Tunnel::available() ? ['tunnels'] : [],
+             // صفحة الخادم: تثبيت شبكة واحدة على خادم يديره محرك MADIX (لمالك النظام)
+-            !\App\Core\Platform::enabled() && \App\Core\Server::managed() ? ['server'] : []
++            !\App\Core\Platform::enabled() && \App\Core\Server::managed() ? ['server'] : [],
++            // ميزات المنصة داخل نظام الزبون: الاشتراك والدعم، ورسائل المشتركين حين يعمل بوت المنصة
++            \App\Core\Platform::enabled() && \App\Core\Tenant::current() !== null ? ['billing', 'support'] : [],
++            InboxController::available() ? ['inbox'] : []
+         );
+     }
+ 
+diff --git a/app/Controllers/MobilePlatformController.php b/app/Controllers/MobilePlatformController.php
+new file mode 100644
+index 0000000..46c0a18
+--- /dev/null
++++ b/app/Controllers/MobilePlatformController.php
+@@ -0,0 +1,350 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\DB;
++use App\Core\HttpException;
++use App\Core\Platform;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Tenant;
++use App\Platform\Billing;
++use App\Platform\Support;
++use App\Services\BotAgent;
++use App\Services\SubscriberRules;
++
++/**
++ * تطبيق الجوال: ميزات المنصة داخل نظام الزبون — شريط الاشتراك وإعلانات المنصة، رسائل المشتركين
++ * على واتساب المنصة، تذاكر الدعم، والاشتراك (الباقات وطلب التحويل والفواتير).
++ * القراءة هنا بصيغة JSON خام؛ الكتابة تمر بمتحكمات الموقع نفسها وصلاحياتها.
++ */
++final class MobilePlatformController extends Controller
++{
++    private const INBOX_PER = 30;
++
++    /** حالات الحساب في مسار الاشتراك كما في صفحة الاشتراك */
++    private const PHASES = ['ok' => 'سارٍ', 'grace' => 'فترة سماح', 'readonly' => 'قراءة فقط', 'blocked' => 'موقوف'];
++
++    private const SUB_STATES = [
++        'suspended' => 'موقوف', 'expired' => 'منتهي', 'expiring' => 'ينتهي قريباً', 'new' => 'بانتظار التفعيل', 'active' => 'فعّال',
++    ];
++
++    private static function tenant(): array
++    {
++        $t = Platform::enabled() ? Tenant::current() : null;
++        if ($t === null) {
++            throw new HttpException(404);
++        }
++        return $t;
++    }
++
++    /** رابط واتساب المنصة برسالة جاهزة (فارغ إن لم يُضبط رقم المنصة) */
++    private static function whatsapp(string $text): ?string
++    {
++        return preg_replace('/\D/', '', latin_digits(Platform::setting('platform.whatsapp_intl'))) !== '' ? Platform::whatsappLink($text) : null;
++    }
++
++    private static function stamp(?int $ts): ?string
++    {
++        return $ts === null ? null : date('Y-m-d H:i:s', $ts);
++    }
++
++    /** سبب توقف الحساب كما في صفحة الإيقاف، يُرفق برد التطبيق حين يتوقف الحساب كله */
++    public static function blocked(array $tenant): array
++    {
++        $titles = ['trial' => 'انتهت الفترة التجريبية', 'expired' => 'انتهت مدة الاشتراك', 'suspended' => 'الحساب موقوف', 'cancelled' => 'الحساب ملغى'];
++        $title = $titles[$tenant['status']] ?? $titles['expired'];
++        if ($tenant['status'] === 'expired' && str_contains((string) $tenant['status_reason'], 'التجريبية')) {
++            $title = $titles['trial'];
++        }
++        $reason = trim((string) ($tenant['status_reason'] ?? ''));
++        return [
++            'blocked' => true,
++            'title' => $title,
++            'reason' => $reason !== '' && !in_array($reason, [$titles['trial'], $titles['expired']], true) ? $reason : 'لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.',
++            'severe' => in_array($tenant['status'], ['suspended', 'cancelled'], true),
++            'whatsapp' => self::whatsapp('مرحباً، أريد تفعيل حساب ' . $tenant['name'] . ' (' . $tenant['slug'] . ')'),
++        ];
++    }
++
++    // ------------------------------------------------------------------
++    // شريط الاشتراك وإعلانات المنصة (رأس كل صفحة في الموقع)
++    // ------------------------------------------------------------------
++
++    /** حالة الاشتراك وما يظهر في رأس الموقع لهذا الحساب، وشارات الرسائل والدعم */
++    public function status(Request $request): Response
++    {
++        $t = self::tenant();
++        $phase = Tenant::phase($t);
++        $daysLeft = Tenant::daysLeft($t);
++        $remind = Billing::remindDays();
++        $bar = match (true) {
++            $phase === 'readonly' => 'readonly',
++            $phase === 'grace' => 'grace',
++            $t['status'] === 'trial' => 'trial',
++            $daysLeft !== null && $remind && $daysLeft <= max($remind) => 'expiring',
++            default => null,
++        };
++        $text = trim(Platform::setting('platform.announcement'));
++        $inbox = can('subscribers.messages') && InboxController::available();
++        return json_response([
++            'ok' => true,
++            'phase' => $phase,
++            'trial' => $t['status'] === 'trial',
++            'bar' => $bar,
++            'end' => $t['status'] === 'trial' ? $t['trial_ends_at'] : $t['paid_until'],
++            'phase_ends' => self::stamp(Tenant::phaseEnds($t)),
++            'days_left' => $daysLeft,
++            'whatsapp' => self::whatsapp('مرحباً، أريد تفعيل اشتراك حساب ' . $t['name'] . ' (' . $t['slug'] . ')'),
++            'announcement' => $text !== '' ? ['text' => $text, 'level' => Platform::setting('platform.announcement_level')] : null,
++            'announcements' => array_map(static fn ($a) => [
++                'id' => (int) $a['id'], 'title' => (string) $a['title'], 'body' => (string) ($a['body'] ?? ''), 'level' => (string) $a['level'],
++            ], Support::announcements((int) $t['id'])),
++            'inbox_waiting' => $inbox ? InboxController::waiting() : 0,
++            'support_unread' => can('support.use') ? Support::unreadForTenant((int) $t['id']) : 0,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // رسائل المشتركين على واتساب المنصة
++    // ------------------------------------------------------------------
++
++    private static function chat(int $id): array
++    {
++        if (!InboxController::available()) {
++            throw new HttpException(404);
++        }
++        $chat = Platform::row("SELECT * FROM platform_bot_chats WHERE id = ? AND tenant_id = ? AND kind = 'subscriber' AND channel <> 'test'", [$id, Tenant::id()]);
++        if (!$chat) {
++            throw new HttpException(404);
++        }
++        return (array) $chat;
++    }
++
++    /** مرّ أكثر من 24 ساعة على آخر رسالة من المشترك: واتساب لا يسمح بالرد الحر */
++    private static function waExpired(array $chat): bool
++    {
++        return $chat['channel'] === 'whatsapp' && $chat['last_inbound_at'] && strtotime((string) $chat['last_inbound_at']) < time() - 86400;
++    }
++
++    /** رسالة كما يراها صاحب الشبكة: ردود فريق المنصة بلا اسم المسؤول */
++    private static function message(array $m): array
++    {
++        return [
++            'id' => (int) $m['id'], 'role' => (string) $m['role'], 'body' => (string) $m['body'],
++            'sender' => ($m['side'] ?? '') === 'admin' ? '' : (string) ($m['sender'] ?? ''), 'side' => (string) ($m['side'] ?? ''),
++            'at' => (string) $m['created_at'],
++        ];
++    }
++
++    private static function chatState(array $chat): array
++    {
++        return [
++            'mode' => (string) $chat['mode'], 'handler' => (string) $chat['handler'], 'status' => (string) $chat['status'],
++            'needs_human' => (bool) (int) $chat['needs_human'], 'wa_expired' => self::waExpired($chat),
++        ];
++    }
++
++    public function inbox(Request $request): Response
++    {
++        if (!InboxController::available()) {
++            throw new HttpException(404);
++        }
++        $waiting = InboxController::waiting();
++        $f = in_array($request->str('f'), ['waiting', 'open', 'all'], true) ? $request->str('f') : ($waiting > 0 ? 'waiting' : 'open');
++        $where = "tenant_id = ? AND kind = 'subscriber' AND channel <> 'test'";
++        $params = [Tenant::id()];
++        if ($f === 'waiting') {
++            $where .= " AND handler = 'network' AND needs_human = 1 AND status = 'open'";
++        } elseif ($f === 'open') {
++            $where .= " AND status = 'open'";
++        }
++        $page = MobileController::page($request);
++        $total = (int) Platform::value("SELECT COUNT(*) FROM platform_bot_chats WHERE $where", $params);
++        $chats = Platform::rows(
++            "SELECT * FROM platform_bot_chats WHERE $where ORDER BY (handler = 'network' AND needs_human = 1) DESC, last_at DESC LIMIT " . self::INBOX_PER . ' OFFSET ' . (($page - 1) * self::INBOX_PER),
++            $params
++        );
++        $ids = array_values(array_filter(array_map(static fn ($c) => (int) $c['subscriber_id'], $chats)));
++        $names = $ids ? DB::pairs('SELECT id, full_name FROM subscribers WHERE id IN (' . DB::in($ids) . ')', $ids) : [];
++        $items = array_map(static fn ($c) => [
++            'id' => (int) $c['id'],
++            'name' => (string) ($names[(int) $c['subscriber_id']] ?? ($c['name'] ?: $c['phone'])),
++            'phone' => (string) ($c['phone'] ?: '+' . $c['external_id']),
++            'subscriber_id' => isset($names[(int) $c['subscriber_id']]) ? (int) $c['subscriber_id'] : null,
++            'last_message' => (string) ($c['last_message'] ?? ''),
++            'last_at' => $c['last_at'],
++            'unread' => $c['handler'] === 'network' ? (int) $c['unread'] : 0,
++        ] + self::chatState($c), $chats);
++        return MobileController::paged($items, $total, $page, self::INBOX_PER, ['filter' => $f, 'waiting' => $waiting]);
++    }
++
++    public function inboxShow(Request $request, int $id): Response
++    {
++        $chat = self::chat($id);
++        if ((int) $chat['unread'] > 0 && $chat['handler'] === 'network') {
++            Platform::update('platform_bot_chats', ['unread' => 0], 'id = ?', [$id]);
++        }
++        $messages = array_reverse(Platform::rows('SELECT * FROM platform_bot_messages WHERE chat_id = ? ORDER BY id DESC LIMIT 200', [$id]));
++        // مشتركو هذا الرقم في الشبكة (من التعرّف على الرقم)
++        $subs = array_values(array_map(
++            static fn ($x) => (int) $x['s'],
++            array_filter((array) (BotAgent::meta($chat)['id']['subs'] ?? []), static fn ($x) => is_array($x) && (int) ($x['t'] ?? 0) === (int) Tenant::id())
++        ));
++        $subscribers = $subs ? DB::rows('SELECT s.*, p.name AS plan FROM subscribers s JOIN plans p ON p.id = s.plan_id WHERE s.id IN (' . DB::in($subs) . ') ORDER BY s.full_name', $subs) : [];
++        return json_response([
++            'ok' => true,
++            'chat' => [
++                'id' => (int) $chat['id'],
++                'name' => (string) ($subscribers[0]['full_name'] ?? ($chat['name'] ?: $chat['phone'])),
++                'wa_name' => (string) ($chat['name'] ?? ''),
++                'phone' => (string) ($chat['phone'] ?: '+' . $chat['external_id']),
++                'channel' => (string) $chat['channel'],
++                'channel_label' => BotAgent::CHANNELS[$chat['channel']] ?? (string) $chat['channel'],
++                'created_at' => $chat['created_at'],
++            ] + self::chatState($chat),
++            'messages' => array_map([self::class, 'message'], $messages),
++            'subscribers' => array_map(static function ($s) {
++                $state = SubscriberRules::displayState($s);
++                return [
++                    'id' => (int) $s['id'], 'name' => (string) $s['full_name'], 'plan' => (string) $s['plan'],
++                    'state' => $state, 'state_label' => self::SUB_STATES[$state] ?? self::SUB_STATES['active'],
++                    'expires_at' => $s['expires_at'], 'balance' => (float) $s['balance'],
++                ];
++            }, $subscribers),
++        ]);
++    }
++
++    /** الرسائل الجديدة بعد آخر رسالة معروضة، وحالة المحادثة */
++    public function inboxPoll(Request $request, int $id): Response
++    {
++        $chat = self::chat($id);
++        $rows = Platform::rows('SELECT * FROM platform_bot_messages WHERE chat_id = ? AND id > ? ORDER BY id LIMIT 100', [$id, max(0, $request->int('after'))]);
++        if ($rows && (int) $chat['unread'] > 0 && $chat['handler'] === 'network') {
++            Platform::update('platform_bot_chats', ['unread' => 0], 'id = ?', [$id]);
++        }
++        return json_response(['ok' => true, 'messages' => array_map([self::class, 'message'], $rows)] + self::chatState($chat));
++    }
++
++    // ------------------------------------------------------------------
++    // الدعم
++    // ------------------------------------------------------------------
++
++    private static function ticketRow(array $t): array
++    {
++        return [
++            'id' => (int) $t['id'], 'subject' => (string) $t['subject'],
++            'category' => (string) $t['category'], 'category_label' => Support::CATEGORIES[$t['category']] ?? '',
++            'status' => (string) $t['status'], 'status_label' => Support::STATUS[$t['status']][0] ?? (string) $t['status'],
++            'unread' => (bool) (int) $t['tenant_unread'], 'last_message_at' => $t['last_message_at'], 'created_at' => $t['created_at'],
++            'closed_at' => $t['closed_at'],
++        ];
++    }
++
++    public function support(Request $request): Response
++    {
++        $t = self::tenant();
++        $rows = Platform::rows('SELECT * FROM support_tickets WHERE tenant_id = ? ORDER BY last_message_at DESC LIMIT 100', [$t['id']]);
++        return json_response([
++            'ok' => true,
++            'items' => array_map([self::class, 'ticketRow'], $rows),
++            'categories' => array_map(static fn ($k, $l) => ['key' => $k, 'label' => $l], array_keys(Support::CATEGORIES), Support::CATEGORIES),
++        ]);
++    }
++
++    public function ticket(Request $request, int $id): Response
++    {
++        $t = Platform::row('SELECT * FROM support_tickets WHERE id = ? AND tenant_id = ?', [$id, self::tenant()['id']]);
++        if (!$t) {
++            throw new HttpException(404);
++        }
++        if ((int) $t['tenant_unread'] === 1) {
++            Platform::update('support_tickets', ['tenant_unread' => 0], 'id = ?', [$id]);
++        }
++        return json_response([
++            'ok' => true,
++            'ticket' => self::ticketRow($t),
++            'messages' => array_map(static fn ($m) => [
++                'id' => (int) $m['id'], 'mine' => $m['sender'] === 'tenant',
++                'sender' => $m['sender'] === 'admin' ? 'الدعم' : (string) ($m['sender_name'] ?? ''),
++                'body' => (string) $m['body'], 'at' => $m['created_at'],
++            ], Support::thread($id)),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الاشتراك
++    // ------------------------------------------------------------------
++
++    public function billing(Request $request): Response
++    {
++        $t = self::tenant();
++        $phase = Tenant::phase($t);
++        $plan = Platform::plan(isset($t['plan_id']) ? (int) $t['plan_id'] : null);
++        $requests = Platform::rows('SELECT * FROM transfer_requests WHERE tenant_id = ? ORDER BY id DESC LIMIT 20', [$t['id']]);
++        $payments = Platform::rows('SELECT * FROM tenant_payments WHERE tenant_id = ? ORDER BY id DESC LIMIT 30', [$t['id']]);
++        $waNumber = trim(Platform::setting('platform.whatsapp'));
++        $waLink = self::whatsapp('مرحباً، أريد تفعيل اشتراك حساب ' . $t['name'] . ' (' . $t['slug'] . ')' . ($plan ? ' — الباقة: ' . $plan['name'] : ''));
++        return json_response([
++            'ok' => true,
++            'account' => [
++                'name' => (string) $t['name'], 'slug' => (string) $t['slug'], 'status' => (string) $t['status'], 'trial' => $t['status'] === 'trial',
++                'phase' => $phase, 'phase_label' => $phase === 'ok' && $t['status'] === 'trial' ? 'تجربة مجانية' : self::PHASES[$phase],
++                'end' => $t['status'] === 'trial' ? $t['trial_ends_at'] : $t['paid_until'],
++                'phase_ends' => self::stamp(Tenant::phaseEnds($t)), 'days_left' => Tenant::daysLeft($t),
++                'email' => (string) ($t['email'] ?? ''),
++                'plan_id' => $plan ? (int) $plan['id'] : null, 'plan_name' => $plan['name'] ?? null,
++            ],
++            'plans' => array_map(static fn ($p) => [
++                'id' => (int) $p['id'], 'name' => (string) $p['name'], 'tagline' => (string) ($p['tagline'] ?? ''),
++                'price' => (float) $p['price'], 'months' => (int) $p['months'], 'months_label' => Billing::monthsLabel((int) $p['months']),
++                'lines' => array_merge(Billing::planLimits($p), Billing::planFeatures($p)),
++                'featured' => (bool) (int) $p['is_featured'], 'current' => $plan !== null && (int) $plan['id'] === (int) $p['id'],
++            ], Billing::plans(true)),
++            'banks' => array_map(static fn ($b) => [
++                'id' => (int) $b['id'], 'label' => (string) $b['label'], 'holder' => (string) ($b['holder'] ?? ''),
++                'number' => (string) $b['number'], 'details' => (string) ($b['details'] ?? ''),
++            ], Billing::banks()),
++            'requests' => array_map(static fn ($r) => [
++                'id' => (int) $r['id'], 'amount' => (float) $r['amount'], 'currency' => (string) $r['currency'],
++                'plan_name' => (string) ($r['plan_name'] ?? ''), 'months' => (int) $r['months'], 'months_label' => Billing::monthsLabel(max(1, (int) $r['months'])),
++                'bank_label' => $r['bank_label'], 'reference' => $r['reference'],
++                'status' => (string) $r['status'], 'status_label' => Billing::TRANSFER_STATUS[$r['status']][0] ?? (string) $r['status'],
++                'admin_note' => $r['status'] === 'rejected' ? $r['admin_note'] : null,
++                'receipt' => Billing::receiptPath($r['file']) !== null ? (str_ends_with((string) $r['file'], '.pdf') ? 'pdf' : 'image') : null,
++                'created_at' => $r['created_at'],
++            ], $requests),
++            'payments' => array_map(static fn ($p) => [
++                'id' => (int) $p['id'], 'amount' => (float) $p['amount'], 'currency' => (string) $p['currency'],
++                'plan_name' => $p['plan_name'], 'months' => (int) $p['months'], 'paid_until' => $p['paid_until'],
++                'invoice_no' => $p['invoice_no'] ?: Billing::invoiceNo((int) $p['id'], $p['created_at']), 'created_at' => $p['created_at'],
++            ], $payments),
++            'currency' => Platform::setting('platform.currency'),
++            'whatsapp' => $waLink !== null ? ['number' => $waNumber, 'link' => $waLink] : null,
++            'pending' => count(array_filter($requests, static fn ($r) => $r['status'] === 'pending')),
++        ]);
++    }
++
++    /** بيانات فاتورة دفعة لعرضها في التطبيق وحفظها PDF */
++    public function invoice(Request $request, int $id): Response
++    {
++        if (!Platform::value('SELECT id FROM tenant_payments WHERE id = ? AND tenant_id = ?', [$id, self::tenant()['id']])) {
++            throw new HttpException(404);
++        }
++        $p = (array) Billing::invoice($id);
++        return json_response([
++            'ok' => true,
++            'invoice' => [
++                'id' => (int) $p['id'], 'no' => (string) $p['invoice_no'], 'date' => $p['created_at'],
++                'tenant_name' => (string) ($p['tenant_name'] ?? ''), 'owner_name' => (string) ($p['owner_name'] ?? ''),
++                'phone' => (string) ($p['phone'] ?? ''), 'slug' => (string) ($p['slug'] ?? ''),
++                'method' => (string) ($p['method'] ?? ''), 'note' => (string) ($p['note'] ?? ''),
++                'plan_name' => (string) ($p['plan_name'] ?? ''), 'months_label' => $p['months'] ? Billing::monthsLabel((int) $p['months']) : '',
++                'paid_until' => $p['paid_until'], 'amount' => (float) $p['amount'], 'currency' => (string) $p['currency'],
++            ],
++            'platform' => ['name' => Platform::setting('platform.name'), 'tagline' => \App\Core\Brand::TAGLINE, 'whatsapp' => trim(Platform::setting('platform.whatsapp'))],
++            'note' => trim(Platform::setting('billing.invoice_note')),
++        ]);
++    }
++}
+diff --git a/app/Core/Kernel.php b/app/Core/Kernel.php
+index 95d71b3..2b9621b 100644
+--- a/app/Core/Kernel.php
++++ b/app/Core/Kernel.php
+@@ -135,8 +135,10 @@ final class Kernel
+                     if (!self::isStateless($request->path)) {
+                         Session::start($request->isHttps());
+                     }
++                    // التطبيق يعرض سبب التوقف ورابط التواصل كما في صفحة الإيقاف
+                     $response = self::isStateless($request->path)
+-                        ? Response::json(['ok' => false, 'message' => 'الخدمة متوقفة مؤقتاً.'], 403)
++                        ? Response::json(['ok' => false, 'message' => 'الخدمة متوقفة مؤقتاً.']
++                            + (str_starts_with($request->path, '/api/app/') ? \App\Controllers\MobilePlatformController::blocked($tenant) : []), 403)
+                         : view('platform/blocked', ['tenant' => $tenant], 'split');
+                 } elseif ((int) ($tenant['is_demo'] ?? 0) === 1 && \App\Platform\Demo::building()) {
+                     // الشبكة التجريبية تُعاد إلى أصلها الآن (جداولها تُبنى من جديد): صفحة انتظار قصيرة قبل أي استعلام
+diff --git a/app/Core/Tenant.php b/app/Core/Tenant.php
+index daa3288..b93ccc5 100644
+--- a/app/Core/Tenant.php
++++ b/app/Core/Tenant.php
+@@ -168,7 +168,8 @@ final class Tenant
+             }
+         }
+         if (str_starts_with($path, '/api/app/')) {
+-            return !preg_match('#^/api/app/v\d+/(login|logout|login/biometric|biometric/(enroll|revoke)|networks/\d+/switch)$#', $path);
++            // الاشتراك والدعم يبقيان متاحين من التطبيق كما في الموقع، ليجدد صاحب الحساب اشتراكه
++            return !preg_match('#^/api/app/v\d+/(login|logout|login/biometric|biometric/(enroll|revoke)|networks/\d+/switch|billing(/email)?|support(/\d+/(reply|close))?)$#', $path);
+         }
+         // واجهات Hot Spot وأحداث الأجهزة وبوت تيليجرام تبقى تعمل ليستمر تشغيل الشبكة
+         return !(Kernel::isStateless($path) || str_starts_with($path, '/telegram/'));
+diff --git a/app/routes.php b/app/routes.php
+index bcae5ae..97532de 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -368,6 +368,30 @@ return static function (Router $r): void {
+     $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));
++    if (\App\Core\Platform::enabled()) {
++        // ميزات المنصة داخل نظام الزبون: شريط الاشتراك، رسائل المشتركين، الدعم، والاشتراك
++        $mp = \App\Controllers\MobilePlatformController::class;
++        $inbox = \App\Controllers\InboxController::class;
++        $support = \App\Controllers\SupportController::class;
++        $billing = \App\Controllers\BillingController::class;
++        $r->get($v . '/platform/status', [$mp, 'status'], $app());
++        $r->get($v . '/inbox', [$mp, 'inbox'], $app('subscribers.messages'));
++        $r->get($v . '/inbox/{id}', [$mp, 'inboxShow'], $app('subscribers.messages'));
++        $r->get($v . '/inbox/{id}/poll', [$mp, 'inboxPoll'], $app('subscribers.messages'));
++        $r->post($v . '/inbox/{id}/reply', [$inbox, 'reply'], $app('subscribers.messages'));
++        $r->post($v . '/inbox/{id}/mode', [$inbox, 'mode'], $app('subscribers.messages'));
++        $r->post($v . '/inbox/{id}/close', [$inbox, 'close'], $app('subscribers.messages'));
++        $r->get($v . '/support', [$mp, 'support'], $app('support.use'));
++        $r->post($v . '/support', [$support, 'store'], $app('support.use'));
++        $r->get($v . '/support/{id}', [$mp, 'ticket'], $app('support.use'));
++        $r->post($v . '/support/{id}/reply', [$support, 'reply'], $app('support.use'));
++        $r->post($v . '/support/{id}/close', [$support, 'close'], $app('support.use'));
++        $r->get($v . '/billing', [$mp, 'billing'], $app('billing.manage'));
++        $r->post($v . '/billing', [$billing, 'submit'], $app('billing.manage'));
++        $r->post($v . '/billing/email', [$billing, 'email'], $app('billing.manage'));
++        $r->get($v . '/billing/receipt/{id}', [$billing, 'receipt'], $app('billing.manage'));
++        $r->get($v . '/billing/invoice/{id}', [$mp, 'invoice'], $app('billing.manage'));
++    }
+     if (!\App\Core\Platform::enabled()) {
+         // صفحة الخادم لمالك النظام فقط (المتحكم يتحقق من المالك ومن الخادم المُدار)
+         $r->get($v . '/server', [$ms, 'server'], $app('settings.manage'));
 -- 
 2.43.0
 

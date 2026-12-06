@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,10 +29,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
@@ -40,13 +45,16 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.*
+import com.madixnexus.android.ui.screens.platform.PlatformBanners
+import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.Tab
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 
-data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any)
+/** قسم في المزيد؛ [badge] مفتاح عدّاد من حالة المنصة (inbox أو support) */
+data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any, val badge: String? = null)
 data class ModuleGroup(val title: String, val items: List<Module>)
 
 /** أقسام التطبيق المتاحة للموظف حسب صلاحياته وما يدعمه الخادم */
@@ -91,6 +99,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
     val subs = buildList {
         if (s.can("subscribers.view") && Tab.Subscribers !in tabs) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
         if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("الباقات", Lucide.Package, c.violet, PlansR))
+        if (s.can("subscribers.messages") && f("inbox")) add(Module("رسائل المشتركين", Lucide.Inbox, c.success, InboxR(), badge = "inbox"))
         if (s.can("subscribers.view", "areas.manage") && f("areas")) add(Module("المناطق", Lucide.MapPin, c.accent, AreasR))
         if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات المشتركين", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("subscribers")))
     }
@@ -119,9 +128,14 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.user?.isOwner == true && f("server")) add(Module("الخادم", Lucide.Server, c.violet, ServerR))
         add(Module("الإعدادات", Lucide.Settings, c.textDim, SettingsR))
     }
+    // ميزات المنصة: تظهر في نظام الزبون على المنصة فقط
+    val platform = buildList {
+        if (s.can("billing.manage") && f("billing")) add(Module("الاشتراك", Lucide.BadgeCheck, c.primary, BillingR))
+        if (s.can("support.use") && f("support")) add(Module("الدعم", Lucide.LifeBuoy, c.info, SupportR, badge = "support"))
+    }
     return listOf(
         ModuleGroup("الشبكة", network), ModuleGroup("الكروت", cards), ModuleGroup("Hot Spot", hotspot), ModuleGroup("المشتركون", subs),
-        ModuleGroup("المالية", money), ModuleGroup("التشغيل", ops), ModuleGroup("الإدارة", admin),
+        ModuleGroup("المالية", money), ModuleGroup("التشغيل", ops), ModuleGroup("الإدارة", admin), ModuleGroup("المنصة", platform),
     ).filter { it.items.isNotEmpty() }
 }
 
@@ -132,15 +146,25 @@ fun MoreScreen(tabs: List<Tab>) {
     val s by app.session.state.collectAsState()
     val c = Theme.c
     val groups = remember(s.user, s.features, c) { modulesFor(s, c, tabs) }
+    val status by app.platform.status.collectAsState()
+    val dismissed by app.platform.dismissed.collectAsState()
+    fun count(m: Module): Int = when (m.badge) {
+        "inbox" -> status?.inboxWaiting ?: 0
+        "support" -> status?.supportUnread ?: 0
+        else -> 0
+    }
+
+    RefreshOnReturn { app.platform.refresh() }
 
     Screen("المزيد", back = false, bottomPadding = dockClearance()) {
         item(key = "profile") { Profile(s) { nav.navigate(SettingsR) } }
+        if (platformBannerCount(status, dismissed) > 0) item(key = "platform") { PlatformBanners() }
         groups.forEach { g ->
             item(key = "g-${g.title}") {
                 Column {
                     Text(g.title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp))
                     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, mod) { nav.navigate(m.route) } }
+                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, count(m), mod) { nav.navigate(m.route) } }
                     }
                 }
             }
@@ -177,20 +201,31 @@ private fun Profile(s: Session, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ModuleTile(m: Module, modifier: Modifier, onClick: () -> Unit) {
+private fun ModuleTile(m: Module, badge: Int, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
     Column(
         modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier
-                .size(50.dp)
-                .clip(RoundedCornerShape(17.dp))
-                .background(Brush.linearGradient(listOf(m.tint.copy(alpha = 0.26f), m.tint.copy(alpha = 0.07f))))
-                .border(1.dp, m.tint.copy(alpha = 0.25f), RoundedCornerShape(17.dp)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(m.icon, null, tint = m.tint, modifier = Modifier.size(23.dp)) }
+        Box {
+            Box(
+                Modifier
+                    .size(50.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(Brush.linearGradient(listOf(m.tint.copy(alpha = 0.26f), m.tint.copy(alpha = 0.07f))))
+                    .border(1.dp, m.tint.copy(alpha = 0.25f), RoundedCornerShape(17.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(m.icon, null, tint = m.tint, modifier = Modifier.size(23.dp)) }
+            if (badge > 0) {
+                Text(
+                    if (badge > 99) "99+" else Fmt.int(badge), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp).defaultMinSize(minWidth = 20.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(c.danger).border(2.dp, c.bg, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Text(m.label, style = Theme.t.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }

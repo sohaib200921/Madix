@@ -196,6 +196,25 @@ class Repo(private val api: ApiClient) {
     suspend fun pageDeploy(mode: String, routers: List<Long>) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to routers))
     suspend fun pageRestore(routers: List<Long>) = act("hotspot/page/restore", mapOf("routers" to routers))
 
+    // المنصة: شريط الاشتراك، رسائل المشتركين، الدعم، والاشتراك
+    suspend fun platformStatus(): PlatformStatus = get("platform/status")
+    suspend fun inbox(page: Int, filter: String?): InboxPage = get("inbox", mapOf("page" to page, "f" to filter))
+    suspend fun chat(id: Long): ChatDetail = get("inbox/$id")
+    suspend fun chatPoll(id: Long, after: Long): ChatPoll = get("inbox/$id/poll", mapOf("after" to after))
+    suspend fun chatReply(id: Long, body: String) = act("inbox/$id/reply", mapOf("body" to body))
+    suspend fun chatMode(id: Long, mode: String) = act("inbox/$id/mode", mapOf("mode" to mode))
+    suspend fun chatClose(id: Long) = act("inbox/$id/close")
+    suspend fun tickets(): TicketsData = get("support")
+    suspend fun ticket(id: Long): TicketDetail = get("support/$id")
+    suspend fun ticketOpen(subject: String, category: String, body: String) = act("support", mapOf("subject" to subject, "category" to category, "body" to body))
+    suspend fun ticketReply(id: Long, body: String) = act("support/$id/reply", mapOf("body" to body))
+    suspend fun ticketClose(id: Long) = act("support/$id/close")
+    suspend fun billing(): BillingData = get("billing")
+    suspend fun billingSubmit(body: Map<String, Any?>, receipt: Upload) = send("billing", body, listOf(receipt))
+    suspend fun billingEmail(email: String) = act("billing/email", mapOf("email" to email))
+    suspend fun receipt(id: Long) = download("billing/receipt/$id")
+    suspend fun invoice(id: Long): InvoiceData = get("billing/invoice/$id")
+
     // بوت تيليجرام
     suspend fun telegram(): TelegramData = get("telegram")
     suspend fun telegramSave(body: Map<String, Any?>) = act("telegram", body)

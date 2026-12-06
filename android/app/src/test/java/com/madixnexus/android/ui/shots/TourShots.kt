@@ -20,6 +20,7 @@ import com.madixnexus.android.AppContainer
 import com.madixnexus.android.LocalServer
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
+import com.madixnexus.android.data.AccountBlocked
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.screens.admin.AuditScreen
@@ -66,6 +67,14 @@ import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
+import com.madixnexus.android.ui.screens.platform.BillingScreen
+import com.madixnexus.android.ui.screens.platform.BlockedScreen
+import com.madixnexus.android.ui.screens.platform.ChatScreen
+import com.madixnexus.android.ui.screens.platform.InboxScreen
+import com.madixnexus.android.ui.screens.platform.InvoiceScreen
+import com.madixnexus.android.ui.screens.platform.SupportScreen
+import com.madixnexus.android.ui.screens.platform.TicketScreen
+import com.madixnexus.android.ui.screens.platform.TransferScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
@@ -184,6 +193,15 @@ class TourShots {
         "jobs" to { JobsScreen() },
         "assistant" to { AssistantScreen() },
         "search" to { SearchScreen() },
+        "inbox" to { InboxScreen() },
+        "chat" to { ChatScreen(1) },
+        "support" to { SupportScreen() },
+        "ticket" to { TicketScreen(1) },
+        "billing" to { BillingScreen() },
+        "transfer" to { TransferScreen(null) },
+        "invoice" to { InvoiceScreen(2) },
+        "blocked" to { BlockedScreen(AccountBlocked("الحساب موقوف", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", true, "https://wa.me/970000000000")) },
+        "expired" to { BlockedScreen(AccountBlocked("انتهت مدة الاشتراك", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", false, null)) },
         "settings" to { SettingsScreen() },
         "account" to { AccountScreen() },
         "security" to { SecurityScreen() },
@@ -203,6 +221,11 @@ class TourShots {
         list.forEach { screen ->
             current = screen
             settle()
+            // معاينة الفاتورة تُرسم خارج خيط الواجهة
+            if (screen.first == "invoice") {
+                Thread.sleep(2500)
+                settle()
+            }
             compose.onRoot().captureRoboImage("build/shots/tour/$folder/${screen.first}.png")
             truncated().forEach { cut.appendLine("${screen.first}: $it") }
         }

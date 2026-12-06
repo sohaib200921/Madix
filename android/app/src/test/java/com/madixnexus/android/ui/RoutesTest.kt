@@ -7,15 +7,19 @@ import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.nav.AccountFormR
 import com.madixnexus.android.ui.nav.AccountsR
 import com.madixnexus.android.ui.nav.AdFormR
+import com.madixnexus.android.ui.nav.BillingR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.CategoriesR
 import com.madixnexus.android.ui.nav.CategoryFormR
+import com.madixnexus.android.ui.nav.ChatR
 import com.madixnexus.android.ui.nav.HotspotAdsR
 import com.madixnexus.android.ui.nav.HotspotR
 import com.madixnexus.android.ui.nav.ImportR
+import com.madixnexus.android.ui.nav.InboxR
+import com.madixnexus.android.ui.nav.InvoiceR
 import com.madixnexus.android.ui.nav.LoginLogR
 import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.nav.MapR
@@ -31,15 +35,18 @@ import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SitesR
 import com.madixnexus.android.ui.nav.SubscribersR
+import com.madixnexus.android.ui.nav.SupportR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.nav.TelegramLinksR
 import com.madixnexus.android.ui.nav.TelegramR
+import com.madixnexus.android.ui.nav.TicketR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.routeFor
 import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.cards.seconds
 import com.madixnexus.android.ui.screens.network.RouterSections
 import com.madixnexus.android.ui.screens.network.matches
+import com.madixnexus.android.ui.screens.platform.monthsLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -152,6 +159,33 @@ class RoutesTest {
         assertEquals("-34.45", coordInput("-34.4.5x"))
         assertEquals("3445", coordInput("34-45"))
         assertEquals(13, coordInput("1234567890.123456").length)
+    }
+
+    @Test
+    fun platformLinksOpenNativeScreens() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(InboxR(), routeFor("$base/inbox"))
+        assertEquals(InboxR("all"), routeFor("$base/inbox?f=all"))
+        assertEquals(InboxR(), routeFor("$base/inbox?f=../x"))
+        assertEquals(ChatR(5), routeFor("$base/inbox/5"))
+        assertEquals(SupportR, routeFor("$base/support"))
+        assertEquals(TicketR(3), routeFor("$base/support/3"))
+        assertEquals(BillingR, routeFor("$base/billing"))
+        assertEquals(InvoiceR(2), routeFor("$base/billing/invoice/2"))
+        assertEquals(BillingR, routeFor("$base/billing/invoice/x"))
+        assertEquals(BillingR, routeFor("$base/billing/receipt/4"))
+    }
+
+    @Test
+    fun platformMonthsWording() {
+        assertEquals("شهر", monthsLabel(1))
+        assertEquals("شهران", monthsLabel(2))
+        assertEquals("3 أشهر", monthsLabel(3))
+        assertEquals("10 أشهر", monthsLabel(10))
+        assertEquals("11 شهراً", monthsLabel(11))
+        assertEquals("سنة", monthsLabel(12))
+        assertEquals("18 شهراً", monthsLabel(18))
+        assertEquals("سنتان", monthsLabel(24))
     }
 
     @Test

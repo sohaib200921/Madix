@@ -6,7 +6,7 @@
 
 1. **الفرع:** ابدأ من فرع العمل الحالي، وارفع شغلك على الفرع المخصص لجلستك فقط. لا تكتب على `main`، ولا تفتح Pull Request إلا إذا طلبه المستخدم.
    ```bash
-   git fetch origin ccr-07618ce5-41a088
+   git fetch origin claude/android-app-continuation-jcfx15
    git checkout -B <فرع-جلستك> FETCH_HEAD
    ```
 2. **أدوات أندرويد:** شغّل `dev/android-sdk.sh`. يحتاج أن تسمح شبكة البيئة بـ `dl.google.com` ومدراء الحزم. السكربت يكتب `android/local.properties`، وهذا الملف لا يُرفع أبداً.
@@ -74,9 +74,12 @@
 - `net/Api.kt`: OkHttp مع مهلات اتصال 15 ث، وقراءة 45 ث، ومكالمة 90 ث.
 - `store/SessionStore.kt`: الجلسة والثيم عبر DataStore. `ThemeMode` = System, Light, Dark, Black.
 - `store/Vault.kt`: Keystore.
+- `PlatformState.kt`: حالة الحساب على المنصة: شريط الاشتراك، الإعلانات وما أُغلق منها، شارتا الرسائل والدعم، والتوقف الكامل (من `ApiClient.onBlocked`).
+- `Pdf.kt`: مستندات PDF أصلية بمقاس A4: `Pdf.build` للملف، `Pdf.bitmap` للمعاينة بالرسم نفسه، `Pdf.print` للطباعة. و `PdfCanvas` للنص العربي الملتف والأشكال والشعار.
 
 **`data/`**
 - `Models.kt` و `NetModels.kt`: نماذج kotlinx-serialization.
+- `Platform.kt`: نماذج ميزات المنصة (الحالة، المحادثات، التذاكر، الاشتراك، الفاتورة).
 - `Repo.kt`: كل نداءات الواجهة. للقراءة `get<T>("path", query)`، وللأوامر `act("path", body)` الذي يعيد `ActionResult`.
 
 **`ui/`**
@@ -98,6 +101,7 @@
   - `Inputs.kt`: `ChoiceRow`، `ToggleRow`، `Stepper`، `UnitField`، ووحدات `TimeUnits`/`DataUnits`/`RateUnits` مع `splitRate`/`joinRate` (10M ⇄ "10" + "M").
   - `Rows.kt`: `StatTile`، `ActionChip`، و `Status.router(c, status)`.
   - `Feedback.kt`: `Confirm`، `Sheet`، `EmptyState`، `ErrorState`، `Skeleton`.
+  - `Composer.kt`: حقل الكتابة أسفل المحادثات (المساعد، المحادثات، التذاكر) مع رأس اختياري.
   - أيضاً: `Charts.kt`، `Export.kt`، `Location.kt`، `Days.kt`، `Constellation.kt`.
 - `icons/Lucide`: أيقونات Lucide. لا توجد أيقونة Navigation.
 - `theme/Theme.kt`:
@@ -105,7 +109,7 @@
   - `Type`: hero, display, title, heading, number, body, bodyStrong, label, caption, mono.
   - `MadixTheme(mode)` يفرض RTL، و `hex(value, fallback)`.
 - `shell/`: `Main.kt` و `Dock.kt`، وهو الشريط السفلي.
-- `screens/`: admin، assistant، auth، cards، home، more، network، ops، sales، settings، subs.
+- `screens/`: admin، assistant، auth، cards، home، hotspot، more، network، ops، platform، sales، settings، subs.
 
 ### أنماط مهمة
 - **تصميم وحدة جديدة:** الوحدة تُفتح من «المزيد» في `more/More.kt` بالشرط `s.can("<perm>") && s.has("<feature>")`.
@@ -159,7 +163,7 @@ cd android
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
-# 3ب) جولة على 65 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+# 3ب) جولة على 74 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
 #     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
@@ -244,44 +248,40 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - 65 شاشة في الجولة.
   - لقطة الخادم غير مضمّنة، لأن النسخة المحلية منصة فيرد `/server` بـ 404.
 
-### المهمة 4: ميزات المنصة (#13) — التالية (درستُ الموقع، ولم يُكتب شيء بعد)
-- **الشروط:** الثلاثة على نسخة المنصة فقط، داخل `if (\App\Core\Platform::enabled())` في `app/routes.php`. الخادم المحلي منصة، فتعمل عليه.
-- **ما ينقص:** لا واجهة لها في تطبيق الجوال بعد.
-  - المقترح متحكم جديد `MobilePlatformController`.
-  - مفاتيح ميزات: `inbox` (حين `InboxController::available()`)، و `support` و `billing` (حين المنصة مفعّلة والشبكة معروفة).
-- **رسائل المشتركين** (`InboxController`، صلاحية `subscribers.messages`):
-  - **القائمة:**
-    - فلاتر: waiting «بانتظار ردك»، و open «المفتوحة»، و all «الكل». الافتراضي waiting إن وُجد منها.
-    - 30 في الصفحة، والاسم من `subscribers` حسب `subscriber_id`.
-    - الشارات: بانتظار ردك، معك، مع فريق المنصة، مغلقة، مع المساعد الآلي. وعدد غير المقروء.
-  - **المحادثة:**
-    - الرسائل من `platform_bot_messages`، وأدوارها user وbot وstaff وnote.
-    - التحديث بـ `AdminBotController::pollData($chat, $after, true, true)`.
-    - الرد بـ `BotAgent::staffReply($chat, $body, $name, 'network')`، حتى 4000 حرف.
-    - استلام المحادثة أو إعادتها للمساعد: `mode` بقيمة human أو bot. والإغلاق: `close`.
-    - تحذير واتساب يبقى (مهم): «مرّ أكثر من 24 ساعة على آخر رسالة منه…» حين `last_inbound_at` أقدم من يوم.
-    - المشترك يُعرف من `BotAgent::meta($chat)['id']['subs']`: باقته، حالته، انتهاؤه، والمستحق عليه.
-- **الدعم** (`SupportController`، صلاحية `support.use`):
-  - القائمة: آخر 100 تذكرة، مع شارة «رد جديد» من `tenant_unread`.
-  - تذكرة جديدة: العنوان 160، والتصنيف من `Support::CATEGORIES`، والتفاصيل 5000.
-  - المحادثة: `Support::thread`، و«الدعم» لرسائل admin.
-  - الرد، والإغلاق بتأكيد «إغلاق التذكرة؟». الحالات من `Support::STATUS`.
-- **الاشتراك** (`BillingController`، صلاحية `billing.manage`):
-  - **الحالة:**
-    - المرحلة من `Tenant::phase`: ok، grace، readonly، blocked. وتاريخ الانتهاء والأيام المتبقية.
-    - شارة «طلب بانتظار الموافقة».
-    - رابط واتساب المنصة من `platform.whatsapp_intl`، يُفتح في واتساب.
-  - **الباقات:** `Billing::plans(true)` بسعرها ومدتها (`Billing::monthsLabel`)، وسطور `planLimits` و `planFeatures`، و«باقتك الحالية» و«الأكثر طلباً».
-  - **طلب التحويل:**
-    - الحقول: `plan_id`، `periods` من 1 إلى 12، `amount`، `bank_account_id`، `reference` 80، `sender_name` 120، `note` 255.
-    - ملف `receipt` بصيغة صورة أو PDF، ويُرسل multipart.
-    - الحسابات البنكية من `Billing::banks()`، مع نسخ الرقم.
-  - **طلباتي:** حالاتها من `Billing::TRANSFER_STATUS`، وصورة التحويل من `/billing/receipt/{id}`.
-  - **الفواتير:** `tenant_payments`. صفحة الموقع HTML (`platform/invoice` مع `Billing::invoice($id)`)؛ في التطبيق تُعرض أصلياً أو تصير PDF.
-  - **بريد الفواتير:** `email`.
+### المهمة 4: ميزات المنصة (#13) — اكتملت
+**الخادم:** commit «Mobile API: platform features…» في الباتش، ومتحكمه `MobilePlatformController`. كله داخل `if (\App\Core\Platform::enabled())`.
+- `platform/status`: المرحلة، والشريط (readonly أو grace أو trial أو expiring)، والإعلانات، وشارتا `inbox_waiting` و `support_unread`.
+- `inbox` و `inbox/{id}` و `inbox/{id}/poll`. الأوامر reply وmode وclose تمر بـ `InboxController`.
+- `support` و `support/{id}`، والأوامر بـ `SupportController`.
+- `billing` و `billing/invoice/{id}`. طلب التحويل (multipart) والبريد والإيصال بـ `BillingController`.
+- وضع القراءة فقط يسمح بأوامر الاشتراك والدعم فقط (`Tenant.php`).
+- الحساب المتوقف يرد 403 فيه `blocked` والعنوان والسبب ورابط واتساب (`Kernel.php`).
+- `dev/seed.php` يزرع بيانات المنصة: باقات، حسابات بنكية، دفعات بفواتير، طلبات تحويل بإيصالات، تذاكر، إعلان، ومحادثات. الثانية من دردشة الموقع كي يعمل الرد محلياً بلا واتساب.
+
+**التطبيق** (`ui/screens/platform/`):
+- `PlatformBanners`: شريط الاشتراك والإعلانات في الرئيسية والمزيد، كرأس صفحات الموقع.
+- `InboxScreen` و `ChatScreen`:
+  - فلاتر وشارات، وتحديث القائمة كل 20 ث والمحادثة كل 4 ث.
+  - الاستلام والإعادة للمساعد والإغلاق.
+  - تحذير واتساب بعد 24 ساعة، والمشترك المعروف من رقمه.
+- `SupportScreen` و `TicketScreen`.
+- `BillingScreen`:
+  - الحالة بحلقة الأيام، وواتساب المنصة، والباقات.
+  - الطلبات وإيصالاتها (صورة أو PDF)، والفواتير، والبريد.
+- `TransferScreen`: المبلغ يتبع الباقة والمدد ما لم يعدّله المستخدم، والإيصال صورة أو PDF حتى 6 ميغابايت.
+- `InvoiceScreen`: فاتورة PDF أصلية (`drawInvoice`) بتصميم فاتورة الموقع، مع معاينة ومشاركة وطباعة.
+- `BlockedScreen`: تغطي التطبيق عند توقف الحساب، مع السبب وواتساب وإعادة المحاولة والخروج.
+- **التوصيل:**
+  - «رسائل المشتركين» في مجموعة المشتركين، ومجموعة «المنصة» (الاشتراك والدعم)، بشارات كالموقع.
+  - روابط `routeFor`: inbox، support، billing/invoice.
+- **الاختبارات:**
+  - `data/PlatformFlowTest`: تكامل لا يغيّر البيانات.
+  - `core/ApiBlockedTest`: رد التوقف بخادم وهمي.
+  - إدخالات `RoutesTest`، مع صياغة المدد `monthsLabel`.
+  - 9 شاشات جديدة في الجولة.
 
 ### المهمة 5: الطباعة والتصدير (#14)
-- طباعة الكروت: قوالب الموقع تتحول إلى PDF أصلي.
+- طباعة الكروت: قوالب الموقع تتحول إلى PDF أصلي. الأساس جاهز في `core/Pdf.kt`، ومثاله `drawInvoice` في `platform/Invoice.kt`.
 - تصدير Excel وCSV حيث ينقص.
 
 ### المهمة 6: الفحوص النهائية (#6)
@@ -320,10 +320,11 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **التشغيل:** التقارير والحصاد السنوي، التنبيهات، الصيانة، المصاريف، المخزون، والرسائل القصيرة وإعداداتها.
 - **Hot Spot:** الربط، سجل الدخول، الإعلانات، الإعدادات، ومصمم صفحة الدخول (الجاهزة وصفحتي والنشر).
 - **الإدارة:** الموظفون، السجل، المهام الخلفية، بوت تيليجرام، إعدادات النظام، النسخ الاحتياطي، وحالة الخادم.
+- **المنصة:** شريط الاشتراك والإعلانات، رسائل المشتركين، الدعم، الاشتراك وطلب التحويل، الفواتير PDF، وشاشة الحساب المتوقف.
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
-نسبة الإنجاز التقريبية عند التسليم: 86%.
+نسبة الإنجاز التقريبية عند التسليم: 91%.
 
 ## 7. سجل التسليم
 

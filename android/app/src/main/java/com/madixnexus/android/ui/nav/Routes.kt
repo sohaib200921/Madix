@@ -101,6 +101,15 @@ import kotlinx.serialization.Serializable
 @Serializable data object BackupsR
 @Serializable data object ServerR
 
+// المنصة: رسائل المشتركين، الدعم، والاشتراك
+@Serializable data class InboxR(val f: String? = null)
+@Serializable data class ChatR(val id: Long)
+@Serializable data object SupportR
+@Serializable data class TicketR(val id: Long)
+@Serializable data object BillingR
+@Serializable data class TransferR(val plan: Long? = null)
+@Serializable data class InvoiceR(val id: Long)
+
 // الإعدادات
 @Serializable data object SettingsR
 @Serializable data object AccountR
@@ -114,7 +123,7 @@ fun routeFor(url: String): Any? {
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
-        "hotspot", "telegram", "settings", "server",
+        "hotspot", "telegram", "settings", "server", "inbox", "support", "billing",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -258,6 +267,9 @@ fun routeFor(url: String): Any? {
             }
         }
         "server" -> ServerR
+        "inbox" -> if (id != null) ChatR(id) else InboxR(query["f"]?.takeIf { it in setOf("waiting", "open", "all") })
+        "support" -> if (id != null) TicketR(id) else SupportR
+        "billing" -> if (path.getOrNull(1) == "invoice") path.getOrNull(2)?.toLongOrNull()?.let { InvoiceR(it) } ?: BillingR else BillingR
         else -> null
     }
 }

@@ -6,7 +6,7 @@ import android.graphics.Bitmap
 import androidx.core.content.FileProvider
 import java.io.File
 
-/** مشاركة ملفات يولّدها التطبيق (جداول CSV وصور) عبر مزوّد ملفات آمن */
+/** مشاركة ملفات يولّدها التطبيق (جداول CSV وصور وPDF) وفتحها، عبر مزوّد ملفات آمن */
 object Share {
     private fun dir(context: Context): File = File(context.cacheDir, "exports").apply { mkdirs() }
 
@@ -36,6 +36,16 @@ object Share {
         val file = File(dir(context), safe(base) + (ext?.let { ".$it" } ?: ""))
         file.writeBytes(bytes)
         send(context, file, mime)
+    }
+
+    /** فتح ملف في تطبيق العرض المناسب (مثل قارئ PDF)، وإلا المشاركة */
+    fun view(context: Context, name: String, bytes: ByteArray, mime: String) {
+        val file = File(dir(context), safe(name.substringBeforeLast('.')) + "." + name.substringAfterLast('.', "bin"))
+        file.writeBytes(bytes)
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent) }.isFailure) send(context, file, mime)
     }
 
     fun png(context: Context, name: String, bitmap: Bitmap) {

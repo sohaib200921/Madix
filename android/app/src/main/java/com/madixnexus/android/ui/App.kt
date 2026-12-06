@@ -99,6 +99,14 @@ import com.madixnexus.android.ui.screens.ops.TaskFormScreen
 import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
+import com.madixnexus.android.ui.screens.platform.BillingScreen
+import com.madixnexus.android.ui.screens.platform.BlockedScreen
+import com.madixnexus.android.ui.screens.platform.ChatScreen
+import com.madixnexus.android.ui.screens.platform.InboxScreen
+import com.madixnexus.android.ui.screens.platform.InvoiceScreen
+import com.madixnexus.android.ui.screens.platform.SupportScreen
+import com.madixnexus.android.ui.screens.platform.TicketScreen
+import com.madixnexus.android.ui.screens.platform.TransferScreen
 import com.madixnexus.android.ui.screens.sales.DistributorFormScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
@@ -168,6 +176,14 @@ fun MadixRoot() {
                     Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
                 }
             }
+            // توقف الحساب كله على المنصة يغطي التطبيق، وتبقى التنبيهات فوقه
+            val blocked by app.platform.blocked.collectAsState()
+            AnimatedContent(
+                targetState = blocked,
+                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
+                contentKey = { it != null },
+                label = "blocked",
+            ) { b -> if (b != null) BlockedScreen(b) }
             NoticeHost(notice)
         }
     }
@@ -287,6 +303,14 @@ private fun MainNav() {
             composable<ServerR> { ServerScreen() }
             composable<AssistantR> { AssistantScreen() }
             composable<SearchR> { SearchScreen() }
+
+            composable<InboxR> { InboxScreen(it.toRoute<InboxR>().f) }
+            composable<ChatR> { ChatScreen(it.toRoute<ChatR>().id) }
+            composable<SupportR> { SupportScreen() }
+            composable<TicketR> { TicketScreen(it.toRoute<TicketR>().id) }
+            composable<BillingR> { BillingScreen() }
+            composable<TransferR> { TransferScreen(it.toRoute<TransferR>().plan) }
+            composable<InvoiceR> { InvoiceScreen(it.toRoute<InvoiceR>().id) }
 
             composable<SettingsR> { SettingsScreen() }
             composable<AccountR> { AccountScreen() }

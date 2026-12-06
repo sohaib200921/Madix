@@ -101,6 +101,101 @@ function extras(PDO $pg): void
     }
 }
 
+/**
+ * Platform features inside the network: plans and bank accounts, a payment history with invoices, transfer requests
+ * with receipts, support tickets, an announcement, and subscriber chats on the platform WhatsApp bot.
+ * Safe to run again: each part is added once.
+ */
+function platform(array $tenant, PDO $pg): void
+{
+    $now = time();
+    $ts = static fn (int $t): string => date('Y-m-d H:i:s', $t);
+    $tid = (int) $tenant['id'];
+    Platform::setSettings(['bot.enabled' => '1', 'billing.invoice_note' => 'شكراً لاشتراكك. الفاتورة صادرة إلكترونياً ولا تحتاج إلى توقيع.']);
+    if ((int) Platform::value('SELECT COUNT(*) FROM platform_plans') === 0) {
+        foreach ([
+            ['الأساسية', 'للشبكات الصغيرة', 60, 1, 2, 300, 3, 0, "كروت Hot Spot وطباعتها\nتقارير المبيعات", 0],
+            ['المحترفة', 'الأنسب لأغلب الشبكات', 150, 3, 6, 1500, 10, 200, "كل ما في الأساسية\nالمساعد الذكي\nخريطة الشبكة والكوابل", 1],
+            ['السنوية', 'سنة كاملة بسعر أقل', 500, 12, null, null, null, 500, "كل ما في المحترفة\nدعم فني بأولوية", 0],
+        ] as $k => [$name, $tag, $price, $months, $routers, $subs, $emps, $ai, $features, $featured]) {
+            Platform::insert('platform_plans', ['name' => $name, 'tagline' => $tag, 'price' => $price, 'months' => $months, 'max_routers' => $routers,
+                'max_subscribers' => $subs, 'max_employees' => $emps, 'ai_messages' => $ai, 'features' => $features, 'is_public' => 1,
+                'is_featured' => $featured, 'is_active' => 1, 'sort' => $k, 'created_at' => $ts($now - 90 * 86400)]);
+        }
+        foreach ([['بنك فلسطين', 'منصة الشبكات', '0123-456789-001', 'فرع غزة الرئيسي'], ['محفظة جوال باي', 'منصة الشبكات', '0599 000 444', '']] as $k => [$label, $holder, $number, $details]) {
+            Platform::insert('bank_accounts', ['label' => $label, 'holder' => $holder, 'number' => $number, 'details' => $details ?: null, 'is_active' => 1, 'sort' => $k, 'created_at' => $ts($now - 90 * 86400)]);
+        }
+    }
+    $plan = Platform::row("SELECT * FROM platform_plans WHERE name = 'المحترفة'");
+    if ($plan && empty($tenant['plan_id'])) {
+        Platform::update('tenants', ['plan_id' => $plan['id']], 'id = ?', [$tid]);
+    }
+    if ($plan && (int) Platform::value('SELECT COUNT(*) FROM tenant_payments WHERE tenant_id = ?', [$tid]) === 0) {
+        foreach ([[-185, 150, 3, 'نقداً'], [-95, 150, 3, 'تحويل بنكي']] as [$d, $amount, $months, $method]) {
+            $at = $ts($now + $d * 86400);
+            $pid = Platform::insert('tenant_payments', ['tenant_id' => $tid, 'tenant_name' => $tenant['name'], 'amount' => $amount, 'currency' => '₪', 'months' => $months,
+                'paid_until' => $ts($now + ($d + $months * 30) * 86400), 'method' => $method, 'admin_name' => 'فريق المنصة', 'created_at' => $at, 'plan_name' => $plan['name']]);
+            Platform::update('tenant_payments', ['invoice_no' => App\Platform\Billing::invoiceNo($pid, $at)], 'id = ?', [$pid]);
+        }
+        $bank = Platform::row('SELECT * FROM bank_accounts ORDER BY sort, id');
+        foreach ([['approved', -96, null], ['rejected', -20, 'المبلغ لا يطابق سعر الباقة.']] as [$status, $d, $note]) {
+            $file = bin2hex(random_bytes(16)) . '.png';
+            $img = imagecreatetruecolor(480, 640);
+            imagefill($img, 0, 0, imagecolorallocate($img, 248, 250, 252));
+            imagefilledrectangle($img, 0, 0, 480, 90, imagecolorallocate($img, 36, 83, 214));
+            foreach ([150, 210, 270, 330, 390] as $y) {
+                imagefilledrectangle($img, 40, $y, 440, $y + 18, imagecolorallocate($img, 203, 213, 225));
+            }
+            imagepng($img, App\Platform\Billing::receiptsDir() . '/' . $file);
+            Platform::insert('transfer_requests', ['tenant_id' => $tid, 'tenant_name' => $tenant['name'], 'plan_id' => $plan['id'], 'plan_name' => $plan['name'], 'months' => 3,
+                'amount' => $status === 'approved' ? 150 : 120, 'currency' => '₪', 'bank_account_id' => $bank['id'] ?? null, 'bank_label' => $bank['label'] ?? null,
+                'reference' => (string) (880000 + -$d), 'sender_name' => 'مدير النظام', 'file' => $file, 'status' => $status, 'admin_note' => $note,
+                'admin_name' => 'فريق المنصة', 'submitted_by' => 'مدير النظام', 'reviewed_at' => $ts($now + ($d + 1) * 86400), 'created_at' => $ts($now + $d * 86400)]);
+        }
+    }
+    if ((int) Platform::value('SELECT COUNT(*) FROM support_tickets WHERE tenant_id = ?', [$tid]) === 0) {
+        foreach ([
+            ['تعذّر نشر صفحة الدخول على جهاز MikroTik', 'technical', 'answered', 1, 2, [
+                ['tenant', 'مدير النظام', 'عند نشر صفحة الدخول على جهاز البرج الرئيسي تظهر رسالة فشل الاتصال.', 7400],
+                ['admin', 'فريق الدعم', 'تأكد أن منفذ API مفتوح على الجهاز، ثم أعد النشر من صفحة Hot Spot.', 3600]]],
+            ['سؤال عن الترقية إلى الباقة السنوية', 'billing', 'closed', 0, 9, [
+                ['tenant', 'مدير النظام', 'هل يُحتسب المتبقي من باقتي الحالية عند الترقية؟', 9 * 86400],
+                ['admin', 'فريق الدعم', 'نعم، تُضاف المدة الجديدة إلى نهاية اشتراكك الحالي.', 8 * 86400]]],
+        ] as [$subject, $cat, $status, $unread, $age, $msgs]) {
+            $id = Platform::insert('support_tickets', ['tenant_id' => $tid, 'subject' => $subject, 'category' => $cat, 'status' => $status, 'opened_by' => 'مدير النظام',
+                'admin_unread' => 0, 'tenant_unread' => $unread, 'last_message_at' => $ts($now - $msgs[1][3]), 'created_at' => $ts($now - $msgs[0][3]),
+                'closed_at' => $status === 'closed' ? $ts($now - 7 * 86400) : null]);
+            foreach ($msgs as [$sender, $name, $body, $ago]) {
+                Platform::insert('support_messages', ['ticket_id' => $id, 'sender' => $sender, 'sender_name' => $name, 'body' => $body, 'created_at' => $ts($now - $ago)]);
+            }
+        }
+        Platform::insert('platform_announcements', ['title' => 'تحديث جديد للتطبيق', 'body' => 'أصبح الاشتراك والدعم ورسائل المشتركين متاحة من تطبيق الجوال.', 'level' => 'success',
+            'audience' => 'all', 'is_active' => 1, 'admin_name' => 'فريق المنصة', 'created_at' => $ts($now - 3600)]);
+    }
+    if ((int) Platform::value('SELECT COUNT(*) FROM platform_bot_chats WHERE tenant_id = ?', [$tid]) === 0) {
+        $subs = $pg->query('SELECT id, full_name, phone FROM subscribers ORDER BY id LIMIT 3')->fetchAll(PDO::FETCH_ASSOC);
+        foreach ([
+            [0, 'network', 'human', 1, 'open', 2, 900, [['user', 'السرعة ضعيفة جداً منذ الصباح، هل يوجد عطل؟', 1500], ['bot', 'أعتذر عن ذلك. لا يظهر عطل عام في منطقتك، سأحوّل رسالتك لصاحب الشبكة ليتابعها معك.', 1450], ['note', 'حوّلها المساعد الآلي لصاحب الشبكة.', 1440], ['user', 'شكراً، أنتظر الرد', 900]]],
+            [1, 'network', 'bot', 0, 'open', 0, 7200, [['user', 'متى ينتهي اشتراكي؟', 7300], ['bot', 'ينتهي اشتراكك بعد 12 يوماً، ويمكنك التجديد من أي نقطة بيع.', 7200]]],
+            [2, 'network', 'human', 0, 'open', 0, 2 * 86400, [['user', 'أريد تغيير باقتي إلى باقة أسرع', 2 * 86400 + 300], ['staff', 'أهلاً بك، سنغيّر الباقة عند التجديد القادم.', 2 * 86400]]],
+        ] as [$k, $handler, $mode, $needs, $status, $unread, $lastAgo, $msgs]) {
+            $s = $subs[$k] ?? null;
+            $phone = $s['phone'] ?? ('0599' . (300000 + $k));
+            $intl = '970' . ltrim(preg_replace('/\D/', '', (string) $phone), '0');
+            $last = end($msgs);
+            // the second chat came from the website chat (a reply there needs no WhatsApp account, so it works locally)
+            $id = Platform::insert('platform_bot_chats', ['channel' => $k === 1 ? 'web' : 'whatsapp', 'external_id' => $k === 1 ? 'web-' . bin2hex(random_bytes(8)) : $intl, 'name' => 'مشترك واتساب', 'phone' => $phone, 'kind' => 'subscriber',
+                'tenant_id' => $tid, 'subscriber_id' => $s['id'] ?? null, 'handler' => $handler, 'mode' => $mode, 'needs_human' => $needs, 'status' => $status, 'unread' => $unread,
+                'assigned_to' => $mode === 'human' ? 'مدير النظام' : null, 'meta' => $s ? json_encode(['id' => ['subs' => [['t' => $tid, 's' => (int) $s['id']]]]]) : null,
+                'last_message' => mb_substr($last[1], 0, 255), 'last_at' => $ts($now - $lastAgo), 'last_inbound_at' => $ts($now - $msgs[0][2]), 'created_at' => $ts($now - $msgs[0][2])]);
+            foreach ($msgs as [$role, $body, $ago]) {
+                Platform::insert('platform_bot_messages', ['chat_id' => $id, 'role' => $role, 'body' => $body, 'sender' => $role === 'staff' ? 'مدير النظام' : null,
+                    'side' => $role === 'staff' ? 'network' : null, 'created_at' => $ts($now - $ago)]);
+            }
+        }
+    }
+}
+
 $pg = Tenant::pdo($galaxy);
 $pn = Tenant::pdo($nour);
 $ps = Tenant::pdo($sky);
@@ -117,6 +212,7 @@ employee($pg, 'خالد الفني', 'tech', 'Tech12345', false, 'technician', [
 
 if ((int) $pg->query('SELECT COUNT(*) FROM routers')->fetchColumn() > 0) {
     extras($pg);
+    platform($galaxy, $pg);
     echo "galaxy-net already seeded\n";
     exit(0);
 }
@@ -344,4 +440,5 @@ foreach (['تسجيل دخول', 'توليد 60 كرت — باقة شهر', 'ت
 
 extras($pg);
 $pg->commit();
+platform($galaxy, $pg);
 echo "galaxy-net seeded: " . count($routers) . " routers, " . count($cardIds) . " cards, " . count($subs) . " subscribers\n";
