@@ -35,15 +35,15 @@ start() {
   service mariadb start >/dev/null 2>&1 || true
   if ! curl -s -o /dev/null -m 3 "$URL/api/app/v1/info"; then
     say "PHP server on $URL"
-    (cd "$DIR" && nohup php -S "127.0.0.1:$PORT" -t public public/index.php >"$STATE/php.log" 2>&1 &)
+    (cd "$DIR" && nohup php -S "127.0.0.1:$PORT" -t public public/index.php >"$STATE/php.log" 2>&1 </dev/null &) >/dev/null 2>&1
   fi
   if ! (exec 3<>/dev/tcp/127.0.0.1/18728) 2>/dev/null; then
     say "RouterOS API mock on 127.0.0.1:18728"
-    (cd "$REPO/dev" && nohup python3 -I ros_mock.py >"$STATE/ros_mock.log" 2>&1 &)
+    (cd "$REPO/dev" && nohup python3 -I ros_mock.py >"$STATE/ros_mock.log" 2>&1 </dev/null &) >/dev/null 2>&1
   fi
   if ! (exec 3<>/dev/tcp/127.0.0.1/8099) 2>/dev/null; then
     say "assistant mock on 127.0.0.1:8099"
-    (cd "$REPO/dev" && nohup python3 -I ai_mock.py >"$STATE/ai_mock.log" 2>&1 &)
+    (cd "$REPO/dev" && nohup python3 -I ai_mock.py >"$STATE/ai_mock.log" 2>&1 </dev/null &) >/dev/null 2>&1
   fi
   for _ in $(seq 1 30); do curl -s -o /dev/null -m 2 "$URL/api/app/v1/info" && return 0; sleep 0.5; done
   echo "the PHP server did not start, see $STATE/php.log" >&2

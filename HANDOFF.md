@@ -53,7 +53,7 @@
 | المسار | المحتوى |
 |---|---|
 | `android/` | التطبيق: حزمة `com.madixnexus.android`، minSdk 26، targetSdk 36، compileSdk 37.2، AGP 9.5.3، Kotlin 2.5.0، Compose BOM 2026.12.00 |
-| `madix-mobile-api.patch` | كل تعديلات الخادم لواجهة التطبيق كسلسلة `git am` فوق حزمة المثبّت (baseline 2026.12.03-dfb5129a) |
+| `madix-mobile-api.patch` | كل تعديلات الخادم لواجهة التطبيق كسلسلة `git am` فوق حزمة المثبّت (baseline 2026.12.05-8b28fb16) |
 | `madix-nexus-vps.sh` | مثبّت الخادم وفيه الحزمة مضمّنة بعد السطر `__MADIX_PAYLOAD_BELOW__`. يجب إعادة بنائه في النهاية بالخادم المعدّل (المهمة 7) |
 | `madix-fixes.patch` | إصلاحات قديمة للموقع |
 | `dev/` | أدوات التطوير: الخادم المحلي، المحاكيات، البيانات التجريبية، فحص الاستيرادات |
@@ -135,6 +135,9 @@
    MADIX_DIR=/srv/madix-t MADIX_PORT=8091 MADIX_DB=mnxt dev/local-server.sh setup
    ```
    بعد التأكد احذف النسخة: أوقف الخادم على 8091، واحذف قواعد `mnxt_*`، واحذف `/srv/madix-t`.
+
+### نسخة جديدة من المثبّت
+إن نزلت نسخة أحدث من `madix-nexus-vps.sh` على فرع آخر: ادمج ذلك الفرع، ثم في `/srv/madix` أنشئ commit أساس جديداً بلا أب من حزمة المثبّت الجديد (فهرس مؤقت + `git commit-tree`)، وانقل التعديلات فوقه بـ `git rebase --onto <الأساس-الجديد> <الأساس-القديم> master`، ثم أعد تصدير الباتش وتحقق منه كما في الأعلى.
 
 ### لقطات الردود للاختبارات
 - تُحفظ في `android/app/src/test/resources/fixtures/net/`.
@@ -219,7 +222,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 2. **إعادة بناء `madix-nexus-vps.sh` بالخادم المعدّل:**
    - الحزمة tar.gz من `/srv/madix` المعدّل، بدون `.git` وبدون `config/config.php`.
    - تُكتب base64 بعد سطر `__MADIX_PAYLOAD_BELOW__`.
-   - حدّث `MADIX_VERSION`، وهو الآن `2026.12.03-dfb5129a`، وحدّث `PAYLOAD_SHA256`.
+   - حدّث `MADIX_VERSION`، وهو الآن `2026.12.05-8b28fb16`، وحدّث `PAYLOAD_SHA256`.
 3. **README عربي** لطريقة التثبيت والتطبيق.
 4. **الرفع النهائي** وتقرير عربي للمستخدم.
 

@@ -1,4 +1,4 @@
-From 25762585294bf150e9d495dfd5e2beee37bfa371 Mon Sep 17 00:00:00 2001
+From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
 Subject: [PATCH 01/16] Mobile API v2: platform login, biometric, account,
@@ -1325,10 +1325,10 @@ index 96d93a1..11ad16d 100644
      // الدخول والحساب
      // ------------------------------------------------------------------
 diff --git a/app/routes_platform.php b/app/routes_platform.php
-index 17d1afe..5b59f5f 100644
+index 4ad0f7d..4de72ca 100644
 --- a/app/routes_platform.php
 +++ b/app/routes_platform.php
-@@ -22,6 +22,7 @@ use App\Core\Router;
+@@ -23,6 +23,7 @@ use App\Core\Router;
  return static function (Router $r): void {
      $pub = ['auth' => false];
      $r->get('/api/app/v1/info', [MobileController::class, 'info'], ['auth' => false, 'csrf' => false]);
@@ -1340,7 +1340,7 @@ index 17d1afe..5b59f5f 100644
 2.43.0
 
 
-From ca0a00813b77f06dbaece5f20a5deb15cfe7fe4e Mon Sep 17 00:00:00 2001
+From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
 Subject: [PATCH 02/16] Mobile API: card counts for available/disabled, job
@@ -1391,7 +1391,7 @@ index 7db9c22..f60a974 100644
 2.43.0
 
 
-From b6e3ab66ccf5b5501b9102e48f521fc46f62a2c1 Mon Sep 17 00:00:00 2001
+From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
 Subject: [PATCH 03/16] Mobile API: plan management, plan_days and expiring
@@ -1484,7 +1484,7 @@ index 11ad16d..e6e6eb7 100644
 2.43.0
 
 
-From 224b33d92b6d09b4a6b5237fb6b387d7f40bf070 Mon Sep 17 00:00:00 2001
+From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
 Subject: [PATCH 04/16] Mobile API: sales filters and summary, distributor
@@ -1614,7 +1614,7 @@ index a7df34d..df3376a 100644
 2.43.0
 
 
-From a9dd3399063c4f8efeb570149c2ebb3c1a515a72 Mon Sep 17 00:00:00 2001
+From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
 Subject: [PATCH 05/16] Mobile API v3: full reports and year summary, inventory
@@ -2216,7 +2216,7 @@ index e6e6eb7..8589f15 100644
 2.43.0
 
 
-From 6a687d2d61ae415971ec36b561a8adb67ef676dc Mon Sep 17 00:00:00 2001
+From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
 Subject: [PATCH 06/16] Mobile API: alert type filter, router name and type
@@ -2295,7 +2295,7 @@ index 8d0f4ba..cfd3910 100644
 2.43.0
 
 
-From 16f7ab7f96898a84be03cff39fbd1315dfce4e1f Mon Sep 17 00:00:00 2001
+From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
 Subject: [PATCH 07/16] Mobile API: quick maintenance state filters (new,
@@ -2338,7 +2338,7 @@ index 8b6c054..4798d6e 100644
 2.43.0
 
 
-From c463bcf07bea17c761fecd1c5cf107479226ed43 Mon Sep 17 00:00:00 2001
+From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
 Subject: [PATCH 08/16] Mobile API: expenses export
@@ -2365,7 +2365,7 @@ index 8589f15..8891a6a 100644
 2.43.0
 
 
-From 1f156f6276ff188e8c28b401350a0bbd1e3fe0c8 Mon Sep 17 00:00:00 2001
+From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
 Subject: [PATCH 09/16] Mobile API: inventory export (stock sheet and
@@ -2393,7 +2393,7 @@ index 8891a6a..09a3837 100644
 2.43.0
 
 
-From 4fb4514cc9bdebcef3a825e8b6de183acfeb1137 Mon Sep 17 00:00:00 2001
+From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
 Subject: [PATCH 10/16] Mobile API: unit status counts and movement totals
@@ -2504,7 +2504,7 @@ index 18c26fe..959f08b 100644
 2.43.0
 
 
-From 636e339d468318f9b5ecc22c271597f7895602fa Mon Sep 17 00:00:00 2001
+From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
 Subject: [PATCH 11/16] SMS: sender in app info, field labels for auto texts,
@@ -2555,7 +2555,7 @@ index 3006e5d..7ffc1a5 100644
 2.43.0
 
 
-From 50ef80638c20772cc22335d8929b4229c6ff7f5d Mon Sep 17 00:00:00 2001
+From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
 Subject: [PATCH 12/16] Mobile API: assistant info carries the month's usage
@@ -2587,7 +2587,7 @@ index 4798d6e..2fb69ba 100644
 2.43.0
 
 
-From 918cafcd60c1c87fb3082b5cf34cb8a8d3bb7652 Mon Sep 17 00:00:00 2001
+From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
 Subject: [PATCH 13/16] Mobile API v4: MikroTik administration (form, connect
@@ -3373,7 +3373,7 @@ index 09a3837..d24689e 100644
 2.43.0
 
 
-From c7b06752e4212e80c2779bbfbd11d7b91397b584 Mon Sep 17 00:00:00 2001
+From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
 Subject: [PATCH 14/16] Mobile API: feature keys for router administration,
@@ -3416,7 +3416,7 @@ index 6e6f7c2..cee86fb 100644
 2.43.0
 
 
-From 7adea9be3b4441c159ec5eb8ca37293121f7d08a Mon Sep 17 00:00:00 2001
+From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
 Subject: [PATCH 15/16] Mobile API: subscriber site and coordinates, sites in
@@ -3486,7 +3486,7 @@ index 1f740e5..dc53218 100644
 2.43.0
 
 
-From af89827a34ecc090e9c03d669f4581aa8132e88e Mon Sep 17 00:00:00 2001
+From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
 Subject: [PATCH 16/16] Mobile API: cable checks (page data, ports, test, deep
