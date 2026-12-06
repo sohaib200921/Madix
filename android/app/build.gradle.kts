@@ -30,6 +30,9 @@ android {
         versionName = "3.0.0"
         val server = (project.findProperty("madix.server") as String?) ?: "https://madix.kozow.com/NEXUS"
         buildConfigField("String", "SERVER_URL", "\"$server\"")
+        // إنشاء الحسابات من الموقع فقط: التطبيق يفتح هذه الصفحة في المتصفح
+        val signup = (project.findProperty("madix.signup") as String?) ?: "https://madix.org/signup"
+        buildConfigField("String", "SIGNUP_URL", "\"$signup\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

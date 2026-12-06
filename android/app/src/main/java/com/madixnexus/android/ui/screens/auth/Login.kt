@@ -82,6 +82,7 @@ import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.R
 import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
+import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.data.NetworkChoice
@@ -268,6 +269,12 @@ fun LoginScreen() {
                     }
                 }
             }
+            // إنشاء الحساب من الموقع فقط
+            AnimatedVisibility(step == Step.Credentials, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                SignupLink(Modifier.padding(top = 18.dp)) {
+                    if (!Launch.web(context, BuildConfig.SIGNUP_URL)) fail("تعذّر فتح المتصفح.")
+                }
+            }
             Spacer(Modifier.height(14.dp))
             Text("v${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.navigationBarsPadding().padding(bottom = 10.dp))
         }
@@ -276,6 +283,34 @@ fun LoginScreen() {
     if (serverSheet) ServerSheet(s.server, onDismiss = { serverSheet = false }) { url ->
         scope.launch { app.session.setServer(url) }
         serverSheet = false
+    }
+}
+
+/** رابط إنشاء حساب جديد: يفتح صفحة التسجيل في المتصفح */
+@Composable
+private fun SignupLink(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Theme.c
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier
+            .then(if (c.dark) Modifier else Modifier.softShadow(shape, elevation = 8.dp))
+            .clip(shape)
+            .background(c.surface.copy(alpha = if (c.dark) 0.6f else 0.95f))
+            .border(1.dp, c.stroke, shape)
+            .pressable(onClick = onClick)
+            .padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Brand.Electric, Brand.Cyan))),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Lucide.UserPlus, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
+        Spacer(Modifier.width(10.dp))
+        Text("ليس لديك حساب؟", style = Theme.t.body, color = c.textDim)
+        Spacer(Modifier.width(6.dp))
+        Text("أنشئ حساباً", style = Theme.t.bodyStrong, color = c.primary)
+        Spacer(Modifier.width(6.dp))
+        Icon(Lucide.ExternalLink, null, tint = c.primary, modifier = Modifier.size(15.dp))
     }
 }
 
