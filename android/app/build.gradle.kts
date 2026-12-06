@@ -125,4 +125,6 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.androidx.test.junit)
+    // قارئ مستقل للتحقق من أن رموز QR في الكروت تُقرأ
+    testImplementation(libs.zxing.core)
 }

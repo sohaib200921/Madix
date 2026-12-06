@@ -55,7 +55,9 @@ import com.madixnexus.android.ui.screens.cards.GenerateScreen
 import com.madixnexus.android.ui.screens.cards.ImportScreen
 import com.madixnexus.android.ui.screens.cards.LookupScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.cards.PrintScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
+import com.madixnexus.android.ui.screens.cards.TemplateScreen
 import com.madixnexus.android.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
@@ -250,6 +252,8 @@ private fun MainNav() {
             composable<CategoryFormR> { CategoryFormScreen(it.toRoute<CategoryFormR>().id) }
             composable<AccountsR> { AccountsScreen() }
             composable<AccountFormR> { AccountFormScreen(it.toRoute<AccountFormR>().id) }
+            composable<PrintR> { val r = it.toRoute<PrintR>(); PrintScreen(batch = r.batch, category = r.category, sale = r.sale, ids = r.ids, title = r.title) }
+            composable<TemplateR> { TemplateScreen(it.toRoute<TemplateR>().id) }
             composable<ImportR> { ImportScreen() }
             composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
             composable<ModuleSettingsR> { ModuleSettingsScreen(it.toRoute<ModuleSettingsR>().module) }

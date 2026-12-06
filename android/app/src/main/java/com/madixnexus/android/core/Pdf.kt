@@ -63,12 +63,31 @@ object Pdf {
         return bmp
     }
 
-    /** طباعة ملف PDF جاهز عبر خدمة الطباعة في النظام (طابعة أو حفظ PDF) */
-    fun print(context: Context, name: String, bytes: ByteArray): Boolean = runCatching {
+    /** طباعة ملف PDF جاهز عبر خدمة الطباعة في النظام (طابعة أو حفظ PDF)، بمقاس ورقه بالملّيمتر */
+    fun print(context: Context, name: String, bytes: ByteArray, widthMm: Double = 210.0, heightMm: Double = 297.0): Boolean = runCatching {
         val manager = ContextCompat.getSystemService(context, PrintManager::class.java) ?: return false
-        manager.print(name, BytesAdapter(name, bytes), PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build())
+        manager.print(name, BytesAdapter(name, bytes), PrintAttributes.Builder().setMediaSize(media(widthMm, heightMm)).build())
         true
     }.getOrDefault(false)
+
+    /** مقاس الورق للطابعة: A4 وأخواته بأسمائها، وغيرها مقاس مخصص بالألف من البوصة */
+    private fun media(widthMm: Double, heightMm: Double): PrintAttributes.MediaSize {
+        val portrait = widthMm <= heightMm
+        val short = minOf(widthMm, heightMm)
+        val long = maxOf(widthMm, heightMm)
+        fun near(a: Double, b: Double) = kotlin.math.abs(a - b) < 0.6
+        val known = when {
+            near(short, 210.0) && near(long, 297.0) -> PrintAttributes.MediaSize.ISO_A4
+            near(short, 148.0) && near(long, 210.0) -> PrintAttributes.MediaSize.ISO_A5
+            near(short, 297.0) && near(long, 420.0) -> PrintAttributes.MediaSize.ISO_A3
+            near(short, 215.9) && near(long, 279.4) -> PrintAttributes.MediaSize.NA_LETTER
+            else -> null
+        }
+        if (known != null) return if (portrait) known.asPortrait() else known.asLandscape()
+        val mils = { mm: Double -> (mm / 25.4 * 1000).toInt() }
+        val label = "${widthMm.toInt()} × ${heightMm.toInt()} mm"
+        return PrintAttributes.MediaSize("madix_${mils(widthMm)}_${mils(heightMm)}", label, mils(widthMm), mils(heightMm))
+    }
 
     private class BytesAdapter(private val name: String, private val bytes: ByteArray) : PrintDocumentAdapter() {
         override fun onLayout(

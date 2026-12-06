@@ -2,6 +2,7 @@ package com.madixnexus.android.data
 
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.net.ApiClient
+import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.net.Upload
@@ -214,6 +215,35 @@ class Repo(private val api: ApiClient) {
     suspend fun billingEmail(email: String) = act("billing/email", mapOf("email" to email))
     suspend fun receipt(id: Long) = download("billing/receipt/$id")
     suspend fun invoice(id: Long): InvoiceData = get("billing/invoice/$id")
+
+    // طباعة الكروت وقوالبها
+    suspend fun print(): PrintInfo = get("print")
+
+    /** الكروت المطلوب طباعتها؛ المحددة بأرقامها تُطلب على دفعات كي لا يطول الرابط، وما حُذف منها يُتجاوز */
+    suspend fun printCards(source: PrintSource): PrintCards {
+        if (source !is PrintSource.Ids) return get("print/cards", source.query)
+        var none: ApiException? = null
+        val parts = source.ids.distinct().chunked(250).mapNotNull { chunk ->
+            try {
+                get<PrintCards>("print/cards", PrintSource.Ids(chunk).query)
+            } catch (e: ApiException) {
+                if (e.status != 422) throw e
+                none = e
+                null
+            }
+        }
+        if (parts.isEmpty()) throw none ?: ApiException(422, "لا توجد كروت ضمن التحديد.")
+        return PrintCards(parts.flatMap { it.ids }, parts.flatMap { it.cards }, parts.first().max)
+    }
+
+    suspend fun printMark(ids: List<Long>) = act("print/mark", mapOf("ids" to ids))
+    suspend fun templateSave(t: PrintTemplate) = act("print/templates", t.body())
+    suspend fun templateDelete(id: Long) = act("print/templates/$id/delete")
+    suspend fun templateDuplicate(id: Long) = act("print/templates/$id/duplicate")
+    suspend fun templateImage(file: Upload) = send("print/upload", emptyMap(), listOf(file))
+
+    /** صورة عامة من الخادم برابطها الكامل (صور تصاميم الكروت والشعار) */
+    suspend fun image(url: String): ByteArray? = api.bytes(url)
 
     // بوت تيليجرام
     suspend fun telegram(): TelegramData = get("telegram")

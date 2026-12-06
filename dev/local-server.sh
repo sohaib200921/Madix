@@ -35,7 +35,16 @@ start() {
   service mariadb start >/dev/null 2>&1 || true
   if ! curl -s -o /dev/null -m 3 "$URL/api/app/v1/info"; then
     say "PHP server on $URL"
-    (cd "$DIR" && nohup php -S "127.0.0.1:$PORT" -t public public/index.php >"$STATE/php.log" 2>&1 </dev/null &) >/dev/null 2>&1
+    # existing files under public/ (assets, uploads) are served as they are, like nginx on a real server
+    cat >"$STATE/router.php" <<'PHP'
+<?php
+$path = (string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+if ($path !== '/' && !str_contains($path, '..') && is_file($_SERVER['DOCUMENT_ROOT'] . $path)) {
+    return false;
+}
+require $_SERVER['DOCUMENT_ROOT'] . '/index.php';
+PHP
+    (cd "$DIR" && nohup php -S "127.0.0.1:$PORT" -t public "$STATE/router.php" >"$STATE/php.log" 2>&1 </dev/null &) >/dev/null 2>&1
   fi
   if ! (exec 3<>/dev/tcp/127.0.0.1/18728) 2>/dev/null; then
     say "RouterOS API mock on 127.0.0.1:18728"

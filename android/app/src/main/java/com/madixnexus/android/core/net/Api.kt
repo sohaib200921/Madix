@@ -159,6 +159,20 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         }
     }
 
+    /** ملف عام برابطه الكامل دون رمز الدخول (صور تصاميم الكروت)؛ null إن تعذّر أو كان كبيراً */
+    suspend fun bytes(url: String, limit: Long = 8L * 1024 * 1024): ByteArray? = withContext(Dispatchers.IO) {
+        val target = url.toHttpUrlOrNull() ?: return@withContext null
+        val response = try {
+            call(Request.Builder().url(target).get().build())
+        } catch (_: OfflineException) {
+            return@withContext null
+        }
+        response.use { r ->
+            val size = r.body.contentLength()
+            if (!r.isSuccessful || size > limit) null else runCatching { r.body.bytes() }.getOrNull()?.takeIf { it.size <= limit }
+        }
+    }
+
     private suspend fun call(request: Request): Response = try {
         http.newCall(request).await()
     } catch (e: IOException) {

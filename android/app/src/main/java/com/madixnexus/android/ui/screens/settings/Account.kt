@@ -344,6 +344,8 @@ fun AboutScreen() {
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.QrCode, "مولّد رموز QR (Kazuhiko Arase)", subtitle = "MIT License", tint = c.textDim, onClick = { open("QR Code Generator", "qrcode-generator-mit.txt") })
+                Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.CodeXml, "AndroidX · Kotlin · OkHttp · Coil", subtitle = "Apache License 2.0", tint = c.textDim, trailing = null)
             }
         }

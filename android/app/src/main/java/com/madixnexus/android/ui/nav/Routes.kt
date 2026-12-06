@@ -45,6 +45,10 @@ import kotlinx.serialization.Serializable
 @Serializable data class ShortenerR(val batch: Long? = null)
 @Serializable data class ModuleSettingsR(val module: String)
 
+// طباعة الكروت وقوالبها
+@Serializable data class PrintR(val batch: Long? = null, val category: Long? = null, val sale: Long? = null, val ids: String? = null, val title: String? = null)
+@Serializable data class TemplateR(val id: Long? = null)
+
 // Hot Spot
 @Serializable data object HotspotR
 @Serializable data class LoginLogR(val result: String? = null, val reason: String? = null, val router: Long? = null, val q: String? = null)
@@ -123,7 +127,7 @@ fun routeFor(url: String): Any? {
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
-        "hotspot", "telegram", "settings", "server", "inbox", "support", "billing",
+        "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -270,6 +274,15 @@ fun routeFor(url: String): Any? {
         "inbox" -> if (id != null) ChatR(id) else InboxR(query["f"]?.takeIf { it in setOf("waiting", "open", "all") })
         "support" -> if (id != null) TicketR(id) else SupportR
         "billing" -> if (path.getOrNull(1) == "invoice") path.getOrNull(2)?.toLongOrNull()?.let { InvoiceR(it) } ?: BillingR else BillingR
+        "print" -> when {
+            path.getOrNull(1) == "templates" -> TemplateR(path.getOrNull(2)?.toLongOrNull())
+            else -> PrintR(
+                batch = query["batch"]?.toLongOrNull()?.takeIf { query["source"] == "batch" },
+                category = query["category"]?.toLongOrNull()?.takeIf { query["source"] == "category" },
+                sale = query["sale"]?.toLongOrNull()?.takeIf { query["source"] == "sale" },
+                ids = query["ids"]?.takeIf { query["source"] == "ids" && it.isNotBlank() },
+            )
+        }
         else -> null
     }
 }

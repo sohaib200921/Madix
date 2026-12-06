@@ -1,7 +1,7 @@
 From 0b8ebfd98ae6314dbcd9fdb2a7a8104f68a179b6 Mon Sep 17 00:00:00 2001
 From: Madix Build <build@localhost>
 Date: Sat, 5 Dec 2026 19:28:06 +0000
-Subject: [PATCH 01/22] Mobile API v2: platform login, biometric, account,
+Subject: [PATCH 01/24] Mobile API v2: platform login, biometric, account,
  networks, ops modules
 
 ---
@@ -1343,7 +1343,7 @@ index 4ad0f7d..4de72ca 100644
 From 678b3d89b28fc4ad959d5b2e3c71c25e1b932159 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:17:36 +0000
-Subject: [PATCH 02/22] Mobile API: card counts for available/disabled, job
+Subject: [PATCH 02/24] Mobile API: card counts for available/disabled, job
  step title and dates
 
 ---
@@ -1394,7 +1394,7 @@ index 7db9c22..f60a974 100644
 From 581b1fee96bd450dd489ac986bdbe50b686d3d0c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:35:16 +0000
-Subject: [PATCH 03/22] Mobile API: plan management, plan_days and expiring
+Subject: [PATCH 03/24] Mobile API: plan management, plan_days and expiring
  state
 
 ---
@@ -1487,7 +1487,7 @@ index 11ad16d..e6e6eb7 100644
 From 6955f7f179e9f25b6823713cde8408f53e447c1a Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:44:35 +0000
-Subject: [PATCH 04/22] Mobile API: sales filters and summary, distributor
+Subject: [PATCH 04/24] Mobile API: sales filters and summary, distributor
  extras, plan management
 
 ---
@@ -1617,7 +1617,7 @@ index a7df34d..df3376a 100644
 From 06a0eccc92bdc54e2033d39a37380910040dcb22 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 22:51:07 +0000
-Subject: [PATCH 05/22] Mobile API v3: full reports and year summary, inventory
+Subject: [PATCH 05/24] Mobile API v3: full reports and year summary, inventory
  items/units/movements, SMS templates and settings
 
 ---
@@ -2219,7 +2219,7 @@ index e6e6eb7..8589f15 100644
 From 02b2c011ea9c55c769884e3c65033873c3fd27f8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:08:00 +0000
-Subject: [PATCH 06/22] Mobile API: alert type filter, router name and type
+Subject: [PATCH 06/24] Mobile API: alert type filter, router name and type
  labels
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2298,7 +2298,7 @@ index 8d0f4ba..cfd3910 100644
 From ba6cc83e597e5443507ed6bab12369d90f21e500 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:16:35 +0000
-Subject: [PATCH 07/22] Mobile API: quick maintenance state filters (new,
+Subject: [PATCH 07/24] Mobile API: quick maintenance state filters (new,
  progress, late)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2341,7 +2341,7 @@ index 8b6c054..4798d6e 100644
 From 603a46cd5a83904e05c8363d7c9407d8245b9231 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 5 Dec 2026 23:21:31 +0000
-Subject: [PATCH 08/22] Mobile API: expenses export
+Subject: [PATCH 08/24] Mobile API: expenses export
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01WHjReKGi6dBvXneK758sNC
@@ -2368,7 +2368,7 @@ index 8589f15..8891a6a 100644
 From 7b8d246d597b9dbdc0604c9fe598779d0074e42c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:00:56 +0000
-Subject: [PATCH 09/22] Mobile API: inventory export (stock sheet and
+Subject: [PATCH 09/24] Mobile API: inventory export (stock sheet and
  movements)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2396,7 +2396,7 @@ index 8891a6a..09a3837 100644
 From c4bb91bae8f97aaf93063d58814b96b06762fdae Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:18:32 +0000
-Subject: [PATCH 10/22] Mobile API: unit status counts and movement totals
+Subject: [PATCH 10/24] Mobile API: unit status counts and movement totals
  follow the active filters
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2507,7 +2507,7 @@ index 18c26fe..959f08b 100644
 From 9ae2cabf72d1fdfbf20d5dee9759d5af3efd0ee4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:37:34 +0000
-Subject: [PATCH 11/22] SMS: sender in app info, field labels for auto texts,
+Subject: [PATCH 11/24] SMS: sender in app info, field labels for auto texts,
  scheduled-send notice
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2558,7 +2558,7 @@ index 3006e5d..7ffc1a5 100644
 From 42fbcaa02374891447e7dedceae70725be4455f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 03:49:37 +0000
-Subject: [PATCH 12/22] Mobile API: assistant info carries the month's usage
+Subject: [PATCH 12/24] Mobile API: assistant info carries the month's usage
  and limit
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -2590,7 +2590,7 @@ index 4798d6e..2fb69ba 100644
 From c2d2f83fdde3c1be6a9f5f4f750a8690aca99c2c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 04:27:45 +0000
-Subject: [PATCH 13/22] Mobile API v4: MikroTik administration (form, connect
+Subject: [PATCH 13/24] Mobile API v4: MikroTik administration (form, connect
  wizard, live sections), sites and tunnels endpoints, warning level
 
 ---
@@ -3376,7 +3376,7 @@ index 09a3837..d24689e 100644
 From d023eb8cf8ae4bb64fe8796010b8243d5f2bee91 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:08:30 +0000
-Subject: [PATCH 14/22] Mobile API: feature keys for router administration,
+Subject: [PATCH 14/24] Mobile API: feature keys for router administration,
  sites and secure tunnels
 
 ---
@@ -3419,7 +3419,7 @@ index 6e6f7c2..cee86fb 100644
 From 0e5bd92c32609a68ef25396666ee7df347e257e1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:15:59 +0000
-Subject: [PATCH 15/22] Mobile API: subscriber site and coordinates, sites in
+Subject: [PATCH 15/24] Mobile API: subscriber site and coordinates, sites in
  subscriber options
 
 ---
@@ -3489,7 +3489,7 @@ index 1f740e5..dc53218 100644
 From 1eb2379dec5950f35ae4b99ae47712e7b9624e68 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 08:26:45 +0000
-Subject: [PATCH 16/22] Mobile API: cable checks (page data, ports, test, deep
+Subject: [PATCH 16/24] Mobile API: cable checks (page data, ports, test, deep
  test, saved check with router id, periodic settings)
 
 ---
@@ -3616,7 +3616,7 @@ index d24689e..2afc149 100644
 From b82420c0fc796d8d7b14deaad4ad2fcd54827398 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 11:48:20 +0000
-Subject: [PATCH 17/22] Mobile API: card management (full categories, special
+Subject: [PATCH 17/24] Mobile API: card management (full categories, special
  accounts, import with preview, shortener, module settings)
 
 ---
@@ -4195,7 +4195,7 @@ index 2afc149..bf175ce 100644
 From 1a344d884270c1f723569b957b5784de23da15f5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:15:27 +0000
-Subject: [PATCH 18/22] Mobile API: keep special-account batches out of the
+Subject: [PATCH 18/24] Mobile API: keep special-account batches out of the
  batches list, as on the web
 
 ---
@@ -4230,7 +4230,7 @@ index dc53218..311fd14 100644
 From 90c7e0b9144b559b54e44f7287dc67862e1ad826 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 12:34:55 +0000
-Subject: [PATCH 19/22] Mobile API: Hot Spot hub, login log, ads and login
+Subject: [PATCH 19/24] Mobile API: Hot Spot hub, login log, ads and login
  page; Telegram bot; outage, system settings and backups; server status
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -5316,7 +5316,7 @@ index bf175ce..25b1567 100644
 From 61dfe87cb3fc7646e2546461218d5eb3b4cf95ea Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 6 Dec 2026 13:25:21 +0000
-Subject: [PATCH 20/22] Mobile API: download single files and login.html of the
+Subject: [PATCH 20/24] Mobile API: download single files and login.html of the
  custom Hot Spot page
 
 ---
@@ -5343,7 +5343,7 @@ index 25b1567..bcae5ae 100644
 From 16b12b98cb2c77a8b06174642548c946bef97a5a Mon Sep 17 00:00:00 2001
 From: dev <dev@localhost>
 Date: Sun, 6 Dec 2026 14:09:48 +0000
-Subject: [PATCH 21/22] Mobile API: MikroTik count per area and the area id of
+Subject: [PATCH 21/24] Mobile API: MikroTik count per area and the area id of
  each router, as on the areas page
 
 ---
@@ -5392,7 +5392,7 @@ index 2fb69ba..d248c43 100644
 From 533ba10fd3f5e75d2502b0eb300eb2a786b6a92b Mon Sep 17 00:00:00 2001
 From: dev <dev@localhost>
 Date: Sun, 6 Dec 2026 17:21:15 +0000
-Subject: [PATCH 22/22] =?UTF-8?q?Mobile=20API:=20platform=20features=20?=
+Subject: [PATCH 22/24] =?UTF-8?q?Mobile=20API:=20platform=20features=20?=
  =?UTF-8?q?=E2=80=94=20subscription=20bar,=20subscriber=20messages,=20supp?=
  =?UTF-8?q?ort=20tickets,=20subscription=20and=20invoices;=20billing=20and?=
  =?UTF-8?q?=20support=20stay=20writable=20in=20read-only=20mode;=20reason?=
@@ -5847,6 +5847,261 @@ index bcae5ae..97532de 100644
      if (!\App\Core\Platform::enabled()) {
          // صفحة الخادم لمالك النظام فقط (المتحكم يتحقق من المالك ومن الخادم المُدار)
          $r->get($v . '/server', [$ms, 'server'], $app('settings.manage'));
+-- 
+2.43.0
+
+
+From 776f2d8b0767a2bc09d2dbc9c03324b26b8613de Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 19:07:25 +0000
+Subject: [PATCH 23/24] Mobile API: card printing from the app (templates with
+ their design, cards by source, mark printed, template designer saves and
+ uploads) and Excel/CSV exports of cards, subscribers, a sale's cards and
+ report tables
+
+---
+ app/Controllers/MobilePrintController.php | 107 ++++++++++++++++++++++
+ app/Controllers/PrintController.php       |   6 +-
+ app/routes.php                            |  14 +++
+ 3 files changed, 124 insertions(+), 3 deletions(-)
+ create mode 100644 app/Controllers/MobilePrintController.php
+
+diff --git a/app/Controllers/MobilePrintController.php b/app/Controllers/MobilePrintController.php
+new file mode 100644
+index 0000000..ba44b3d
+--- /dev/null
++++ b/app/Controllers/MobilePrintController.php
+@@ -0,0 +1,107 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\DB;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Settings;
++use App\Services\PrintTemplates;
++
++/**
++ * طباعة الكروت من التطبيق: القوالب بتصميمها كما يحفظها مصمّم الموقع، والكروت حسب المصدر.
++ * التطبيق يرسم الصفحات بنفسه (PDF) بقواعد رسم الموقع نفسها (card-render.js)، ثم يعلّم الكروت كمطبوعة.
++ */
++final class MobilePrintController extends Controller
++{
++    public function index(Request $request): Response
++    {
++        PrintTemplates::ensureDefault();
++        $templates = [];
++        $images = [];
++        foreach (DB::rows('SELECT t.*, c.name AS category_name FROM print_templates t LEFT JOIN categories c ON c.id = t.category_id ORDER BY t.is_default DESC, t.name') as $t) {
++            $row = self::template($t);
++            foreach (self::imagesOf($row['design']) as $path) {
++                $images[$path] = MobileController::abs($request, upload_url($path));
++            }
++            $templates[] = $row;
++        }
++        $logo = (string) Settings::get('general.logo', '');
++        if ($logo !== '') {
++            $images[$logo] = MobileController::abs($request, upload_url($logo));
++        }
++        $canPrint = can('cards.print');
++        $canDesign = can('print.templates');
++        return json_response([
++            'ok' => true,
++            'templates' => $templates,
++            'batches' => $canPrint ? array_map(static fn (array $b) => [
++                'id' => (int) $b['id'], 'name' => (string) $b['name'], 'cards' => (int) $b['cards'], 'unprinted' => (int) $b['unprinted'],
++            ], DB::rows('SELECT b.id, b.name, (SELECT COUNT(*) FROM cards k WHERE k.batch_id = b.id) AS cards, (SELECT COUNT(*) FROM cards k WHERE k.batch_id = b.id AND k.printed_at IS NULL) AS unprinted FROM batches b WHERE b.source <> \'custom\' ORDER BY b.id DESC LIMIT 200')) : [],
++            'categories' => array_map(static fn (array $c) => [
++                'id' => (int) $c['id'], 'name' => (string) $c['name'], 'unprinted' => (int) $c['unprinted'],
++            ], DB::rows("SELECT c.id, c.name, (SELECT COUNT(*) FROM cards k WHERE k.category_id = c.id AND k.status = 'new' AND k.printed_at IS NULL AND k.is_disabled = 0) AS unprinted FROM categories c WHERE c.is_custom = 0 ORDER BY c.sort, c.name")),
++            'papers' => array_map(static fn (string $k, array $p) => ['key' => $k, 'label' => $p[0], 'width' => (float) $p[1], 'height' => (float) $p[2]], array_keys(PrintTemplates::PAPERS), PrintTemplates::PAPERS),
++            'fields' => array_map(static fn (string $k, string $label) => ['key' => $k, 'label' => $label], array_keys(PrintTemplates::FIELDS), PrintTemplates::FIELDS),
++            'sample' => PrintTemplates::sample(),
++            'logo' => $logo !== '' ? $logo : null,
++            'images' => (object) $images,
++            'max' => PrintController::MAX_CARDS,
++            'can' => ['print' => $canPrint, 'templates' => $canDesign],
++        ]);
++    }
++
++    /** بيانات الكروت المطلوب طباعتها حسب المصدر (المحدد منها يُطلب على دفعات من التطبيق) */
++    public function cards(Request $request): Response
++    {
++        if (!in_array($request->str('source'), ['batch', 'category', 'range', 'ids', 'sale'], true)) {
++            return json_response(['ok' => false, 'message' => 'اختر مصدر الكروت.'], 422);
++        }
++        $ids = PrintController::resolveIds($request);
++        if (!$ids) {
++            return json_response(['ok' => false, 'message' => 'لا توجد كروت ضمن التحديد.'], 422);
++        }
++        return json_response(['ok' => true, 'ids' => $ids, 'cards' => PrintTemplates::cardData($ids), 'max' => PrintController::MAX_CARDS]);
++    }
++
++    /** قالب كما يحتاجه الرسم: المقاسات بالملّيمتر والتصميم بعد تنظيفه */
++    private static function template(array $t): array
++    {
++        $design = json_decode((string) $t['design'], true);
++        return [
++            'id' => (int) $t['id'],
++            'name' => (string) $t['name'],
++            'paper' => (string) $t['paper'],
++            'paper_width' => (float) $t['paper_width'],
++            'paper_height' => (float) $t['paper_height'],
++            'cols' => (int) $t['cols'],
++            'rows' => (int) $t['rows'],
++            'margin_top' => (float) $t['margin_top'],
++            'margin_right' => (float) $t['margin_right'],
++            'margin_bottom' => (float) $t['margin_bottom'],
++            'margin_left' => (float) $t['margin_left'],
++            'gap_x' => (float) $t['gap_x'],
++            'gap_y' => (float) $t['gap_y'],
++            'category_id' => $t['category_id'] !== null ? (int) $t['category_id'] : null,
++            'category_name' => $t['category_name'] ?? null,
++            'is_default' => (int) $t['is_default'] === 1,
++            'design' => PrintTemplates::sanitizeDesign(is_array($design) ? $design : PrintTemplates::defaultDesign()),
++        ];
++    }
++
++    /** مسارات الصور داخل التصميم (خلفية الكرت وعناصر الصور) */
++    private static function imagesOf(array $design): array
++    {
++        $out = [];
++        if (!empty($design['card']['image'])) {
++            $out[] = (string) $design['card']['image'];
++        }
++        foreach ($design['elements'] as $el) {
++            if ($el['type'] === 'image' && !empty($el['src'])) {
++                $out[] = (string) $el['src'];
++            }
++        }
++        return $out;
++    }
++}
+diff --git a/app/Controllers/PrintController.php b/app/Controllers/PrintController.php
+index 265ae61..9e4b661 100644
+--- a/app/Controllers/PrintController.php
++++ b/app/Controllers/PrintController.php
+@@ -33,8 +33,8 @@ final class PrintController extends Controller
+         ]);
+     }
+ 
+-    /** تحديد الكروت المطلوب طباعتها حسب المصدر */
+-    private function resolveIds(Request $request): array
++    /** تحديد الكروت المطلوب طباعتها حسب المصدر (يستعمله التطبيق أيضاً) */
++    public static function resolveIds(Request $request): array
+     {
+         switch ($request->str('source')) {
+             case 'batch':
+@@ -75,7 +75,7 @@ final class PrintController extends Controller
+             ? DB::row('SELECT * FROM print_templates WHERE id = ?', [$request->int('template')])
+             : DB::row('SELECT * FROM print_templates ORDER BY is_default DESC, id LIMIT 1');
+         $this->notFoundUnless($template);
+-        $ids = $this->resolveIds($request);
++        $ids = self::resolveIds($request);
+         if (!$ids) {
+             flash('error', 'لا توجد كروت ضمن التحديد.');
+             return redirect('/print');
+diff --git a/app/routes.php b/app/routes.php
+index 97532de..3e2c05a 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -120,6 +120,7 @@ return static function (Router $r): void {
+     $r->get($v . '/cards/options', [MobileDataController::class, 'generateOptions'], $app('cards.generate'));
+     $r->post($v . '/cards/generate', [CardController::class, 'generate'], $app('cards.generate'));
+     $r->post($v . '/cards/bulk', [CardController::class, 'bulk'], $app('cards.view'));
++    $r->get($v . '/cards/export', [CardController::class, 'export'], $app('cards.export'));
+     $r->get($v . '/cards/{id}', [MobileDataController::class, 'card'], $app(['check.use', 'cards.view']));
+     $r->post($v . '/cards/{id}/action', [CheckController::class, 'cardAction'], $app('check.use'));
+     $r->get($v . '/categories', [MobileDataController::class, 'categories'], $app(['categories.view', 'cards.view', 'cards.generate', 'sales.create']));
+@@ -153,6 +154,7 @@ return static function (Router $r): void {
+     $r->get($v . '/subscribers', [MobileDataController::class, 'subscribers'], $app('subscribers.view'));
+     $r->get($v . '/subscribers/options', [MobileDataController::class, 'subscriberOptions'], $app(['subscribers.manage', 'subscribers.view']));
+     $r->post($v . '/subscribers', [SubscriberController::class, 'store'], $app('subscribers.manage'));
++    $r->get($v . '/subscribers/export', [SubscriberController::class, 'export'], $app('subscribers.view'));
+     $r->get($v . '/subscribers/{id}', [MobileDataController::class, 'subscriber'], $app('subscribers.view'));
+     $r->post($v . '/subscribers/{id}', [SubscriberController::class, 'update'], $app('subscribers.manage'));
+     $r->post($v . '/subscribers/{id}/delete', [SubscriberController::class, 'destroy'], $app('subscribers.delete'));
+@@ -164,6 +166,7 @@ return static function (Router $r): void {
+     $r->get($v . '/sales/options', [MobileDataController::class, 'saleOptions'], $app('sales.create'));
+     $r->post($v . '/sales', [SalesController::class, 'store'], $app('sales.create'));
+     $r->get($v . '/sales/{id}', [MobileDataController::class, 'sale'], $app('sales.view'));
++    $r->get($v . '/sales/{id}/export', [SalesController::class, 'export'], $app('cards.export'));
+     $r->post($v . '/sales/{id}/cancel', [SalesController::class, 'cancel'], $app('sales.cancel'));
+     $r->get($v . '/distributors', [MobileDataController::class, 'distributors'], $app(['distributors.view', 'sales.create']));
+     $r->get($v . '/sms', [MobileDataController::class, 'smsInfo'], $app('sms.send'));
+@@ -260,6 +263,7 @@ return static function (Router $r): void {
+     $mx = \App\Controllers\MobileExtraController::class;
+     $r->get($v . '/reports/run', [$mx, 'report'], $app(['reports.view', 'reports.financial', 'inventory.view']));
+     $r->get($v . '/reports/year', [$mx, 'year'], $app(['reports.view', 'reports.financial']));
++    $r->get($v . '/reports/export', [ReportController::class, 'export'], $app(['reports.view', 'reports.financial', 'inventory.view']));
+     $r->post($v . '/inventory', [InventoryController::class, 'store'], $app('inventory.manage'));
+     $r->get($v . '/inventory/units', [$mx, 'units'], $app('inventory.view'));
+     $r->get($v . '/inventory/units/{id}', [$mx, 'unit'], $app('inventory.view'));
+@@ -368,6 +372,16 @@ return static function (Router $r): void {
+     $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));
++    // الإصدار 7 — طباعة الكروت (التطبيق يرسم PDF بقوالب الموقع) ومصمّم القوالب
++    $mpr = \App\Controllers\MobilePrintController::class;
++    $r->get($v . '/print', [$mpr, 'index'], $app(['cards.print', 'print.templates']));
++    $r->get($v . '/print/cards', [$mpr, 'cards'], $app('cards.print'));
++    $r->post($v . '/print/mark', [PrintController::class, 'mark'], $app('cards.print'));
++    $r->post($v . '/print/templates', [PrintController::class, 'save'], $app('print.templates'));
++    $r->post($v . '/print/templates/{id}/delete', [PrintController::class, 'destroy'], $app('print.templates'));
++    $r->post($v . '/print/templates/{id}/duplicate', [PrintController::class, 'duplicate'], $app('print.templates'));
++    $r->post($v . '/print/upload', [PrintController::class, 'upload'], $app('print.templates'));
++
+     if (\App\Core\Platform::enabled()) {
+         // ميزات المنصة داخل نظام الزبون: شريط الاشتراك، رسائل المشتركين، الدعم، والاشتراك
+         $mp = \App\Controllers\MobilePlatformController::class;
+-- 
+2.43.0
+
+
+From 17b61fa6ff1f3cf1d665170106c119e5d3d9f039 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 6 Dec 2026 22:40:58 +0000
+Subject: [PATCH 24/24] Mobile API: cards to print are only the existing ones,
+ unique and in id order, so the ids match the card data one to one (and only
+ they are marked printed)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqZrS31waLC2Tuft2r
+---
+ app/Controllers/MobilePrintController.php | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/app/Controllers/MobilePrintController.php b/app/Controllers/MobilePrintController.php
+index ba44b3d..ac2df4d 100644
+--- a/app/Controllers/MobilePrintController.php
++++ b/app/Controllers/MobilePrintController.php
+@@ -58,11 +58,21 @@ final class MobilePrintController extends Controller
+         if (!in_array($request->str('source'), ['batch', 'category', 'range', 'ids', 'sale'], true)) {
+             return json_response(['ok' => false, 'message' => 'اختر مصدر الكروت.'], 422);
+         }
+-        $ids = PrintController::resolveIds($request);
+-        if (!$ids) {
++        // الكروت الموجودة فقط وبترتيب أرقامها، فتطابق الأرقامُ بياناتِ الكروت واحداً بواحد (وتُعلَّم هي وحدها كمطبوعة)
++        $ids = array_values(array_unique(PrintController::resolveIds($request)));
++        sort($ids);
++        $found = [];
++        foreach (array_chunk($ids, 1000) as $chunk) {
++            $found = array_merge($found, array_map('intval', DB::column(
++                'SELECT c.id FROM cards c JOIN categories cat ON cat.id = c.category_id JOIN batches b ON b.id = c.batch_id
++                 WHERE c.id IN (' . DB::in($chunk) . ') ORDER BY c.id',
++                $chunk
++            )));
++        }
++        if (!$found) {
+             return json_response(['ok' => false, 'message' => 'لا توجد كروت ضمن التحديد.'], 422);
+         }
+-        return json_response(['ok' => true, 'ids' => $ids, 'cards' => PrintTemplates::cardData($ids), 'max' => PrintController::MAX_CARDS]);
++        return json_response(['ok' => true, 'ids' => $found, 'cards' => PrintTemplates::cardData($found), 'max' => PrintController::MAX_CARDS]);
+     }
+ 
+     /** قالب كما يحتاجه الرسم: المقاسات بالملّيمتر والتصميم بعد تنظيفه */
 -- 
 2.43.0
 

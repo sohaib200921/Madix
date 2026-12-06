@@ -25,6 +25,7 @@ import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.ModuleSettingsR
 import com.madixnexus.android.ui.nav.OutageSettingsR
+import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
@@ -39,6 +40,7 @@ import com.madixnexus.android.ui.nav.SupportR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.nav.TelegramLinksR
 import com.madixnexus.android.ui.nav.TelegramR
+import com.madixnexus.android.ui.nav.TemplateR
 import com.madixnexus.android.ui.nav.TicketR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.routeFor
@@ -174,6 +176,21 @@ class RoutesTest {
         assertEquals(InvoiceR(2), routeFor("$base/billing/invoice/2"))
         assertEquals(BillingR, routeFor("$base/billing/invoice/x"))
         assertEquals(BillingR, routeFor("$base/billing/receipt/4"))
+    }
+
+    @Test
+    fun printLinksOpenNativeScreens() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(PrintR(), routeFor("$base/print"))
+        assertEquals(PrintR(batch = 6), routeFor("$base/print?source=batch&batch=6"))
+        assertEquals(PrintR(category = 2), routeFor("$base/print?source=category&category=2&count=40"))
+        assertEquals(PrintR(ids = "240"), routeFor("$base/print?source=ids&ids=240"))
+        assertEquals(PrintR(sale = 9), routeFor("$base/print/render?source=sale&sale=9&mark=1"))
+        // رقم لمصدر غير المصدر المختار لا يُعتمد، وتحديد الموقع في جلسته لا ينتقل
+        assertEquals(PrintR(), routeFor("$base/print?source=ids&batch=6"))
+        assertEquals(PrintR(), routeFor("$base/print?source=selection"))
+        assertEquals(TemplateR(), routeFor("$base/print/templates/create"))
+        assertEquals(TemplateR(3), routeFor("$base/print/templates/3"))
     }
 
     @Test
