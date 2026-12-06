@@ -322,6 +322,52 @@ fun <T> Picker(label: String, options: List<T>, selected: T?, text: (T) -> Strin
     }
 }
 
+/** اختيار مختصر على شكل شريحة: تظهر التسمية، ثم القيمة المختارة بلون العلامة */
+@Composable
+fun <T> PickerChip(
+    label: String,
+    options: List<T>,
+    selected: T?,
+    text: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    allowNone: String? = null,
+    onNone: (() -> Unit)? = null,
+) {
+    var open by remember { mutableStateOf(false) }
+    val c = Theme.c
+    val on = selected != null
+    val tint = if (on) c.primary else c.textDim
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(if (on) c.primary.copy(alpha = 0.13f) else c.surfaceHigh)
+            .border(1.dp, if (on) c.primary.copy(alpha = 0.45f) else c.stroke, CircleShape)
+            .clickable { open = true }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(selected?.let(text) ?: label, style = Theme.t.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.width(4.dp))
+        Icon(Lucide.ChevronDown, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(14.dp))
+    }
+    if (open) {
+        Sheet(label, onDismiss = { open = false }) {
+            if (allowNone != null) {
+                PickerRow(allowNone, selected == null) { onNone?.invoke(); open = false }
+            }
+            options.forEach { o ->
+                PickerRow(text(o), o == selected) { onSelect(o); open = false }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PickerRow(text: String, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c

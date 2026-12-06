@@ -631,6 +631,7 @@ data class DistributorDetail(
 @Serializable
 data class SmsInfo(
     val configured: Boolean = false,
+    val sender: String = "",
     val states: List<KeyLabel> = emptyList(),
     val placeholders: List<String> = emptyList(),
     val templates: List<SmsTemplate> = emptyList(),

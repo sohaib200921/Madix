@@ -1,7 +1,0 @@
-package com.madixnexus.android.ui.screens.ops
-
-import androidx.compose.runtime.Composable
-import com.madixnexus.android.ui.components.Screen
-
-@Suppress("UNUSED_PARAMETER") @Composable fun SmsLogScreen() { Screen("SmsLogScreen") {} } // STUB
-@Suppress("UNUSED_PARAMETER") @Composable fun SmsScreen() { Screen("SmsScreen") {} } // STUB

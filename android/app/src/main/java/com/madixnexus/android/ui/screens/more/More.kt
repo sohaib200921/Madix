@@ -83,7 +83,9 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
     val ops = buildList {
         if (s.can("maintenance.view", "maintenance.work", "maintenance.manage") && f("maintenance")) add(Module("الصيانة", Lucide.Wrench, c.warning, TasksR))
         if (s.can("inventory.view")) add(Module("المخزون", Lucide.Warehouse, c.info, InventoryR))
-        if (s.can("sms.send", "sms.log")) add(Module("الرسائل", Lucide.MessageSquare, c.success, SmsR))
+        if (s.can("sms.send", "sms.log", "sms.manage")) {
+            add(Module("الرسائل", Lucide.MessageSquare, c.success, if (s.can("sms.send")) SmsR else if (s.can("sms.log")) SmsLogR else SmsSettingsR))
+        }
         if (s.can("alerts.view")) add(Module("التنبيهات", Lucide.Bell, c.danger, AlertsR))
     }
     val admin = buildList {

@@ -69,7 +69,9 @@ import com.madixnexus.android.ui.screens.ops.InventoryUnitScreen
 import com.madixnexus.android.ui.screens.ops.InventoryUnitsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsLogScreen
+import com.madixnexus.android.ui.screens.ops.SmsMessageScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
+import com.madixnexus.android.ui.screens.ops.SmsSettingsScreen
 import com.madixnexus.android.ui.screens.ops.TaskFormScreen
 import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
@@ -221,6 +223,8 @@ private fun MainNav() {
             composable<InventoryMovesR> { InventoryMovesScreen(it.toRoute<InventoryMovesR>().item) }
             composable<SmsR> { SmsScreen() }
             composable<SmsLogR> { SmsLogScreen() }
+            composable<SmsMessageR> { SmsMessageScreen(it.toRoute<SmsMessageR>().id) }
+            composable<SmsSettingsR> { SmsSettingsScreen() }
             composable<EmployeesR> { EmployeesScreen() }
             composable<EmployeeFormR> { EmployeeFormScreen(it.toRoute<EmployeeFormR>().id) }
             composable<AuditR> { AuditScreen() }

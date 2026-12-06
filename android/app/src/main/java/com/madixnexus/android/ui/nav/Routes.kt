@@ -60,6 +60,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class InventoryMovesR(val item: Long? = null)
 @Serializable data object SmsR
 @Serializable data object SmsLogR
+@Serializable data class SmsMessageR(val id: Long)
+@Serializable data object SmsSettingsR
 @Serializable data object EmployeesR
 @Serializable data class EmployeeFormR(val id: Long? = null)
 @Serializable data object AuditR
@@ -118,7 +120,11 @@ fun routeFor(url: String): Any? {
         "usage" -> UsageR
         "devices" -> NetDevicesR
         "audit" -> AuditR
-        "sms" -> SmsR
+        "sms" -> when (path.getOrNull(1)) {
+            "log" -> path.getOrNull(2)?.toLongOrNull()?.let { SmsMessageR(it) } ?: SmsLogR
+            "settings" -> SmsSettingsR
+            else -> SmsR
+        }
         "map", "sites" -> MapR
         else -> null
     }
