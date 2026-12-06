@@ -115,6 +115,10 @@ data class RouterRow(
     val voltage: Double? = null,
     val wan: String? = null,
     @SerialName("status_since") val statusSince: String? = null,
+    val active: Boolean = true,
+    val site: String? = null,
+    @SerialName("pending_tasks") val pendingTasks: Int = 0,
+    val connecting: Boolean = false,
 ) {
     val online: Boolean get() = status == "online"
 }
@@ -167,7 +171,14 @@ data class SessionRow(
 )
 
 @Serializable data class Metric(val time: String = "", val cpu: Double = 0.0, val users: Double = 0.0)
-@Serializable data class RouterCan(val reboot: Boolean = false, val disconnect: Boolean = false)
+@Serializable
+data class RouterCan(
+    val reboot: Boolean = false,
+    val disconnect: Boolean = false,
+    val manage: Boolean = false,
+    val control: Boolean = false,
+    val push: Boolean = false,
+)
 
 @Serializable
 data class RouterDetail(
@@ -175,9 +186,10 @@ data class RouterDetail(
     val sessions: List<SessionRow> = emptyList(),
     val metrics: List<Metric> = emptyList(),
     val can: RouterCan = RouterCan(),
+    val admin: RouterAdmin = RouterAdmin(),
 )
 
-@Serializable data class RoutersList(val items: List<RouterRow> = emptyList())
+@Serializable data class RoutersList(val items: List<RouterRow> = emptyList(), @SerialName("can_manage") val canManage: Boolean = false)
 
 @Serializable
 data class SessionsPage(

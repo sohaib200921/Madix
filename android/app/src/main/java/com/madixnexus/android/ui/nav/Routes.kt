@@ -9,6 +9,9 @@ import kotlinx.serialization.Serializable
 // الشبكة
 @Serializable data object RoutersR
 @Serializable data class RouterR(val id: Long)
+@Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null)
+@Serializable data class RouterConnectR(val id: Long? = null)
+@Serializable data class RouterTabR(val id: Long, val tab: String, val name: String? = null)
 @Serializable data class SessionsR(val router: Long? = null)
 @Serializable data class HistoryR(val q: String? = null)
 @Serializable data object MapR
@@ -109,7 +112,13 @@ fun routeFor(url: String): Any? {
             id != null -> SubscriberR(id)
             else -> SubscribersR()
         }
-        "routers" -> if (id != null) RouterR(id) else RoutersR
+        "routers" -> when {
+            create -> RouterFormR()
+            path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
+            edit -> RouterFormR(id)
+            id != null -> query["tab"]?.takeIf { it.isNotBlank() && it != "overview" }?.let { RouterTabR(id, it) } ?: RouterR(id)
+            else -> RoutersR
+        }
         "sales" -> when {
             create -> NewSaleR()
             id != null -> SaleR(id)

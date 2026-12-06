@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -207,4 +209,20 @@ fun RefreshOnReturn(refresh: () -> Unit) {
         if (first) first = false else latest()
     }
     LaunchedEffect(app) { app.changes.collect { latest() } }
+}
+
+/** تحديث دوري ما دامت الشاشة ظاهرة فقط: يتوقف في الخلفية ويُستأنف عند العودة */
+@Composable
+fun Every(ms: Long, key: Any? = Unit, enabled: Boolean = true, block: suspend () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val latest by rememberUpdatedState(block)
+    LaunchedEffect(key, enabled, ms) {
+        if (!enabled) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(ms)
+                latest()
+            }
+        }
+    }
 }

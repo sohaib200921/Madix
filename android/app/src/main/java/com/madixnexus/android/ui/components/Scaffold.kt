@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.madixnexus.android.core.net.ApiException
+import com.madixnexus.android.core.str
 import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.ui.Load
@@ -259,8 +260,9 @@ class Runner(private val scope: CoroutineScope, private val notice: NoticeState,
                 val r = block()
                 val msg = r.message ?: success
                 val token = r.undo
+                val kind = if (r.raw.str("level") == "warning") NoticeKind.Warning else NoticeKind.Success
                 if (token != null) {
-                    notice.show(msg ?: "تم", action = "تراجع") {
+                    notice.show(msg ?: "تم", kind, action = "تراجع") {
                         // نطاق التطبيق: يبقى التراجع ممكناً بعد مغادرة الشاشة (مثل حذف من شاشة التفاصيل)
                         app.scope.launch {
                             try {
@@ -275,7 +277,7 @@ class Runner(private val scope: CoroutineScope, private val notice: NoticeState,
                             }
                         }
                     }
-                } else notice.show(msg)
+                } else notice.show(msg, kind)
                 onDone(r)
             } catch (e: CancellationException) {
                 throw e

@@ -1,0 +1,58 @@
+package com.madixnexus.android.ui
+
+import com.madixnexus.android.ui.components.coord
+import com.madixnexus.android.ui.components.coordInput
+import com.madixnexus.android.ui.nav.RouterConnectR
+import com.madixnexus.android.ui.nav.RouterFormR
+import com.madixnexus.android.ui.nav.RouterR
+import com.madixnexus.android.ui.nav.RouterTabR
+import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.routeFor
+import com.madixnexus.android.ui.screens.network.RouterSections
+import com.madixnexus.android.ui.screens.network.matches
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RoutesTest {
+
+    @Test
+    fun routerLinksOpenNativeScreens() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(RoutersR, routeFor("$base/routers"))
+        assertEquals(RouterR(7), routeFor("$base/routers/7"))
+        assertEquals(RouterR(7), routeFor("$base/routers/7?tab=overview"))
+        assertEquals(RouterTabR(7, "users"), routeFor("$base/routers/7?tab=users"))
+        assertEquals(RouterFormR(), routeFor("$base/routers/create"))
+        assertEquals(RouterFormR(7), routeFor("$base/routers/7/edit"))
+        assertEquals(RouterConnectR(12), routeFor("$base/routers/connect/12"))
+        assertEquals(RouterConnectR(null), routeFor("$base/routers/connect"))
+    }
+
+    @Test
+    fun everyServerTabHasALabel() {
+        val server = listOf("hotspot", "active", "hosts", "users", "ppp", "bindings", "walled", "interfaces", "queues", "neighbors", "logs", "tools", "files", "import", "setup", "tasks")
+        assertEquals(server, RouterSections.keys.toList())
+        assertTrue(RouterSections.values.all { it.first.isNotBlank() })
+    }
+
+    @Test
+    fun coordinatesFormatting() {
+        assertEquals("31.52", coord(31.52))
+        assertEquals("34.4512345", coord(34.45123451))
+        assertEquals("-12.5", coord(-12.5))
+        assertEquals("", coord(null))
+        assertEquals("31.5", coordInput("٣١٫٥"))
+        assertEquals("-34.45", coordInput("-34.4.5x"))
+        assertEquals("3445", coordInput("34-45"))
+        assertEquals(13, coordInput("1234567890.123456").length)
+    }
+
+    @Test
+    fun searchMatching() {
+        assertTrue(matches("", "anything"))
+        assertTrue(matches("aa:bb", null, "AA:BB:CC"))
+        assertFalse(matches("zz", "abc", null))
+    }
+}

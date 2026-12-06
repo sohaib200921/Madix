@@ -146,7 +146,7 @@ fun StaleBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modif
 // إشعار عائم أعلى الشاشة مع إمكانية التراجع
 // ---------------------------------------------------------------------
 
-enum class NoticeKind { Success, Error, Info }
+enum class NoticeKind { Success, Error, Info, Warning }
 
 data class Notice(val text: String, val kind: NoticeKind = NoticeKind.Success, val action: String? = null, val onAction: (() -> Unit)? = null, val id: Long = System.nanoTime())
 
@@ -183,6 +183,7 @@ fun NoticeHost(state: NoticeState) {
                 NoticeKind.Success -> c.success
                 NoticeKind.Error -> c.danger
                 NoticeKind.Info -> c.info
+                NoticeKind.Warning -> c.warning
             }
             Row(
                 Modifier
@@ -199,6 +200,7 @@ fun NoticeHost(state: NoticeState) {
                         NoticeKind.Success -> Lucide.CircleCheck
                         NoticeKind.Error -> Lucide.CircleAlert
                         NoticeKind.Info -> Lucide.Info
+                        NoticeKind.Warning -> Lucide.TriangleAlert
                     }, null, tint = tint, modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(10.dp))
