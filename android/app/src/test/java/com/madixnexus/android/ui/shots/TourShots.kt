@@ -10,8 +10,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -136,6 +142,9 @@ class TourShots {
 
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "home" to { MainShell() },
+        "menu" to { MainShell() },
+        "menu-search" to { MainShell() },
+        "quick" to { MainShell() },
         "network" to { NetworkScreen() },
         "cards" to { CardsScreen(root = true) },
         "subscribers" to { SubscribersScreen(root = true) },
@@ -231,6 +240,7 @@ class TourShots {
         list.forEach { screen ->
             current = screen
             settle()
+            interact(screen.first)
             // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
             if (screen.first in setOf("invoice", "print", "print-filter", "designer")) {
                 Thread.sleep(2500)
@@ -253,6 +263,20 @@ class TourShots {
                 out.firstOrNull()?.takeIf { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
             }
             .distinct()
+
+    /** ما يُضغط في الشاشة قبل تصويرها: فتح القائمة الجانبية أو الإجراءات السريعة، والبحث في القائمة */
+    private fun interact(name: String) {
+        when (name) {
+            "menu", "menu-search" -> compose.onNodeWithText("القائمة").performClick()
+            "quick" -> compose.onNodeWithContentDescription("إجراءات سريعة").performClick()
+            else -> return
+        }
+        settle()
+        if (name == "menu-search") {
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")
+            settle()
+        }
+    }
 
     /** ينتظر انتهاء طلبات الشبكة ثم الحركات الأولى */
     private fun settle() {

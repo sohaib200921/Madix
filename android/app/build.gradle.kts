@@ -26,13 +26,18 @@ android {
         applicationId = "com.madixnexus.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 300
-        versionName = "3.0.0"
-        val server = (project.findProperty("madix.server") as String?) ?: "https://madix.kozow.com/NEXUS"
+        versionCode = 301
+        versionName = "3.0.1"
+        val server = (project.findProperty("madix.server") as String?) ?: "https://madix.org"
         buildConfigField("String", "SERVER_URL", "\"$server\"")
         // إنشاء الحسابات من الموقع فقط: التطبيق يفتح هذه الصفحة في المتصفح
         val signup = (project.findProperty("madix.signup") as String?) ?: "https://madix.org/signup"
         buildConfigField("String", "SIGNUP_URL", "\"$signup\"")
+        // سياسة الخصوصية وشروط الخدمة: روابط تذييل المنتج، تفتح في المتصفح
+        val privacy = (project.findProperty("madix.privacy") as String?) ?: "https://madix.org/privacy"
+        buildConfigField("String", "PRIVACY_URL", "\"$privacy\"")
+        val terms = (project.findProperty("madix.terms") as String?) ?: "https://madix.org/terms"
+        buildConfigField("String", "TERMS_URL", "\"$terms\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

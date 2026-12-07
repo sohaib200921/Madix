@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Biometric
+import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
@@ -56,6 +59,7 @@ import com.madixnexus.android.ui.nav.AboutR
 import com.madixnexus.android.ui.nav.AccountR
 import com.madixnexus.android.ui.nav.NetworksR
 import com.madixnexus.android.ui.nav.SecurityR
+import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.paletteFor
@@ -96,6 +100,17 @@ fun SettingsScreen() {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(ThemeMode.Light to "فاتح", ThemeMode.Dark to "داكن", ThemeMode.Black to "أسود", ThemeMode.System to "تلقائي").forEach { (mode, label) ->
                         ThemeSwatch(mode, label, s.theme == mode, Modifier.weight(1f)) { scope.launch { app.session.setTheme(mode) } }
+                    }
+                }
+            }
+        }
+        if (tabsFor(s).size > 1) item(key = "menu") {
+            Section("القائمة") {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(MenuStyle.Drawer to "قائمة جانبية", MenuStyle.Grid to "عناصر").forEach { (style, label) ->
+                        Swatch(label, s.menu == style, Modifier.weight(1f), { scope.launch { app.session.setMenu(style) } }) {
+                            MenuMock(drawer = style == MenuStyle.Drawer)
+                        }
                     }
                 }
             }
@@ -160,10 +175,26 @@ internal fun Section(title: String?, content: @Composable () -> Unit) {
 
 @Composable
 private fun ThemeSwatch(mode: ThemeMode, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
     val dark = paletteFor(ThemeMode.Dark, true)
     val light = paletteFor(ThemeMode.Light, false)
     val black = paletteFor(ThemeMode.Black, true)
+    Swatch(label, on, modifier, onClick) {
+        when (mode) {
+            ThemeMode.System -> Row(Modifier.fillMaxWidth()) {
+                Mock(light, Modifier.weight(1f))
+                Mock(dark, Modifier.weight(1f))
+            }
+            ThemeMode.Light -> Mock(light, Modifier.fillMaxWidth())
+            ThemeMode.Dark -> Mock(dark, Modifier.fillMaxWidth())
+            ThemeMode.Black -> Mock(black, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** خيار بمعاينة مصغّرة وعلامة اختيار */
+@Composable
+private fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, preview: @Composable () -> Unit) {
+    val c = Theme.c
     Column(modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -172,21 +203,57 @@ private fun ThemeSwatch(mode: ThemeMode, label: String, on: Boolean, modifier: M
                 .clip(RoundedCornerShape(14.dp))
                 .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.stroke, RoundedCornerShape(14.dp)),
         ) {
-            when (mode) {
-                ThemeMode.System -> Row(Modifier.fillMaxWidth()) {
-                    Mock(light, Modifier.weight(1f))
-                    Mock(dark, Modifier.weight(1f))
-                }
-                ThemeMode.Light -> Mock(light, Modifier.fillMaxWidth())
-                ThemeMode.Dark -> Mock(dark, Modifier.fillMaxWidth())
-                ThemeMode.Black -> Mock(black, Modifier.fillMaxWidth())
-            }
+            preview()
             if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
                 Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
         Text(label, style = Theme.t.label, color = if (on) c.primary else c.textDim)
+    }
+}
+
+/** معاينة شكل القائمة: قائمة جانبية فوق الصفحة، أو صفحة عناصر */
+@Composable
+private fun MenuMock(drawer: Boolean) {
+    val c = Theme.c
+    val tints = listOf(c.primary, c.success, c.violet, c.warning, c.accent, c.danger)
+    val bar = Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp))
+    Box(Modifier.fillMaxSize().background(c.bg)) {
+        if (drawer) {
+            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(bar.background(c.surface))
+                Box(Modifier.fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceHigh))
+            }
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
+            Column(
+                Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.56f).background(c.surface).padding(5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Box(bar.background(Brush.linearGradient(Brand.Gradient)))
+                tints.take(4).forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(t.copy(alpha = 0.6f)))
+                        Spacer(Modifier.width(3.dp))
+                        Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.textFaint.copy(alpha = 0.4f)))
+                    }
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(bar.background(Brush.linearGradient(Brand.Gradient)))
+                tints.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        row.forEach { t ->
+                            Box(
+                                Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(5.dp)).background(t.copy(alpha = 0.22f))
+                                    .border(1.dp, t.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

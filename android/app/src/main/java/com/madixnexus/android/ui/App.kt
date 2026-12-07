@@ -1,12 +1,17 @@
 package com.madixnexus.android.ui
 
 import android.app.Activity
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -192,19 +197,36 @@ fun MadixRoot() {
     }
 }
 
-private const val DUR = 340
+private const val DUR = 420
 
+/** منحنى الحركة المؤكَّد في Material 3: انطلاق سريع وتمهّل طويل ناعم قبل التوقف */
+private val Smooth = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * فتح صفحة: تنزلق الجديدة كاملة فوق السابقة، والسابقة تنزاح قليلاً تحتها.
+ * الرجوع عكسها. الصفحات معتمة (Backdrop)، فلا تظهر صفحتان متداخلتان ولا تصغير.
+ */
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() =
-    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR), initialOffset = { it / 4 }) + fadeIn(tween(DUR))
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth))
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() =
-    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR), targetOffset = { it / 8 }) + fadeOut(tween(DUR / 2))
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), targetOffset = { it / 4 })
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter() =
-    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR), initialOffset = { it / 8 }) + fadeIn(tween(DUR))
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), initialOffset = { it / 4 })
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() =
-    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR), targetOffset = { it / 4 }) + fadeOut(tween(DUR / 2))
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth))
+
+/**
+ * سحب الرجوع (Predictive back): الصفحة تتبع الإصبع كاملة إلى جهة السحب وتنكشف السابقة تحتها،
+ * بدل التصغير الافتراضي في Navigation. [edge] حافة الشاشة التي بدأ منها السحب.
+ */
+private fun backExit(edge: Int) =
+    slideOutHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) w else -w }
+
+private fun backEnter(edge: Int) =
+    slideInHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) -w / 4 else w / 4 }
 
 @Composable
 private fun MainNav() {
@@ -217,6 +239,8 @@ private fun MainNav() {
             exitTransition = { exit() },
             popEnterTransition = { popEnter() },
             popExitTransition = { popExit() },
+            predictivePopEnterTransition = { edge -> backEnter(edge) },
+            predictivePopExitTransition = { edge -> backExit(edge) },
         ) {
             composable<MainR> { MainShell() }
 

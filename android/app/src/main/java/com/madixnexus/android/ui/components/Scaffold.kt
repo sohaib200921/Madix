@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -58,10 +59,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.madixnexus.android.AppContainer
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.ActionResult
-import com.madixnexus.android.AppContainer
 import com.madixnexus.android.ui.Load
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.Paged
@@ -79,6 +80,15 @@ val LocalNav = compositionLocalOf<NavHostController> { error("NavController غي
  * المحتوى قائمة كسولة كي تبقى الشاشات الطويلة سلسة.
  */
 @OptIn(ExperimentalMaterial3Api::class)
+/** فتح القائمة الجانبية: تضعه الواجهة الرئيسية لشاشات تبويباتها حين تكون القائمة الجانبية مختارة */
+val LocalMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** زر القائمة الجانبية: ثلاث شرطات في مكان زر الرجوع */
+@Composable
+fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    RoundIcon(Lucide.Menu, onClick, modifier, size = 42.dp, label = "القائمة")
+}
+
 @Composable
 fun Screen(
     title: String,
@@ -151,8 +161,12 @@ fun Screen(
                 .padding(horizontal = 14.dp),
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                val menu = LocalMenu.current
                 if (back) {
                     RoundIcon(Lucide.ChevronRight, goBack, size = 42.dp)
+                    Spacer(Modifier.width(10.dp))
+                } else if (menu != null) {
+                    MenuButton(menu)
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(Modifier.weight(1f).graphicsLayer { alpha = barAlpha }) {

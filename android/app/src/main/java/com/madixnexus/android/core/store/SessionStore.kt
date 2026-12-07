@@ -21,6 +21,9 @@ private val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix
 
 enum class ThemeMode { System, Light, Dark, Black }
 
+/** شكل قائمة الأقسام: قائمة جانبية أو صفحة عناصر ("المزيد") */
+enum class MenuStyle { Drawer, Grid }
+
 /** بيانات الدخول بالبصمة على هذا الجهاز */
 @Serializable
 data class BioRecord(
@@ -43,6 +46,9 @@ data class Session(
     val features: Set<String> = emptySet(),
     val api: Int = 0,
     val theme: ThemeMode = ThemeMode.Light,
+    val menu: MenuStyle = MenuStyle.Drawer,
+    /** مجموعات القائمة الجانبية المطوية */
+    val menuClosed: Set<String> = emptySet(),
     val bio: BioRecord? = null,
     val lastUsername: String = "",
 ) {
@@ -72,6 +78,8 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             features = p[K.features]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             api = p[K.api]?.toIntOrNull() ?: 0,
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
+            menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
+            menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
         )
@@ -136,6 +144,16 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(theme = mode) }
     }
 
+    suspend fun setMenu(style: MenuStyle) {
+        edit { it[K.menu] = style.name }
+        _state.update { it.copy(menu = style) }
+    }
+
+    suspend fun setMenuClosed(groups: Set<String>) {
+        edit { it[K.menuClosed] = groups.joinToString("\n") }
+        _state.update { it.copy(menuClosed = groups) }
+    }
+
     suspend fun setBio(record: BioRecord?) {
         edit {
             if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
@@ -152,6 +170,8 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val features = stringPreferencesKey("features")
         val api = stringPreferencesKey("api")
         val theme = stringPreferencesKey("theme")
+        val menu = stringPreferencesKey("menu")
+        val menuClosed = stringPreferencesKey("menu_closed")
         val bio = stringPreferencesKey("bio")
         val lastUsername = stringPreferencesKey("last_username")
     }

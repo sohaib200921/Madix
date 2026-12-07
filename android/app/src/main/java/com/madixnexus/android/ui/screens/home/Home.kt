@@ -53,7 +53,9 @@ import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.IconOrb
+import com.madixnexus.android.ui.components.LocalMenu
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MenuButton
 import com.madixnexus.android.ui.components.Meter
 import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.RoundIcon
@@ -93,6 +95,7 @@ fun HomeScreen() {
     val c = Theme.c
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val clearance = dockClearance()
+    val menu = LocalMenu.current
 
     val platform by app.platform.status.collectAsState()
     val dismissed by app.platform.dismissed.collectAsState()
@@ -127,6 +130,7 @@ fun HomeScreen() {
                         name = s.user?.name ?: "", network = s.network?.name ?: "",
                         alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
                         onSearch = { nav.navigate(SearchR) }, onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
+                        menuSpace = menu != null,
                     )
                 }
                 if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
@@ -142,13 +146,20 @@ fun HomeScreen() {
                 }
             }
         }
+        // زر القائمة الجانبية عائم في أعلى الشاشة، بمحاذاة رأس الصفحة، ويبقى ظاهراً عند التمرير
+        if (menu != null) MenuButton(menu, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = top + 16.dp))
     }
 }
 
 @Composable
-private fun Header(name: String, network: String, alerts: Int, showAlerts: Boolean, onSearch: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit) {
+private fun Header(
+    name: String, network: String, alerts: Int, showAlerts: Boolean, onSearch: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit,
+    menuSpace: Boolean = false,
+) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // مكان زر القائمة العائم فوق الرأس
+        if (menuSpace) Spacer(Modifier.width(52.dp))
         Box(
             Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(Brand.Gradient)).pressable(onClick = onProfile),
             contentAlignment = Alignment.Center,

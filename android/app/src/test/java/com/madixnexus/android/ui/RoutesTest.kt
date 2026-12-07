@@ -60,7 +60,7 @@ class RoutesTest {
 
     @Test
     fun routerLinksOpenNativeScreens() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(RoutersR(), routeFor("$base/routers"))
         assertEquals(RoutersR(area = 3), routeFor("$base/routers?area=3"))
         assertEquals(SubscribersR(area = 3), routeFor("$base/subscribers?area=3"))
@@ -75,7 +75,7 @@ class RoutesTest {
 
     @Test
     fun networkLinks() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(SitesR, routeFor("$base/sites"))
         assertEquals(SiteR(4), routeFor("$base/sites/4"))
         assertEquals(MapR(), routeFor("$base/map"))
@@ -91,7 +91,7 @@ class RoutesTest {
 
     @Test
     fun hotspotAndSystemLinks() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(HotspotR, routeFor("$base/hotspot"))
         assertEquals(LoginLogR(), routeFor("$base/hotspot/log"))
         assertEquals(LoginLogR(q = "ab12"), routeFor("$base/hotspot/log?q=ab12"))
@@ -114,7 +114,7 @@ class RoutesTest {
 
     @Test
     fun cardAdminLinks() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(CategoriesR, routeFor("$base/categories"))
         assertEquals(CategoryFormR(), routeFor("$base/categories/create"))
         assertEquals(CategoryFormR(3), routeFor("$base/categories/3/edit"))
@@ -167,7 +167,7 @@ class RoutesTest {
 
     @Test
     fun platformLinksOpenNativeScreens() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(InboxR(), routeFor("$base/inbox"))
         assertEquals(InboxR("all"), routeFor("$base/inbox?f=all"))
         assertEquals(InboxR(), routeFor("$base/inbox?f=../x"))
@@ -182,7 +182,7 @@ class RoutesTest {
 
     @Test
     fun printLinksOpenNativeScreens() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(PrintR(), routeFor("$base/print"))
         assertEquals(PrintR(batch = 6), routeFor("$base/print?source=batch&batch=6"))
         assertEquals(PrintR(category = 2), routeFor("$base/print?source=category&category=2&count=40"))
@@ -197,7 +197,7 @@ class RoutesTest {
 
     @Test
     fun saleLinksCarryDistributorAndCategory() {
-        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        val base = "https://madix.org/galaxy-net"
         assertEquals(NewSaleR(null), routeFor("$base/sales/create"))
         assertEquals(NewSaleR(distributor = 4), routeFor("$base/sales/create?distributor=4"))
         assertEquals(NewSaleR(distributor = null, category = 3), routeFor("$base/sales/create?category=3"))

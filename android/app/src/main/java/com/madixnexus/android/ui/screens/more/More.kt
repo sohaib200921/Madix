@@ -53,7 +53,7 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 
-/** قسم في المزيد؛ [badge] مفتاح عدّاد من حالة المنصة (inbox أو support) */
+/** قسم في المزيد؛ [badge] مفتاح عدّاد من حالة المنصة (inbox أو support)، أو ai لشارة المساعد في القائمة الجانبية */
 data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any, val badge: String? = null)
 data class ModuleGroup(val title: String, val items: List<Module>)
 
@@ -122,7 +122,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("employees.manage") && f("employees")) add(Module("الموظفون", Lucide.UserCog, c.primary, EmployeesR))
         if (s.can("audit.view") && f("audit")) add(Module("سجل النشاط", Lucide.ListChecks, c.violet, AuditR))
         if (s.can("jobs.view") && f("jobs")) add(Module("العمليات", Lucide.ListTodo, c.info, JobsR))
-        if (s.can("assistant.use") && f("assistant")) add(Module("المساعد الذكي", Lucide.Sparkles, c.accent, AssistantR))
+        if (s.can("assistant.use") && f("assistant")) add(Module("المساعد الذكي", Lucide.Sparkles, c.accent, AssistantR, badge = "ai"))
         if (s.can("telegram.manage") && f("telegram")) add(Module("بوت تيليجرام", Lucide.Send, c.info, TelegramR))
         if (s.can("settings.manage") && f("system_settings")) add(Module("إعدادات النظام", Lucide.ServerCog, c.primary, SystemSettingsR()))
         if (s.can("backup.manage") && f("system_settings")) add(Module("النسخ الاحتياطي", Lucide.Archive, c.success, BackupsR))
@@ -158,7 +158,7 @@ fun MoreScreen(tabs: List<Tab>) {
     RefreshOnReturn { app.platform.refresh() }
 
     Screen("المزيد", back = false, bottomPadding = dockClearance()) {
-        item(key = "profile") { Profile(s) { nav.navigate(SettingsR) } }
+        item(key = "profile") { ProfileCard(s) { nav.navigate(SettingsR) } }
         if (platformBannerCount(status, dismissed) > 0) item(key = "platform") { PlatformBanners() }
         groups.forEach { g ->
             item(key = "g-${g.title}") {
@@ -173,11 +173,12 @@ fun MoreScreen(tabs: List<Tab>) {
     }
 }
 
+/** بطاقة الموظف: اسمه وشبكته ودوره، وتفتح الإعدادات */
 @Composable
-private fun Profile(s: Session, onClick: () -> Unit) {
+internal fun ProfileCard(s: Session, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(26.dp)
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF14286E), Color(0xFF1D4ED8), Color(0xFF0E7490))))

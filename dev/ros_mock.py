@@ -74,7 +74,7 @@ DB = {
         {'mac-address': 'DE:AD:BE:EF:00:01', 'type': 'blocked', 'server': 'all', 'comment': '', 'disabled': 'false'},
     ),
     '/ip/hotspot/walled-garden': rows({'dst-host': '*.madix.net', 'action': 'allow', 'hits': '1532', 'comment': 'MADIX NEXUS'}, {'dst-host': 'pay.example.com', 'action': 'allow', 'hits': '12', 'comment': ''}),
-    '/ip/hotspot/walled-garden/ip': rows({'dst-host': 'madix.kozow.com', 'dst-address': '', 'action': 'accept', 'comment': 'MADIX NEXUS'}),
+    '/ip/hotspot/walled-garden/ip': rows({'dst-host': 'madix.org', 'dst-address': '', 'action': 'accept', 'comment': 'MADIX NEXUS'}),
     '/ip/hotspot/cookie': [],
     '/ppp/secret': rows(
         {'name': 'ahmad', 'password': 'p1', 'service': 'pppoe', 'profile': '10M', 'remote-address': '10.10.0.5', 'caller-id': '', 'disabled': 'false', 'comment': 'sn:s3', 'last-logged-out': 'dec/05/2026 22:10:01'},

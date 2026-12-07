@@ -134,7 +134,7 @@ fun Button(
 
 /** زر أيقونة دائري زجاجي */
 @Composable
-fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Theme.c.text, size: Dp = 42.dp, badge: Int = 0) {
+fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Theme.c.text, size: Dp = 42.dp, badge: Int = 0, label: String? = null) {
     val c = Theme.c
     Box(modifier.size(size)) {
         Box(
@@ -145,7 +145,7 @@ fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modif
                 .border(1.dp, c.stroke, CircleShape)
                 .pressable(onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.46f)) }
+        ) { Icon(icon, label, tint = tint, modifier = Modifier.size(size * 0.46f)) }
         if (badge > 0) {
             Box(
                 Modifier
