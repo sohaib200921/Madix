@@ -30,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,7 +58,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.CardSheet
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.Pdf
 import com.madixnexus.android.core.Share
 import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.Heatmap
@@ -69,26 +72,36 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.DateField
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.TileShape
+import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberExporter
+import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.YearReviewR
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -106,6 +119,9 @@ fun ReportsScreen() {
     }
     val load by loader.state.collectAsState()
     var custom by rememberSaveable { mutableStateOf(false) }
+    var exportTable by rememberSaveable { mutableStateOf<Int?>(null) }
+    var printing by rememberSaveable { mutableStateOf(false) }
+    val exporter = rememberExporter()
     val d = load.data
     val dim = if (load.loading && d != null) 0.45f else 1f
 
@@ -113,7 +129,10 @@ fun ReportsScreen() {
         "التقارير",
         subtitle = d?.let { periodText(it.from, it.to) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet) },
+        actions = {
+            if (d != null) RoundIcon(Lucide.Printer, { printing = true }, tint = c.text)
+            if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet)
+        },
     ) {
         if (d != null) {
             if (d.types.size > 1) {
@@ -140,7 +159,7 @@ fun ReportsScreen() {
             body.chart?.let { ch -> item(key = "chart:${r.type}") { ChartCard(ch, r.currency, Modifier.alpha(dim)) } }
             body.heatmap?.let { h -> item(key = "heat:${r.type}") { HeatCard(h, Modifier.alpha(dim)) } }
             body.tables.forEachIndexed { i, t ->
-                item(key = "table:${r.type}:$i") { TableCard(t, r, i, Modifier.alpha(dim)) }
+                item(key = "table:${r.type}:$i") { TableCard(t, r, i, exporter.busy, { exportTable = i }, Modifier.alpha(dim)) }
             }
         }
     }
@@ -151,6 +170,64 @@ fun ReportsScreen() {
             custom = false
             loader.setAll(mapOf("preset" to "", "from" to from, "to" to to))
         }
+    }
+    val table = exportTable?.let { i -> d?.report?.tables?.getOrNull(i)?.let { i to it } }
+    if (d != null && table != null) {
+        ExportSheet(table.second.title, { exportTable = null }) { csv ->
+            exportTable = null
+            exporter.export("reports/export", reportQuery(d) + ("t" to table.first), csv)
+        }
+    }
+    if (printing && d != null) PrintSheet(d) { printing = false }
+}
+
+/** الفترة كما يفهمها الخادم: الجاهزة باسمها، والمخصصة بتاريخيها */
+internal fun reportQuery(r: FullReport): Map<String, Any?> =
+    mapOf("type" to r.type) + if (r.preset.isNotBlank()) mapOf("preset" to r.preset) else mapOf("from" to r.from, "to" to r.to)
+
+/** طباعة التقرير PDF أصلي: طباعة مباشرة أو مشاركة أو فتح */
+@Composable
+private fun PrintSheet(r: FullReport, onDismiss: () -> Unit) {
+    val app = LocalApp.current
+    val context = LocalContext.current
+    val notice = LocalNotice.current
+    val scope = rememberCoroutineScope()
+    val s by app.session.state.collectAsState()
+    var busy by remember { mutableStateOf<String?>(null) }
+
+    fun run(kind: String) {
+        if (busy != null) return
+        busy = kind
+        scope.launch {
+            try {
+                val logo = s.network?.logo?.takeIf { it.isNotBlank() }?.let { url ->
+                    runCatching { app.repo.image(url) }.getOrNull()?.let { CardSheet.decode(it, 400) }
+                }
+                val doc = reportDoc(r, s.network?.name.orEmpty(), logo, s.user?.name, LocalDateTime.now())
+                val bytes = withContext(Dispatchers.Default) { reportPdf(context, r, doc) }
+                val name = "report-${r.type}-${r.from}-${r.to}.pdf"
+                when (kind) {
+                    "print" -> if (!Pdf.print(context, name, bytes)) notice.error("تعذّرت الطباعة على هذا الجهاز.")
+                    "open" -> Share.view(context, name, bytes, "application/pdf")
+                    else -> Share.file(context, name, bytes, "application/pdf")
+                }
+                onDismiss()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                notice.error(e.friendly())
+            } finally {
+                busy = null
+            }
+        }
+    }
+
+    Sheet("طباعة التقرير", onDismiss) {
+        Button("طباعة", { run("print") }, Modifier.fillMaxWidth(), icon = Lucide.Printer, loading = busy == "print")
+        Spacer(Modifier.height(10.dp))
+        Button("مشاركة PDF", { run("share") }, Modifier.fillMaxWidth(), icon = Lucide.Share2, tone = Tone.Neutral, loading = busy == "share")
+        Spacer(Modifier.height(10.dp))
+        Button("فتح", { run("open") }, Modifier.fillMaxWidth(), icon = Lucide.Maximize2, tone = Tone.Neutral, loading = busy == "open")
     }
 }
 
@@ -216,7 +293,7 @@ private fun chartValue(format: String, v: Double, currency: String): String = wh
     else -> Fmt.num(v)
 }
 
-private fun axisValue(format: String, v: Double): String = when (format) {
+internal fun axisValue(format: String, v: Double): String = when (format) {
     "bytes" -> Fmt.bytes(v.toLong())
     else -> Fmt.compact(v)
 }
@@ -254,6 +331,20 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
         Spacer(Modifier.height(10.dp))
         ComboChart(ch, colors, selected, { selected = it })
     }
+}
+
+/**
+ * مقياس الرسم: الخطوط بمقياس مستقل إن اختلف مداها كثيراً عن الأعمدة (مثل المتصلين مقابل الميغابت)،
+ * وإلا تشاركها المحور فيتسع لقيمها كلها، ومنها الصافي السالب تحت الصفر
+ */
+internal class ChartScale(bars: List<Double>, lines: List<Double>) {
+    private val barHi = max(bars.maxOrNull() ?: 0.0, 0.0)
+    private val barLo = min(bars.minOrNull() ?: 0.0, 0.0)
+    val lineHi = max(lines.maxOrNull() ?: 0.0, 0.0)
+    val lineLo = min(lines.minOrNull() ?: 0.0, 0.0)
+    val separate = bars.isNotEmpty() && lines.isNotEmpty() && barHi > 0 && lineHi > 0 && (lineHi / barHi > 4 || lineHi / barHi < 0.25)
+    val hi = if (bars.isEmpty()) lineHi else if (separate) barHi else max(barHi, lineHi)
+    val lo = if (bars.isEmpty()) lineLo else if (separate) barLo else min(barLo, lineLo)
 }
 
 private fun smooth(points: List<Offset>): Path {
@@ -303,20 +394,14 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         val h = size.height - top - bottomPad
         val bars = ch.datasets.withIndex().filter { !it.value.line }
         val lines = ch.datasets.withIndex().filter { it.value.line }
-        val barVals = bars.flatMap { it.value.data }
-        val lineVals = lines.flatMap { it.value.data }
-        val main = barVals.ifEmpty { lineVals }
-        val hi = max(main.maxOrNull() ?: 0.0, 0.0)
-        val lo = min(main.minOrNull() ?: 0.0, 0.0)
+        val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data })
+        val hi = scale.hi
+        val lo = scale.lo
         val range = (hi - lo).takeIf { it > 0 } ?: 1.0
         fun y(v: Double): Float = top + ((hi - v) / range * h).toFloat()
-        // الخطوط بمقياس مستقل إن اختلف مداها كثيراً عن الأعمدة (مثل المتصلين مقابل الميغابت)
-        val lineHi = max(lineVals.maxOrNull() ?: 0.0, 0.0)
-        val lineLo = min(lineVals.minOrNull() ?: 0.0, 0.0)
-        val separate = barVals.isNotEmpty() && lineVals.isNotEmpty() && hi > 0 && lineHi > 0 && (lineHi / hi > 4 || lineHi / hi < 0.25)
-        fun yLine(v: Double): Float = if (!separate) y(v) else {
-            val r = (lineHi - lineLo).takeIf { it > 0 } ?: 1.0
-            top + ((lineHi - v) / r * h).toFloat()
+        fun yLine(v: Double): Float = if (!scale.separate) y(v) else {
+            val r = (scale.lineHi - scale.lineLo).takeIf { it > 0 } ?: 1.0
+            top + ((scale.lineHi - v) / r * h).toFloat()
         }
         // خطوط الإرشاد وقيمها
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))
@@ -466,9 +551,9 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
 // الجداول: عمود أول ثابت وبقية الأعمدة تتمرر أفقياً
 // ---------------------------------------------------------------------
 
-private val NumericKinds = setOf("num", "num1", "num2", "qty", "money", "bytes", "duration", "pct")
+internal val NumericKinds = setOf("num", "num1", "num2", "qty", "money", "bytes", "duration", "pct")
 
-private fun prim(v: JsonElement?): JsonPrimitive? = (v as? JsonPrimitive)?.takeIf { it !is JsonNull }
+internal fun prim(v: JsonElement?): JsonPrimitive? = (v as? JsonPrimitive)?.takeIf { it !is JsonNull }
 
 internal fun cellText(v: JsonElement?, kind: String, currency: String): String {
     val p = prim(v) ?: return "—"
@@ -487,18 +572,6 @@ internal fun cellText(v: JsonElement?, kind: String, currency: String): String {
     return out.ifBlank { "—" }
 }
 
-/** قيمة الخلية في ملف التصدير: أرقام خام قابلة للحساب، ونصوص منسقة للحجم والمدة */
-private fun exportText(v: JsonElement?, kind: String, currency: String): String {
-    val p = prim(v) ?: return ""
-    val d = p.doubleOrNull
-    return when (kind) {
-        "num" -> d?.roundToLong()?.toString()
-        "num1", "num2", "qty", "money", "pct" -> d?.let { Fmt.plain(it) }
-        "bytes", "duration", "datetime" -> cellText(v, kind, currency)
-        else -> null
-    } ?: Share.plain(p.content)
-}
-
 private fun colWidth(col: ReportColumn, first: Boolean): Dp = when {
     first -> 128.dp
     col.kind == "text" || col.kind == "mono" -> 124.dp
@@ -509,9 +582,8 @@ private fun colWidth(col: ReportColumn, first: Boolean): Dp = when {
 }
 
 @Composable
-private fun TableCard(t: ReportTable, r: FullReport, index: Int, modifier: Modifier) {
+private fun TableCard(t: ReportTable, r: FullReport, index: Int, exporting: Boolean, onExport: () -> Unit, modifier: Modifier) {
     val c = Theme.c
-    val context = LocalContext.current
     var all by rememberSaveable(r.type, index) { mutableStateOf(false) }
     val limit = 8
     Glass(modifier.fillMaxWidth().animateContentSize(), padding = PaddingValues(top = 14.dp, bottom = 6.dp)) {
@@ -521,11 +593,7 @@ private fun TableCard(t: ReportTable, r: FullReport, index: Int, modifier: Modif
                 Text("${Fmt.int(t.rows.size)} سطر", style = Theme.t.caption, color = c.textDim)
             }
             if (t.rows.isNotEmpty()) {
-                RoundIcon(Lucide.FileDown, {
-                    val header = t.columns.map { it.label }
-                    val rows = (t.rows + listOfNotNull(t.total)).map { row -> t.columns.mapIndexed { i, col -> exportText(row.getOrNull(i), col.kind, r.currency) } }
-                    runCatching { Share.csv(context, "report-${r.type}-${r.from}-${r.to}-${index + 1}", header, rows) }
-                }, tint = c.accent, size = 38.dp)
+                RoundIcon(Lucide.FileDown, onExport, tint = if (exporting) c.textFaint else c.accent, size = 38.dp)
             }
         }
         Spacer(Modifier.height(10.dp))

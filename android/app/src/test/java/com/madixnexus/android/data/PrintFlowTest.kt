@@ -30,7 +30,7 @@ import java.io.File
 /**
  * طباعة الكروت من التطبيق مقابل الخادم المحلي (dev/local-server.sh): القوالب والمصادر كما في صفحة الطباعة،
  * وحفظ القالب ونسخه وحذفه، ورسم الصفحات. يُتخطّى إن لم يكن الخادم يعمل.
- * لا يعلّم كروتاً كمطبوعة، والقوالب التي ينشئها يحذفها في آخره.
+ * لا يعلّم كروتاً كمطبوعة، والقوالب والدفعة المؤقتة التي ينشئها يحذفها في آخره.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -89,13 +89,6 @@ class PrintFlowTest {
         assertEquals(three, app.repo.printCards(PrintSource.Ids(three)).ids)
         assertEquals(three, app.repo.printCards(PrintSource.Range(three.first(), three.last())).ids.filter { it in three })
 
-        // الأرقام الكثيرة تُطلب على دفعات (250 في كل طلب) وتعود كلها مرة واحدة
-        val pool = app.repo.printCards(PrintSource.Range(1, 2000)).ids.take(600)
-        assumeTrue("الخادم المحلي فيه كروت قليلة", pool.size > 250)
-        val many = app.repo.printCards(PrintSource.Ids(pool + pool.take(40)))
-        assertEquals(pool.sorted(), many.ids.sorted())
-        assertEquals(pool.size, many.cards.size)
-
         val k = i.categories.first { it.unprinted > 0 }
         val two = app.repo.printCards(PrintSource.Category(k.id, 2, unprinted = true))
         assertEquals(2, two.ids.size)
@@ -104,6 +97,30 @@ class PrintFlowTest {
         assertEquals(422, none.status)
         assertEquals("لا توجد كروت ضمن التحديد.", none.message)
         assertEquals(422, failure { app.repo.printCards(PrintSource.Range(10, 5)) }.status)
+    }
+
+    @Test
+    fun manyIdsAreRequestedInChunks() = runBlocking<Unit> {
+        // الأرقام الكثيرة تُطلب على دفعات (250 في كل طلب) وتعود كلها مرة واحدة.
+        // دفعة مؤقتة بعدد يتجاوز الدفعة الواحدة، دون رفعها لأجهزة MikroTik، تُحذف في آخره
+        val made = app.repo.generate(
+            mapOf(
+                "category_id" to app.repo.categories().items.first().id, "quantity" to 320, "username_length" to 10,
+                "charset" to "digits", "password_mode" to "same", "password_length" to 4, "with_short" to false,
+                "router_mode" to "all", "push_now" to false, "batch_name" to "دفعة اختبار الطباعة", "notes" to null,
+            ),
+        )
+        val id = made.newId ?: error("لا رقم للدفعة الجديدة")
+        try {
+            val pool = app.repo.printCards(PrintSource.Batch(id, unprinted = false)).ids
+            assertEquals(320, pool.size)
+            val many = app.repo.printCards(PrintSource.Ids(pool + pool.take(40)))
+            assertEquals(pool.sorted(), many.ids.sorted())
+            assertEquals(pool.size, many.cards.size)
+            assertEquals(pool.size, many.cards.map { it["username"] }.toSet().size)
+        } finally {
+            app.repo.batchDelete(id, force = true)
+        }
     }
 
     @Test

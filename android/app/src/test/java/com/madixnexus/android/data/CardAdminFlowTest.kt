@@ -175,19 +175,39 @@ class CardAdminFlowTest {
         val r = app.repo.importCommit(p.token, vm.body())
         assertTrue(r.redirect.orEmpty().startsWith("/batches/"))
         val batch = r.newId!!
-        assertEquals(5, app.repo.shortener(first.toString()).lookup?.shortCode?.length)
+        try {
+            assertEquals(5, app.repo.shortener(first.toString()).lookup?.shortCode?.length)
 
-        val assign = ShortenerModel().apply { source = "batch"; this.batch = batch; length = 7; overwrite = true; onlyAvailable = false }
-        app.repo.shortenerApply(assign.body())
-        val found = app.repo.shortener(first.toString()).lookup
-        assertTrue(found?.found == true)
-        assertEquals(7, found?.shortCode?.length)
-        assertEquals(found?.id, app.repo.shortener(found?.shortCode).lookup?.id)
+            val assign = ShortenerModel().apply { source = "batch"; this.batch = batch; length = 7; overwrite = true; onlyAvailable = false }
+            app.repo.shortenerApply(assign.body())
+            val found = app.repo.shortener(first.toString()).lookup
+            assertTrue(found?.found == true)
+            assertEquals(7, found?.shortCode?.length)
+            assertEquals(found?.id, app.repo.shortener(found?.shortCode).lookup?.id)
 
-        val clear = ShortenerModel().apply { source = "batch"; this.batch = batch; op = "clear"; onlyAvailable = false }
-        app.repo.shortenerApply(clear.body())
-        assertNull(app.repo.shortener(first.toString()).lookup?.shortCode)
-        assertFalse(app.repo.shortener("x${unique()}").lookup?.found ?: true)
+            val clear = ShortenerModel().apply { source = "batch"; this.batch = batch; op = "clear"; onlyAvailable = false }
+            app.repo.shortenerApply(clear.body())
+            assertNull(app.repo.shortener(first.toString()).lookup?.shortCode)
+            assertFalse(app.repo.shortener("x${unique()}").lookup?.found ?: true)
+        } finally {
+            // دفعة الاختبار تُحذف، ومعها دفعاته من تشغيلات سابقة لم تكن تُحذف
+            (importLeftovers() + batch).distinct().forEach { val _ = runCatching { app.repo.batchDelete(it, force = true) } }
+        }
+        assertTrue(importLeftovers().isEmpty())
+    }
+
+    /** دفعات أنشأها هذا الاختبار باسمه */
+    private suspend fun importLeftovers(): List<Long> {
+        val name = Regex("^اختبار استيراد \\d+$")
+        val ids = mutableListOf<Long>()
+        var page = 1
+        while (true) {
+            val p = app.repo.batches(page)
+            ids += p.items.filter { name.matches(it.name) }.map { it.id }
+            if (!p.hasMore || page >= 50) break
+            page++
+        }
+        return ids
     }
 
     @Test

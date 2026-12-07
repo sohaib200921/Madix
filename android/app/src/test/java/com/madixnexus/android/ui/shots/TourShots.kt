@@ -10,7 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.navigation.compose.rememberNavController
@@ -23,6 +23,7 @@ import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.AccountBlocked
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.screens.admin.AuditScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
 import com.madixnexus.android.ui.screens.admin.JobsScreen
@@ -34,6 +35,7 @@ import com.madixnexus.android.ui.screens.auth.LockScreen
 import com.madixnexus.android.ui.screens.auth.LoginScreen
 import com.madixnexus.android.ui.screens.cards.AccountFormScreen
 import com.madixnexus.android.ui.screens.cards.AccountsScreen
+import com.madixnexus.android.ui.screens.cards.BatchScreen
 import com.madixnexus.android.ui.screens.cards.BatchesScreen
 import com.madixnexus.android.ui.screens.cards.CardScreen
 import com.madixnexus.android.ui.screens.cards.CardsScreen
@@ -42,7 +44,9 @@ import com.madixnexus.android.ui.screens.cards.CategoryFormScreen
 import com.madixnexus.android.ui.screens.cards.GenerateScreen
 import com.madixnexus.android.ui.screens.cards.ImportScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
+import com.madixnexus.android.ui.screens.cards.PrintScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
+import com.madixnexus.android.ui.screens.cards.TemplateScreen
 import com.madixnexus.android.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
@@ -78,6 +82,7 @@ import com.madixnexus.android.ui.screens.platform.TransferScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
+import com.madixnexus.android.ui.screens.sales.SaleScreen
 import com.madixnexus.android.ui.screens.sales.SalesScreen
 import com.madixnexus.android.ui.screens.settings.AccountScreen
 import com.madixnexus.android.ui.screens.settings.BackupsScreen
@@ -153,6 +158,10 @@ class TourShots {
         "monitor" to { MonitorScreen() },
         "generate" to { GenerateScreen(null) },
         "batches" to { BatchesScreen() },
+        "batch" to { BatchScreen(1) },
+        "print" to { PrintScreen(batch = 1, title = "دفعة 1 — 2026/11/16") },
+        "print-filter" to { PrintScreen(filter = CardFilters.encode(mapOf("status" to "new", "category" to 1))) },
+        "designer" to { TemplateScreen(1) },
         "categories" to { CategoriesScreen() },
         "category-form" to { CategoryFormScreen(2) },
         "accounts" to { AccountsScreen() },
@@ -181,6 +190,7 @@ class TourShots {
         "distributors" to { DistributorsScreen() },
         "distributor" to { DistributorScreen(1) },
         "new-sale" to { NewSaleScreen(null) },
+        "sale" to { SaleScreen(123) },
         "reports" to { ReportsScreen() },
         "year" to { YearReviewScreen(null) },
         "alerts" to { AlertsScreen() },
@@ -221,8 +231,8 @@ class TourShots {
         list.forEach { screen ->
             current = screen
             settle()
-            // معاينة الفاتورة تُرسم خارج خيط الواجهة
-            if (screen.first == "invoice") {
+            // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
+            if (screen.first in setOf("invoice", "print", "print-filter", "designer")) {
                 Thread.sleep(2500)
                 settle()
             }
@@ -239,7 +249,7 @@ class TourShots {
             .fetchSemanticsNodes()
             .mapNotNull { node ->
                 val out = mutableListOf<TextLayoutResult>()
-                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
                 out.firstOrNull()?.takeIf { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
             }
             .distinct()

@@ -11,6 +11,7 @@ import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.BillingR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
+import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CategoriesR
 import com.madixnexus.android.ui.nav.CategoryFormR
@@ -24,6 +25,7 @@ import com.madixnexus.android.ui.nav.LoginLogR
 import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.ModuleSettingsR
+import com.madixnexus.android.ui.nav.NewSaleR
 import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.RouterConnectR
@@ -191,6 +193,26 @@ class RoutesTest {
         assertEquals(PrintR(), routeFor("$base/print?source=selection"))
         assertEquals(TemplateR(), routeFor("$base/print/templates/create"))
         assertEquals(TemplateR(3), routeFor("$base/print/templates/3"))
+    }
+
+    @Test
+    fun saleLinksCarryDistributorAndCategory() {
+        val base = "https://madix.kozow.com/NEXUS/galaxy-net"
+        assertEquals(NewSaleR(null), routeFor("$base/sales/create"))
+        assertEquals(NewSaleR(distributor = 4), routeFor("$base/sales/create?distributor=4"))
+        assertEquals(NewSaleR(distributor = null, category = 3), routeFor("$base/sales/create?category=3"))
+    }
+
+    @Test
+    fun cardFiltersTravelInsideRoutes() {
+        // فلاتر قائمة الكروت في المسار: المفاتيح المعروفة فقط، بترتيبها، دون الفارغة
+        val f = mapOf("status" to "new", "q" to "أبو 12&3", "batch" to 6, "printed" to "", "page" to 2, "from" to null)
+        val text = CardFilters.encode(f)
+        assertEquals("q=" + java.net.URLEncoder.encode("أبو 12&3", "UTF-8") + "&batch=6&status=new", text)
+        assertEquals(mapOf("q" to "أبو 12&3", "batch" to "6", "status" to "new"), CardFilters.decode(text))
+        assertEquals(emptyMap<String, String>(), CardFilters.decode(null))
+        assertEquals(mapOf("batch" to "6"), CardFilters.decode("batch=6&page=2&x=1&q=%E0%A4%A&status="))
+        assertEquals("", CardFilters.encode(mapOf("q" to " ")))
     }
 
     @Test

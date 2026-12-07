@@ -79,6 +79,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("cards.generate")) add(Module("توليد كروت", Lucide.WandSparkles, c.violet, GenerateR()))
         if (s.can("cards.monitor") && f("monitor")) add(Module("مراقبة الكروت", Lucide.Eye, c.success, MonitorR))
         if (s.can("cards.view")) add(Module("الدفعات", Lucide.Boxes, c.info, BatchesR))
+        if (s.can("cards.print", "print.templates")) add(Module("طباعة الكروت", Lucide.Printer, c.primary, PrintR()))
         if (s.can("categories.view", "cards.view")) add(Module("الفئات", Lucide.Layers, c.warning, CategoriesR))
         if (s.can("cards.accounts") && f("cards_admin")) add(Module("الحسابات الخاصة", Lucide.KeyRound, c.accent, AccountsR))
         if (s.can("cards.import") && f("cards_admin")) add(Module("استيراد كروت", Lucide.FileUp, c.primary, ImportR))
