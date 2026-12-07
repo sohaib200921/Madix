@@ -173,6 +173,8 @@ cd android
 #     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
+# 3ج) Lint: يجب ألا يكون في app/build/reports/lint-results-debug.xml أي <issue>
+./gradlew :app:lintDebug --max-workers=2 --no-configuration-cache -q
 cd ..
 # 4) الاستيرادات: ترتيب نمط Android Studio، ثم كشف غير المستخدم (يجب ألا يطبع شيئاً)
 python3 dev/sort_imports.py <ملفات.kt>
@@ -210,6 +212,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - حتى ذلك الحين، كل استدعاء معلَّم بـ `@Suppress("DEPRECATION")` ومعه تعليق، في 8 مواضع.
   - المواضع: `Field` و `SearchBox` في `Controls.kt`، و `Inputs.kt` (اثنان)، و `Composer.kt`، و `Search.kt`، و `Card.kt`، و `Sms.kt` مع `SmsTokenHighlight`.
 - **اختبارات Compose:** تستعمل `androidx.compose.ui.test.junit4.v2.createComposeRule`، لأن الأولى موقوفة.
+- **إعادة تسمية مجلد موارد:** قد يفشل الدمج التزايدي بعدها بـ `mipmap/ic_launcher not found`. أعد الدمج كاملاً: `./gradlew :app:mergeDebugResources --rerun :app:packageDebugResources --rerun :app:processDebugResources`.
 - **Maven Central يرد 429:** إن رفض تنزيل `org.robolectric:nativeruntime-dist-compat` (حد الطلبات)، يمكن، بموافقة المستخدم، إضافة سكربت init في `~/.gradle/init.d/` خارج المستودع يجلب هذا الملف وحده من مرآة Google الرسمية `https://maven-central.storage-download.googleapis.com/maven2/` عبر `exclusiveContent`. لا يُرفع هذا السكربت.
 
 ## 5. المهام المتبقية (بالترتيب)
@@ -350,9 +353,21 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - حالات `RoutesTest`.
 - **الجولة:** `batch`، `print`، `print-filter`، `designer`، `sale`.
 
-### المهمة 6: الفحوص النهائية (#6)
-- اختبارات إضافية وفحص Lint.
-- لقطات Roborazzi لكل الشاشات الرئيسية بالفاتح والداكن.
+### المهمة 6: الفحوص النهائية (#6) — اكتملت
+- **Lint:** `lintDebug` بلا أي ملاحظة (الأمر 3ج في القسم 4). ما أُصلح:
+  - `Box` بدل `BoxWithConstraints` غير المستخدم في `QuickActions` (`Dock.kt`).
+  - `offset { IntOffset(...) }` بدل `offset(x)` في المقطع والمفتاح (`Controls.kt`)، فتُقرأ الحركة عند التموضع دون إعادة تركيب في كل إطار.
+  - `mutableIntStateOf` و `mutableLongStateOf` للأرقام: الاشتراك، وحقل الخطوة، والبحث، والاستهلاك.
+  - دوال androidx.core: `scale` و `createBitmap` في `Picked.kt`، و `edit {}` في `PlatformState.kt`، و `withScale` في `Designer.kt`.
+  - `mipmap-anydpi-v26` صار `mipmap-anydpi`، لأن أقل إصدار 26.
+  - `tools:targetApi="33"` في البيان لسمتي `localeConfig` و `enableOnBackInvokedCallback`.
+  - الحزمة لا تُقسَّم حسب اللغة، لأن الواجهة عربية دائماً.
+- **ما بقي مقصوداً، وسببه مكتوب في ملفه:**
+  - الاتصال بلا HTTPS مسموح (`network_security_config.xml`)، لأن الخوادم الذاتية بلا نطاق تعمل بعنوان IP. اتصالات HTTPS تبقى متحقَّقاً منها بشهادات النظام.
+  - `VectorRaster` في `splash_mark.xml`: 240dp هو مقاس أيقونة الإقلاع في أندرويد 12.
+  - `OldTargetApi` معطّل: targetSdk يبقى 36 حتى يُجرَّب التطبيق على أندرويد 17 (API 37).
+- **الجولة:** 80 شاشة بالفاتح والداكن، رُوجعت كلها بالنظر، و `truncated.txt` فارغ. آخر إصلاح فيها: تشخيص الكابل في فحص الكابلات يظهر كاملاً بلا قص.
+- **الاختبارات:** 78/78 ناجحة دون تخطٍّ، والبناء الكامل بلا تحذيرات.
 
 ### المهمة 7: الإصدار (#7)
 1. **نسخة APK موقّعة:**
@@ -394,8 +409,9 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - طباعة التقارير PDF.
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
+- **الجودة:** Lint بلا ملاحظات، والبناء بلا تحذيرات، و78 اختباراً ناجحة، وجولة 80 شاشة بالوضعين بلا نص مقصوص.
 
-نسبة الإنجاز التقريبية عند التسليم: 97%.
+نسبة الإنجاز التقريبية عند التسليم: 98%.
 
 ## 7. سجل التسليم
 

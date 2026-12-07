@@ -1,6 +1,7 @@
 package com.madixnexus.android.core
 
 import android.content.Context
+import androidx.core.content.edit
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.data.AccountBlocked
@@ -59,7 +60,7 @@ class PlatformState(context: Context, private val session: SessionStore, private
     fun dismiss(id: Long) {
         val tenant = session.current.tenant
         _dismissed.value = _dismissed.value + id
-        prefs.edit().putStringSet("dismissed:$tenant", _dismissed.value.map { it.toString() }.toSet()).apply()
+        prefs.edit { putStringSet("dismissed:$tenant", _dismissed.value.map { it.toString() }.toSet()) }
     }
 
     /** رد الخادم بأن الحساب كله متوقف */

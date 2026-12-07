@@ -64,6 +64,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
@@ -294,7 +295,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         val x by animateDpAsState(w * selected, spring(Spring.DampingRatioLowBouncy, 500f), label = "seg")
         Box(
             Modifier
-                .offset(x = x)
+                .offset { IntOffset(x.roundToPx(), 0) }
                 .width(w)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(11.dp))
@@ -363,7 +364,7 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = tru
             .padding(3.dp),
     ) {
         // في الواجهة العربية يبدأ المقبض من اليمين (بداية السطر) ويتحرك نحو نهايته عند التفعيل
-        Box(Modifier.align(Alignment.CenterStart).offset(x = x).size(22.dp).clip(CircleShape).background(Color.White))
+        Box(Modifier.align(Alignment.CenterStart).offset { IntOffset(x.roundToPx(), 0) }.size(22.dp).clip(CircleShape).background(Color.White))
     }
 }
 

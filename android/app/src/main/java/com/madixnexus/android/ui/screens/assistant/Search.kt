@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -185,7 +186,7 @@ fun SearchScreen() {
     var searched by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var nonce by remember { mutableStateOf(0) }
+    var nonce by remember { mutableIntStateOf(0) }
     var actions by remember { mutableStateOf<List<SearchItem>>(emptyList()) }
     var recents by remember(recentKey) { mutableStateOf(Recents.load(context, recentKey)) }
     val focus = remember { FocusRequester() }

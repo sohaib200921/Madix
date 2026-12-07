@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -432,8 +434,8 @@ private fun TransferForm(d: BillingData, initialPlan: Long?, onSent: () -> Unit)
     val run = rememberRunner()
     val copy = rememberCopy()
     val scope = rememberCoroutineScope()
-    var planId by rememberSaveable { mutableStateOf(d.plans.firstOrNull { it.id == initialPlan }?.id ?: d.plans.firstOrNull { it.current }?.id ?: d.plans.first().id) }
-    var periods by rememberSaveable { mutableStateOf(1) }
+    var planId by rememberSaveable { mutableLongStateOf(d.plans.firstOrNull { it.id == initialPlan }?.id ?: d.plans.firstOrNull { it.current }?.id ?: d.plans.first().id) }
+    var periods by rememberSaveable { mutableIntStateOf(1) }
     var amount by rememberSaveable { mutableStateOf("") }
     var touched by rememberSaveable { mutableStateOf(false) }
     var bank by rememberSaveable { mutableStateOf(d.banks.firstOrNull()?.id) }

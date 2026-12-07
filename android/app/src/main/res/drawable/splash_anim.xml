@@ -1,5 +1,5 @@
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
-    <aapt:attr name="android:drawable"><vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    <aapt:attr name="android:drawable"><vector
     android:width="240dp" android:height="240dp" android:viewportWidth="240" android:viewportHeight="240">
     <group android:name="tile" android:pivotX="120" android:pivotY="120" android:scaleX="0.6" android:scaleY="0.6">
     <group android:translateX="68.0" android:translateY="68.0" android:scaleX="1.625" android:scaleY="1.625">

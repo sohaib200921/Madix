@@ -71,6 +71,7 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withScale
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.CardPainter
 import com.madixnexus.android.core.CardSheet
@@ -534,10 +535,7 @@ private fun Stage(
             val s = size.width / cw
             drawIntoCanvas { canvas ->
                 val n = canvas.nativeCanvas
-                n.save()
-                n.scale(s, s)
-                painter.card(n, t.design, sample, cw, ch)
-                n.restore()
+                n.withScale(s, s) { painter.card(n, t.design, sample, cw, ch) }
             }
             val hair = 1.dp.toPx()
             if (grid) {

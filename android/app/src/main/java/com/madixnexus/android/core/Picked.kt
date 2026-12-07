@@ -8,6 +8,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
 import com.madixnexus.android.core.net.Upload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -149,7 +151,7 @@ object Picked {
         val m = max(b.width, b.height)
         val w = (b.width.toLong() * edge / m).toInt().coerceAtLeast(1)
         val h = (b.height.toLong() * edge / m).toInt().coerceAtLeast(1)
-        return Bitmap.createScaledBitmap(b, w, h, true)
+        return b.scale(w, h)
     }
 
     private fun encode(b: Bitmap, format: Bitmap.CompressFormat, quality: Int): ByteArray =
@@ -159,7 +161,7 @@ object Picked {
     private fun jpeg(b: Bitmap, max: Int): ByteArray {
         val flat = if (b.hasAlpha()) {
             // الشفافية تصير بيضاء بدل السواد الافتراضي في JPG
-            Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { out ->
+            createBitmap(b.width, b.height).also { out ->
                 android.graphics.Canvas(out).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(b, 0f, 0f, null) }
             }
         } else b

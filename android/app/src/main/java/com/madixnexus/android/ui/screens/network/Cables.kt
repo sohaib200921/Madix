@@ -495,7 +495,8 @@ internal fun LinkRow(l: CableLink, onClick: () -> Unit) {
             l.pairs.forEach { PairChip(it) }
         }
         Spacer(Modifier.height(6.dp))
-        Text(if (l.level == "ok") "آخر فحص ${Fmt.ago(l.at)}" else l.summary, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // التشخيص كاملاً: هو أهم ما في البطاقة حين يكون في الكابل خلل
+        Text(if (l.level == "ok") "آخر فحص ${Fmt.ago(l.at)}" else l.summary, style = Theme.t.caption, color = c.textDim)
     }
 }
 
@@ -562,7 +563,7 @@ internal fun HistoryRow(h: CableHistory, onClick: () -> Unit) {
                     Text(h.port, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text, maxLines = 1)
                     Text(" · ${h.router}", style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
-                Text(h.summary, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(h.summary, style = Theme.t.caption, color = c.textDim)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(lv.label, lv.color)

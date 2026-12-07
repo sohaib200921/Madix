@@ -75,6 +75,11 @@ android {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/previous-compilation-data.bin", "DebugProbesKt.bin")
     }
 
+    // الواجهة عربية دائماً (MainActivity.attachBaseContext)، فلا تُقسَّم الحزمة حسب اللغة
+    bundle {
+        language { enableSplit = false }
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -85,7 +90,8 @@ android {
     lint {
         abortOnError = true
         checkReleaseBuilds = true
-        disable += setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion", "ObsoleteLintCustomCheck")
+        // OldTargetApi: targetSdk 36 مقصود حتى يُجرَّب التطبيق على أندرويد 17 (API 37) ثم يُرفع
+        disable += setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion", "ObsoleteLintCustomCheck", "OldTargetApi")
     }
 }
 

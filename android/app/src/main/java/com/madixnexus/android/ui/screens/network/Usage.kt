@@ -194,7 +194,7 @@ private fun CapSheet(t: CapTarget, u: Usage?, onDismiss: () -> Unit, onSubmit: (
     var up by remember { mutableStateOf(u0.ifBlank { "1" }) }
     var upUnit by remember { mutableStateOf(uu0) }
     val durations = u?.durations?.ifEmpty { null } ?: listOf(Duration(60, "ساعة"))
-    var minutes by remember { mutableStateOf(def?.minutes?.takeIf { m -> durations.any { it.minutes == m } } ?: durations.first().minutes) }
+    var minutes by remember { mutableIntStateOf(def?.minutes?.takeIf { m -> durations.any { it.minutes == m } } ?: durations.first().minutes) }
     var reason by remember { mutableStateOf("") }
     Sheet("تحديد السرعة · ${t.name}", onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
