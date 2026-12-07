@@ -405,7 +405,7 @@ private fun Routers(list: List<RouterRow>, onClick: (Long) -> Unit) {
                     )
                 }
                 if (r.online && r.cpu != null) {
-                    Box(Modifier.width(54.dp)) { Meter((r.cpu ?: 0) / 100f, color = if ((r.cpu ?: 0) > 80) c.danger else c.accent, height = 5.dp) }
+                    Box(Modifier.width(54.dp)) { Meter(r.cpu / 100f, color = if (r.cpu > 80) c.danger else c.accent, height = 5.dp) }
                 }
             }
             if (i < list.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(c.stroke))

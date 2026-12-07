@@ -195,7 +195,7 @@ fun SearchScreen() {
     }
     LaunchedEffect(Unit) {
         delay(120)
-        runCatching { focus.requestFocus() }
+        val _ = runCatching { focus.requestFocus() }
     }
 
     val term = q.trim()
@@ -309,6 +309,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusR
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text("بحث", style = Theme.t.body, color = c.textFaint, maxLines = 1)
+            @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,

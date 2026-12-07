@@ -205,6 +205,7 @@ fun Field(
                 Icon(icon, null, tint = if (focused) c.primary else c.textFaint, modifier = Modifier.padding(top = if (singleLine) 0.dp else 16.dp).size(19.dp))
                 Spacer(Modifier.width(10.dp))
             }
+            @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = value,
                 onValueChange = onChange,
@@ -258,6 +259,7 @@ fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Mo
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) Text(label, style = Theme.t.body, color = c.textFaint)
+            @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = query,
                 onValueChange = onChange,

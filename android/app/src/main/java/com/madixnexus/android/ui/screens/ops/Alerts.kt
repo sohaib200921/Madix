@@ -98,7 +98,7 @@ fun AlertsScreen() {
                 )
             } ?: m
         }
-        app.scope.launch { runCatching { app.repo.alertRead(a.id) } }
+        app.scope.launch { val _ = runCatching { app.repo.alertRead(a.id) } }
     }
 
     val unread = meta?.unread ?: 0

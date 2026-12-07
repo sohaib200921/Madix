@@ -77,6 +77,7 @@ fun BoxScope.Composer(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (value.isEmpty()) Text(placeholder, style = Theme.t.body, color = c.textFaint, maxLines = 1)
+                @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value,
                     onValueChange = onChange,

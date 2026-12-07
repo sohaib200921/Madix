@@ -22,7 +22,7 @@ object Picked {
     fun info(context: Context, uri: Uri): Pair<String?, Long> {
         var name: String? = null
         var size = -1L
-        runCatching {
+        val _ = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     c.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let { i -> name = c.getString(i) }

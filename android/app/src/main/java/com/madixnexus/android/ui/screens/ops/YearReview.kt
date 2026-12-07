@@ -81,7 +81,7 @@ fun YearReviewScreen(year: Int?) {
         actions = {
             if (load.data != null) RoundIcon(Lucide.ImagePlus, {
                 scope.launch {
-                    runCatching { Share.png(context, "year-${load.data?.year}", layer.toImageBitmap().asAndroidBitmap()) }
+                    val _ = runCatching { Share.png(context, "year-${load.data?.year}", layer.toImageBitmap().asAndroidBitmap()) }
                 }
             }, tint = c.accent)
         },

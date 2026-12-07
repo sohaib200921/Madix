@@ -98,7 +98,7 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     suspend fun disableBiometric() {
         val record = session.current.bio
         if (record != null && session.current.signedIn && record.tenant == session.current.tenant) {
-            runCatching { repo.biometricRevoke(record.deviceId) }
+            val _ = runCatching { repo.biometricRevoke(record.deviceId) }
         }
         vault.bioDelete()
         session.setBio(null)

@@ -518,7 +518,7 @@ fun LookupScreen(q: String?) {
             vm.auto = false
             if (!q.isNullOrBlank()) go() else {
                 delay(280)
-                runCatching { focus.requestFocus() }
+                val _ = runCatching { focus.requestFocus() }
             }
         }
     }
@@ -546,6 +546,7 @@ private fun ScanInput(value: String, onChange: (String) -> Unit, busy: Boolean, 
             Text("رقم الكرت", style = Theme.t.label, color = c.textDim)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
+                @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value,
                     onValueChange = { v -> onChange(v.replace("\n", "").take(40)) },

@@ -42,6 +42,6 @@ object Biometric {
                 .setConfirmationRequired(false)
                 .build()
             if (cipher != null) prompt.authenticate(info, BiometricPrompt.CryptoObject(cipher)) else prompt.authenticate(info)
-            cont.invokeOnCancellation { runCatching { prompt.cancelAuthentication() } }
+            cont.invokeOnCancellation { val _ = runCatching { prompt.cancelAuthentication() } }
         }
 }

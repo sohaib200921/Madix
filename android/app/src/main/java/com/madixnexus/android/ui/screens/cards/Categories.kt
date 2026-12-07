@@ -114,7 +114,7 @@ fun CategoriesScreen() {
         subtitle = data?.let { d -> "${Fmt.int(d.items.size)} فئة · ${Fmt.int(d.items.sumOf { it.available })} كرت متاح" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (manage && (data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true })
+            if (manage && data.items.size > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true })
             if (manage) RoundIcon(Lucide.Plus, { nav.navigate(CategoryFormR()) }, tint = Theme.c.primary)
         },
     ) {

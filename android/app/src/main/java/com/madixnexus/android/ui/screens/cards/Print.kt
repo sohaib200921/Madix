@@ -202,17 +202,17 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
     }
     val pages = template?.let { t -> job?.let { t.pages(it.cards.size) } } ?: 1
     val preview by produceState<Bitmap?>(null, template, job, page, images) {
-        val t = template ?: return@produceState
         val i = info ?: return@produceState
+        val t = template ?: return@produceState
         val imgs = images ?: return@produceState
         val cards = job?.cards?.drop(page * t.perPage)?.take(t.perPage) ?: List(t.perPage) { i.sample }
         value = withContext(Dispatchers.Default) { CardSheet.pageBitmap(CardPainter(context, imgs, i.logo), t, cards, PAGE_PREVIEW) }
     }
 
     fun output(kind: String) {
+        val i = info ?: return
         val t = template ?: return
         val j = job ?: return
-        val i = info ?: return
         val imgs = images ?: return
         if (busy != null) return
         busy = kind

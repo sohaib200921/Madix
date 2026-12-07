@@ -19,6 +19,6 @@ object NightMode {
             ThemeMode.Dark, ThemeMode.Black -> UiModeManager.MODE_NIGHT_YES
             ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO
         }
-        runCatching { ui.setApplicationNightMode(night) }
+        val _ = runCatching { ui.setApplicationNightMode(night) }
     }
 }

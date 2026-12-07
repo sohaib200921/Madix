@@ -77,8 +77,9 @@ fun Context.findActivity(): FragmentActivity? {
 fun CodeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, length: Int = 6, onDone: (() -> Unit)? = null) {
     val c = Theme.c
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
         BasicTextField(
             value = value,
             onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(length)); if (v.length >= length) onDone?.invoke() },
@@ -179,6 +180,7 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, label: String, modifier: Modifi
                 Icon(Lucide.Plus, "زيادة", tint = c.primary, modifier = Modifier.size(20.dp))
             }
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value.toString(),
                     onValueChange = { v -> v.filter { it.isDigit() }.take(6).toIntOrNull()?.let { onChange(it.coerceIn(0, max)) } ?: onChange(0) },

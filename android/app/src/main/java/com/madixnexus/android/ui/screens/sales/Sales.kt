@@ -395,7 +395,7 @@ fun SaleScreen(id: Long) {
                         ActionChip("نسخ الكروت", Lucide.ClipboardCopy, { copy(text(sale, d.cards)) }, tint = c.primary)
                         ActionChip("مشاركة", Lucide.Send, {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text(sale, d.cards))
-                            runCatching { ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            val _ = runCatching { ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, tint = c.accent)
                     }
                     if (d.can.cancel) ActionChip("إلغاء العملية", Lucide.CircleX, { cancel = true }, tint = c.danger)

@@ -75,7 +75,7 @@
 - `store/SessionStore.kt`: الجلسة والثيم عبر DataStore. `ThemeMode` = System, Light, Dark, Black.
 - `store/Vault.kt`: Keystore.
 - `PlatformState.kt`: حالة الحساب على المنصة: شريط الاشتراك، الإعلانات وما أُغلق منها، شارتا الرسائل والدعم، والتوقف الكامل (من `ApiClient.onBlocked`).
-- `Pdf.kt`: مستندات PDF أصلية بمقاس A4: `Pdf.build` للملف، `Pdf.bitmap` للمعاينة بالرسم نفسه، `Pdf.print` للطباعة (بمقاس الورق المطلوب). و `PdfCanvas` للنص العربي الملتف والأشكال والشعار.
+- `Pdf.kt`: مستندات PDF أصلية بمقاس A4: `Pdf.build` للملف، `Pdf.bitmap` للمعاينة بالرسم نفسه، `Pdf.print` للطباعة (بمقاس الورق المطلوب). و `PdfCanvas` للنص العربي الملتف والأشكال والشعار. تستعمله الفواتير وطباعة التقارير (`ui/screens/ops/ReportPdf.kt`).
 - `CardSheet.kt`: رسم الكروت للطباعة كما يرسمها الموقع:
   - `CardSheet`: الوحدة جزء من مئة من الملّيمتر، والخلايا من أعلى اليمين (`cell`)، و `pdf` و `pageBitmap` و `cardBitmap`، و `decode` للصور مع اتجاه EXIF (`Exif.kt`).
   - `CardPainter(context, images, logo, editable)`: النص والـ QR والشعار والصورة والمستطيل، والتصغير ليلائم العرض، واتجاه النص من أول حرف، وخطوط القص. في المصمم (`editable`) يظهر النص الفارغ بصيغته والصورة الناقصة بإطار.
@@ -163,13 +163,13 @@
 
 ```bash
 cd android
-# 1) البناء: لا أخطاء ولا تحذيرات
-./gradlew :app:compileDebugKotlin --max-workers=2 --no-configuration-cache -q > /tmp/compile.log 2>&1; echo "EXIT $?"; grep -E "^e:|^w:" /tmp/compile.log
+# 1) البناء: لا أخطاء ولا تحذيرات. --rerun يعيد بناء كل الملفات: البناء التزايدي لا يُظهر إلا تحذيرات ما أُعيد بناؤه
+./gradlew :app:compileDebugKotlin --rerun :app:compileDebugUnitTestKotlin --rerun --max-workers=2 --no-configuration-cache > /tmp/compile.log 2>&1; echo "EXIT $?"; grep -E "^e:|^w:" /tmp/compile.log
 # 2) كل الاختبارات (النتائج في app/build/test-results/testDebugUnitTest)
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
-# 3ب) جولة على 74 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+# 3ب) جولة على 80 شاشة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
 #     و truncated.txt فيها كل نص مقطوع بنقاط، ويجب أن يكون فارغاً. لشاشات بعينها: TOUR_ONLY=home,cards
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" --max-workers=2 --no-configuration-cache -q
@@ -189,7 +189,10 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - السبب: الخادم يقبل 30 محاولة دخول كل 10 دقائق من العنوان نفسه.
   - الجلسة واحدة لكل الاختبارات، محفوظة في `app/build/local-server-session.json`، ولا تُطلب جديدة إلا إن رفضها الخادم.
   - لا تستدعِ `auth.login` في اختبار جديد.
-- اختبار التكامل `data/CardAdminFlowTest.kt` يعمل مقابل الخادم المحلي (يُتخطى إن لم يعمل) ويضيف في كل تشغيل دفعة استيراد صغيرة وعملية مزامنة سرعة إلى قاعدة التجربة؛ هذا مقصود، والواجهة يجب أن تعرض الأسماء الطويلة دون قص.
+- اختبارات التكامل تعمل مقابل الخادم المحلي (تُتخطى إن لم يعمل)، وكل اختبار يحذف ما ينشئه من دفعات وقوالب. ما يبقى في قاعدة التجربة مقصود:
+  - `data/CardAdminFlowTest.kt` يضيف عملية مزامنة سرعة في كل تشغيل، ويحذف دفعة الاستيراد التي يضيفها وبقايا التشغيلات القديمة («اختبار استيراد N»).
+  - `data/BatchFlowTest.kt` يترك عملية بيع ملغاة في كل تشغيل، لأن المبيعات لا تُحذف في الموقع، بل تُلغى فقط.
+  - الواجهة يجب أن تعرض الأسماء الطويلة دون قص.
 
 ### مطبّات معروفة
 - **أداة الكتابة تحوّل `\uXXXX` إلى محارف حقيقية:** لعزل الاتجاه استعمل `Fmt.ltr(...)`، ولا تكتب المحارف بنفسك.
@@ -201,6 +204,12 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **كشف النص المقصوص في الجولة:** بالنقاط فقط (`isLineEllipsized`). جرّبتُ `hasVisualOverflow` و `multiParagraph.didExceedMaxLines` تحت Robolectric، فعلّما على كل النصوص تقريباً. النص المقصوص بلا نقاط يُكشف بالنظر إلى الصور، مثل شرائح بطاقة جهاز MikroTik، وقد صارت `FlowRow`.
 - **«محاولات كثيرة» من الخادم المحلي:** نافذة الدخول ثابتة لعشر دقائق، في جدول `throttle` في `mnx_platform`. وقت النافذة بتوقيت Asia/Gaza، وMariaDB بتوقيت UTC. انتظر حتى تنتهي.
 - **`PdfDocument` تحت Robolectric:** يفشل بـ «document is closed!». الاختبارات تتحقق من دعمه أولاً وتتخطى كتابة PDF إن لم يكن مدعوماً، والرسم نفسه يُختبر على `Bitmap`.
+- **التحذيرات لا تظهر في البناء التزايدي:** Gradle يعيد بناء الملفات المتغيرة فقط، فلا تظهر تحذيرات الملفات الأخرى. افحص دائماً بـ `--rerun` كما في الأمر (1). هكذا ظهرت 40 تحذيراً قديماً، وأُصلحت كلها.
+- **نتيجة `runCatching` المهملة:** Kotlin 2.5 ينبّه عليها. إن كان الإهمال مقصوداً فاكتب `val _ = runCatching { … }`.
+- **حقول النص بالقيمة (`BasicTextField(value, onValueChange)`):** Compose 2026.12 أوقفها لصالح `TextFieldState`. التطبيق يفلتر الإدخال في `onValueChange`، مثل الأرقام فقط وحد الطول، والنقل إلى الواجهة الجديدة يحتاج `InputTransformation` لكل حقل، فهو مهمة مستقلة.
+  - حتى ذلك الحين، كل استدعاء معلَّم بـ `@Suppress("DEPRECATION")` ومعه تعليق، في 8 مواضع.
+  - المواضع: `Field` و `SearchBox` في `Controls.kt`، و `Inputs.kt` (اثنان)، و `Composer.kt`، و `Search.kt`، و `Card.kt`، و `Sms.kt` مع `SmsTokenHighlight`.
+- **اختبارات Compose:** تستعمل `androidx.compose.ui.test.junit4.v2.createComposeRule`، لأن الأولى موقوفة.
 - **Maven Central يرد 429:** إن رفض تنزيل `org.robolectric:nativeruntime-dist-compat` (حد الطلبات)، يمكن، بموافقة المستخدم، إضافة سكربت init في `~/.gradle/init.d/` خارج المستودع يجلب هذا الملف وحده من مرآة Google الرسمية `https://maven-central.storage-download.googleapis.com/maven2/` عبر `exclusiveContent`. لا يُرفع هذا السكربت.
 
 ## 5. المهام المتبقية (بالترتيب)
@@ -287,7 +296,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - إدخالات `RoutesTest`، مع صياغة المدد `monthsLabel`.
   - 9 شاشات جديدة في الجولة.
 
-### المهمة 5: الطباعة والتصدير (#14) — الطباعة اكتملت، يبقى التوصيل والتصدير
+### المهمة 5: الطباعة والتصدير (#14) — اكتملت
 **الخادم:** commit «Mobile API: card printing from the app…» ثم «cards to print are only the existing ones…» في الباتش.
 - `MobilePrintController`: `print` (القوالب بتصاميمها، الدفعات، الباقات، الحقول ومثالها، روابط الصور كاملة)، و `print/cards` حسب المصدر. يعيد الكروت الموجودة فقط، بلا تكرار وبترتيب أرقامها، فتطابق الأرقام بيانات الكروت واحداً بواحد.
 - الأوامر عبر `PrintController` في الموقع: `print/mark`، و `print/templates` للحفظ، والنسخ، والحذف مع التراجع، و `print/upload`.
@@ -318,20 +327,28 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - حالات `RoutesTest`.
 - `dev/local-server.sh` صار يخدم الملفات الثابتة عبر `router.php`، فتظهر الصور المرفوعة.
 
-**المتبقي (5c):**
-1. **نقاط الدخول:**
-   - إجراء طباعة في الدفعة: `PrintR(batch=id)`.
-   - تفاصيل الكرت: `PrintR(ids=id)`.
-   - «طباعة» لكروت محددة: `PrintR(ids=…)`، بصلاحية `cards.print` ودون «كل النتائج».
-   - تفاصيل البيع: `PrintR(sale=id)`.
-   - الباقات: `PrintR(category=id)`.
-   - بطاقة «طباعة الكروت» في «المزيد» لمن عنده `cards.print` أو `print.templates`.
-2. **التصدير** عبر `Exporter`/`ExportSheet`:
-   - `cards/export` بالأرقام أو الفلاتر، وصلاحيته `cards.export`.
-   - `subscribers/export`، وصلاحيته `subscribers.view`.
-   - `sales/{id}/export`.
-   - `reports/export`.
-3. لقطات الجولة لشاشتي الطباعة والمصمم بالفاتح والداكن، ثم تحديث هذا القسم.
+**نقاط الدخول والتصدير (5c):**
+- **الطباعة من كل مكان يطبع منه الموقع:**
+  - صفحة الدفعة `BatchR`: الأرقام، وأول الكروت، والاسم والملاحظات، وربط أجهزة MikroTik، والحذف. الكروت المستخدمة أو المباعة تحتاج تأكيداً قسرياً.
+  - الكروت المحددة `PrintR(ids=…)`، أو كل نتائج البحث `PrintR(filter=…)` بفلاتر القائمة (`CardFilters`).
+  - تفاصيل الكرت، وعملية البيع، والباقات.
+  - بطاقة «طباعة الكروت» في «المزيد» لمن عنده `cards.print` أو `print.templates`.
+- **بيع المحدد:** `sales/selection` يجمع الكروت المتاحة حسب الباقة، و `NewSaleR(ids=…|filter=…)` يبيعها.
+- **التصدير** عبر `rememberExporter()` و `ExportSheet` (Excel أو CSV):
+  - `cards/export` بفلاتر القائمة، و `cards/bulk` للمحدد أو لكل النتائج.
+  - `subscribers/export`، و `sales/{id}/export`.
+  - `reports/export` لكل جدول، وينتهي بسطر الإجمالي كما يظهر تحت الجدول.
+- **طباعة التقارير** (`screens/ops/ReportPdf.kt`): PDF أصلي بتنسيق طباعة الموقع.
+  - رأس فيه الشعار واسم الشبكة والعنوان والفترة. في الصفحات التالية رأس مختصر، وفي كل صفحة تذييل «صفحة X من N».
+  - بطاقات الأرقام، والرسم بالأعمدة والخطوط. `ChartScale` مشترك مع الشاشة، ومحوره يتسع للقيم السالبة.
+  - الجداول تتوزع على الصفحات ورأسها يتكرر، ويصغر الخط حتى 5.6 لتتسع الأعمدة. الأرقام والمبالغ بلا التفاف وباتجاه LTR، كما في الموقع.
+  - `reportBitmaps` يرسم الصفحات نفسها صوراً للاختبارات.
+- **الاختبارات:**
+  - `data/BatchFlowTest`: صفحة الدفعة، والطباعة بالفلاتر، والتصدير، وبيع المحدد وإلغاؤه، والحذف، على دفعة يولّدها ثم يحذفها.
+  - `ui/ReportPdfTest`: تقرير طويل وعريض، وكل أنواع التقارير من الخادم مع تصديرها. الصور في `app/build/shots/report/`.
+  - `PrintFlowTest.manyIdsAreRequestedInChunks`: على دفعة مؤقتة من 320 كرتاً.
+  - حالات `RoutesTest`.
+- **الجولة:** `batch`، `print`، `print-filter`، `designer`، `sale`.
 
 ### المهمة 6: الفحوص النهائية (#6)
 - اختبارات إضافية وفحص Lint.
@@ -370,11 +387,15 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **Hot Spot:** الربط، سجل الدخول، الإعلانات، الإعدادات، ومصمم صفحة الدخول (الجاهزة وصفحتي والنشر).
 - **الإدارة:** الموظفون، السجل، المهام الخلفية، بوت تيليجرام، إعدادات النظام، النسخ الاحتياطي، وحالة الخادم.
 - **المنصة:** شريط الاشتراك والإعلانات، رسائل المشتركين، الدعم، الاشتراك وطلب التحويل، الفواتير PDF، وشاشة الحساب المتوقف.
-- **الطباعة:** طباعة الكروت بقوالب الموقع (PDF أصلي مطابق لطباعة الموقع)، ومصمم القوالب.
+- **الطباعة والتصدير:**
+  - طباعة الكروت بقوالب الموقع (PDF أصلي مطابق لطباعة الموقع)، ومصمم القوالب.
+  - الطباعة من الدفعة والكروت المحددة والكرت والبيع والباقات.
+  - تصدير Excel/CSV للكروت والمشتركين والمبيعات والتقارير.
+  - طباعة التقارير PDF.
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 
-نسبة الإنجاز التقريبية عند التسليم: 96%.
+نسبة الإنجاز التقريبية عند التسليم: 97%.
 
 ## 7. سجل التسليم
 

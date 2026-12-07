@@ -159,7 +159,7 @@ class LoginPageFlowTest {
             app.repo.customFileDelete(sheet.id)
             assertFalse(app.repo.loginPage().custom.files.any { it.path == "css/site.css" })
         } finally {
-            runCatching { app.repo.customDelete() }
+            val _ = runCatching { app.repo.customDelete() }
         }
         assertFalse(app.repo.loginPage().custom.has)
     }

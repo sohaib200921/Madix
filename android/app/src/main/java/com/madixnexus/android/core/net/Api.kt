@@ -253,7 +253,7 @@ private suspend fun Call.await(): Response = suspendCancellableCoroutine { cont 
             cont.resume(response) { _, _, _ -> response.close() }
         }
     })
-    cont.invokeOnCancellation { runCatching { cancel() } }
+    cont.invokeOnCancellation { val _ = runCatching { cancel() } }
 }
 
 /**

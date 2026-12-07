@@ -339,7 +339,7 @@ fun RouterScreen(id: Long) {
                     }
                     if (!r.online && !r.lastError.isNullOrBlank()) {
                         Spacer(Modifier.height(8.dp))
-                        Text(r.lastError ?: "", style = Theme.t.body, color = c.textDim)
+                        Text(r.lastError, style = Theme.t.body, color = c.textDim)
                     }
                     if (r.online) {
                         val last = live.lastOrNull()

@@ -161,6 +161,7 @@ internal fun smsTokens(text: String, color: Color): AnnotatedString = buildAnnot
     Token.findAll(text).forEach { addStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold), it.range.first, it.range.last + 1) }
 }
 
+@Suppress("DEPRECATION") // يرافق حقل الرسالة بالقيمة؛ انظر HANDOFF (مطبّات معروفة)
 internal class SmsTokenHighlight(private val color: Color) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText = TransformedText(smsTokens(text.text, color), OffsetMapping.Identity)
     override fun equals(other: Any?): Boolean = other is SmsTokenHighlight && other.color == color
@@ -544,6 +545,7 @@ internal fun SmsEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit
     }
     val highlight = remember(c.primary) { SmsTokenHighlight(c.primary) }
     Column(modifier.fillMaxWidth()) {
+        @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
         BasicTextField(
             value = value,
             onValueChange = { v ->
