@@ -49,6 +49,9 @@ data class Session(
     val menu: MenuStyle = MenuStyle.Drawer,
     /** مجموعات القائمة الجانبية المطوية */
     val menuClosed: Set<String> = emptySet(),
+    /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
+    val mapSatellite: Boolean = false,
+    val mapLabels: Boolean = true,
     val bio: BioRecord? = null,
     val lastUsername: String = "",
 ) {
@@ -66,6 +69,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
     val current: Session get() = _state.value
 
     suspend fun load() {
+        moveOldServer()
         val p = context.prefs.data.first()
         val token = p[K.token]?.let { vault.open(it) }
         _state.value = Session(
@@ -80,6 +84,8 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
             menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            mapSatellite = p[K.mapBase] == "satellite",
+            mapLabels = p[K.mapLabels] != "0",
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
         )
@@ -87,6 +93,21 @@ class SessionStore(private val context: Context, private val vault: Vault) {
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         context.prefs.edit { block(it) }
+    }
+
+    /**
+     * الخادم المدمج في 3.0.0 صار `BuildConfig.SERVER_URL` منذ 3.0.1: الجلسة وبيانات البصمة المحفوظة عليه تنتقل إليه
+     * مرة واحدة عند أول تشغيل بعد التحديث. الخادم الذي اختير يدوياً يبقى كما هو.
+     */
+    private suspend fun moveOldServer() {
+        fun old(url: String?) = url != null && url.trimEnd('/').equals(OLD_SERVER, ignoreCase = true)
+        val p = context.prefs.data.first()
+        val bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }
+        if (!old(p[K.server]) && !old(bio?.server)) return
+        edit {
+            if (old(it[K.server])) it[K.server] = BuildConfig.SERVER_URL
+            if (bio != null && old(bio.server)) it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), bio.copy(server = BuildConfig.SERVER_URL))
+        }
     }
 
     suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String) {
@@ -154,11 +175,26 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(menuClosed = groups) }
     }
 
+    suspend fun setMapSatellite(on: Boolean) {
+        edit { it[K.mapBase] = if (on) "satellite" else "street" }
+        _state.update { it.copy(mapSatellite = on) }
+    }
+
+    suspend fun setMapLabels(on: Boolean) {
+        edit { it[K.mapLabels] = if (on) "1" else "0" }
+        _state.update { it.copy(mapLabels = on) }
+    }
+
     suspend fun setBio(record: BioRecord?) {
         edit {
             if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
         }
         _state.update { it.copy(bio = record) }
+    }
+
+    private companion object {
+        /** الخادم المدمج في الإصدار 3.0.0 */
+        const val OLD_SERVER = "https://madix.kozow.com/NEXUS"
     }
 
     private object K {
@@ -172,6 +208,8 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val theme = stringPreferencesKey("theme")
         val menu = stringPreferencesKey("menu")
         val menuClosed = stringPreferencesKey("menu_closed")
+        val mapBase = stringPreferencesKey("map_base")
+        val mapLabels = stringPreferencesKey("map_labels")
         val bio = stringPreferencesKey("bio")
         val lastUsername = stringPreferencesKey("last_username")
     }

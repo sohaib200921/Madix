@@ -280,6 +280,43 @@ class NetModelsTest {
         assertNull(CableResult().routerId)
     }
 
+    /** بيانات الخريطة بصيغة الخادم: روابط المواقع برقم، وروابط الخريطة بين أي نقطتين برقم نصي */
+    @Test
+    fun mapDataWithNodesAndMapLinks() {
+        val json = """
+            {"ok":true,
+             "sites":[{"id":1,"name":"برج الرمال","type":"tower","lat":31.5017,"lng":34.4668,"area":"الرمال","height":30,"address":null,"notes":null,
+                       "area_id":2,"routers":2,"subscribers":40,"units":3},
+                      {"id":2,"name":"محطة الشاطئ","type":"station","lat":31.53,"lng":34.45,"area":null,"height":null,"address":null,"notes":null,
+                       "area_id":null,"routers":1,"subscribers":0,"units":0}],
+             "routers":[{"id":7,"name":"راوتر البرج","status":"online","lat":31.5017,"lng":34.4668,"own":false,"clients":25,"cpu":12,
+                         "site":"برج الرمال","site_id":1,"bps":1500000},
+                        {"id":9,"name":"راوتر منفرد","status":"offline","lat":31.51,"lng":34.47,"own":true,"clients":0,"cpu":null,
+                         "site":null,"site_id":null,"bps":0}],
+             "nodes":[{"id":3,"name":"راوتر الحي","lat":31.52,"lng":34.46}],
+             "subscribers":[{"id":20,"name":"مشترك تجريبي","plan":"10M","site":"برج الرمال","state":"active","online":true,"lat":31.5,"lng":34.466}],
+             "links":[{"id":5,"type":"fiber","capacity":"1 Gbps","label":null,
+                       "a":{"of":"site","id":1,"name":"برج الرمال","lat":31.5017,"lng":34.4668},"b":{"of":"site","id":2,"name":"محطة الشاطئ","lat":31.53,"lng":34.45}},
+                      {"id":"m3","type":"wireless","capacity":null,"label":"خط الحي",
+                       "a":{"of":"router","id":9,"name":"راوتر منفرد","lat":31.51,"lng":34.47},"b":{"of":"node","id":3,"name":"راوتر الحي","lat":31.52,"lng":34.46}}],
+             "unplaced":{"sites":1,"routers":0}}
+        """.trimIndent()
+        val d = AppJson.decodeFromString(MapData.serializer(), json)
+        assertEquals(2, d.sites.size)
+        assertEquals(1L, d.routers.first().siteId)
+        assertNull(d.routers.last().siteId)
+        assertNull(d.routers.last().cpu)
+        assertEquals(MapNode(3, "راوتر الحي", 31.52, 34.46), d.nodes.single())
+        assertTrue(d.subscribers.single().online)
+        assertEquals(listOf("5", "m3"), d.links.map { it.id })
+        val mapLink = d.links.last()
+        assertEquals("router" to "node", mapLink.a.of to mapLink.b.of)
+        assertEquals(3L, mapLink.b.id)
+        assertEquals("خط الحي", mapLink.label)
+        // خادم أقدم بلا راوترات على الخريطة
+        assertTrue(AppJson.decodeFromString(MapData.serializer(), """{"sites":[],"routers":[],"subscribers":[],"links":[]}""").nodes.isEmpty())
+    }
+
     @Test
     fun actionResultIdentifiesTargets() {
         val obj = AppJson.parseToJsonElement("""{"ok":true,"message":"تم","redirect":"/jobs/42"}""") as kotlinx.serialization.json.JsonObject

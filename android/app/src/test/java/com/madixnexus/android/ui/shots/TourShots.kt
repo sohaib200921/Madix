@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.LocalServer
+import com.madixnexus.android.core.map.TileStore
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.AccountBlocked
@@ -60,6 +61,8 @@ import com.madixnexus.android.ui.screens.hotspot.LoginLogScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
+import com.madixnexus.android.ui.screens.network.LocalTiles
+import com.madixnexus.android.ui.screens.network.MapScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
 import com.madixnexus.android.ui.screens.network.NetworkScreen
 import com.madixnexus.android.ui.screens.network.OutagesScreen
@@ -105,6 +108,7 @@ import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -128,6 +132,9 @@ class TourShots {
     @get:Rule val compose = createComposeRule()
 
     private lateinit var app: AppContainer
+
+    // بلاطات الخريطة مولّدة محلياً
+    private val tiles by lazy { TileStore(OkHttpClient.Builder().addInterceptor(FakeTiles).build()) }
 
     @Before
     fun signIn() {
@@ -196,6 +203,9 @@ class TourShots {
         "subscriber" to { SubscriberScreen(20) },
         "plans" to { PlansScreen() },
         "areas" to { AreasScreen() },
+        "map" to { MapScreen() },
+        "map-site" to { MapScreen("site:1") },
+        "map-router" to { MapScreen("router:7") },
         "distributors" to { DistributorsScreen() },
         "distributor" to { DistributorScreen(1) },
         "new-sale" to { NewSaleScreen(null) },
@@ -231,7 +241,7 @@ class TourShots {
         val list = screens().filter { only.isEmpty() || it.first in only }
         var current by mutableStateOf(list.first())
         compose.setContent {
-            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
                 MadixTheme(mode) { key(current.first) { current.second() } }
             }
         }
@@ -278,7 +288,7 @@ class TourShots {
         }
     }
 
-    /** ينتظر انتهاء طلبات الشبكة ثم الحركات الأولى */
+    /** ينتظر انتهاء طلبات الشبكة وبلاطات الخريطة ثم الحركات الأولى */
     private fun settle() {
         val calls = app.api.http.dispatcher
         val end = System.currentTimeMillis() + 25_000
@@ -286,7 +296,7 @@ class TourShots {
         while (quiet < 4 && System.currentTimeMillis() < end) {
             compose.waitForIdle()
             Thread.sleep(80)
-            quiet = if (calls.runningCallsCount() == 0 && calls.queuedCallsCount() == 0) quiet + 1 else 0
+            quiet = if (calls.runningCallsCount() == 0 && calls.queuedCallsCount() == 0 && tiles.pending == 0) quiet + 1 else 0
         }
         compose.mainClock.advanceTimeBy(900)
         compose.waitForIdle()

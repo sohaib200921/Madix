@@ -12,6 +12,7 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.madixnexus.android.core.AppLock
 import com.madixnexus.android.core.AuthManager
 import com.madixnexus.android.core.PlatformState
+import com.madixnexus.android.core.map.TileStore
 import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.store.KeystoreVault
@@ -34,6 +35,11 @@ class AppContainer(context: Context, vault: Vault) {
     val auth = AuthManager(session, repo, vault)
     val lock = AppLock(session)
     val platform = PlatformState(context, session, repo, scope)
+
+    /** بلاطات الخريطة، تُنشأ عند أول فتح للخريطة */
+    val tiles: TileStore by lazy {
+        TileStore(TileStore.client(context.applicationContext.cacheDir, "MadixNexus/${BuildConfig.VERSION_NAME} (Android; +https://madix.org)"))
+    }
 
     private val _expired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** يُبث عند رفض الخادم لرمز الدخول */

@@ -1420,14 +1420,19 @@ data class MapRouter(
 )
 
 @Serializable data class MapSub(val id: Long = 0, val name: String = "", val plan: String? = null, val state: String = "", val online: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0)
+/** راوتر على الخريطة (طبقة «راوترات» في الموقع) */
+@Serializable data class MapNode(val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
 @Serializable data class MapEnd(val of: String = "site", val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
-@Serializable data class MapLink(val id: Long = 0, val type: String = "", val capacity: String? = null, val label: String? = null, val a: MapEnd = MapEnd(), val b: MapEnd = MapEnd())
+
+/** رابط بين موقعين برقمه، أو بين أي نقطتين على الخريطة برقم نصي مثل "m3" */
+@Serializable data class MapLink(val id: String = "", val type: String = "", val capacity: String? = null, val label: String? = null, val a: MapEnd = MapEnd(), val b: MapEnd = MapEnd())
 
 @Serializable
 data class MapData(
     val sites: List<MapSite> = emptyList(),
     val routers: List<MapRouter> = emptyList(),
     val subscribers: List<MapSub> = emptyList(),
+    val nodes: List<MapNode> = emptyList(),
     val links: List<MapLink> = emptyList(),
 )
 
