@@ -12,7 +12,7 @@
 
 ## تحميل التطبيق
 
-**[Madix-Nexus-3.0.0.apk](https://github.com/sohaib200921/Madix/releases/download/madix-nexus-3.0.0/Madix-Nexus-3.0.0.apk)** (5.3 MB)
+**[Madix-Nexus-3.0.0.apk](https://github.com/sohaib200921/Madix/raw/refs/heads/claude/android-app-continuation-jcfx15/release/Madix-Nexus-3.0.0.apk)** (5.3 MB)
 
 | | |
 |---|---|
@@ -130,6 +130,7 @@ sudo madix update https://github.com/sohaib200921/Madix/raw/a511bbefd95adf461f5a
 
 | الملف | الاستعمال |
 |---|---|
+| `release/Madix-Nexus-3.0.0.apk` | التطبيق الموقّع، للتثبيت على الهاتف |
 | `madix-nexus-vps.sh` | المثبّت الكامل، للتحديث وللتثبيت الجديد |
 | `madix-mobile-api.patch` | تعديلات الخادم لواجهة التطبيق (27 إيداعاً فوق `2026.12.05-8b28fb16`)، لإضافتها إلى المستودع المصدري (`git am madix-mobile-api.patch`) |
 | `madix-fixes.patch` | تعديلات الموقع السابقة على الكود المصدري (أربعة إيداعات) |
