@@ -56,10 +56,11 @@
 | المسار | المحتوى |
 |---|---|
 | `android/` | التطبيق: حزمة `com.madixnexus.android`، minSdk 26، targetSdk 36، compileSdk 37.2، AGP 9.5.3، Kotlin 2.5.0، Compose BOM 2026.12.00 |
-| `madix-mobile-api.patch` | كل تعديلات الخادم لواجهة التطبيق كسلسلة `git am` فوق حزمة المثبّت (baseline 2026.12.05-8b28fb16) |
-| `madix-nexus-vps.sh` | مثبّت الخادم وفيه الحزمة مضمّنة بعد السطر `__MADIX_PAYLOAD_BELOW__`. يجب إعادة بنائه في النهاية بالخادم المعدّل (المهمة 7) |
+| `madix-mobile-api.patch` | كل تعديلات الخادم لواجهة التطبيق كسلسلة `git am` فوق حزمة المثبّت 2026.12.05-8b28fb16 (27 إيداعاً). وهي داخلة في المثبّت منذ 2026.12.07-7abe4431 |
+| `madix-nexus-vps.sh` | مثبّت الخادم 2026.12.07-7abe4431، والحزمة مضمّنة فيه بعد السطر `__MADIX_PAYLOAD_BELOW__`. حزمته هي الخادم المعدّل كاملاً، مبنية بـ `dev/build_payload.py` |
 | `madix-fixes.patch` | إصلاحات قديمة للموقع |
-| `dev/` | أدوات التطوير: الخادم المحلي، المحاكيات، البيانات التجريبية، فحص الاستيرادات |
+| `dev/` | أدوات التطوير: الخادم المحلي، المحاكيات، البيانات التجريبية، فحص الاستيرادات، وبناء حزمة المثبّت (`build_payload.py`) |
+| `README.md` | للمستخدم: تحميل التطبيق وتثبيته، وتحديث الخادم والرجوع عنه، والاختبارات |
 
 ### بنية التطبيق
 المسار: `android/app/src/main/java/com/madixnexus/android`
@@ -133,6 +134,13 @@
 
 ### الشيفرة والقواعد
 - الشيفرة في `/srv/madix`، وهي مستودع git: commit الأساس ثم commits التعديلات.
+- **من أي حزمة يبدأ `/srv/madix`:**
+  - `dev/local-server.sh setup` يفك حزمة المثبّت الحالي، وفيها واجهة التطبيق كاملة، فلا يطبّق الباتش. هذا يكفي لتطوير التطبيق واختباراته.
+  - لتعديل الخادم نفسه ابدأ من حزمة 2026.12.05-8b28fb16، حتى يبقى تاريخ `/srv/madix` هو سلسلة الباتش، ويعمل أمر التصدير أدناه كما هو:
+    ```bash
+    git show a511bbefd95adf461f5af65c72d51479bb8db86a:madix-nexus-vps.sh > /tmp/madix-base.sh
+    MADIX_INSTALLER=/tmp/madix-base.sh dev/local-server.sh setup
+    ```
 - المسارات تحت `/{slug}/api/app/v1` في `app/routes.php`، كتلة «تطبيق الجوال».
 - تسجيل مسار: `$r->get($v . '/x', [Controller::class, 'm'], $app('perm'))`.
 - ردود القراءة: `json_response([...])`.
@@ -146,11 +154,23 @@
    base=$(git -C /srv/madix rev-list --max-parents=0 HEAD)
    git -C /srv/madix format-patch --stdout "$base"..HEAD > madix-mobile-api.patch
    ```
-3. تأكد أنه ينطبق نظيفاً على نسخة جديدة:
+3. تأكد أنه ينطبق نظيفاً على نسخة جديدة من حزمة 2026.12.05-8b28fb16 (`/tmp/madix-base.sh` من الأعلى). المثبّت الحالي فيه الباتش أصلاً، فلا يصلح لهذا الفحص:
    ```bash
-   MADIX_DIR=/srv/madix-t MADIX_PORT=8091 MADIX_DB=mnxt dev/local-server.sh setup
+   MADIX_INSTALLER=/tmp/madix-base.sh MADIX_DIR=/srv/madix-t MADIX_PORT=8091 MADIX_DB=mnxt MADIX_STATE=/srv/madix-t-state dev/local-server.sh setup
    ```
-   بعد التأكد احذف النسخة: أوقف الخادم على 8091، واحذف قواعد `mnxt_*`، واحذف `/srv/madix-t`.
+   بعد التأكد احذف النسخة: أوقف الخادم على 8091 (`pkill -f "php -S 127.0.0.1:8091"`)، واحذف قواعد `mnxt_*`، واحذف `/srv/madix-t` و`/srv/madix-t-state`.
+4. أعد بناء المثبّت من `/srv/madix`، ثم تحقق منه كما في المهمة 7 (فك الحزمة، ومطابقة الملفات، و`php -l`، وتثبيت جديد على 8091):
+   ```bash
+   W=$(mktemp -d) && mkdir "$W/tree"
+   git -C /srv/madix archive HEAD | tar -x -C "$W/tree" && rm -f "$W/tree/config/config.php"
+   python3 dev/build_payload.py "$W/tree" "$W/payload.tgz"
+   sum=$(sha256sum "$W/payload.tgz" | cut -c1-64)
+   ver="$(date +%Y.%m.%d)-$(git -C /srv/madix rev-parse --short=8 HEAD)"
+   L=$(grep -n '^__MADIX_PAYLOAD_BELOW__$' madix-nexus-vps.sh | cut -d: -f1)
+   { head -n "$L" madix-nexus-vps.sh | sed -e "12s/.*/MADIX_VERSION=\"$ver\"/" -e "13s/.*/PAYLOAD_SHA256=\"$sum\"/"; base64 -w 76 "$W/payload.tgz"; } > "$W/installer.sh"
+   bash -n "$W/installer.sh" && cp "$W/installer.sh" madix-nexus-vps.sh
+   ```
+   هذه الخطوات أعادت بناء مثبّت 2026.12.07-7abe4431 بايتاً ببايت. والسطران 12 و13 هما `MADIX_VERSION` و`PAYLOAD_SHA256`.
 
 ### نسخة جديدة من المثبّت
 إن نزلت نسخة أحدث من `madix-nexus-vps.sh` على فرع آخر: ادمج ذلك الفرع، ثم في `/srv/madix` أنشئ commit أساس جديداً بلا أب من حزمة المثبّت الجديد (فهرس مؤقت + `git commit-tree`)، وانقل التعديلات فوقه بـ `git rebase --onto <الأساس-الجديد> <الأساس-القديم> master`، ثم أعد تصدير الباتش وتحقق منه كما في الأعلى.
@@ -369,17 +389,29 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **الجولة:** 80 شاشة بالفاتح والداكن، رُوجعت كلها بالنظر، و `truncated.txt` فارغ. آخر إصلاح فيها: تشخيص الكابل في فحص الكابلات يظهر كاملاً بلا قص.
 - **الاختبارات:** 78/78 ناجحة دون تخطٍّ، والبناء الكامل بلا تحذيرات.
 
-### المهمة 7: الإصدار (#7)
-1. **نسخة APK موقّعة:**
-   - التوقيع من متغيرات البيئة: `MADIX_KEYSTORE`، `MADIX_KEYSTORE_PASSWORD`، `MADIX_KEY_ALIAS`، `MADIX_KEY_PASSWORD`.
-   - أو من ملف `android/signing.properties`، ولا يُرفع.
-   - المفتاح يُطلب من المستخدم أو يُنشأ له خارج المستودع.
-2. **إعادة بناء `madix-nexus-vps.sh` بالخادم المعدّل:**
-   - الحزمة tar.gz من `/srv/madix` المعدّل، بدون `.git` وبدون `config/config.php`.
-   - تُكتب base64 بعد سطر `__MADIX_PAYLOAD_BELOW__`.
-   - حدّث `MADIX_VERSION`، وهو الآن `2026.12.05-8b28fb16`، وحدّث `PAYLOAD_SHA256`.
-3. **README عربي** لطريقة التثبيت والتطبيق.
-4. **الرفع النهائي** وتقرير عربي للمستخدم.
+### المهمة 7: الإصدار (#7) — اكتملت
+- **مفتاح التوقيع:**
+  - RSA 4096، والاسم المستعار `madix-nexus`، وصالح حتى 2056. بصمة الشهادة SHA-256: `a32190942ffc4d507b97180fff3995dbd385bac0c3efe06405288af6cdb043ac`.
+  - أُنشئ خارج المستودع وسُلِّم للمستخدم مع كلمة مروره. لا يوجد في المستودع ولا في أي جلسة لاحقة.
+  - كل تحديث للتطبيق يجب أن يُوقَّع به، فاطلبه من المستخدم: ملف المفتاح، ثم كلمة المرور عبر متغيرات البيئة (`MADIX_KEYSTORE`، `MADIX_KEYSTORE_PASSWORD`، `MADIX_KEY_ALIAS`، `MADIX_KEY_PASSWORD`) أو `android/signing.properties` الذي لا يُرفع.
+  - **تنبيه:** إن غاب المفتاح يوقّع `assembleRelease` بمفتاح debug دون خطأ. لا توزّع نسخة كهذه أبداً. تحقق دائماً بـ `apksigner verify --print-certs` أن البصمة هي أعلاه.
+- **التطبيق 3.0.0** (رقم البناء 300):
+  - مبني بـ `./gradlew :app:assembleRelease --no-configuration-cache` (معه `lintVitalRelease`) ومصغّر بـ R8.
+  - الملف `Madix-Nexus-3.0.0.apk`، بحجم 5,309,183 بايت، وبصمته SHA-256: `8a4986eaca21d3cd89f41fd785699ab4041ea34e03e02f2c3f8c62b3c4fa66bd`.
+  - منشور في إصدار GitHub `madix-nexus-3.0.0` مع المثبّت.
+- **فحص نسخة R8** (لا محاكي أندرويد هنا، فلا KVM):
+  - كل الأصناف الـ 446 المعلَّمة `@Serializable` بقي لها `$$serializer` في `mapping.txt`.
+  - لا انعكاس (reflection) على أصناف التطبيق، ومسارات التنقل وسائطها Long وInt وString فقط.
+  - ملفات `META-INF/services` أعاد R8 كتابتها متسقة (Coil والـ coroutines).
+  - كل ملفات `res/` الخاصة بالتطبيق بقيت بعد تقليص الموارد.
+  - `SERVER_URL` و`SIGNUP_URL` الصحيحان في الـ dex، ولا عنوان محلي فيه.
+- **المثبّت 2026.12.07-7abe4431:**
+  - حزمته من `/srv/madix` عند `7abe443`، ومبنية بـ `dev/build_payload.py` (الأمر في القسم 3).
+  - تحقّق: حزمة 2026.12.05 مع الباتش (27 إيداعاً) تساوي الحزمة الجديدة ملفاً بملف، و`php -l` على 417 ملفاً بلا أخطاء.
+  - تثبيت جديد منه على 8091: 118 مساراً GET للتطبيق، منها 100 بنجاح، والباقي ردود متوقعة، ولا خطأ 500.
+  - `dev/local-server.sh` لا يطبّق الباتش إن كانت الحزمة تحويه، ويقبل `MADIX_INSTALLER` لحزمة أخرى.
+- **README** عربي جديد: تحميل التطبيق وتثبيته، وتحديث الخادم والرجوع عنه (الرابط المثبّت `a511bbe…`)، والاختبارات، وما لم يُختبر.
+- **لم يُجرَ:** تشغيل التطبيق على هاتف أو محاكٍ، والتحديث على خادم Ubuntu حقيقي، وأجهزة MikroTik حقيقية.
 
 ## 6. ما اكتمل
 
@@ -410,8 +442,9 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - الإعدادات والحساب والأمان.
 - **الوضع الفاتح الافتراضي** بتصميم «مخطط هندسي نهاري»، مع ثيم يتبعه الدخول والقفل وشاشة الإقلاع.
 - **الجودة:** Lint بلا ملاحظات، والبناء بلا تحذيرات، و78 اختباراً ناجحة، وجولة 80 شاشة بالوضعين بلا نص مقصوص.
+- **الإصدار:** التطبيق 3.0.0 موقّعاً ومنشوراً في إصدار GitHub `madix-nexus-3.0.0`، والمثبّت 2026.12.07-7abe4431 بالخادم المعدّل، وREADME عربي.
 
-نسبة الإنجاز التقريبية عند التسليم: 98%.
+نسبة الإنجاز التقريبية عند التسليم: 100%. ما بعدها: تجربة التطبيق على هاتف حقيقي بعد تحديث الخادم، ونقل حقول النص إلى `TextFieldState` (انظر «مطبّات معروفة»).
 
 ## 7. سجل التسليم
 

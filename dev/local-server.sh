@@ -2,7 +2,8 @@
 # Local copy of the MADIX NEXUS server for developing and testing the Android app.
 # Development only: never run this on a real server.
 #
-#   dev/local-server.sh setup   packages, unpack the installer payload, apply the mobile API patch,
+#   dev/local-server.sh setup   packages, unpack the installer payload, apply the mobile API patch
+#                               (skipped when the payload has it already, as from 2026.12.07-7abe4431),
 #                               config, databases with demo data, lab router on the RouterOS mock
 #   dev/local-server.sh start   start MariaDB, the PHP server and both mocks (idempotent)
 #   dev/local-server.sh token   print a fresh owner token (network galaxy-net)
@@ -16,6 +17,8 @@ DIR="${MADIX_DIR:-/srv/madix}"
 PORT="${MADIX_PORT:-8090}"
 DB="${MADIX_DB:-mnx}"
 STATE="${MADIX_STATE:-/srv/madix-dev}"
+# another installer, e.g. the 2026.12.05-8b28fb16 baseline, to check that the patch series still applies to it
+INSTALLER="${MADIX_INSTALLER:-$REPO/madix-nexus-vps.sh}"
 URL="http://127.0.0.1:$PORT"
 API="$URL/galaxy-net/api/app/v1"
 
@@ -73,14 +76,18 @@ setup() {
   if [ ! -f "$DIR/app/bootstrap.php" ]; then
     say "unpacking the installer payload into $DIR"
     local line
-    line=$(grep -an '^__MADIX_PAYLOAD_BELOW__$' "$REPO/madix-nexus-vps.sh" | tail -n1 | cut -d: -f1)
+    line=$(grep -an '^__MADIX_PAYLOAD_BELOW__$' "$INSTALLER" | tail -n1 | cut -d: -f1)
     mkdir -p "$DIR"
-    tail -n +"$((line + 1))" "$REPO/madix-nexus-vps.sh" | base64 -d | tar -xz -C "$DIR"
+    tail -n +"$((line + 1))" "$INSTALLER" | base64 -d | tar -xz -C "$DIR"
     git -C "$DIR" init -q
     git -C "$DIR" add -A
     git -C "$DIR" -c user.name=dev -c user.email=dev@localhost commit -qm "baseline (installer payload)"
-    say "applying the mobile API patch series"
-    git -C "$DIR" -c user.name=dev -c user.email=dev@localhost am -q "$REPO/madix-mobile-api.patch"
+    if [ -f "$DIR/app/Controllers/MobileAuthController.php" ]; then
+      say "the installer payload has the mobile API already"
+    else
+      say "applying the mobile API patch series"
+      git -C "$DIR" -c user.name=dev -c user.email=dev@localhost am -q "$REPO/madix-mobile-api.patch"
+    fi
   fi
   mkdir -p "$DIR"/storage/{cache,locks,logs,sessions,tenants}
 
