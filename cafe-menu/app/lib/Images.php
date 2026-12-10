@@ -31,7 +31,7 @@ final class Images
             'id' => (int) $m['id'], 'kind' => $m['kind'], 'cutout' => (bool) $m['cutout'], 'shape' => $m['shape'],
             'w' => (int) $m['width'], 'h' => (int) $m['height'],
             'url' => self::url($m, 640), 'url_lg' => self::url($m, 1200), 'url_sm' => self::url($m, 320),
-            'original' => App::uploadsUrl($m['dir'] . '/orig.' . (int) $m['ver'] . '.jpg'),
+            'original' => App::uploadsUrl($m['dir'] . '/' . basename(self::origFile(App::uploads((string) $m['dir']), (int) $m['ver']) ?? 'orig.' . (int) $m['ver'] . '.jpg')),
             'mask' => $m['cutout'] ? App::uploadsUrl($m['dir'] . '/mask.' . (int) $m['ver'] . '.png') : null,
             'edit' => App::decode($m['edit']), 'bytes' => (int) $m['bytes'], 'created_at' => $m['created_at'],
         ];
@@ -60,12 +60,14 @@ final class Images
         $written = [];
         try {
             $img = self::decode($final);
-            $hasAlpha = $cutout || $shape === 'circle' || self::hasTransparency($img);
+            $transparent = $cutout || $shape === 'circle' || self::hasTransparency($img);
+            // logos keep their alpha channel even when the sampling grid misses a transparent spot
+            $keepAlpha = $transparent || $kind === 'logo';
             $w = imagesx($img);
             $h = imagesy($img);
             $bytes = 0;
             foreach (self::SIZES as $size) {
-                $res = self::resize($img, $size, $hasAlpha);
+                $res = self::resize($img, $size, $keepAlpha);
                 $path = $dirAbs . '/' . $size . '.' . $ver . '.webp';
                 if (!imagewebp($res, $path, $size >= 1200 ? 84 : 82)) {
                     throw new RuntimeException('webp encode failed');
@@ -79,19 +81,26 @@ final class Images
             imagedestroy($img);
 
             if ($original !== null) {
-                $o = self::decode($original);
-                $o = self::limit($o, 2400);
-                $flat = self::flatten($o);
-                $path = $dirAbs . '/orig.' . $ver . '.jpg';
-                imagejpeg($flat, $path, 88);
+                $o = self::limit(self::decode($original), 2400);
+                if (self::hasTransparency($o)) {
+                    // a transparent original (a PNG logo) stays PNG so re-editing keeps its transparency
+                    $path = $dirAbs . '/orig.' . $ver . '.png';
+                    imagepng($o, $path, 6);
+                    imagedestroy($o);
+                } else {
+                    $flat = self::flatten($o);
+                    $path = $dirAbs . '/orig.' . $ver . '.jpg';
+                    imagejpeg($flat, $path, 88);
+                    imagedestroy($flat);
+                }
                 $written[] = $path;
                 $bytes += filesize($path);
-                imagedestroy($flat);
             } elseif ($existing) {
-                $old = $dirAbs . '/orig.' . (int) $existing['ver'] . '.jpg';
-                if (is_file($old)) {
-                    copy($old, $dirAbs . '/orig.' . $ver . '.jpg');
-                    $written[] = $dirAbs . '/orig.' . $ver . '.jpg';
+                $old = self::origFile($dirAbs, (int) $existing['ver']);
+                if ($old !== null) {
+                    $path = $dirAbs . '/orig.' . $ver . '.' . pathinfo($old, PATHINFO_EXTENSION);
+                    copy($old, $path);
+                    $written[] = $path;
                 }
             }
             if ($cutout) {
@@ -117,7 +126,7 @@ final class Images
             throw new HttpError('تعذّر حفظ الصورة، جرّب صورة أخرى', 422);
         }
 
-        $editStore = self::cleanEdit($edit, $cutout, $shape);
+        $editStore = self::cleanEdit($edit, $cutout, $shape) + ['alpha' => $transparent];
         $row = [
             'kind' => $kind, 'width' => $w, 'height' => $h, 'cutout' => $cutout ? 1 : 0, 'shape' => $shape,
             'edit' => App::json($editStore), 'bytes' => $bytes, 'ver' => $ver, 'updated_at' => App::now(),
@@ -171,6 +180,18 @@ final class Images
         return App::uploadsUrl('platform/' . $name);
     }
 
+    /** Path of the original kept for re-editing (PNG when it has transparency, otherwise JPEG). */
+    public static function origFile(string $dirAbs, int $ver): ?string
+    {
+        foreach (['png', 'jpg'] as $ext) {
+            $p = $dirAbs . '/orig.' . $ver . '.' . $ext;
+            if (is_file($p)) {
+                return $p;
+            }
+        }
+        return null;
+    }
+
     public static function delete(array $m): void
     {
         $dir = App::uploads((string) $m['dir']);
@@ -201,10 +222,26 @@ final class Images
             $v = $e['crop'][$k] ?? null;
             $crop[$k] = is_numeric($v) ? round((float) $v, 4) : null;
         }
-        return [
+        $out = [
             'cutout' => $cutout, 'shape' => $shape, 'adjust' => $adj, 'crop' => $crop,
             'flip' => V::bool($e['flip'] ?? false), 'shadow' => V::bool($e['shadow'] ?? true),
         ];
+        // logo cut-outs: trimmed aspect ratio and the colour-key settings, so the editor can reopen them
+        $ar = $e['ar'] ?? null;
+        if (is_numeric($ar) && (float) $ar >= 0.1 && (float) $ar <= 10) {
+            $out['ar'] = round((float) $ar, 4);
+        }
+        if ($cutout) {
+            $out['method'] = V::enum($e['method'] ?? 'ai', ['ai', 'key', 'alpha'], 'ai');
+            if ($out['method'] === 'key' && is_array($e['key'] ?? null)) {
+                $bg = (string) ($e['key']['bg'] ?? '');
+                $out['key'] = [
+                    'bg' => preg_match('/^#[0-9a-f]{6}$/i', $bg) ? strtolower($bg) : '#ffffff',
+                    'tol' => V::int($e['key']['tol'] ?? 30, 0, 100, 30),
+                ];
+            }
+        }
+        return $out;
     }
 
     /** Reads one uploaded file, validating size and real image type. */

@@ -142,7 +142,7 @@ final class Backup
 
     /**
      * Adds the menu of an export document to an existing cafe.
-     * $mediaDir holds one folder per exported media id with 1200.webp, orig.jpg and mask.png.
+     * $mediaDir holds one folder per exported media id with 1200.webp, orig.jpg (or orig.png) and mask.png.
      */
     public static function importInto(int $cafeId, array $data, string $mediaDir, bool $withLook, array $settingsOverride = []): void
     {
@@ -157,7 +157,7 @@ final class Backup
             $edit['cutout'] = !empty($m['cutout']);
             $edit['shape'] = (string) ($m['shape'] ?? 'square');
             $new = Images::importFile($cafeId, V::enum($m['kind'] ?? 'item', ['item', 'logo', 'cover'], 'item'),
-                $d . '/1200.webp', is_file($d . '/orig.jpg') ? $d . '/orig.jpg' : null,
+                $d . '/1200.webp', is_file($d . '/orig.png') ? $d . '/orig.png' : (is_file($d . '/orig.jpg') ? $d . '/orig.jpg' : null),
                 is_file($d . '/mask.png') ? $d . '/mask.png' : null, $edit);
             $mediaMap[(int) $m['id']] = (int) $new['id'];
         }

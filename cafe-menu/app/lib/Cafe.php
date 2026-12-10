@@ -26,6 +26,10 @@ final class Cafe
             'features' => ['order' => true, 'pairing' => true, 'list' => true, 'info' => true],
             'cta' => 'whatsapp', 'order_phone' => '', 'tables' => 20,
             'seo' => ['title_ar' => '', 'title_en' => '', 'desc_ar' => '', 'desc_en' => ''],
+            // menu header: logo with the name, or the logo alone; s / m / l logo height
+            'brand' => ['mode' => 'both', 'size' => 'm'],
+            // QR code look (dashboard downloads and table cards)
+            'qr' => ['style' => 'rounded', 'color' => 'theme', 'logo' => 'centre', 'frame' => true],
         ];
     }
 
@@ -108,6 +112,22 @@ final class Cafe
         }
         if (array_key_exists('tables', $in)) {
             $s['tables'] = V::int($in['tables'], 1, 300, 20);
+        }
+        if (isset($in['brand']) && is_array($in['brand'])) {
+            $s['brand'] = [
+                'mode' => V::enum($in['brand']['mode'] ?? 'both', ['both', 'logo'], 'both'),
+                'size' => V::enum($in['brand']['size'] ?? 'm', ['s', 'm', 'l'], 'm'),
+            ];
+        }
+        if (isset($in['qr']) && is_array($in['qr'])) {
+            $q = $in['qr'];
+            $color = (string) ($q['color'] ?? 'theme');
+            $s['qr'] = [
+                'style' => V::enum($q['style'] ?? 'rounded', ['square', 'rounded', 'dots'], 'rounded'),
+                'color' => $color === 'theme' || preg_match('/^#[0-9a-f]{6}$/i', $color) ? strtolower($color) : 'theme',
+                'logo' => V::enum($q['logo'] ?? 'centre', ['centre', 'below', 'none'], 'centre'),
+                'frame' => V::bool($q['frame'] ?? true),
+            ];
         }
         if (isset($in['seo']) && is_array($in['seo'])) {
             foreach (['title_ar', 'title_en'] as $k) {
@@ -357,12 +377,12 @@ final class Cafe
             if (!is_file($final)) {
                 continue;
             }
-            $orig = $src . '/orig.' . $ver . '.jpg';
+            $orig = Images::origFile($src, $ver);
             $mask = $src . '/mask.' . $ver . '.png';
             $edit = App::decode($m['edit']);
             $edit['cutout'] = (bool) $m['cutout'];
             $edit['shape'] = $m['shape'];
-            $new = Images::importFile($toId, $m['kind'], $final, is_file($orig) ? $orig : null, $m['cutout'] && is_file($mask) ? $mask : null, $edit);
+            $new = Images::importFile($toId, $m['kind'], $final, $orig, $m['cutout'] && is_file($mask) ? $mask : null, $edit);
             $mediaMap[(int) $m['id']] = (int) $new['id'];
         }
         Db::tx(static function () use ($fromId, $toId, $mediaMap) {
