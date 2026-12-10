@@ -1,0 +1,11 @@
+# Local settings and runtime data: database, sessions, logs, backups, uploaded photos
+/config.php
+/storage/*
+!/storage/.htaccess
+/public/uploads/*
+!/public/uploads/.htaccess
+# Background-removal model files and Python environment (downloaded by the installer)
+/tools/bgremove/models/
+/tools/bgremove/venv/
+__pycache__/
+*.pyc

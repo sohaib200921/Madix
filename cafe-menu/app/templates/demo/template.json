@@ -1,0 +1,2534 @@
+{
+ "format": "cafe-menu-export",
+ "version": 1,
+ "title_ar": "منيو كافيه كامل (تجريبي)",
+ "title_en": "Full café menu (demo)",
+ "cafe": {
+  "name_ar": "بيت البُن",
+  "name_en": "Bait Al Bunn",
+  "settings": {
+   "tagline_ar": "قهوة مختصّة وحلويات تُخبز كل صباح",
+   "tagline_en": "Specialty coffee & pastries baked every morning",
+   "about_ar": "نحمّص البُن بأنفسنا على دفعات صغيرة، ونخبز الكرواسان والكيك كل صباح. مكان هادئ للقهوة والعمل واللقاءات.",
+   "about_en": "We roast our beans in small batches and bake croissants and cakes every morning. A calm place for coffee, work and catching up.",
+   "address_ar": "شارع الياسمين ١٢",
+   "address_en": "12 Jasmine Street",
+   "hours": {
+    "sat": {
+     "open": true,
+     "from": "07:30",
+     "to": "23:30"
+    },
+    "sun": {
+     "open": true,
+     "from": "07:30",
+     "to": "23:30"
+    },
+    "mon": {
+     "open": true,
+     "from": "07:30",
+     "to": "23:30"
+    },
+    "tue": {
+     "open": true,
+     "from": "07:30",
+     "to": "23:30"
+    },
+    "wed": {
+     "open": true,
+     "from": "07:30",
+     "to": "23:30"
+    },
+    "thu": {
+     "open": true,
+     "from": "07:30",
+     "to": "00:00"
+    },
+    "fri": {
+     "open": true,
+     "from": "13:00",
+     "to": "00:00"
+    }
+   },
+   "wifi": {
+    "name": "BaitAlBunn",
+    "password": "coffee2026"
+   },
+   "contact": {
+    "instagram": "baitalbunn"
+   },
+   "tables": 24
+  },
+  "theme": {
+   "preset": "walnut"
+  }
+ },
+ "categories": [
+  {
+   "id": 1,
+   "name_ar": "قهوة ساخنة",
+   "name_en": "Hot coffee",
+   "desc_ar": "",
+   "desc_en": "",
+   "icon": "coffee",
+   "sort": 1,
+   "visible": 1
+  },
+  {
+   "id": 2,
+   "name_ar": "مشروبات باردة",
+   "name_en": "Cold drinks",
+   "desc_ar": "",
+   "desc_en": "",
+   "icon": "ice",
+   "sort": 2,
+   "visible": 1
+  },
+  {
+   "id": 3,
+   "name_ar": "شاي ومشروبات",
+   "name_en": "Tea & more",
+   "desc_ar": "",
+   "desc_en": "",
+   "icon": "tea",
+   "sort": 3,
+   "visible": 1
+  },
+  {
+   "id": 4,
+   "name_ar": "حلويات",
+   "name_en": "Desserts",
+   "desc_ar": "",
+   "desc_en": "",
+   "icon": "cake",
+   "sort": 4,
+   "visible": 1
+  },
+  {
+   "id": 5,
+   "name_ar": "فطور",
+   "name_en": "Breakfast",
+   "desc_ar": "",
+   "desc_en": "",
+   "icon": "food",
+   "sort": 5,
+   "visible": 1
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "category_id": 1,
+   "name_ar": "إسبريسو",
+   "name_en": "Espresso",
+   "desc_ar": "جرعة مركّزة من محمصتنا، بقوام كثيف وكريما ذهبية.",
+   "desc_en": "A concentrated shot from our roastery, thick body and golden crema.",
+   "price": 8,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "سنجل",
+      "name_en": "Single",
+      "price": 8
+     },
+     {
+      "id": "s1",
+      "name_ar": "دبل",
+      "name_en": "Double",
+      "price": 11
+     }
+    ],
+    "options": [],
+    "notes": {
+     "origin_ar": "إثيوبيا وكولومبيا",
+     "origin_en": "Ethiopia & Colombia",
+     "flavor_ar": "شوكولاتة داكنة، كراميل",
+     "flavor_en": "Dark chocolate, caramel",
+     "roast": "medium"
+    },
+    "allergens": [],
+    "tags": [
+     "hot"
+    ],
+    "calories": 5,
+    "caffeine": 3,
+    "prep": 2,
+    "pairing_id": null
+   },
+   "media_id": 1,
+   "sort": 1,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 2,
+   "category_id": 1,
+   "name_ar": "أمريكانو",
+   "name_en": "Americano",
+   "desc_ar": "إسبريسو مع ماء ساخن، طعم نظيف ومتوازن.",
+   "desc_en": "Espresso topped with hot water — clean and balanced.",
+   "price": 10,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 10
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 12
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "شوت إسبريسو",
+        "name_en": "Extra shot",
+        "price": 3
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "فانيلا",
+        "name_en": "Vanilla",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "كراميل",
+        "name_en": "Caramel",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "بندق",
+        "name_en": "Hazelnut",
+        "price": 2
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "hot"
+    ],
+    "calories": 10,
+    "caffeine": 2,
+    "prep": 3,
+    "pairing_id": null
+   },
+   "media_id": 2,
+   "sort": 2,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 3,
+   "category_id": 1,
+   "name_ar": "كورتادو",
+   "name_en": "Cortado",
+   "desc_ar": "إسبريسو مع كمية مساوية من الحليب المبخّر.",
+   "desc_en": "Espresso cut with an equal amount of steamed milk.",
+   "price": 12,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "hot"
+    ],
+    "calories": 60,
+    "caffeine": 2,
+    "prep": 3,
+    "pairing_id": null
+   },
+   "media_id": 3,
+   "sort": 3,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 4,
+   "category_id": 1,
+   "name_ar": "فلات وايت",
+   "name_en": "Flat white",
+   "desc_ar": "دبل ريستريتو مع حليب مخملي ناعم.",
+   "desc_en": "Double ristretto with silky, velvety milk.",
+   "price": 14,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     },
+     {
+      "id": "g2",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c2_0",
+        "name_ar": "شوت إسبريسو",
+        "name_en": "Extra shot",
+        "price": 3
+       },
+       {
+        "id": "c2_1",
+        "name_ar": "فانيلا",
+        "name_en": "Vanilla",
+        "price": 2
+       },
+       {
+        "id": "c2_2",
+        "name_ar": "كراميل",
+        "name_en": "Caramel",
+        "price": 2
+       },
+       {
+        "id": "c2_3",
+        "name_ar": "بندق",
+        "name_en": "Hazelnut",
+        "price": 2
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "popular",
+     "hot"
+    ],
+    "calories": 110,
+    "caffeine": 3,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 4,
+   "sort": 4,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 5,
+   "category_id": 1,
+   "name_ar": "كابتشينو",
+   "name_en": "Cappuccino",
+   "desc_ar": "إسبريسو وحليب مبخّر ورغوة كثيفة.",
+   "desc_en": "Espresso, steamed milk and a thick layer of foam.",
+   "price": 13,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 13
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 15
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     },
+     {
+      "id": "g2",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c2_0",
+        "name_ar": "شوت إسبريسو",
+        "name_en": "Extra shot",
+        "price": 3
+       },
+       {
+        "id": "c2_1",
+        "name_ar": "فانيلا",
+        "name_en": "Vanilla",
+        "price": 2
+       },
+       {
+        "id": "c2_2",
+        "name_ar": "كراميل",
+        "name_en": "Caramel",
+        "price": 2
+       },
+       {
+        "id": "c2_3",
+        "name_ar": "بندق",
+        "name_en": "Hazelnut",
+        "price": 2
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "hot"
+    ],
+    "calories": 120,
+    "caffeine": 2,
+    "prep": 4,
+    "pairing_id": 20
+   },
+   "media_id": 5,
+   "sort": 5,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 6,
+   "category_id": 1,
+   "name_ar": "لاتيه",
+   "name_en": "Latte",
+   "desc_ar": "إسبريسو مع حليب مبخّر وطبقة رغوة خفيفة.",
+   "desc_en": "Espresso with steamed milk and a light layer of foam.",
+   "price": 14,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 14
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 16
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     },
+     {
+      "id": "g2",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c2_0",
+        "name_ar": "شوت إسبريسو",
+        "name_en": "Extra shot",
+        "price": 3
+       },
+       {
+        "id": "c2_1",
+        "name_ar": "فانيلا",
+        "name_en": "Vanilla",
+        "price": 2
+       },
+       {
+        "id": "c2_2",
+        "name_ar": "كراميل",
+        "name_en": "Caramel",
+        "price": 2
+       },
+       {
+        "id": "c2_3",
+        "name_ar": "بندق",
+        "name_en": "Hazelnut",
+        "price": 2
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "hot"
+    ],
+    "calories": 150,
+    "caffeine": 2,
+    "prep": 4,
+    "pairing_id": 27
+   },
+   "media_id": 6,
+   "sort": 6,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 7,
+   "category_id": 1,
+   "name_ar": "سبانش لاتيه",
+   "name_en": "Spanish latte",
+   "desc_ar": "لاتيه بالحليب المكثّف المحلّى، غني وكريمي.",
+   "desc_en": "Latte sweetened with condensed milk — rich and creamy.",
+   "price": 16,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 16
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 18
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "signature",
+     "hot"
+    ],
+    "calories": 220,
+    "caffeine": 2,
+    "prep": 4,
+    "pairing_id": 21
+   },
+   "media_id": 7,
+   "sort": 7,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 8,
+   "category_id": 1,
+   "name_ar": "كراميل ماكياتو",
+   "name_en": "Caramel macchiato",
+   "desc_ar": "حليب بالفانيلا وإسبريسو وخيوط من صوص الكراميل.",
+   "desc_en": "Vanilla milk, espresso and ribbons of caramel sauce.",
+   "price": 16,
+   "old_price": 18,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "popular",
+     "hot"
+    ],
+    "calories": 240,
+    "caffeine": 2,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 8,
+   "sort": 8,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 9,
+   "category_id": 1,
+   "name_ar": "لاتيه البندق",
+   "name_en": "Hazelnut latte",
+   "desc_ar": "لاتيه ناعم مع صوص البندق المحمّص.",
+   "desc_en": "Smooth latte with roasted hazelnut sauce.",
+   "price": 16,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk",
+     "nuts"
+    ],
+    "tags": [
+     "new",
+     "hot"
+    ],
+    "calories": 210,
+    "caffeine": 2,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 9,
+   "sort": 9,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 10,
+   "category_id": 1,
+   "name_ar": "قهوة تركية",
+   "name_en": "Turkish coffee",
+   "desc_ar": "مطحونة ناعماً ومحضّرة على مهل، مع هيل حسب الرغبة.",
+   "desc_en": "Finely ground and slowly brewed, with cardamom if you like.",
+   "price": 9,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "سنجل",
+      "name_en": "Single",
+      "price": 9
+     },
+     {
+      "id": "s1",
+      "name_ar": "دبل",
+      "name_en": "Double",
+      "price": 14
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "السكر",
+      "name_en": "Sugar",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "سادة",
+        "name_en": "No sugar",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "وسط",
+        "name_en": "Medium",
+        "price": 0
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حلوة",
+        "name_en": "Sweet",
+        "price": 0
+       }
+      ]
+     },
+     {
+      "id": "g2",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c2_0",
+        "name_ar": "هيل",
+        "name_en": "Cardamom",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "signature",
+     "hot"
+    ],
+    "calories": 15,
+    "caffeine": 3,
+    "prep": 6,
+    "pairing_id": 24
+   },
+   "media_id": 10,
+   "sort": 10,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 11,
+   "category_id": 2,
+   "name_ar": "آيس لاتيه",
+   "name_en": "Iced latte",
+   "desc_ar": "إسبريسو على حليب بارد وثلج.",
+   "desc_en": "Espresso poured over cold milk and ice.",
+   "price": 15,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 15
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 17
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     },
+     {
+      "id": "g2",
+      "name_ar": "إضافات",
+      "name_en": "Extras",
+      "multi": true,
+      "choices": [
+       {
+        "id": "c2_0",
+        "name_ar": "شوت إسبريسو",
+        "name_en": "Extra shot",
+        "price": 3
+       },
+       {
+        "id": "c2_1",
+        "name_ar": "فانيلا",
+        "name_en": "Vanilla",
+        "price": 2
+       },
+       {
+        "id": "c2_2",
+        "name_ar": "كراميل",
+        "name_en": "Caramel",
+        "price": 2
+       },
+       {
+        "id": "c2_3",
+        "name_ar": "بندق",
+        "name_en": "Hazelnut",
+        "price": 2
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "popular",
+     "cold"
+    ],
+    "calories": 140,
+    "caffeine": 2,
+    "prep": 3,
+    "pairing_id": null
+   },
+   "media_id": 11,
+   "sort": 1,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 12,
+   "category_id": 2,
+   "name_ar": "كولد برو",
+   "name_en": "Cold brew",
+   "desc_ar": "منقوعة ١٨ ساعة ببطء، ناعمة وقليلة الحموضة.",
+   "desc_en": "Steeped slowly for 18 hours — smooth and low in acidity.",
+   "price": 15,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "new",
+     "cold"
+    ],
+    "calories": 10,
+    "caffeine": 3,
+    "prep": 2,
+    "pairing_id": 24
+   },
+   "media_id": 12,
+   "sort": 2,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 13,
+   "category_id": 2,
+   "name_ar": "عصير برتقال طازج",
+   "name_en": "Fresh orange juice",
+   "desc_ar": "برتقال يُعصر عند الطلب، بدون سكر مضاف.",
+   "desc_en": "Squeezed to order, no added sugar.",
+   "price": 12,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 12
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 15
+     }
+    ],
+    "options": [],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "sugar_free",
+     "vegan",
+     "cold"
+    ],
+    "calories": 110,
+    "caffeine": null,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 13,
+   "sort": 3,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 14,
+   "category_id": 2,
+   "name_ar": "ليموناضة بالنعناع",
+   "name_en": "Mint lemonade",
+   "desc_ar": "ليمون طازج ونعناع وثلج مجروش.",
+   "desc_en": "Fresh lemon, mint and crushed ice.",
+   "price": 12,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "vegan",
+     "cold"
+    ],
+    "calories": 120,
+    "caffeine": null,
+    "prep": 3,
+    "pairing_id": null
+   },
+   "media_id": 14,
+   "sort": 4,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 15,
+   "category_id": 3,
+   "name_ar": "شاي",
+   "name_en": "Black tea",
+   "desc_ar": "شاي أسود يُقدّم بالكاسة، مع نعناع أو ميرمية.",
+   "desc_en": "Black tea served in a glass, with mint or sage.",
+   "price": 6,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "مع",
+      "name_en": "With",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "سادة",
+        "name_en": "Plain",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "نعناع",
+        "name_en": "Mint",
+        "price": 0
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "ميرمية",
+        "name_en": "Sage",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "hot"
+    ],
+    "calories": 30,
+    "caffeine": 1,
+    "prep": 3,
+    "pairing_id": null
+   },
+   "media_id": 15,
+   "sort": 1,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 16,
+   "category_id": 3,
+   "name_ar": "شاي أعشاب",
+   "name_en": "Herbal tea",
+   "desc_ar": "بابونج أو يانسون أو زهورات.",
+   "desc_en": "Chamomile, anise or wild flowers.",
+   "price": 9,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "النوع",
+      "name_en": "Type",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "بابونج",
+        "name_en": "Chamomile",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "يانسون",
+        "name_en": "Anise",
+        "price": 0
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "زهورات",
+        "name_en": "Wild flowers",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "vegan",
+     "hot"
+    ],
+    "calories": 5,
+    "caffeine": 0,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 16,
+   "sort": 2,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 17,
+   "category_id": 3,
+   "name_ar": "ماتشا لاتيه",
+   "name_en": "Matcha latte",
+   "desc_ar": "ماتشا ياباني مع حليب مبخّر.",
+   "desc_en": "Japanese matcha with steamed milk.",
+   "price": 17,
+   "old_price": null,
+   "data": {
+    "sizes": [
+     {
+      "id": "s0",
+      "name_ar": "وسط",
+      "name_en": "Regular",
+      "price": 17
+     },
+     {
+      "id": "s1",
+      "name_ar": "كبير",
+      "name_en": "Large",
+      "price": 19
+     }
+    ],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "popular",
+     "hot"
+    ],
+    "calories": 160,
+    "caffeine": 1,
+    "prep": 4,
+    "pairing_id": 27
+   },
+   "media_id": 17,
+   "sort": 3,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 18,
+   "category_id": 3,
+   "name_ar": "ماتشا تقليدية",
+   "name_en": "Ceremonial matcha",
+   "desc_ar": "ماتشا مخفوقة بالماء على الطريقة اليابانية.",
+   "desc_en": "Matcha whisked with water, the traditional way.",
+   "price": 15,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [],
+    "tags": [
+     "vegan",
+     "hot"
+    ],
+    "calories": 5,
+    "caffeine": 1,
+    "prep": 4,
+    "pairing_id": null
+   },
+   "media_id": 18,
+   "sort": 4,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 19,
+   "category_id": 3,
+   "name_ar": "شوكولاتة ساخنة",
+   "name_en": "Hot chocolate",
+   "desc_ar": "شوكولاتة بلجيكية مذابة بالحليب، مع مارشميلو.",
+   "desc_en": "Belgian chocolate melted into milk, topped with marshmallows.",
+   "price": 15,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [
+     {
+      "id": "g1",
+      "name_ar": "الحليب",
+      "name_en": "Milk",
+      "multi": false,
+      "choices": [
+       {
+        "id": "c1_0",
+        "name_ar": "حليب كامل",
+        "name_en": "Whole milk",
+        "price": 0
+       },
+       {
+        "id": "c1_1",
+        "name_ar": "حليب شوفان",
+        "name_en": "Oat milk",
+        "price": 2
+       },
+       {
+        "id": "c1_2",
+        "name_ar": "حليب لوز",
+        "name_en": "Almond milk",
+        "price": 2
+       },
+       {
+        "id": "c1_3",
+        "name_ar": "خالي الدسم",
+        "name_en": "Skimmed",
+        "price": 0
+       }
+      ]
+     }
+    ],
+    "notes": {},
+    "allergens": [
+     "milk"
+    ],
+    "tags": [
+     "hot"
+    ],
+    "calories": 310,
+    "caffeine": 1,
+    "prep": 4,
+    "pairing_id": 26
+   },
+   "media_id": 19,
+   "sort": 5,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 20,
+   "category_id": 4,
+   "name_ar": "كرواسان بالزبدة",
+   "name_en": "Butter croissant",
+   "desc_ar": "يُخبز كل صباح، هشّ من الخارج وطري من الداخل.",
+   "desc_en": "Baked every morning — crisp outside, soft inside.",
+   "price": 8,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [
+     "popular"
+    ],
+    "calories": 270,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": null
+   },
+   "media_id": 20,
+   "sort": 1,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 21,
+   "category_id": 4,
+   "name_ar": "كرواسان باللوز",
+   "name_en": "Almond croissant",
+   "desc_ar": "محشو بكريمة اللوز ومزيّن برقائق اللوز المحمّصة.",
+   "desc_en": "Filled with almond cream and topped with toasted almonds.",
+   "price": 11,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs",
+     "nuts"
+    ],
+    "tags": [
+     "signature"
+    ],
+    "calories": 380,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": null
+   },
+   "media_id": 21,
+   "sort": 2,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 22,
+   "category_id": 4,
+   "name_ar": "تشيز كيك بالتوت",
+   "name_en": "Berry cheesecake",
+   "desc_ar": "قاعدة بسكويت وكريمة جبن مع صوص التوت الأحمر.",
+   "desc_en": "Biscuit base, cream cheese and a red berry sauce.",
+   "price": 18,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [
+     "popular"
+    ],
+    "calories": 420,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": 2
+   },
+   "media_id": 22,
+   "sort": 3,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 23,
+   "category_id": 4,
+   "name_ar": "كيكة الشوكولاتة",
+   "name_en": "Chocolate cake",
+   "desc_ar": "طبقات من الكيك والغاناش الداكن.",
+   "desc_en": "Layers of sponge and dark ganache.",
+   "price": 17,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [],
+    "calories": 450,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": 1
+   },
+   "media_id": 23,
+   "sort": 4,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 24,
+   "category_id": 4,
+   "name_ar": "براوني",
+   "name_en": "Brownie",
+   "desc_ar": "براوني كثيف بالشوكولاتة والجوز.",
+   "desc_en": "Fudgy chocolate brownie with walnuts.",
+   "price": 12,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs",
+     "nuts"
+    ],
+    "tags": [],
+    "calories": 390,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": null
+   },
+   "media_id": 24,
+   "sort": 5,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 25,
+   "category_id": 4,
+   "name_ar": "تيراميسو",
+   "name_en": "Tiramisu",
+   "desc_ar": "بسكويت مغمّس بالإسبريسو مع كريمة الماسكاربوني والكاكاو.",
+   "desc_en": "Espresso-soaked biscuits, mascarpone cream and cocoa.",
+   "price": 18,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [
+     "signature"
+    ],
+    "calories": 410,
+    "caffeine": 1,
+    "prep": null,
+    "pairing_id": 1
+   },
+   "media_id": 25,
+   "sort": 6,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 26,
+   "category_id": 4,
+   "name_ar": "كوكيز",
+   "name_en": "Cookies",
+   "desc_ar": "ثلاث قطع بقطع الشوكولاتة، طازجة من الفرن.",
+   "desc_en": "Three chocolate chip cookies, fresh from the oven.",
+   "price": 10,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [],
+    "calories": 360,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": null
+   },
+   "media_id": 26,
+   "sort": 7,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 27,
+   "category_id": 4,
+   "name_ar": "كيكة البرتقال",
+   "name_en": "Orange cake",
+   "desc_ar": "كيك الشوكولاتة بنكهة البرتقال وشريحة برتقال مسكّرة.",
+   "desc_en": "Chocolate cake with orange zest and a candied orange slice.",
+   "price": 15,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [
+     "seasonal"
+    ],
+    "calories": 380,
+    "caffeine": null,
+    "prep": null,
+    "pairing_id": null
+   },
+   "media_id": 27,
+   "sort": 8,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 28,
+   "category_id": 5,
+   "name_ar": "بان كيك",
+   "name_en": "Pancakes",
+   "desc_ar": "بان كيك هش مع توت أزرق وزبدة وعسل.",
+   "desc_en": "Fluffy pancakes with blueberries, butter and honey.",
+   "price": 22,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "eggs"
+    ],
+    "tags": [
+     "popular"
+    ],
+    "calories": 520,
+    "caffeine": null,
+    "prep": 10,
+    "pairing_id": 6
+   },
+   "media_id": 28,
+   "sort": 1,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 29,
+   "category_id": 5,
+   "name_ar": "بيغل بالجبنة والخضار",
+   "name_en": "Veggie bagel",
+   "desc_ar": "بيغل بالسمسم مع جبنة كريمية وطماطم وخس.",
+   "desc_en": "Sesame bagel with cream cheese, tomato and lettuce.",
+   "price": 20,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk",
+     "sesame"
+    ],
+    "tags": [],
+    "calories": 430,
+    "caffeine": null,
+    "prep": 8,
+    "pairing_id": null
+   },
+   "media_id": 29,
+   "sort": 2,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  },
+  {
+   "id": 30,
+   "category_id": 5,
+   "name_ar": "توست بالجبنة مع بطاطا",
+   "name_en": "Grilled cheese & fries",
+   "desc_ar": "توست محمّص بالجبنة الذائبة مع بطاطا مقرمشة.",
+   "desc_en": "Toasted bread with melted cheese and crispy fries.",
+   "price": 22,
+   "old_price": null,
+   "data": {
+    "sizes": [],
+    "options": [],
+    "notes": {},
+    "allergens": [
+     "gluten",
+     "milk"
+    ],
+    "tags": [],
+    "calories": 690,
+    "caffeine": null,
+    "prep": 12,
+    "pairing_id": null
+   },
+   "media_id": 30,
+   "sort": 3,
+   "visible": 1,
+   "available": 1,
+   "featured": 1
+  }
+ ],
+ "media": [
+  {
+   "id": 1,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5153,
+     "y": 0.5918,
+     "zoom": 1.3629,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 2,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4909,
+     "y": 0.5239,
+     "zoom": 1.5294,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 3,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.615,
+     "y": 0.5656,
+     "zoom": 1.8296,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 4,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4743,
+     "y": 0.5444,
+     "zoom": 1.4352,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 5,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5258,
+     "y": 0.4738,
+     "zoom": 1.5015,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 6,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.7328,
+     "y": 0.5276,
+     "zoom": 1.1174,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 7,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4275,
+     "y": 0.4742,
+     "zoom": 1.054,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 8,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5241,
+     "y": 0.507,
+     "zoom": 0.989,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 9,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4869,
+     "y": 0.4972,
+     "zoom": 1.1369,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 10,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5079,
+     "y": 0.4641,
+     "zoom": 1.554,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 11,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5296,
+     "y": 0.5831,
+     "zoom": 1.5627,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 12,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4969,
+     "y": 0.5511,
+     "zoom": 1.276,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 13,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5192,
+     "y": 0.5208,
+     "zoom": 1.7109,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 14,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5582,
+     "y": 0.2635,
+     "zoom": 1.5615,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 15,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5297,
+     "y": 0.3468,
+     "zoom": 2.1199,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 16,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5486,
+     "y": 0.3731,
+     "zoom": 1.1732,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 17,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.6259,
+     "y": 0.5173,
+     "zoom": 1.25,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 18,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4892,
+     "y": 0.4922,
+     "zoom": 1.0907,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 19,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5516,
+     "y": 0.6071,
+     "zoom": 1.0945,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 20,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5059,
+     "y": 0.5259,
+     "zoom": 1.0821,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 21,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4616,
+     "y": 0.4681,
+     "zoom": 1.585,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 22,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.6391,
+     "y": 0.5195,
+     "zoom": 1.1996,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 23,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4979,
+     "y": 0.5906,
+     "zoom": 1.355,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 24,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5056,
+     "y": 0.4878,
+     "zoom": 1.0753,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 25,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5,
+     "y": 0.553,
+     "zoom": 1.0206,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 26,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.3472,
+     "y": 0.4859,
+     "zoom": 1.3333,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 27,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.4931,
+     "y": 0.4897,
+     "zoom": 0.9606,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 28,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5271,
+     "y": 0.5272,
+     "zoom": 1.0203,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 29,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5028,
+     "y": 0.4881,
+     "zoom": 1.0238,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  },
+  {
+   "id": 30,
+   "kind": "item",
+   "cutout": 1,
+   "shape": "square",
+   "edit": {
+    "cutout": true,
+    "shape": "square",
+    "crop": {
+     "x": 0.5067,
+     "y": 0.4638,
+     "zoom": 0.9616,
+     "rotate": 0
+    },
+    "adjust": {
+     "brightness": 0,
+     "contrast": 6,
+     "saturation": 8,
+     "warmth": 0,
+     "sharpness": 15,
+     "exposure": 0
+    },
+    "flip": false,
+    "shadow": true
+   }
+  }
+ ],
+ "offers": [
+  {
+   "text_ar": "كل يوم من ٨ إلى ١١ صباحاً: كرواسان مجاني مع أي مشروب كبير",
+   "text_en": "Every day 8–11 am: a free croissant with any large drink",
+   "visible": 1,
+   "sort": 0
+  },
+  {
+   "text_ar": "خصم ١٥٪ على الحلويات بعد التاسعة مساءً",
+   "text_en": "15% off desserts after 9 pm",
+   "visible": 1,
+   "sort": 1
+  }
+ ]
+}
