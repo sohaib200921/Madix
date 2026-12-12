@@ -1,0 +1,290 @@
+#!/usr/bin/env bash
+#
+# tawla — manage the Tawla café menu platform on this server.
+#
+set -Euo pipefail
+umask 022
+
+# shellcheck source=lib.sh
+. /usr/local/lib/tawla/lib.sh
+tawla_load_env
+
+usage() {
+    cat <<'EOF'
+tawla — the Tawla café menu platform on this server
+
+  tawla status                  version, services, certificate, disk
+  tawla domains                 café addresses and their state
+  tawla domains run             put the addresses on the server now (sites and certificates)
+  tawla ssl                     get the platform's HTTPS certificate now
+  tawla backup                  backup now (database and photos; the 14 newest are kept)
+  tawla admin USERNAME          new administrator (prints the password)
+  tawla password USERNAME       new password for a user (prints it)
+  tawla ai                      background removal: state and models
+  tawla ai add MODEL            download a model (silueta, u2netp, u2net, isnet-general-use, birefnet-general-lite)
+  tawla ai remove MODEL         delete a model
+  tawla ai on | off             start or stop background removal
+  tawla logs [domains|php|apache|ai|install]
+  tawla update [URL|FILE]       update (default: the address the last install came from)
+  tawla uninstall [--purge]     remove Tawla; other sites are not touched. --purge also deletes the data
+EOF
+}
+
+need_root() { [ "$(id -u)" -eq 0 ] || die "Run as root: sudo tawla $*"; }
+
+svc_state() { # svc_state UNIT → ✔ / ✘ / -
+    if systemctl is-active --quiet "$1"; then printf '%s✔%s' "$C_OK" "$C_OFF"
+    elif systemctl is-enabled --quiet "$1" 2>/dev/null; then printf '%s✘%s' "$C_ERR" "$C_OFF"
+    else printf -- '-'; fi
+}
+
+human() { numfmt --to=iec --suffix=B "${1:-0}" 2>/dev/null || printf '%s bytes' "${1:-0}"; }
+
+cmd_status() {
+    local scheme=http cert="" until
+    printf 'Tawla %s\n' "${VERSION:-?}"
+    if [ -f "$LE_LIVE/$TAWLA_CERT/cert.pem" ]; then
+        scheme=https
+        until=$(date -d "$(openssl x509 -in "$LE_LIVE/$TAWLA_CERT/cert.pem" -noout -enddate 2>/dev/null | cut -d= -f2)" '+%F' 2>/dev/null || true)
+        cert="certificate until $until"
+    elif [ "${SSL:-1}" = 1 ]; then
+        cert="no certificate yet ($DOMAIN must point to ${SERVER_IPS:-this server}); tried again automatically"
+    fi
+    printf 'Platform:   %s://%s/panel  %s\n' "$scheme" "${DOMAIN:-?}" "$cert"
+    printf 'Services:   php %s   background removal %s   addresses %s   backup %s\n' \
+        "$(svc_state tawla-php.service)" "$(svc_state tawla-ai.service)" "$(svc_state tawla-domains.timer)" "$(svc_state tawla-backup.timer)"
+    if [ -f "$TAWLA_APP/app/cli.php" ]; then
+        tawla_cli status 2>/dev/null | grep -E '^(cafes|addresses):' | sed 's/^/            /' || true
+    fi
+    local data backups free
+    data=$(du -sb "$TAWLA_STORAGE/db" "$TAWLA_UPLOADS" 2>/dev/null | awk '{s += $1} END {print s + 0}')
+    backups=$(du -sb "$TAWLA_STORAGE/backups" 2>/dev/null | awk '{print $1 + 0}')
+    free=$(df -PB1 "$TAWLA_DATA" | awk 'NR == 2 {print $4}')
+    printf 'Disk:       data %s, backups %s, free %s\n' "$(human "$data")" "$(human "$backups")" "$(human "$free")"
+    local last
+    last=$(find "$TAWLA_STORAGE/backups" -maxdepth 1 -name 'backup-*.zip' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -n 1)
+    printf 'Backup:     %s\n' "${last:-none yet}"
+}
+
+# backup [--auto]: --auto (the nightly timer) makes room by deleting the oldest backups,
+# and skips the backup rather than fill the disk the other sites need
+cmd_backup() {
+    need_root backup
+    local auto=0 need free size reserve n
+    [ "${1:-}" = --auto ] && auto=1
+    need=$(du -sb "$TAWLA_STORAGE/db" "$TAWLA_UPLOADS" 2>/dev/null | awk '{s += $1} END {print s + 0}')
+    size=$(df -PB1 "$TAWLA_STORAGE/backups" | awk 'NR == 2 {print $2}')
+    reserve=$((size / 10))
+    [ "$reserve" -lt 2147483648 ] && reserve=2147483648
+    free=$(df -PB1 "$TAWLA_STORAGE/backups" | awk 'NR == 2 {print $4}')
+    if [ $((free - need)) -lt "$reserve" ] && [ "$auto" = 1 ]; then
+        # make room: the oldest backups go first, the 3 newest stay
+        n=0
+        while read -r f; do
+            n=$((n + 1))
+            [ "$n" -le 3 ] && continue
+            rm -f "$f"
+            log "backup: deleted $(basename "$f") to make room"
+            free=$(df -PB1 "$TAWLA_STORAGE/backups" | awk 'NR == 2 {print $4}')
+            [ $((free - need)) -ge "$reserve" ] && break
+        done < <(ls -1t "$TAWLA_STORAGE/backups"/backup-*.zip 2>/dev/null)
+    fi
+    if [ $((free - need)) -lt "$reserve" ]; then
+        printf 'Skipped: not enough free disk space (%s free, about %s needed, %s kept free for the server)\n' \
+            "$(human "$free")" "$(human "$need")" "$(human "$reserve")"
+        logger -t tawla "backup skipped: not enough free disk space" 2>/dev/null || true
+        [ "$auto" = 1 ] && return 0
+        return 1
+    fi
+    tawla_cli backup
+}
+
+cmd_domains() {
+    if [ "${1:-}" = run ]; then
+        need_root domains run
+        /usr/local/sbin/tawla-domains || true
+    fi
+    tawla_cli domains
+}
+
+cmd_ssl() {
+    need_root ssl
+    rm -f "$TAWLA_STATE/platform-cert"
+    /usr/local/sbin/tawla-domains || true
+    if [ -f "$LE_LIVE/$TAWLA_CERT/cert.pem" ]; then
+        printf 'https://%s ✔\n' "$DOMAIN"
+    else
+        printf 'No certificate yet. %s must point to %s. Details: tawla logs domains\n' "$DOMAIN" "${SERVER_IPS:-this server}"
+        return 1
+    fi
+}
+
+# the models in place, by name
+models_here() {
+    local n out=()
+    for n in "${!MODEL_FILE[@]}"; do
+        [ -f "$TAWLA_MODELS/${MODEL_FILE[$n]}" ] && out+=("$n")
+    done
+    [ ${#out[@]} -gt 0 ] && printf '%s\n' "${out[@]}" | sort | xargs
+    return 0
+}
+
+cmd_ai() {
+    case "${1:-}" in
+        "" | status)
+            printf 'Service:  %s\n' "$(svc_state tawla-ai.service)"
+            if h=$(curl -fsS --max-time 4 --noproxy '*' "http://127.0.0.1:$AI_PORT/health" 2>/dev/null); then
+                printf 'Answers:  %s\n' "$h"
+            else
+                printf 'Answers:  no\n'
+            fi
+            printf 'Models:   %s\n' "$(models_here)"
+            ;;
+        add)
+            need_root ai add
+            [ -n "${2:-}" ] || die "Which model? silueta, u2netp, u2net, isnet-general-use, birefnet-general-lite"
+            [ -n "${MODEL_FILE[$2]:-}" ] || die "Unknown model: $2"
+            printf 'Downloading %s…\n' "$2"
+            TAWLA_LOG_FILE=$TAWLA_LOGS/install.log
+            model_get "$2" || die "The model could not be downloaded. Details: $TAWLA_LOGS/install.log"
+            AI_MODELS=$(printf '%s,%s' "${AI_MODELS:-}" "$2" | tr ',' '\n' | grep -v '^$' | sort -u | paste -sd, -)
+            tawla_env_set AI_MODELS "$AI_MODELS"
+            # the service learns about it (when background removal is on)
+            if [ "${AI:-0}" = 1 ]; then ai_setup "$AI_MODELS" >/dev/null || true; fi
+            printf '%s ✔ (choose it in the admin panel: Settings → background removal model)\n' "$2"
+            ;;
+        remove)
+            need_root ai remove
+            if [ -z "${2:-}" ] || [ -z "${MODEL_FILE[$2]:-}" ]; then die "Unknown model: ${2:-}"; fi
+            [ -f "$TAWLA_MODELS/${MODEL_FILE[$2]}" ] || die "The model $2 is not installed."
+            [ "$(models_here | wc -w)" -gt 1 ] || die "This is the only model (to stop background removal: tawla ai off)."
+            rm -f "$TAWLA_MODELS/${MODEL_FILE[$2]}"
+            AI_MODELS=$(models_here | tr ' ' ',')
+            tawla_env_set AI_MODELS "$AI_MODELS"
+            TAWLA_LOG_FILE=$TAWLA_LOGS/install.log
+            if [ "${AI:-0}" = 1 ]; then ai_setup "$AI_MODELS" >/dev/null || true; fi
+            printf '%s removed\n' "$2"
+            ;;
+        on)
+            need_root ai on
+            TAWLA_LOG_FILE=$TAWLA_LOGS/install.log
+            log "tawla ai on"
+            AI=1
+            if ai_setup "${2:-}"; then
+                tawla_env_set AI 1
+                printf 'Background removal is on: %s (memory limit %s MB)\n' "$AI_MODELS" "$AI_MEMORY"
+            else
+                systemctl disable --now tawla-ai.service >/dev/null 2>&1 || true
+                tawla_env_set AI 0
+                die "Background removal could not be turned on. Details: $TAWLA_LOGS/install.log"
+            fi
+            ;;
+        off)
+            need_root ai off
+            tawla_env_set AI 0
+            systemctl disable --now tawla-ai.service >/dev/null 2>&1 || true
+            printf 'Background removal is off\n'
+            ;;
+        *) usage; return 1 ;;
+    esac
+}
+
+cmd_logs() {
+    case "${1:-domains}" in
+        domains) tail -n 60 "$TAWLA_LOGS/domains.log" 2>/dev/null ;;
+        php) tail -n 30 "$TAWLA_LOGS/php-fpm.log" "$TAWLA_STORAGE/logs/"*.log 2>/dev/null ;;
+        apache) tail -n 40 /var/log/apache2/tawla-error.log 2>/dev/null ;;
+        ai) journalctl -u tawla-ai -n 60 --no-pager ;;
+        install) tail -n 80 "$TAWLA_LOGS/install.log" 2>/dev/null ;;
+        *) usage; return 1 ;;
+    esac
+}
+
+cmd_update() {
+    need_root update
+    local src=${1:-${UPDATE_URL:-}} file
+    [ -n "$src" ] || die "Give the installer's address or file: tawla update URL"
+    if [ -f "$src" ]; then
+        file=$src
+    else
+        file=$(mktemp /tmp/tawla-update.XXXXXX.sh)
+        printf 'Downloading %s…\n' "$src"
+        curl -fL --retry 3 --max-time 900 -o "$file" "$src" || die "The update could not be downloaded."
+    fi
+    bash "$file" --yes
+}
+
+cmd_uninstall() {
+    need_root uninstall
+    local purge=0 yes=0 a
+    for a in "$@"; do
+        case "$a" in --purge) purge=1 ;; --yes | -y) yes=1 ;; esac
+    done
+    if [ "$yes" = 0 ]; then
+        printf 'Remove Tawla from this server%s? Other sites are not touched. [y/N] ' "$([ "$purge" = 1 ] && printf ', WITH all its data')"
+        read -r a
+        [[ "$a" =~ ^[yY] ]] || return 1
+    fi
+    TAWLA_LOG_FILE=$TAWLA_LOGS/install.log
+    log "tawla uninstall $*"
+    systemctl disable --now tawla-domains.timer tawla-domains.path tawla-backup.timer tawla-ai.service >/dev/null 2>&1 || true
+    # wait for a running address helper: both change Apache
+    exec 7>/run/lock/tawla-domains.lock
+    flock -w 900 7 || die "The café address helper is busy. Try again in a few minutes."
+    local f
+    apache_tx_begin
+    for f in /etc/apache2/sites-available/tawla.conf /etc/apache2/sites-available/tawla-d-*.conf; do
+        [ -e "$f" ] || continue
+        apache_tx_keep "$f"
+        rm -f "/etc/apache2/sites-enabled/$(basename "$f")" "$f"
+    done
+    apache_tx_keep "$TAWLA_APACHE"
+    rm -rf "$TAWLA_APACHE"
+    apache_tx_apply || die "Apache did not accept the change, nothing was removed: $APACHE_ERROR"
+    systemctl disable --now tawla-php.service >/dev/null 2>&1 || true
+    for f in "$LE_LIVE"/tawla "$LE_LIVE"/tawla-d-*; do
+        [ -d "$f" ] && certbot delete --cert-name "$(basename "$f")" --non-interactive >/dev/null 2>&1
+    done
+    rm -f /etc/systemd/system/tawla-php.service /etc/systemd/system/tawla-ai.service \
+        /etc/systemd/system/tawla-domains.service /etc/systemd/system/tawla-domains.timer /etc/systemd/system/tawla-domains.path \
+        /etc/systemd/system/tawla-backup.service /etc/systemd/system/tawla-backup.timer /etc/logrotate.d/tawla
+    systemctl daemon-reload
+    if [ "$purge" = 1 ]; then
+        rm -rf "$TAWLA_BASE" "$TAWLA_DATA" "$TAWLA_ETC" "$TAWLA_LOGS"
+        userdel "$TAWLA_USER" >/dev/null 2>&1 || true
+        printf 'Tawla and its data were removed.\n'
+    else
+        rm -rf "$TAWLA_BASE"
+        printf 'Tawla was removed. Its data stays in %s and its settings in %s (to delete them: rm -rf %s %s).\n' \
+            "$TAWLA_DATA" "$TAWLA_ETC" "$TAWLA_DATA" "$TAWLA_ETC"
+    fi
+    rm -f /usr/local/sbin/tawla-domains
+    rm -rf /usr/local/lib/tawla
+    rm -f /usr/local/bin/tawla
+}
+
+cmd=${1:-help}
+[ $# -gt 0 ] && shift
+case "$cmd" in
+    status) cmd_status ;;
+    domains) cmd_domains "$@" ;;
+    ssl) cmd_ssl ;;
+    backup) cmd_backup "$@" ;;
+    admin)
+        need_root admin
+        [ -n "${1:-}" ] || die "tawla admin USERNAME"
+        tawla_cli create-admin "$1" --name="$1"
+        ;;
+    password)
+        need_root password
+        [ -n "${1:-}" ] || die "tawla password USERNAME"
+        tawla_cli reset-password "$1"
+        ;;
+    ai) cmd_ai "$@" ;;
+    logs) cmd_logs "$@" ;;
+    update) cmd_update "$@" ;;
+    uninstall) cmd_uninstall "$@" ;;
+    version | --version) printf '%s\n' "${VERSION:-?}" ;;
+    help | -h | --help) usage ;;
+    *) usage; exit 1 ;;
+esac

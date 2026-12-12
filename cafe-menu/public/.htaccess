@@ -1,0 +1,8 @@
+# Tawla — for a server set up by hand, with this folder (public/) as the site's DocumentRoot.
+# (The installer, tools/server/install.sh, puts these settings in Apache's own configuration instead.)
+Options -Indexes +FollowSymLinks
+DirectoryIndex index.php
+FallbackResource /index.php
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options nosniff
+</IfModule>

@@ -9,3 +9,4 @@
 /tools/bgremove/venv/
 __pycache__/
 *.pyc
+/VERSION

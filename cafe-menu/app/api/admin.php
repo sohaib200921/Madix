@@ -557,8 +557,9 @@ return static function (Router $r): void {
     // ---- platform settings ---------------------------------------------------
     $r->get('/api/admin/settings', static function () {
         Auth::requireSuper();
+        $bg = BgRemove::status();
         Http::ok(['settings' => Settings::all(), 'presets' => Themes::presets(), 'currencies' => Money::currencies(),
-            'models' => BgRemove::MODELS]);
+            'models' => BgRemove::MODELS, 'installed' => $bg['installed'], 'bg_mode' => $bg['mode']]);
     });
 
     $r->put('/api/admin/settings', static function () {
@@ -601,8 +602,9 @@ return static function (Router $r): void {
             ['key' => 'storage', 'label' => 'storage', 'ok' => is_writable(App::storage()) && is_writable(App::storage('db'))],
             ['key' => 'uploads', 'label' => 'uploads', 'ok' => is_dir(App::uploads()) ? is_writable(App::uploads()) : is_writable(dirname(App::uploads()))],
         ];
-        $free = @disk_free_space(APP_ROOT);
-        $total = @disk_total_space(APP_ROOT);
+        // the disk that holds the data (database, photos, backups)
+        $free = @disk_free_space(App::storage());
+        $total = @disk_total_space(App::storage());
         Http::ok([
             'version' => APP_VERSION, 'php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'timezone' => date_default_timezone_get(),
             'server_time' => App::now(), 'checks' => $checks, 'bg' => BgRemove::status(),

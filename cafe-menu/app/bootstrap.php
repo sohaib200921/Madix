@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 define('APP_ROOT', dirname(__DIR__));
-define('APP_VERSION', '1.0.0');
+// the installer writes VERSION (date and commit of the build)
+define('APP_VERSION', is_file(APP_ROOT . '/VERSION') ? trim((string) file_get_contents(APP_ROOT . '/VERSION')) : '1.0.0');
 
 spl_autoload_register(static function (string $class): void {
     $file = __DIR__ . '/lib/' . $class . '.php';

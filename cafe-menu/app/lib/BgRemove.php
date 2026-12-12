@@ -19,7 +19,8 @@ final class BgRemove
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CONNECTTIMEOUT => 3,
                 CURLOPT_TIMEOUT        => 90,
-                CURLOPT_HTTPHEADER     => ['Content-Type: application/octet-stream', 'X-Token: ' . ($cfg['token'] ?? '')],
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/octet-stream', 'X-Token: ' . ($cfg['token'] ?? ''),
+                    'X-Model: ' . self::model($cfg)],
             ]);
             $body = curl_exec($ch);
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -43,7 +44,10 @@ final class BgRemove
     private static function cli(string $py, string $script, string $path, array $cfg): string
     {
         $out = tempnam(App::storage('tmp'), 'mask') . '.png';
-        $model = (string) (Settings::get('bg_model') ?: ($cfg['model'] ?? 'silueta'));
+        $model = self::model($cfg);
+        if (!in_array($model, self::installedFiles($cfg), true)) {
+            $model = (string) ($cfg['model'] ?? 'silueta');
+        }
         $cmd = [$py, $script, '--models-dir', (string) $cfg['models_dir'], '--model', $model, '--in', $path, '--out', $out];
         $proc = proc_open($cmd, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if (!is_resource($proc)) {
@@ -78,6 +82,26 @@ final class BgRemove
         return $data;
     }
 
+    /** The model chosen in the platform settings. */
+    private static function model(array $cfg): string
+    {
+        $m = (string) (Settings::get('bg_model') ?: ($cfg['model'] ?? 'silueta'));
+        return in_array($m, self::MODELS, true) ? $m : 'silueta';
+    }
+
+    /** Models whose file is in the models folder (for the command-line mode). */
+    private static function installedFiles(array $cfg): array
+    {
+        $files = ['silueta' => 'silueta.onnx', 'u2net' => 'u2net.onnx', 'isnet-general-use' => 'isnet-general-use.onnx',
+            'birefnet-general-lite' => 'BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx', 'u2netp' => 'u2netp.onnx'];
+        $dir = rtrim((string) ($cfg['models_dir'] ?? ''), '/');
+        return array_values(array_filter(self::MODELS, static fn ($m) => $dir !== '' && is_file($dir . '/' . $files[$m])));
+    }
+
+    /**
+     * available: background removal works now; model: the one chosen in the settings;
+     * installed: the models that can be chosen (their files are on the server).
+     */
     public static function status(): array
     {
         $cfg = (array) App::cfg('bgremove');
@@ -89,14 +113,18 @@ final class BgRemove
             $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             curl_close($ch);
             if ($code === 200 && is_string($body)) {
-                $j = json_decode($body, true);
-                return ['available' => true, 'mode' => 'service', 'model' => $j['model'] ?? ''];
+                $j = (array) json_decode($body, true);
+                $installed = isset($j['installed']) && is_array($j['installed'])
+                    ? array_values(array_intersect(self::MODELS, $j['installed']))
+                    : (!empty($j['file']) ? [(string) ($j['model'] ?? '')] : []);
+                return ['available' => $installed !== [], 'mode' => 'service', 'model' => self::model($cfg), 'installed' => $installed];
             }
         }
         $py = (string) ($cfg['python'] ?? '');
         if ($py !== '' && is_file((string) ($cfg['script'] ?? ''))) {
-            return ['available' => true, 'mode' => 'cli', 'model' => Settings::get('bg_model')];
+            $installed = self::installedFiles($cfg);
+            return ['available' => $installed !== [], 'mode' => 'cli', 'model' => self::model($cfg), 'installed' => $installed];
         }
-        return ['available' => false, 'mode' => 'none', 'model' => ''];
+        return ['available' => false, 'mode' => 'none', 'model' => '', 'installed' => []];
     }
 }

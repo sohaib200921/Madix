@@ -8,8 +8,12 @@ keep) of the same size as the input image.  Two ways to use it:
   service:  worker.py --serve --port 8765 --models-dir DIR --model isnet-general-use
 
 The service listens on 127.0.0.1 only.  Endpoints:
-  GET  /health             -> {"ok": true, "model": "...", "loaded": bool}
+  GET  /health             -> {"ok": true, "model": default, "loaded": model in memory or null,
+                               "installed": [models whose file is present]}
   POST /mask               body = image bytes  -> image/png (L mode mask)
+                           X-Model: name picks an installed model (default otherwise)
+Environment: BGREMOVE_TOKEN (required X-Token), BGREMOVE_PRELOAD=0 (load the model on the first
+request), BGREMOVE_IDLE=600 (free the model after that many seconds without requests).
 Only onnxruntime, numpy and Pillow are needed.
 """
 import argparse
@@ -38,33 +42,69 @@ MAX_BODY = 30 * 1024 * 1024
 
 
 class Remover:
+    """Keeps one model in memory; a request may ask for any installed model (the previous one is freed)."""
+
     def __init__(self, models_dir, name, threads=0):
         if name not in MODELS:
             raise ValueError("unknown model: %s" % name)
         self.models_dir = models_dir
-        self.name = name
+        self.name = name            # default model
         self.threads = threads
         self.session = None
+        self.loaded = None          # model now in memory
+        self.used = 0.0             # time of the last request
         self.lock = threading.Lock()
 
-    def path(self):
-        return os.path.join(self.models_dir, MODELS[self.name][0])
+    def path(self, name=None):
+        return os.path.join(self.models_dir, MODELS[name or self.name][0])
 
-    def load(self):
-        if self.session is None:
+    def installed(self):
+        return [n for n in sorted(MODELS) if os.path.isfile(self.path(n))]
+
+    def pick(self, name):
+        """The model asked for when it is installed, otherwise the default one."""
+        if name and name in MODELS and os.path.isfile(self.path(name)):
+            return name
+        return self.name
+
+    def _session(self, name):
+        # called with self.lock held
+        if self.session is None or self.loaded != name:
+            self.session = None     # free the old model before loading another
+            self.loaded = None
             import onnxruntime as ort
             opts = ort.SessionOptions()
             if self.threads:
                 opts.intra_op_num_threads = self.threads
             opts.inter_op_num_threads = 1
             opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-            self.session = ort.InferenceSession(self.path(), sess_options=opts,
+            self.session = ort.InferenceSession(self.path(name), sess_options=opts,
                                                 providers=["CPUExecutionProvider"])
+            self.loaded = name
         return self.session
 
-    def mask(self, img):
+    def load(self):
+        with self.lock:
+            self.used = time.time()
+            return self._session(self.name)
+
+    def unload_idle(self, idle):
+        """Free the model when no request came for `idle` seconds (memory goes back to the server)."""
+        with self.lock:
+            if self.session is not None and time.time() - self.used > idle:
+                self.session = None
+                self.loaded = None
+                return True
+        return False
+
+    def mask(self, img, name=None):
         """img: PIL image in any mode. Returns an L-mode mask, same size."""
-        _, size, mean, std, act = MODELS[self.name]
+        return self.mask_with(img, name)[0]
+
+    def mask_with(self, img, name=None):
+        """Returns (mask, model used)."""
+        name = self.pick(name)
+        _, size, mean, std, act = MODELS[name]
         img = ImageOps.exif_transpose(img)
         if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
             rgba = img.convert("RGBA")
@@ -80,15 +120,16 @@ class Remover:
         a = (a - np.array(mean, dtype=np.float32)) / np.array(std, dtype=np.float32)
         a = a.transpose(2, 0, 1)[None].astype(np.float32)
         with self.lock:
-            sess = self.load()
+            sess = self._session(name)
             out = sess.run(None, {sess.get_inputs()[0].name: a})[0]
+            self.used = time.time()
         pred = out[0, 0].astype(np.float32)
         if act == "sigmoid":
             pred = 1.0 / (1.0 + np.exp(-pred))
         lo, hi = float(pred.min()), float(pred.max())
         pred = (pred - lo) / max(hi - lo, 1e-6)
         m = Image.fromarray(np.clip(pred * 255.0, 0, 255).astype(np.uint8), "L")
-        return m.resize((w, h), Image.LANCZOS)
+        return m.resize((w, h), Image.LANCZOS), name
 
 
 def clean_mask(m, strength=1.0):
@@ -136,8 +177,8 @@ def serve(remover, host, port, token):
         def do_GET(self):
             if self.path.split("?")[0] != "/health":
                 return self._json(404, {"ok": False, "error": "not found"})
-            self._json(200, {"ok": True, "model": remover.name, "loaded": remover.session is not None,
-                             "file": os.path.exists(remover.path())})
+            self._json(200, {"ok": True, "model": remover.name, "loaded": remover.loaded,
+                             "installed": remover.installed(), "file": os.path.exists(remover.path())})
 
         def do_POST(self):
             if self.path.split("?")[0] != "/mask":
@@ -153,13 +194,14 @@ def serve(remover, host, port, token):
             data = self.rfile.read(n)
             try:
                 t = time.time()
-                m = remover.mask(open_image(data))
+                m, used = remover.mask_with(open_image(data), self.headers.get("X-Model", "").strip())
                 if self.headers.get("X-Clean", "1") != "0":
                     m = clean_mask(m)
                 body = png_bytes(m)
                 self.send_response(200)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Content-Length", str(len(body)))
+                self.send_header("X-Model", used)
                 self.send_header("X-Took", "%.2f" % (time.time() - t))
                 self.end_headers()
                 self.wfile.write(body)
@@ -170,6 +212,16 @@ def serve(remover, host, port, token):
     httpd.daemon_threads = True
     if os.environ.get("BGREMOVE_PRELOAD", "1") == "1":
         remover.load()
+    idle = int(os.environ.get("BGREMOVE_IDLE", "0") or 0)
+    if idle > 0:
+        def sweep():
+            while True:
+                time.sleep(min(60, idle))
+                if remover.unload_idle(idle):
+                    import gc
+                    gc.collect()
+                    sys.stderr.write("model unloaded after %d s without requests\n" % idle)
+        threading.Thread(target=sweep, daemon=True).start()
     sys.stderr.write("bgremove listening on %s:%d model=%s\n" % (host, port, remover.name))
     httpd.serve_forever()
 

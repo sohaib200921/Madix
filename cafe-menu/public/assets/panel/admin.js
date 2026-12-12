@@ -354,10 +354,23 @@ export function installAdmin(app, Vue, L, T, O) {
       }
       const badge = computed(() => domainBadge(d.value));
       const stageText = computed(() => (d.value ? STAGE_TEXT[d.value.stage] || STAGE_TEXT.dns : ''));
+      // where a name points, read against this server's addresses
+      function pointsTo(list, name) {
+        if (list === '-') return name + ' لا يشير إلى أي عنوان بعد';
+        const all = list.split(/\s+/).filter(Boolean);
+        const mine = (ctx.value && ctx.value.ips) || [];
+        const others = all.filter((ip) => !mine.includes(ip));
+        if (others.length && others.length < all.length) {
+          return name + ' يشير إلى هذا السيرفر، وإلى عناوين أخرى أيضاً: ' + others.join('، ') + ' — احذف هذه السجلات الزائدة (A أو AAAA) من إعدادات DNS';
+        }
+        return name + ' يشير الآن إلى: ' + all.join('، ');
+      }
       const detail = computed(() => {
         const v = d.value;
         if (!v || !v.message) return '';
-        if (v.stage === 'dns') return v.message === '-' ? 'النطاق لا يشير إلى أي عنوان بعد' : 'يشير الآن إلى: ' + v.message;
+        if (v.stage === 'dns' && v.message.startsWith('www=')) return 'النطاق يعمل، لكن ' + pointsTo(v.message.slice(4), 'www.' + v.host);
+        if (v.stage === 'dns') return pointsTo(v.message, 'النطاق');
+        if (v.stage === 'conflict') return 'الاسم مستعمل في إعدادات موقع آخر على السيرفر (' + v.message + ')';
         return v.message;
       });
       const nextText = computed(() => {
@@ -844,6 +857,8 @@ export function installAdmin(app, Vue, L, T, O) {
       const f = ref(null);
       const orig = ref('');
       const models = ref([]);
+      const installed = ref([]);
+      const bgMode = ref('');
       const busy = ref('');
       const platformHost = ref('');
       const newDomain = ref('');
@@ -854,6 +869,8 @@ export function installAdmin(app, Vue, L, T, O) {
           f.value = j.settings;
           orig.value = JSON.stringify(j.settings);
           models.value = j.models || [];
+          installed.value = j.installed || [];
+          bgMode.value = j.bg_mode || '';
           platformHost.value = dm.domains.platform || '';
         } catch (e) { L.fail(e); }
       });
@@ -915,7 +932,9 @@ export function installAdmin(app, Vue, L, T, O) {
       const presets = computed(() => L.store.presets || {});
       const currencies = computed(() => Object.entries(L.store.currencies || {}).map(([code, v]) => ({ code, name: v[0], sym: v[1] })));
       const MODEL_NAMES = { silueta: 'Silueta (سريع وخفيف)', u2net: 'U²-Net (دقيق)', 'isnet-general-use': 'IS-Net (دقة عالية)', 'birefnet-general-lite': 'BiRefNet Lite (الأدق)', u2netp: 'U²-Net P (الأخف)' };
-      return { f, models, busy, dirty, save, logo, removeLogo, presets, currencies, MODEL_NAMES, T, platformHost, newDomain, domainErr, addDomain, removeDomain };
+      // a model can be chosen once its file is on the server
+      const modelOk = (m) => installed.value.includes(m);
+      return { f, models, installed, bgMode, modelOk, busy, dirty, save, logo, removeLogo, presets, currencies, MODEL_NAMES, T, platformHost, newDomain, domainErr, addDomain, removeDomain };
     },
     template: `<x-top title="إعدادات المنصة"></x-top>
     <div class="content narrow">
@@ -942,7 +961,7 @@ export function installAdmin(app, Vue, L, T, O) {
             <x-field label="الثيم الافتراضي"><select class="select" v-model="f.default_theme"><option v-for="(p, id) in presets" :key="id" :value="id">{{ p.name_ar }}</option></select></x-field>
             <x-field label="العملة الافتراضية"><select class="select" v-model="f.default_currency"><option v-for="cu in currencies" :key="cu.code" :value="cu.code">{{ cu.name }} ({{ cu.sym }})</option></select></x-field>
             <x-field label="تنبيه قبل انتهاء الاشتراك"><div class="input-group"><input class="input num" type="number" min="1" max="365" v-model.number="f.expiry_warn_days" dir="ltr"><span class="addon">يوم</span></div></x-field>
-            <x-field label="نموذج إزالة الخلفية"><select class="select" v-model="f.bg_model"><option v-for="m in models" :key="m" :value="m">{{ MODEL_NAMES[m] || m }}</option></select></x-field>
+            <x-field label="نموذج إزالة الخلفية" :hint="bgMode === 'none' ? 'خدمة إزالة الخلفية غير مثبّتة على السيرفر' : (models.some((m) => !modelOk(m)) ? 'لإضافة نموذج: tawla ai add اسم-النموذج' : '')"><select class="select" v-model="f.bg_model"><option v-for="m in models" :key="m" :value="m" :disabled="!modelOk(m) && m !== f.bg_model">{{ (MODEL_NAMES[m] || m) + (modelOk(m) ? '' : ' — غير مثبّت') }}</option></select></x-field>
           </div>
         </div></div>
         <div class="sec-title">نطاقاتي</div>

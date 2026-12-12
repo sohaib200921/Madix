@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Command line tasks (run as the web server user):
- *   php app/cli.php create-admin <username> [--name=NAME] [--password=PASS]
+ *   php app/cli.php create-admin <username> [--name=NAME] [--password=PASS]    (or the password in TAWLA_PASSWORD)
  *   php app/cli.php reset-password <username> [--password=PASS]
  *   php app/cli.php demo [--slug=demo] [--owner=demo] [--password=PASS]
  *   php app/cli.php backup
@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   php app/cli.php domains                                  café addresses and their state
  * Used by the server's address helper (tools/server/tawla-domains):
  *   php app/cli.php domains-queue                            addresses due for work: id host www state stage (tab separated)
- *   php app/cli.php domains-hosts                            every address the server should serve: host www manual
+ *   php app/cli.php domains-hosts                            every address the server should serve: id host www manual state stage
  *   php app/cli.php domains-report <id> <result> [detail]    active | dns | cert | conflict | failed
  */
 if (PHP_SAPI !== 'cli') {
@@ -44,7 +44,8 @@ try {
     switch ($cmd) {
         case 'create-admin':
             $username = $pos[0] ?? '';
-            $password = $opts['password'] ?? Auth::generatePassword(12);
+            // the password: --password=…, or TAWLA_PASSWORD (kept out of the process list), or a new one
+            $password = $opts['password'] ?? ((string) getenv('TAWLA_PASSWORD') ?: Auth::generatePassword(12));
             Setup::createAdmin($opts['name'] ?? 'Admin', $username, $password);
             @unlink(Setup::keyFile());
             $out('username: ' . V::username($username));
@@ -56,7 +57,7 @@ try {
             if (!$u) {
                 $fail('user not found');
             }
-            $password = $opts['password'] ?? Auth::generatePassword(12);
+            $password = $opts['password'] ?? ((string) getenv('TAWLA_PASSWORD') ?: Auth::generatePassword(12));
             Auth::checkPasswordStrength($password);
             Db::update('users', ['password_hash' => Auth::hash($password), 'status' => 'active', 'updated_at' => App::now()], 'id = ?', [$u['id']]);
             Db::exec('DELETE FROM login_attempts WHERE username = ?', [$u['username']]);
@@ -121,7 +122,7 @@ try {
 
         case 'domains-hosts':
             foreach (Domains::hosts() as $d) {
-                $out(implode("\t", [$d['host'], (int) $d['www'], (int) $d['manual']]));
+                $out(implode("\t", [(int) $d['id'], $d['host'], (int) $d['www'], (int) $d['manual'], $d['state'], $d['stage'] ?: '-']));
             }
             break;
 

@@ -390,7 +390,7 @@ final class Domains
     /** Every address the server should serve (the helper removes the sites of all others). */
     public static function hosts(): array
     {
-        return Db::all('SELECT id, host, www, manual, state FROM domains ORDER BY id');
+        return Db::all('SELECT id, host, www, manual, state, stage FROM domains ORDER BY id');
     }
 
     /**
@@ -439,10 +439,9 @@ final class Domains
                 }
                 break;
             case 'conflict':
-                $row += ['stage' => 'conflict', 'message' => $detail, 'tries' => $tries, 'next_at' => null];
-                if (!$active) {
-                    $row['state'] = 'error';
-                }
+                // another site on the server answers to this name: the café's address does not work, even if it did.
+                // Looked at again every hour: once the other site lets the name go, the address is set up by itself.
+                $row += ['state' => 'error', 'stage' => 'conflict', 'message' => $detail, 'tries' => $tries, 'next_at' => $at(3600)];
                 break;
             default:
                 $row += ['stage' => 'server', 'message' => $detail, 'tries' => $tries, 'next_at' => $at($tries <= 2 ? 600 : 3600)];

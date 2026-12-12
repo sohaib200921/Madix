@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+#
+# Tawla — puts café addresses on this server.
+# Run by tawla-domains.service: every minute, and right after an address changes in the admin panel.
+#
+# For every café address in the admin panel it keeps an Apache site (tawla-d-<address>.conf),
+# checks that the address leads to this server, gets a Let's Encrypt certificate for it and
+# reports back to the panel. Addresses that were removed lose their site and certificate.
+# A name that another site on this server already answers to (MADIX NEXUS, …) is never taken:
+# the panel shows it as "used by another site".
+#
+set -Euo pipefail
+umask 022
+
+# shellcheck source=lib.sh
+. /usr/local/lib/tawla/lib.sh
+TAWLA_LOG_FILE=$TAWLA_LOGS/domains.log
+tawla_load_env
+
+[ "$(id -u)" -eq 0 ] || die "Run as root."
+[ -f "$TAWLA_APP/app/cli.php" ] || exit 0
+mkdir -p "$TAWLA_LOGS" "$TAWLA_STATE" /run/lock
+exec 9>/run/lock/tawla-domains.lock
+flock -n 9 || exit 0
+drop_stale_hold
+
+SITES=/etc/apache2/sites-available
+ENABLED=/etc/apache2/sites-enabled
+
+valid_host() { [[ "$1" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$ ]] && [ ${#1} -le 253 ]; }
+
+report() { # report ID RESULT [DETAIL]
+    local detail=${3:-}
+    detail=${detail//$'\n'/ }
+    log "report $1 $2 ${detail}"
+    if [ -n "$detail" ]; then
+        tawla_cli domains-report "$1" "$2" "$detail" >>"$TAWLA_LOG_FILE" 2>&1 || log "report $1 failed"
+    else
+        tawla_cli domains-report "$1" "$2" >>"$TAWLA_LOG_FILE" 2>&1 || log "report $1 failed"
+    fi
+}
+
+render_site() { # render_site HOST WWW
+    local h=$1 www=$2 cert="$LE_LIVE/tawla-d-$1" alias=""
+    [ "$www" = 1 ] && alias=$'\n'"    ServerAlias www.$h"
+    cat <<EOF
+# Tawla — café address $h
+# Written by tawla-domains from the admin panel: changes here are overwritten.
+<VirtualHost *:80>
+    ServerName $h$alias
+    Include $TAWLA_APACHE/acme.conf
+    <IfFile $cert/fullchain.pem>
+        RewriteEngine On
+        RewriteCond %{REQUEST_URI} !^/\.well-known/acme-challenge/
+        RewriteRule ^ https://$h%{REQUEST_URI} [R=301,L]
+    </IfFile>
+    Include $TAWLA_APACHE/app.conf
+</VirtualHost>
+<IfModule ssl_module>
+<IfFile $cert/fullchain.pem>
+<VirtualHost *:443>
+    ServerName $h$alias
+    SSLEngine on
+    SSLCertificateFile $cert/fullchain.pem
+    SSLCertificateKeyFile $cert/privkey.pem
+    Include $TAWLA_APACHE/tls.conf
+    Include $TAWLA_APACHE/app.conf
+</VirtualHost>
+</IfFile>
+</IfModule>
+EOF
+}
+
+cert_delete() {
+    [ -d "$LE_LIVE/$1" ] || return 0
+    if certbot delete --cert-name "$1" --non-interactive >>"$TAWLA_LOG_FILE" 2>&1; then
+        log "certificate $1 deleted"
+    else
+        log "certificate $1 not deleted"
+    fi
+}
+
+# ---------------------------------------------------------------- what the panel wants
+HOSTS_RAW=$(tawla_cli domains-hosts 2>>"$TAWLA_LOG_FILE") || { log "domains-hosts failed"; exit 1; }
+QUEUE_RAW=$(tawla_cli domains-queue 2>>"$TAWLA_LOG_FILE") || { log "domains-queue failed"; exit 1; }
+# every name Apache answers to (asked once: only when there are addresses to compare with)
+APACHE_VHOSTS_CACHE=""
+[ -n "$HOSTS_RAW" ] && APACHE_VHOSTS_CACHE=$(apache_vhosts)
+
+declare -A WANT=() CONFLICT=() QUEUED=()
+while IFS=$'\t' read -r id _rest; do
+    [ -n "$id" ] && QUEUED[$id]=1
+done <<<"$QUEUE_RAW"
+while IFS=$'\t' read -r id h www manual _state stage; do
+    [ -n "$h" ] || continue
+    valid_host "$h" || { log "skipped invalid address: $h"; continue; }
+    if owner=$(apache_owner "$h") || { [ "$www" = 1 ] && owner=$(apache_owner "www.$h"); }; then
+        CONFLICT[$h]=$owner
+        # an address that worked and is now taken by another site: tell the panel once
+        # (an address the admin turned on by hand is theirs: its own site may well be that other one)
+        if [ "$manual" != 1 ] && [ -z "${QUEUED[$id]+x}" ] && [ "$stage" != conflict ]; then
+            report "$id" conflict "$(basename "$owner")"
+        fi
+        continue
+    fi
+    WANT[$h]=$www
+done <<<"$HOSTS_RAW"
+
+# ---------------------------------------------------------------- Apache sites = the panel's list
+SYNC_ERROR=""
+to_write=()
+to_remove=()
+for h in "${!WANT[@]}"; do
+    f="$SITES/tawla-d-$h.conf"
+    if [ ! -f "$f" ] || [ "$(cat "$f")" != "$(render_site "$h" "${WANT[$h]}")" ] || [ ! -L "$ENABLED/tawla-d-$h.conf" ]; then
+        to_write+=("$h")
+    fi
+done
+for f in "$SITES"/tawla-d-*.conf; do
+    [ -e "$f" ] || continue
+    h=${f##*/tawla-d-}
+    h=${h%.conf}
+    [ -n "${WANT[$h]+x}" ] || to_remove+=("$h")
+done
+
+if [ ${#to_write[@]} -gt 0 ] || [ ${#to_remove[@]} -gt 0 ]; then
+    apache_tx_begin
+    for h in "${to_write[@]}"; do
+        f="$SITES/tawla-d-$h.conf"
+        apache_tx_keep "$f"
+        render_site "$h" "${WANT[$h]}" >"$f"
+        ln -sfn "../sites-available/tawla-d-$h.conf" "$ENABLED/tawla-d-$h.conf"
+    done
+    for h in "${to_remove[@]}"; do
+        f="$SITES/tawla-d-$h.conf"
+        apache_tx_keep "$f"
+        rm -f "$ENABLED/tawla-d-$h.conf" "$f"
+    done
+    if apache_tx_apply; then
+        log "sites: ${#to_write[@]} written, ${#to_remove[@]} removed"
+        # a removed address loses its certificate too (one that only clashes with another site for now keeps it)
+        for h in "${to_remove[@]}"; do
+            [ -n "${CONFLICT[$h]+x}" ] || cert_delete "tawla-d-$h"
+        done
+        APACHE_VHOSTS_CACHE=$(apache_vhosts)
+    else
+        SYNC_ERROR="Apache: $APACHE_ERROR"
+        log "sites not changed: $APACHE_ERROR"
+    fi
+fi
+
+# ---------------------------------------------------------------- addresses waiting for work
+READY=()
+RELOAD=0
+while IFS=$'\t' read -r id h www _state _stage; do
+    [ -n "$id" ] || continue
+    if [ -n "${CONFLICT[$h]+x}" ]; then
+        report "$id" conflict "$(basename "${CONFLICT[$h]}")"
+        continue
+    fi
+    if [ ! -L "$ENABLED/tawla-d-$h.conf" ]; then
+        report "$id" failed "${SYNC_ERROR:-موقع Apache لهذا النطاق غير موجود}"
+        continue
+    fi
+    if ! reach "$h"; then
+        report "$id" dns "$REACH_IPS"
+        continue
+    fi
+    if [ "${SSL:-1}" != 1 ]; then
+        # a test server without HTTPS (--no-ssl): the address works on http
+        READY+=("$id"$'\t'"$h"$'\t')
+        continue
+    fi
+    names=("$h")
+    note=""
+    if [ "$www" = 1 ]; then
+        if reach "www.$h"; then names+=("www.$h"); else note="www=$REACH_IPS"; fi
+    fi
+    if ! cert_ok "tawla-d-$h" 21 "${names[@]}"; then
+        if ! cert_issue "tawla-d-$h" "${names[@]}"; then
+            [ "$CERT_BUSY" = 1 ] && continue   # another certbot run: next minute
+            report "$id" cert "$CERT_ERROR"
+            continue
+        fi
+        RELOAD=1
+    fi
+    READY+=("$id"$'\t'"$h"$'\t'"$note")
+done <<<"$QUEUE_RAW"
+
+# ---------------------------------------------------------------- the platform's own certificate
+# (the installer gets it; when DNS was not ready then, it is taken here as soon as DNS is right)
+platform_cert() {
+    [ -n "${DOMAIN:-}" ] && [ "${SSL:-1}" = 1 ] || return 0
+    cert_ok "$TAWLA_CERT" 21 "$DOMAIN" && return 0
+    # certbot's own timer renews a certificate that is only getting old
+    [ "$(cert_names "$TAWLA_CERT")" = "$DOMAIN" ] && return 0
+    local st="$TAWLA_STATE/platform-cert" next=0 tries=0 dns="" now wait
+    now=$(date +%s)
+    # shellcheck disable=SC1090
+    [ -f "$st" ] && . "$st"
+    [ "$now" -ge "$next" ] || return 0
+    if ! reach "$DOMAIN"; then
+        # DNS not ready: cheap to look again soon (Let's Encrypt is not asked until it is)
+        [ "${dns:-}" = "$REACH_IPS" ] || log "platform address $DOMAIN does not lead here yet (it points to: $REACH_IPS)"
+        printf 'next=%s\ntries=%s\ndns=%q\n' "$((now + 120))" "$tries" "$REACH_IPS" >"$st"
+        return 0
+    fi
+    if cert_issue "$TAWLA_CERT" "$DOMAIN"; then
+        rm -f "$st"
+        RELOAD=1
+        log "platform certificate issued for $DOMAIN"
+        return 0
+    fi
+    [ "${CERT_BUSY:-0}" = 1 ] && return 0
+    # Let's Encrypt allows only a few failed tries an hour for a name
+    tries=$((tries + 1))
+    wait=900
+    [ "$tries" -ge 3 ] && wait=3600
+    [ "$tries" -ge 6 ] && wait=21600
+    printf 'next=%s\ntries=%s\n' "$((now + wait))" "$tries" >"$st"
+    log "platform certificate not issued (try $tries, next in $((wait / 60)) min): $CERT_ERROR"
+}
+platform_cert
+
+if [ "$RELOAD" = 1 ]; then
+    apache_tx_begin
+    apache_tx_apply || log "reload after new certificates: $APACHE_ERROR"
+fi
+https_mark
+
+# ---------------------------------------------------------------- addresses ready: HTTPS must really work
+check_ready() { # check_ready LINE → 0 when reported (active), 1 when it does not answer yet
+    local id h note
+    IFS=$'\t' read -r id h note <<<"$1"
+    if [ "${SSL:-1}" = 1 ]; then
+        https_ok "$h" "tawla-d-$h" || return 1
+    else
+        [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --noproxy '*' -H "Host: $h" http://127.0.0.1/robots.txt 2>/dev/null)" = 200 ] || return 1
+    fi
+    report "$id" active
+    [ -n "$note" ] && report "$id" dns "$note"
+    return 0
+}
+LATER=()
+for r in "${READY[@]}"; do
+    check_ready "$r" || LATER+=("$r")
+done
+if [ ${#LATER[@]} -gt 0 ]; then
+    # a certificate from an earlier run that Apache has not loaded yet: load it, then look again
+    if [ "$RELOAD" = 0 ]; then
+        apache_tx_begin
+        apache_tx_apply || log "reload for waiting certificates: $APACHE_ERROR"
+    fi
+    for r in "${LATER[@]}"; do
+        check_ready "$r" && continue
+        IFS=$'\t' read -r id _ _ <<<"$r"
+        report "$id" failed "الموقع لا يجيب عبر HTTPS بعد"
+    done
+fi
+exit 0
