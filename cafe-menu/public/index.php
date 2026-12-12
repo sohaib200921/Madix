@@ -15,6 +15,10 @@ $path = Http::path();
 $method = Http::method();
 
 if (Http::isApi()) {
+    // a café's own address serves its menu only: of the API, just the menu's view counter
+    if ($path !== '/api/track' && Domains::site(Http::host()) !== null) {
+        throw new HttpError('غير موجود', 404);
+    }
     $router = new Router();
     foreach (['auth', 'cafe', 'admin', 'public'] as $group) {
         (require APP_ROOT . '/app/api/' . $group . '.php')($router);

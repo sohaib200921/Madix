@@ -9,6 +9,17 @@ final class Pages
         if ($method !== 'GET' && $method !== 'HEAD') {
             throw new HttpError('Method not allowed', 405);
         }
+        // a café's own address (subdomain or domain) shows only that café's menu
+        $host = Http::host();
+        $site = Domains::site($host);
+        if ($site !== null) {
+            self::cafeSite($site, $path);
+            return;
+        }
+        if (Domains::foreignHost($host)) {
+            header('Cache-Control: no-store');
+            throw new HttpError('هذا العنوان غير مربوط بأي منيو', 404);
+        }
         if ($path === '/robots.txt') {
             self::robots();
             return;
@@ -37,12 +48,8 @@ final class Pages
             self::sitemap();
             return;
         }
-        $host = Http::host();
-        $byDomain = $host !== '' ? Db::one('SELECT * FROM cafes WHERE custom_domain = ?', [$host]) : null;
         if ($path === '/') {
-            if ($byDomain) {
-                self::menu($byDomain);
-            } elseif (Settings::get('landing')) {
+            if (Settings::get('landing')) {
                 self::landing();
             } else {
                 Http::redirect('/panel');
@@ -62,9 +69,60 @@ final class Pages
         if (preg_match('~^/([A-Za-z0-9\-]{1,40})$~', $path, $m)) {
             $cafe = Db::one('SELECT * FROM cafes WHERE slug = ?', [strtolower($m[1])]);
             if ($cafe) {
+                // the platform link leads to the café's own address once it works (QR codes made before keep working);
+                // not for the dashboard's preview, which stays on the platform
+                $own = Domains::activeHost((int) $cafe['id']);
+                if ($own !== null && !isset($_GET['preview'])) {
+                    $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+                    header('Cache-Control: no-store');
+                    Http::redirect('https://' . $own . '/' . ($qs !== '' ? '?' . $qs : ''), 302);
+                    return;
+                }
                 self::menu($cafe);
                 return;
             }
+        }
+        throw new HttpError('الصفحة غير موجودة', 404);
+    }
+
+    /** Requests on a café's own address. */
+    private static function cafeSite(array $site, string $path): void
+    {
+        $cafe = $site['cafe'];
+        $own = (string) $site['domain']['host'];
+        if (Http::host() !== $own) {
+            // www.cafe.com → cafe.com
+            $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');
+            Http::redirect((Http::isHttps() ? 'https' : 'http') . '://' . $own . $path . ($qs !== '' ? '?' . $qs : ''), 301);
+            return;
+        }
+        if ($path === '/') {
+            self::menu($cafe);
+            return;
+        }
+        if ($path === '/robots.txt') {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo "User-agent: *\nDisallow: /api/\nSitemap: " . (Http::isHttps() ? 'https' : 'http') . '://' . $own . "/sitemap.xml\n";
+            return;
+        }
+        if ($path === '/sitemap.xml') {
+            header('Content-Type: application/xml; charset=utf-8');
+            $url = (Http::isHttps() ? 'https' : 'http') . '://' . $own . '/';
+            $live = $cafe['status'] === 'active' && (int) $cafe['published'] === 1 && !Cafe::isExpired($cafe);
+            echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
+                . ($live ? '<url><loc>' . App::e($url) . '</loc><lastmod>' . substr((string) $cafe['updated_at'], 0, 10) . '</lastmod></url>' . "\n" : '')
+                . '</urlset>';
+            return;
+        }
+        if ($path === '/favicon.ico') {
+            $logo = $cafe['logo_media_id'] ? Db::one('SELECT * FROM media WHERE id = ?', [$cafe['logo_media_id']]) : null;
+            Http::redirect($logo ? (string) Images::url($logo, 320) : App::asset('img/favicon.svg'), 302);
+            return;
+        }
+        $platform = Domains::platformHost();
+        if ($platform !== '' && preg_match('~^/(panel|login|admin|dashboard|setup)(/|$)~', $path)) {
+            Http::redirect(App::baseUrl() . '/panel', 302);
+            return;
         }
         throw new HttpError('الصفحة غير موجودة', 404);
     }
@@ -116,8 +174,9 @@ final class Pages
     {
         header('Content-Type: application/xml; charset=utf-8');
         $out = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
-        foreach (Db::all("SELECT slug, updated_at, expires_at, custom_domain FROM cafes WHERE status = 'active' AND published = 1") as $c) {
-            if (Cafe::isExpired($c) || !empty($c['custom_domain'])) {
+        foreach (Db::all("SELECT id, slug, updated_at, expires_at FROM cafes WHERE status = 'active' AND published = 1") as $c) {
+            // a café with its own address lists itself in that address's sitemap
+            if (Cafe::isExpired($c) || Domains::activeHost((int) $c['id']) !== null) {
                 continue;
             }
             $out .= '<url><loc>' . App::e(App::baseUrl() . '/' . $c['slug']) . '</loc><lastmod>'

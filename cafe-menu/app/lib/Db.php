@@ -4,7 +4,7 @@ declare(strict_types=1);
 /** Thin PDO wrapper for the SQLite database. Column names are never user input. */
 final class Db
 {
-    public const SCHEMA_VERSION = 1;
+    public const SCHEMA_VERSION = 2;
     private static ?PDO $pdo = null;
 
     public static function path(): string
@@ -45,6 +45,35 @@ final class Db
         try {
             if ($version < 1) {
                 $pdo->exec((string) file_get_contents(APP_ROOT . '/app/schema.sql'));
+            }
+            if ($version < 2) {
+                // café addresses: a subdomain of the platform's domains or the café's own domain (see Domains)
+                $pdo->exec("CREATE TABLE IF NOT EXISTS domains (
+                    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                    cafe_id    INTEGER NOT NULL UNIQUE REFERENCES cafes(id) ON DELETE CASCADE,
+                    host       TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    kind       TEXT NOT NULL DEFAULT 'custom',
+                    www        INTEGER NOT NULL DEFAULT 0,
+                    state      TEXT NOT NULL DEFAULT 'pending',
+                    stage      TEXT NOT NULL DEFAULT 'dns',
+                    message    TEXT NOT NULL DEFAULT '',
+                    tries      INTEGER NOT NULL DEFAULT 0,
+                    next_at    TEXT,
+                    checked_at TEXT,
+                    active_at  TEXT,
+                    manual     INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )");
+                $pdo->exec('CREATE INDEX IF NOT EXISTS domains_next ON domains(next_at)');
+                // the earlier single "custom domain" field becomes an address waiting for its check
+                $now = date('Y-m-d H:i:s');
+                $ins = $pdo->prepare("INSERT OR IGNORE INTO domains(cafe_id, host, kind, www, state, stage, next_at, created_at, updated_at)
+                                      VALUES(?, ?, 'custom', 0, 'pending', 'dns', ?, ?, ?)");
+                foreach ($pdo->query("SELECT id, custom_domain FROM cafes WHERE custom_domain IS NOT NULL AND custom_domain <> ''")->fetchAll() as $c) {
+                    $ins->execute([(int) $c['id'], strtolower((string) $c['custom_domain']), $now, $now, $now]);
+                }
+                $pdo->exec('UPDATE cafes SET custom_domain = NULL');
             }
             $st = $pdo->prepare("INSERT INTO meta(key, value) VALUES('schema_version', ?)
                                  ON CONFLICT(key) DO UPDATE SET value = excluded.value");

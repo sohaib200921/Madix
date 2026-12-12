@@ -22,6 +22,8 @@ final class Settings
             'default_currency' => 'ILS',
             'bg_model'         => 'silueta',
             'expiry_warn_days' => 14,
+            // the admin's domains: a café can get a subdomain of any of them (besides the platform's own host)
+            'domains'          => [],
         ];
     }
 
@@ -46,7 +48,9 @@ final class Settings
             if (!array_key_exists($k, $d)) {
                 continue;
             }
-            if (is_bool($d[$k])) {
+            if ($k === 'domains') {
+                $cur[$k] = Domains::cleanBases($v);
+            } elseif (is_bool($d[$k])) {
                 $cur[$k] = V::bool($v);
             } elseif (is_int($d[$k])) {
                 $cur[$k] = V::int($v, 1, 365, $d[$k]);

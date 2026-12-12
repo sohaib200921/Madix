@@ -271,11 +271,11 @@ final class Cafe
         $cover = $c['cover_media_id'] ? Db::one('SELECT * FROM media WHERE id = ?', [$c['cover_media_id']]) : null;
         $out = [
             'id' => (int) $c['id'], 'slug' => $c['slug'], 'name_ar' => $c['name_ar'], 'name_en' => $c['name_en'],
-            'status' => $c['status'], 'published' => (bool) $c['published'], 'custom_domain' => $c['custom_domain'],
+            'status' => $c['status'], 'published' => (bool) $c['published'], 'domain' => Domains::out(Domains::forCafe((int) $c['id'])),
             'expires_at' => $c['expires_at'], 'settings' => self::settings($c),
             'theme' => App::decode($c['theme']), 'theme_resolved' => self::theme($c),
             'logo' => Images::publicMedia($logo), 'cover' => Images::publicMedia($cover),
-            'url' => self::publicUrl($c), 'created_at' => $c['created_at'], 'updated_at' => $c['updated_at'],
+            'url' => self::publicUrl($c), 'platform_url' => self::platformUrl($c), 'created_at' => $c['created_at'], 'updated_at' => $c['updated_at'],
         ];
         if ($admin) {
             $out['notes'] = $c['notes'];
@@ -283,11 +283,16 @@ final class Cafe
         return $out;
     }
 
+    /** The menu's address: the café's own (sub)domain once it works, otherwise its link on the platform. */
     public static function publicUrl(array $c): string
     {
-        if (!empty($c['custom_domain'])) {
-            return (Http::isHttps() ? 'https' : 'http') . '://' . $c['custom_domain'] . '/';
-        }
+        $host = Domains::activeHost((int) $c['id']);
+        return $host !== null ? 'https://' . $host . '/' : self::platformUrl($c);
+    }
+
+    /** The café's link on the platform (always works; leads to its own domain when it has one). */
+    public static function platformUrl(array $c): string
+    {
         return App::baseUrl() . '/' . $c['slug'];
     }
 
@@ -331,7 +336,7 @@ final class Cafe
         $now = App::now();
         return Db::insert('cafes', [
             'slug' => $data['slug'], 'name_ar' => $data['name_ar'], 'name_en' => $data['name_en'],
-            'status' => 'active', 'published' => 1, 'custom_domain' => $data['custom_domain'] ?: null,
+            'status' => 'active', 'published' => 1,
             'expires_at' => $data['expires_at'], 'settings' => App::json($data['settings'] ?? self::defaultSettings()),
             'theme' => App::json($data['theme'] ?? ['preset' => Settings::get('default_theme')]),
             'notes' => $data['notes'] ?? '', 'created_at' => $now, 'updated_at' => $now,

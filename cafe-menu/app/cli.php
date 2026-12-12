@@ -8,6 +8,11 @@ declare(strict_types=1);
  *   php app/cli.php demo [--slug=demo] [--owner=demo] [--password=PASS]
  *   php app/cli.php backup
  *   php app/cli.php status
+ *   php app/cli.php domains                                  café addresses and their state
+ * Used by the server's address helper (tools/server/tawla-domains):
+ *   php app/cli.php domains-queue                            addresses due for work: id host www state stage (tab separated)
+ *   php app/cli.php domains-hosts                            every address the server should serve: host www manual
+ *   php app/cli.php domains-report <id> <result> [detail]    active | dns | cert | conflict | failed
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -74,7 +79,7 @@ try {
             $password = $opts['password'] ?? Auth::generatePassword(10);
             $tpl = json_decode((string) file_get_contents(APP_ROOT . '/app/templates/demo/template.json'), true);
             $id = Cafe::create(['slug' => $slug, 'name_ar' => (string) ($tpl['cafe']['name_ar'] ?? 'كافيه'),
-                'name_en' => (string) ($tpl['cafe']['name_en'] ?? 'Café'), 'custom_domain' => null, 'expires_at' => null]);
+                'name_en' => (string) ($tpl['cafe']['name_en'] ?? 'Café'), 'expires_at' => null]);
             Db::insert('users', ['role' => 'owner', 'cafe_id' => $id, 'name' => 'Demo', 'username' => $owner, 'phone' => '',
                 'password_hash' => Auth::hash($password), 'status' => 'active', 'created_at' => App::now(), 'updated_at' => App::now()]);
             Backup::applyTemplate($id, 'demo');
@@ -94,10 +99,44 @@ try {
             $out('setup needed: ' . (Setup::needed() ? 'yes' : 'no'));
             $out('cafes: ' . Db::val('SELECT COUNT(*) FROM cafes'));
             $out('background removal: ' . json_encode(BgRemove::status()));
+            $out('addresses: ' . Db::val('SELECT COUNT(*) FROM domains') . ' (working: ' . Db::val("SELECT COUNT(*) FROM domains WHERE state = 'active'") . ')');
+            break;
+
+        case 'domains':
+            $rows = Db::all('SELECT d.*, c.slug FROM domains d JOIN cafes c ON c.id = d.cafe_id ORDER BY d.id');
+            if (!$rows) {
+                $out('no café addresses');
+            }
+            foreach ($rows as $d) {
+                $out(sprintf('%-40s %-16s %-8s %-9s %s', $d['host'] . ((int) $d['www'] ? ' (+www)' : ''), $d['slug'], $d['state'],
+                    $d['stage'] ?: '-', $d['message']));
+            }
+            break;
+
+        case 'domains-queue':
+            foreach (Domains::queue() as $d) {
+                $out(implode("\t", [(int) $d['id'], $d['host'], (int) $d['www'], $d['state'], $d['stage'] ?: '-']));
+            }
+            break;
+
+        case 'domains-hosts':
+            foreach (Domains::hosts() as $d) {
+                $out(implode("\t", [$d['host'], (int) $d['www'], (int) $d['manual']]));
+            }
+            break;
+
+        case 'domains-report':
+            $result = (string) ($pos[1] ?? '');
+            if (!in_array($result, ['active', 'dns', 'cert', 'conflict', 'failed'], true)) {
+                $fail('usage: domains-report <id> active|dns|cert|conflict|failed [detail]');
+            }
+            if (!Domains::report((int) ($pos[0] ?? 0), $result, implode(' ', array_slice($pos, 2)))) {
+                $fail('no such address');
+            }
             break;
 
         default:
-            $out("commands: create-admin, reset-password, demo, backup, status");
+            $out("commands: create-admin, reset-password, demo, backup, status, domains");
             exit($cmd === '' ? 0 : 1);
     }
 } catch (HttpError $e) {

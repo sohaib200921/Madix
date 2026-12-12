@@ -49,12 +49,12 @@ return static function (Router $r): void {
         }
         return $u;
     };
-    $cafeSummary = static function (array $c, array $owners, array $views, array $counts): array {
+    $cafeSummary = static function (array $c, array $owners, array $views, array $counts, array $domains): array {
         $o = $owners[(int) $c['id']] ?? null;
         $daysLeft = $c['expires_at'] ? (int) floor((strtotime($c['expires_at']) - strtotime(App::today())) / 86400) : null;
         return [
             'id' => (int) $c['id'], 'slug' => $c['slug'], 'name_ar' => $c['name_ar'], 'name_en' => $c['name_en'],
-            'status' => $c['status'], 'published' => (bool) $c['published'], 'custom_domain' => $c['custom_domain'],
+            'status' => $c['status'], 'published' => (bool) $c['published'], 'domain' => $domains[(int) $c['id']] ?? null,
             'expires_at' => $c['expires_at'], 'days_left' => $daysLeft, 'expired' => Cafe::isExpired($c),
             'url' => Cafe::publicUrl($c), 'notes' => $c['notes'],
             'owner' => $o ? ['id' => (int) $o['id'], 'name' => $o['name'], 'username' => $o['username'], 'phone' => $o['phone'],
@@ -78,8 +78,12 @@ return static function (Router $r): void {
         foreach (Db::all('SELECT cafe_id, COUNT(*) n FROM items GROUP BY cafe_id') as $v) {
             $counts[(int) $v['cafe_id']] = (int) $v['n'];
         }
+        $domains = [];
+        foreach (Db::all('SELECT * FROM domains') as $d) {
+            $domains[(int) $d['cafe_id']] = Domains::out($d);
+        }
         $rows = $onlyId ? Db::all('SELECT * FROM cafes WHERE id = ?', [$onlyId]) : Db::all('SELECT * FROM cafes ORDER BY id DESC');
-        return array_map(static fn ($c) => $cafeSummary($c, $owners, $views, $counts), $rows);
+        return array_map(static fn ($c) => $cafeSummary($c, $owners, $views, $counts, $domains), $rows);
     };
 
     // ---- overview ------------------------------------------------------------
@@ -150,10 +154,8 @@ return static function (Router $r): void {
         } else {
             $slug = Cafe::uniqueSlug($nameEn !== '' ? $nameEn : 'cafe');
         }
-        $domain = V::domain($in['custom_domain'] ?? '');
-        if ($domain !== '' && Db::val('SELECT 1 FROM cafes WHERE custom_domain = ?', [$domain])) {
-            throw new HttpError('النطاق مستعمل لكافيه آخر', 422, ['custom_domain' => 'taken']);
-        }
+        // the café's own address, checked before anything is created
+        $domainPlan = Domains::plan(null, is_array($in['domain'] ?? null) ? $in['domain'] : []);
         $owner = is_array($in['owner'] ?? null) ? $in['owner'] : [];
         $ownerName = V::str($owner['name'] ?? '', 80) ?: ($nameAr ?: $nameEn);
         $rawUser = trim((string) ($owner['username'] ?? ''));
@@ -187,9 +189,9 @@ return static function (Router $r): void {
         $preset = (string) ($in['preset'] ?? '');
         $theme = Themes::sanitizeForSave(['preset' => array_key_exists($preset, Themes::presets()) ? $preset : Settings::get('default_theme')]);
 
-        $cafeId = Db::tx(static function () use ($slug, $nameAr, $nameEn, $domain, $in, $settings, $theme, $ownerName, $username, $phone, $password) {
+        $cafeId = Db::tx(static function () use ($slug, $nameAr, $nameEn, $in, $settings, $theme, $ownerName, $username, $phone, $password) {
             $id = Cafe::create([
-                'slug' => $slug, 'name_ar' => $nameAr, 'name_en' => $nameEn, 'custom_domain' => $domain ?: null,
+                'slug' => $slug, 'name_ar' => $nameAr, 'name_en' => $nameEn,
                 'expires_at' => V::date($in['expires_at'] ?? null), 'settings' => $settings, 'theme' => $theme,
                 'notes' => V::text($in['notes'] ?? '', 2000),
             ]);
@@ -219,6 +221,9 @@ return static function (Router $r): void {
             Db::update('cafes', ['published' => 0], 'id = ?', [$cafeId]);
         }
         Audit::log('cafe_created', $slug, $cafeId);
+        if ($domainPlan !== null) {
+            Domains::apply($cafeId, $domainPlan);
+        }
         $cafe = Db::one('SELECT * FROM cafes WHERE id = ?', [$cafeId]);
         Http::ok(['cafe' => Cafe::cafeOut($cafe, true), 'credentials' => ['username' => $username, 'password' => $password,
             'url' => App::baseUrl() . '/panel', 'menu' => Cafe::publicUrl($cafe)]]);
@@ -229,7 +234,7 @@ return static function (Router $r): void {
         $c = $cafeRow($a['id']);
         $users = Db::all('SELECT * FROM users WHERE cafe_id = ? ORDER BY role, id', [$c['id']]);
         Http::ok([
-            'cafe' => Cafe::cafeOut($c, true), 'summary' => $loadSummaries((int) $c['id'])[0],
+            'cafe' => Cafe::cafeOut($c, true), 'summary' => $loadSummaries((int) $c['id'])[0], 'domains' => Domains::context(),
             'users' => array_map([Auth::class, 'publicUser'], $users),
             'stats' => Stats::forCafe((int) $c['id'], 30),
             'counts' => [
@@ -265,17 +270,6 @@ return static function (Router $r): void {
                 throw new HttpError('الرابط مستعمل لكافيه آخر', 422, ['slug' => 'taken']);
             }
             $row['slug'] = $slug;
-        }
-        if (array_key_exists('custom_domain', $in)) {
-            $raw = trim((string) $in['custom_domain']);
-            $domain = V::domain($raw);
-            if ($raw !== '' && $domain === '') {
-                throw new HttpError('النطاق غير صالح', 422, ['custom_domain' => 'invalid']);
-            }
-            if ($domain !== '' && Db::val('SELECT 1 FROM cafes WHERE custom_domain = ? AND id <> ?', [$domain, $c['id']])) {
-                throw new HttpError('النطاق مستعمل لكافيه آخر', 422, ['custom_domain' => 'taken']);
-            }
-            $row['custom_domain'] = $domain ?: null;
         }
         if (array_key_exists('status', $in)) {
             $row['status'] = V::enum($in['status'], ['active', 'suspended'], $c['status']);
@@ -326,9 +320,54 @@ return static function (Router $r): void {
         if (strtolower((string) Http::input('confirm', '')) !== strtolower((string) $c['slug'])) {
             throw new HttpError('اكتب رابط الكافيه للتأكيد', 422, ['confirm' => 'mismatch']);
         }
+        $hadDomain = Domains::forCafe((int) $c['id']) !== null;
         Cafe::delete((int) $c['id']);
+        if ($hadDomain) {
+            Domains::changed();
+        }
         Audit::log('cafe_deleted', $c['slug'] . ' — ' . ($c['name_ar'] ?: $c['name_en']));
         Http::ok();
+    });
+
+    // ---- café address (subdomain or own domain) -------------------------------
+    $domainReply = static function (int $cafeId): void {
+        $c = Db::one('SELECT * FROM cafes WHERE id = ?', [$cafeId]);
+        Http::ok(['cafe' => Cafe::cafeOut($c, true), 'domains' => Domains::context()]);
+    };
+
+    $r->get('/api/admin/cafes/{id}/domain', static function ($a) use ($cafeRow) {
+        Auth::requireSuper();
+        $c = $cafeRow($a['id']);
+        Http::ok(['domain' => Domains::out(Domains::forCafe((int) $c['id'])), 'url' => Cafe::publicUrl($c), 'domains' => Domains::context()]);
+    });
+
+    $r->put('/api/admin/cafes/{id}/domain', static function ($a) use ($cafeRow, $domainReply) {
+        Auth::checkCsrf();
+        Auth::requireSuper();
+        $c = $cafeRow($a['id']);
+        Domains::apply((int) $c['id'], Domains::plan((int) $c['id'], Http::body()));
+        $domainReply((int) $c['id']);
+    });
+
+    $r->post('/api/admin/cafes/{id}/domain/check', static function ($a) use ($cafeRow, $domainReply) {
+        Auth::checkCsrf();
+        Auth::requireSuper();
+        $c = $cafeRow($a['id']);
+        Domains::recheck((int) $c['id']);
+        $domainReply((int) $c['id']);
+    });
+
+    $r->post('/api/admin/cafes/{id}/domain/activate', static function ($a) use ($cafeRow, $domainReply) {
+        Auth::checkCsrf();
+        Auth::requireSuper();
+        $c = $cafeRow($a['id']);
+        Domains::activateByHand((int) $c['id']);
+        $domainReply((int) $c['id']);
+    });
+
+    $r->get('/api/admin/domains', static function () {
+        Auth::requireSuper();
+        Http::ok(['domains' => Domains::context()]);
     });
 
     $r->post('/api/admin/cafes/{id}/impersonate', static function ($a) use ($cafeRow) {
