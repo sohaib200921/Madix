@@ -75,6 +75,7 @@ export function createLib(Vue, boot) {
     pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     mask: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 7h4M12 11h6M12 15h5"/>',
+    picker: '<path d="M14.6 5.4l4 4"/><path d="M16.4 3.6a1.8 1.8 0 0 1 2.6 0l1.4 1.4a1.8 1.8 0 0 1 0 2.6l-2.2 2.2-4-4z"/><path d="M13.6 8.4L5.5 16.5 4 20l3.5-1.5 8.1-8.1"/>',
   };
   const icon = (n, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 

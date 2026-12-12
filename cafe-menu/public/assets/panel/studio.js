@@ -6,6 +6,7 @@ export function installStudio(app, Vue, L) {
   const { ref, reactive, computed, watch, onMounted, onBeforeUnmount, nextTick, markRaw } = Vue;
 
   const MAX_SRC = 2400;
+  const MAX_LOGO = 1600; // logos are drawn small; a smaller source keeps the colour key quick on phones
   const OUT = 1200;
   const ADJ_KEYS = ['exposure', 'brightness', 'contrast', 'saturation', 'warmth', 'sharpness'];
   const ADJ_LABEL = { exposure: 'الإضاءة', brightness: 'السطوع', contrast: 'التباين', saturation: 'التشبع', warmth: 'الدفء', sharpness: 'الحدّة' };
@@ -131,6 +132,151 @@ export function installStudio(app, Vue, L) {
     }
   }
 
+  /* ------------------------------------------------------------ logo background */
+  const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const rgbHex = (r, g, b) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+  // colour difference 0..1 (weighted RGB, close to how the eye sees it)
+  function colorDist(r1, g1, b1, r2, g2, b2) {
+    const rm = (r1 + r2) / 2; const dr = r1 - r2; const dg = g1 - g2; const db = b1 - b2;
+    return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db) / 764.83;
+  }
+  // does the picture have transparent parts (a PNG logo)?
+  function hasAlpha(c) {
+    const s = Math.min(1, 400 / Math.max(c.width, c.height));
+    const t = canvas(c.width * s, c.height * s);
+    const x = t.getContext('2d', { willReadFrequently: true });
+    x.drawImage(c, 0, 0, t.width, t.height);
+    const d = x.getImageData(0, 0, t.width, t.height).data;
+    let n = 0;
+    for (let p = 3; p < d.length; p += 4) if (d[p] < 250 && ++n > 24) return true;
+    return false;
+  }
+  // the colour around the edge of the picture (the logo's background), and how much of the edge has it
+  function borderColor(c) {
+    const s = Math.min(1, 600 / Math.max(c.width, c.height));
+    const w = Math.max(2, Math.round(c.width * s)); const h = Math.max(2, Math.round(c.height * s));
+    const t = canvas(w, h);
+    const x = t.getContext('2d', { willReadFrequently: true });
+    x.drawImage(c, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    const px = [];
+    for (let i = 0; i < w; i++) px.push(i, (h - 1) * w + i);
+    for (let j = 1; j < h - 1; j++) px.push(j * w, j * w + w - 1);
+    const buckets = new Map();
+    for (const i of px) {
+      const p = i * 4;
+      if (d[p + 3] < 200) continue;
+      const k = ((d[p] >> 4) << 8) | ((d[p + 1] >> 4) << 4) | (d[p + 2] >> 4);
+      buckets.set(k, (buckets.get(k) || 0) + 1);
+    }
+    let bestK = -1; let bestN = 0;
+    for (const [k, n] of buckets) if (n > bestN) { bestN = n; bestK = k; }
+    if (bestK < 0) return { hex: '#ffffff', share: 0 };
+    const cr = ((bestK >> 8) & 15) * 16 + 8; const cg = ((bestK >> 4) & 15) * 16 + 8; const cb = (bestK & 15) * 16 + 8;
+    let n = 0; let sr = 0; let sg = 0; let sb = 0;
+    for (const i of px) {
+      const p = i * 4;
+      if (d[p + 3] < 200 || colorDist(d[p], d[p + 1], d[p + 2], cr, cg, cb) > 0.09) continue;
+      n++; sr += d[p]; sg += d[p + 1]; sb += d[p + 2];
+    }
+    return n ? { hex: rgbHex(sr / n, sg / n, sb / n), share: n / px.length } : { hex: rgbHex(cr, cg, cb), share: 0 };
+  }
+  // transparency mask (alpha channel) that removes one background colour.
+  // all = false: only the background connected to the picture's edge; true: that colour inside the logo too.
+  // Edge pixels next to the background get a partial alpha (colour-to-alpha), so the logo keeps smooth edges
+  // without a light or dark fringe; the colour itself is taken out of those pixels in render().
+  function keyMask(src, key) {
+    const W = src.width; const H = src.height; const n = W * H;
+    const d = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, H).data;
+    const [br, bgc, bb] = hexRgb(key.bg);
+    const t0 = 0.015 + (key.tol / 100) * 0.4;
+    const bg = new Uint8Array(n); // 1 = background colour
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      if (d[p + 3] < 8 || colorDist(d[p], d[p + 1], d[p + 2], br, bgc, bb) < t0) bg[i] = 1;
+    }
+    if (!key.all) {
+      // keep only the background reachable from the edge
+      const seen = new Uint8Array(n);
+      const q = new Int32Array(n);
+      let head = 0; let tail = 0;
+      const push = (i) => { if (bg[i] && !seen[i]) { seen[i] = 1; q[tail++] = i; } };
+      for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); }
+      for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+      while (head < tail) {
+        const i = q[head++]; const x = i % W;
+        if (x > 0) push(i - 1);
+        if (x < W - 1) push(i + 1);
+        if (i >= W) push(i - W);
+        if (i < n - W) push(i + W);
+      }
+      for (let i = 0; i < n; i++) bg[i] = seen[i];
+    }
+    // pixels within 2 px of the background: the logo's anti-aliased edge
+    let near = bg;
+    for (let pass = 0; pass < 2; pass++) {
+      const nx = new Uint8Array(n);
+      for (let y = 0; y < H; y++) {
+        const row = y * W;
+        for (let x = 0; x < W; x++) {
+          const i = row + x;
+          nx[i] = near[i] || (x > 0 && near[i - 1]) || (x < W - 1 && near[i + 1]) || (y > 0 && near[i - W]) || (y < H - 1 && near[i + W]) ? 1 : 0;
+        }
+      }
+      near = nx;
+    }
+    const ch = (p, q) => (p > q ? (p - q) / (255 - q || 1) : p < q ? (q - p) / (q || 1) : 0);
+    const out = canvas(W, H);
+    const ox = out.getContext('2d');
+    const id = ox.createImageData(W, H);
+    const m = id.data;
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      let a = 255;
+      if (bg[i]) a = 0;
+      else if (near[i]) a = Math.round(Math.min(1, Math.max(ch(d[p], br), ch(d[p + 1], bgc), ch(d[p + 2], bb)) * 1.08) * 255);
+      m[p + 3] = Math.min(a, d[p + 3]);
+    }
+    ox.putImageData(id, 0, 0);
+    return out;
+  }
+  // takes the removed background colour out of semi-transparent edge pixels: P = a·F + (1 − a)·B  →  F
+  function unmix(d, ma, b) {
+    for (let p = 0; p < d.length; p += 4) {
+      const a = ma[p + 3];
+      if (a === 0 || a === 255) continue;
+      const f = a / 255;
+      d[p] = (d[p] - (1 - f) * b[0]) / f;
+      d[p + 1] = (d[p + 1] - (1 - f) * b[1]) / f;
+      d[p + 2] = (d[p + 2] - (1 - f) * b[2]) / f;
+    }
+  }
+  // mask that keeps the picture's own transparency (alpha channel only)
+  function alphaOf(src) {
+    const c = canvas(src.width, src.height);
+    const x = c.getContext('2d');
+    x.drawImage(src, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  // box around the visible part of a mask, in mask pixels (null when everything is transparent)
+  function contentBox(mask) {
+    const s = Math.min(1, 512 / Math.max(mask.width, mask.height));
+    const w = Math.max(1, Math.round(mask.width * s)); const h = Math.max(1, Math.round(mask.height * s));
+    const c = canvas(w, h);
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(mask, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    let x0 = w; let y0 = h; let x1 = -1; let y1 = -1;
+    for (let yy = 0; yy < h; yy++) {
+      for (let xx = 0; xx < w; xx++) {
+        if (d[(yy * w + xx) * 4 + 3] > 24) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
+      }
+    }
+    if (x1 < 0) return null;
+    return { x0: x0 / s, y0: y0 / s, x1: (x1 + 1) / s, y1: (y1 + 1) / s };
+  }
+
   /* ------------------------------------------------------------ component */
   const Studio = {
     props: {
@@ -142,11 +288,16 @@ export function installStudio(app, Vue, L) {
     },
     emits: ['done', 'close'],
     setup(props, { emit }) {
+      const isLogo = props.kind === 'logo';
       const st = reactive({
         step: 'pick', busy: '', progress: 0, tab: props.kind === 'cover' ? 'crop' : 'bg',
-        cutout: false, shape: props.kind === 'logo' ? 'original' : props.kind === 'cover' ? 'original' : 'circle',
+        cutout: false, shape: isLogo ? 'original' : props.kind === 'cover' ? 'original' : 'circle',
         crop: { x: 0.5, y: 0.5, zoom: 1, rotate: 0 }, flip: false, adjust: emptyAdjust(), shadow: true,
         brush: { mode: 'erase', size: 34 }, strokes: [], hasMask: false, srcChanged: false, dirty: false, W: 0, H: 0, err: '',
+        // logos: how the background was removed (key = one colour, ai = the model, alpha = the file was already transparent),
+        // the colour key, trimming to the visible part (ar = its proportions) and the stage background for checking
+        method: 'key', key: { bg: '#ffffff', tol: 30, all: true }, keyShare: 1, srcAlpha: false, trim: true, ar: null,
+        picking: false, view: 'checker',
       });
       const R = { src: null, baseMask: null, mask: null, work: null, workMask: null }; // canvases (not reactive)
       const stageEl = ref(null);
@@ -157,10 +308,17 @@ export function installStudio(app, Vue, L) {
       const canCut = computed(() => props.kind !== 'cover');
       const aspect = computed(() => {
         if (props.kind === 'cover') return 16 / 9;
-        if (st.shape === 'original' && st.W) return st.W / st.H;
+        if (st.shape === 'original' && st.W) return isLogo && st.ar ? st.ar : st.W / st.H;
         return 1;
       });
-      const minZoom = computed(() => (st.cutout || props.kind === 'logo' ? 0.5 : 1));
+      const minZoom = computed(() => (st.cutout || isLogo ? 0.5 : 1));
+      const maxZoom = computed(() => (isLogo ? 12 : 6));
+      const menuBg = computed(() => {
+        const c = L.store.cafes && L.store.cafes[props.cafeId];
+        return (c && c.theme_resolved && c.theme_resolved.colors && c.theme_resolved.colors.bg) || '#16120e';
+      });
+      // the logo shows through: a cut-out, or a file that was already transparent
+      const seeThrough = computed(() => isLogo && st.cutout && st.hasMask);
       const title = computed(() => (props.kind === 'logo' ? 'الشعار' : props.kind === 'cover' ? 'صورة الغلاف' : 'صورة الصنف'));
       const shapes = computed(() => (props.kind === 'logo'
         ? [{ value: 'original', label: 'كما هو', icon: 'frame' }, { value: 'square', label: 'مربع', icon: 'square' }, { value: 'circle', label: 'دائري', icon: 'circle' }]
@@ -175,6 +333,7 @@ export function installStudio(app, Vue, L) {
       });
       const stageBg = computed(() => {
         if (props.kind === 'item') return { backgroundImage: `url("${props.table || L.boot.tex.table.walnut}")` };
+        if (isLogo && st.view === 'menu') return { background: menuBg.value };
         return {};
       });
 
@@ -215,10 +374,10 @@ export function installStudio(app, Vue, L) {
       }
       function clampCrop() {
         const c = st.crop;
-        c.zoom = Math.min(6, Math.max(minZoom.value, c.zoom));
+        c.zoom = Math.min(maxZoom.value, Math.max(minZoom.value, c.zoom));
         if (!st.W) return;
         const { lw, lh } = cropDims();
-        if (!st.cutout && props.kind !== 'logo' && !c.rotate) {
+        if (!st.cutout && !isLogo && !c.rotate) {
           const hx = Math.min(0.5, lw / st.W / 2); const hy = Math.min(0.5, lh / st.H / 2);
           c.x = Math.min(1 - hx, Math.max(hx, c.x));
           c.y = Math.min(1 - hy, Math.max(hy, c.y));
@@ -264,8 +423,6 @@ export function installStudio(app, Vue, L) {
         drawXf(ctx, R.src, w, h);
         const id = ctx.getImageData(0, 0, w, h);
         const d = id.data;
-        if (!fast) sharpen(d, w, h, st.adjust.sharpness);
-        adjustPixels(d, st.adjust);
         let ma = null;
         if (st.cutout && R.mask) {
           const mc = canvas(w, h);
@@ -273,6 +430,10 @@ export function installStudio(app, Vue, L) {
           drawXf(mx, R.mask, w, h);
           ma = mx.getImageData(0, 0, w, h).data;
         }
+        // a removed background colour leaves no fringe on the logo's soft edge
+        if (ma && isLogo && st.method === 'key') unmix(d, ma, hexRgb(st.key.bg));
+        if (!fast) sharpen(d, w, h, st.adjust.sharpness);
+        adjustPixels(d, st.adjust);
         const circle = st.shape === 'circle';
         const r0 = Math.min(w, h) / 2;
         for (let y = 0, p = 0; y < h; y++) {
@@ -324,7 +485,144 @@ export function installStudio(app, Vue, L) {
           if (fast) { clearTimeout(idle); idle = setTimeout(() => paint(false), 180); }
         });
       }
-      watch(() => [st.adjust, st.crop, st.flip, st.shape, st.cutout, st.shadow], () => { st.dirty = true; paint(true); }, { deep: true });
+      watch(() => [st.adjust, st.crop, st.flip, st.shape, st.cutout, st.shadow, st.ar], () => { st.dirty = true; paint(true); }, { deep: true });
+
+      /* ---------- logo background */
+      // frames the visible part of a see-through logo with a small margin; "as is" logos take its proportions
+      function fitContent() {
+        const b = R.mask ? contentBox(R.mask) : null;
+        if (!b) { st.ar = null; st.crop = { x: 0.5, y: 0.5, zoom: 1, rotate: 0 }; return; }
+        const bw = b.x1 - b.x0; const bh = b.y1 - b.y0;
+        const pad = Math.max(bw, bh) * 0.04;
+        const c = { x: (b.x0 + b.x1) / 2 / st.W, y: (b.y0 + b.y1) / 2 / st.H, zoom: 1, rotate: 0 };
+        if (st.shape === 'original') {
+          st.ar = Math.round(Math.min(10, Math.max(0.1, (bw + pad * 2) / (bh + pad * 2))) * 10000) / 10000;
+          const lw = st.W / st.H > st.ar ? st.H * st.ar : st.W;
+          c.zoom = lw / (bw + pad * 2);
+        } else {
+          const side = st.shape === 'circle' ? Math.hypot(bw, bh) * 1.03 : Math.max(bw, bh) + pad * 2;
+          c.zoom = Math.min(st.W, st.H) / side;
+        }
+        st.crop = c;
+        clampCrop();
+      }
+      function untrim() {
+        st.ar = null;
+        st.crop = { x: 0.5, y: 0.5, zoom: 1, rotate: 0 };
+      }
+      function applyKey() {
+        R.baseMask = keyMask(R.src, st.key);
+        st.strokes = [];
+        st.hasMask = true;
+        rebuildMask();
+      }
+      async function aiMask() {
+        st.busy = 'bg';
+        try {
+          const s = Math.min(1, 1280 / Math.max(st.W, st.H));
+          const small = canvas(st.W * s, st.H * s);
+          const sx = small.getContext('2d');
+          sx.imageSmoothingQuality = 'high';
+          sx.drawImage(R.src, 0, 0, small.width, small.height);
+          const fd = new FormData();
+          fd.append('image', await blob(small, 'image/jpeg', 0.9), 'image.jpg');
+          const res = await fetch(`/api/cafes/${props.cafeId}/bg-mask`, { method: 'POST', body: fd, headers: { 'X-CSRF-Token': L.store.csrf }, credentials: 'same-origin' });
+          if (!res.ok) {
+            let msg = 'تعذّرت إزالة الخلفية';
+            try { msg = (await res.json()).error || msg; } catch (e) { /* not json */ }
+            throw new Error(msg);
+          }
+          const url = URL.createObjectURL(await res.blob());
+          const mi = await loadImg(url);
+          URL.revokeObjectURL(url);
+          R.baseMask = alphaMask(mi, st.W, st.H);
+          st.strokes = [];
+          st.hasMask = true;
+          rebuildMask();
+          return true;
+        } catch (e) {
+          L.toast(e.message || 'تعذّرت إزالة الخلفية', 'err', 4000);
+          return false;
+        } finally {
+          st.busy = '';
+        }
+      }
+      // logo: keep the original background, or make it see-through
+      async function setLogoCutout(on) {
+        if (on === st.cutout) return;
+        if (!on) {
+          st.cutout = false;
+          untrim();
+          paint();
+          return;
+        }
+        if (st.method === 'ai' && bgOk.value) {
+          if (!(await aiMask())) return;
+        } else {
+          st.method = 'key';
+          applyKey();
+        }
+        st.cutout = true;
+        if (st.trim) fitContent();
+        paint();
+      }
+      async function setMethod(m) {
+        if (m === st.method || st.busy) return;
+        if (m === 'ai') {
+          if (!bgOk.value) { L.toast('إزالة الخلفية بالذكاء الاصطناعي غير متاحة حالياً', 'err'); return; }
+          if (!(await aiMask())) return;
+        } else {
+          applyKey();
+        }
+        st.method = m;
+        st.dirty = true;
+        if (st.trim) fitContent();
+        paint();
+      }
+      let keyTimer = 0;
+      let restoring = false; // re-opening a saved logo: keep its saved mask and framing
+      watch(() => [st.key.bg, st.key.tol, st.key.all], () => {
+        if (!isLogo || restoring || !st.cutout || st.method !== 'key' || !R.src) return;
+        clearTimeout(keyTimer);
+        keyTimer = setTimeout(() => { applyKey(); if (st.trim) fitContent(); st.dirty = true; paint(); }, 140);
+      });
+      watch(() => st.trim, (on) => {
+        if (restoring || !seeThrough.value) return;
+        if (on) fitContent(); else untrim();
+      });
+      watch(() => st.shape, () => {
+        if (!isLogo || restoring) return;
+        if (seeThrough.value && st.trim) fitContent();
+        else if (st.shape !== 'original') st.ar = null;
+      });
+      // the picker: the next tap on the picture chooses the background colour
+      function pickAt(p) {
+        const o = outSize(OUT);
+        const [sx, sy] = toSrc(p.x / p.w * o.w, p.y / p.h * o.h, o.w, o.h);
+        const x = Math.max(0, Math.min(st.W - 3, Math.round(sx) - 1)); const y = Math.max(0, Math.min(st.H - 3, Math.round(sy) - 1));
+        const d = R.src.getContext('2d', { willReadFrequently: true }).getImageData(x, y, 3, 3).data;
+        let r = 0; let g = 0; let b = 0;
+        for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+        st.key.bg = rgbHex(r / 9, g / 9, b / 9);
+        st.picking = false;
+      }
+      // a new logo file: transparent files stay transparent, others start with their own background
+      function prepareLogo() {
+        st.srcAlpha = hasAlpha(R.src);
+        const bc = borderColor(R.src);
+        st.key = { bg: bc.hex, tol: 30, all: true };
+        st.keyShare = bc.share;
+        st.method = st.srcAlpha ? 'alpha' : 'key';
+        st.ar = null;
+        st.trim = true;
+        if (st.srcAlpha) {
+          R.baseMask = alphaOf(R.src);
+          st.hasMask = true;
+          st.cutout = true;
+          rebuildMask();
+          fitContent();
+        }
+      }
 
       /* ---------- loading */
       async function useFile(file) {
@@ -333,13 +631,14 @@ export function installStudio(app, Vue, L) {
         st.busy = 'load';
         try {
           const img = await fileImg(file);
-          setSource(toCanvas(img, MAX_SRC));
+          setSource(toCanvas(img, isLogo ? MAX_LOGO : MAX_SRC));
           R.baseMask = null; R.mask = null; st.hasMask = false; st.strokes = [];
           st.cutout = false;
           st.crop = { x: 0.5, y: 0.5, zoom: 1, rotate: 0 };
           st.flip = false;
           st.adjust = emptyAdjust();
           st.srcChanged = true;
+          if (isLogo) prepareLogo();
           st.step = 'edit';
           st.tab = canCut.value ? 'bg' : 'crop';
           await nextTick();
@@ -354,17 +653,35 @@ export function installStudio(app, Vue, L) {
       async function useMedia(m) {
         st.busy = 'load';
         st.step = 'edit';
+        restoring = true;
         try {
           let img;
           try { img = await loadImg(m.original + (m.original.includes('?') ? '&' : '?') + 't=' + Date.now()); } catch (e) { img = await loadImg(m.url_lg); }
-          setSource(toCanvas(img, MAX_SRC));
+          setSource(toCanvas(img, isLogo ? MAX_LOGO : MAX_SRC));
           const e = m.edit || {};
           st.shape = props.kind === 'item' ? (m.cutout ? 'square' : 'circle') : (e.shape || m.shape || st.shape);
           st.cutout = !!m.cutout;
+          if (isLogo) {
+            st.srcAlpha = hasAlpha(R.src);
+            const bc = borderColor(R.src);
+            const k = e.key || {};
+            st.key = { bg: /^#[0-9a-f]{6}$/i.test(k.bg || '') ? k.bg : bc.hex, tol: num(k.tol, 30), all: k.all !== false };
+            st.keyShare = bc.share;
+            st.method = ['ai', 'key', 'alpha'].includes(e.method) ? e.method : (st.srcAlpha ? 'alpha' : m.cutout ? 'ai' : 'key');
+            st.trim = e.trim !== false;
+            st.ar = st.shape === 'original' && num(e.ar, 0) > 0 ? e.ar : null;
+          }
           if (m.cutout && m.mask) {
             const mi = await loadImg(m.mask + (m.mask.includes('?') ? '&' : '?') + 't=' + Date.now());
             R.baseMask = alphaMask(mi, st.W, st.H);
             st.hasMask = true;
+            rebuildMask();
+          } else if (isLogo && st.srcAlpha) {
+            // a transparent logo saved before its transparency was kept as a cut-out
+            R.baseMask = alphaOf(R.src);
+            st.hasMask = true;
+            st.cutout = true;
+            st.method = 'alpha';
             rebuildMask();
           }
           const c = e.crop || {};
@@ -383,6 +700,7 @@ export function installStudio(app, Vue, L) {
           L.toast('تعذّر فتح الصورة', 'err');
           emit('close');
         } finally {
+          restoring = false;
           st.busy = '';
         }
       }
@@ -390,6 +708,7 @@ export function installStudio(app, Vue, L) {
 
       /* ---------- background */
       async function setCutout(on) {
+        if (isLogo) { await setLogoCutout(on); return; }
         if (on === st.cutout) return;
         if (!on) {
           st.cutout = false;
@@ -399,35 +718,8 @@ export function installStudio(app, Vue, L) {
         }
         if (!bgOk.value) { L.toast('إزالة الخلفية غير متاحة حالياً', 'err'); return; }
         if (!st.hasMask) {
-          st.busy = 'bg';
-          try {
-            const s = Math.min(1, 1280 / Math.max(st.W, st.H));
-            const small = canvas(st.W * s, st.H * s);
-            const sx = small.getContext('2d');
-            sx.imageSmoothingQuality = 'high';
-            sx.drawImage(R.src, 0, 0, small.width, small.height);
-            const fd = new FormData();
-            fd.append('image', await blob(small, 'image/jpeg', 0.9), 'image.jpg');
-            const res = await fetch(`/api/cafes/${props.cafeId}/bg-mask`, { method: 'POST', body: fd, headers: { 'X-CSRF-Token': L.store.csrf }, credentials: 'same-origin' });
-            if (!res.ok) {
-              let msg = 'تعذّرت إزالة الخلفية';
-              try { msg = (await res.json()).error || msg; } catch (e) { /* not json */ }
-              throw new Error(msg);
-            }
-            const url = URL.createObjectURL(await res.blob());
-            const mi = await loadImg(url);
-            URL.revokeObjectURL(url);
-            R.baseMask = alphaMask(mi, st.W, st.H);
-            st.strokes = [];
-            st.hasMask = true;
-            rebuildMask();
-            autoCentre();
-          } catch (e) {
-            L.toast(e.message || 'تعذّرت إزالة الخلفية', 'err', 4000);
-            st.busy = '';
-            return;
-          }
-          st.busy = '';
+          if (!(await aiMask())) return;
+          autoCentre();
         }
         st.cutout = true;
         if (props.kind === 'item') st.shape = 'square';
@@ -469,6 +761,8 @@ export function installStudio(app, Vue, L) {
         st.crop.x = 1 - y; st.crop.y = x;
         st.srcChanged = true;
         rebuildMask();
+        if (isLogo && seeThrough.value && st.trim) fitContent();
+        else if (isLogo && st.ar) st.ar = Math.round((1 / st.ar) * 10000) / 10000;
         clampCrop();
         paint();
       }
@@ -505,7 +799,9 @@ export function installStudio(app, Vue, L) {
       }
       const resetAdjust = () => { st.adjust = emptyAdjust(); };
       function resetCrop() {
-        if (st.cutout && st.hasMask) autoCentre();
+        if (isLogo) {
+          if (seeThrough.value && st.trim) fitContent(); else untrim();
+        } else if (st.cutout && st.hasMask) autoCentre();
         else st.crop = { x: 0.5, y: 0.5, zoom: 1, rotate: 0 };
         st.flip = false;
       }
@@ -521,6 +817,7 @@ export function installStudio(app, Vue, L) {
       }
       function onDown(e) {
         if (st.step !== 'edit' || st.busy || !R.src) return;
+        if (st.picking) { pickAt(local(e)); return; }
         stageEl.value.setPointerCapture(e.pointerId);
         ptrs.set(e.pointerId, local(e));
         if (st.tab === 'refine') {
@@ -599,17 +896,29 @@ export function installStudio(app, Vue, L) {
         try {
           await new Promise((r) => setTimeout(r, 30));
           const out = render(OUT, false);
-          const alpha = st.cutout || st.shape === 'circle';
+          // a see-through result is never saved as JPEG (Safari cannot encode WebP)
+          const alpha = st.cutout || st.shape === 'circle' || (isLogo && st.srcAlpha);
           const [fb, fname] = await encode(out, alpha);
           const fd = new FormData();
           fd.append('final', fb, fname);
-          if (st.srcChanged || !props.media) fd.append('original', await blob(R.src, 'image/jpeg', 0.9), 'original.jpg');
+          if (st.srcChanged || !props.media) {
+            // a transparent original stays PNG, so editing it again keeps its transparency
+            if (isLogo && st.srcAlpha) fd.append('original', await blob(R.src, 'image/png'), 'original.png');
+            else fd.append('original', await blob(R.src, 'image/jpeg', 0.9), 'original.jpg');
+          }
           if (st.cutout && R.mask) fd.append('mask', await blob(greyFromAlpha(R.mask), 'image/png'), 'mask.png');
           const r4 = (v) => Math.round(v * 10000) / 10000;
-          fd.append('edit', JSON.stringify({
+          const edit = {
             cutout: st.cutout, shape: st.shape, flip: st.flip, shadow: st.shadow, adjust: st.adjust,
             crop: { x: r4(st.crop.x), y: r4(st.crop.y), zoom: r4(st.crop.zoom), rotate: r4(st.crop.rotate) },
-          }));
+          };
+          if (isLogo) {
+            edit.method = st.method;
+            edit.trim = st.trim;
+            if (st.method === 'key') edit.key = { bg: st.key.bg, tol: st.key.tol, all: st.key.all };
+            if (st.shape === 'original' && st.ar) edit.ar = r4(st.ar);
+          }
+          fd.append('edit', JSON.stringify(edit));
           fd.append('kind', props.kind);
           const url = props.media ? `/api/media/${props.media.id}` : `/api/cafes/${props.cafeId}/media`;
           const j = await L.api.upload(url, fd, (p) => { st.progress = p; });
@@ -651,7 +960,7 @@ export function installStudio(app, Vue, L) {
       return {
         st, stageEl, cv, fileEl, cursor, bgOk, canCut, aspect, title, shapes, tabs, stageBg, busyText, ADJ_KEYS, ADJ_LABEL,
         setCutout, turn90, autoEnhance, resetAdjust, resetCrop, undoStroke, clearStrokes, onDown, onMove, onUp, onWheel,
-        save, close, pick, onFile, onDrop, clampCrop,
+        save, close, pick, onFile, onDrop, clampCrop, setMethod, seeThrough, maxZoom,
       };
     },
     template: `<div class="studio" role="dialog" aria-modal="true" @dragover.prevent @drop="onDrop">
@@ -673,7 +982,7 @@ export function installStudio(app, Vue, L) {
       </div>
       <div v-else class="studio-body">
         <div class="stage-wrap">
-          <div ref="stageEl" class="stage-box" :class="{checker: kind !== 'item'}" :style="[stageBg, {aspectRatio: String(aspect)}]"
+          <div ref="stageEl" class="stage-box" :class="{checker: kind !== 'item' && !(kind === 'logo' && st.view === 'menu'), picking: st.picking}" :style="[stageBg, {aspectRatio: String(aspect)}]"
             @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @pointerleave="cursor.show = false" @wheel="onWheel">
             <canvas ref="cv"></canvas>
             <div v-if="st.tab === 'refine' && cursor.show" class="brush-cursor" :style="{left: cursor.x + 'px', top: cursor.y + 'px', width: st.brush.size + 'px', height: st.brush.size + 'px'}"></div>
@@ -685,7 +994,28 @@ export function installStudio(app, Vue, L) {
             <button v-for="t in tabs" :key="t.id" type="button" :class="{on: st.tab === t.id}" @click="st.tab = t.id"><x-icon :name="t.icon"/>{{ t.label }}</button>
           </div>
 
-          <div v-if="st.tab === 'bg'">
+          <div v-if="st.tab === 'bg' && kind === 'logo'">
+            <div v-if="st.srcAlpha" class="note-ok"><x-icon name="check"/>الشعار بخلفية شفافة</div>
+            <x-seg v-else block :model-value="st.cutout" @update:model-value="setCutout" :options="[{value: false, label: 'الخلفية الأصلية'}, {value: true, label: 'خلفية شفافة', icon: 'magic'}]"/>
+            <template v-if="st.cutout && !st.srcAlpha">
+              <div class="studio-row"><x-seg block :model-value="st.method" @update:model-value="setMethod" :options="[{value: 'key', label: 'إزالة لون الخلفية'}, {value: 'ai', label: 'ذكاء اصطناعي', icon: 'magic', disabled: !bgOk}]" style="width:100%"/></div>
+              <template v-if="st.method === 'key'">
+                <div class="studio-row">
+                  <label class="key-swatch" :style="{background: st.key.bg}" title="لون الخلفية"><input type="color" :value="st.key.bg" @input="st.key.bg = $event.target.value" aria-label="لون الخلفية"></label>
+                  <button class="btn ghost sm" :class="{on: st.picking}" type="button" @click="st.picking = !st.picking"><x-icon name="picker"/>اختر اللون من الصورة</button>
+                </div>
+                <div v-if="st.picking" class="note" style="margin-top:6px">اضغط على الخلفية في الصورة</div>
+                <div class="slider" style="margin-top:6px"><span>قوة الإزالة</span><input type="range" min="0" max="100" step="1" v-model.number="st.key.tol"><output>{{ st.key.tol }}</output></div>
+                <div class="studio-row" style="justify-content:space-between"><span class="note">إزالة اللون من داخل الشعار أيضاً</span><x-switch v-model="st.key.all" sm/></div>
+                <div v-if="st.keyShare < 0.6" class="note" style="margin-top:6px">خلفية الشعار ليست بلون واحد{{ bgOk ? '، جرّب الذكاء الاصطناعي' : '' }}</div>
+              </template>
+            </template>
+            <div v-if="seeThrough" class="studio-row" style="justify-content:space-between"><span class="note">قص الفراغ حول الشعار</span><x-switch v-model="st.trim" sm/></div>
+            <div class="studio-row"><x-seg block v-model="st.shape" :options="shapes" style="width:100%"/></div>
+            <div class="studio-row" style="justify-content:space-between"><span class="note">المعاينة</span><x-seg v-model="st.view" :options="[{value: 'checker', label: 'شفاف'}, {value: 'menu', label: 'على المنيو'}]"/></div>
+          </div>
+
+          <div v-else-if="st.tab === 'bg'">
             <x-seg block :model-value="st.cutout" @update:model-value="setCutout" :options="[{value: false, label: 'الأصلية'}, {value: true, label: 'إزالة الخلفية', icon: 'magic', disabled: !bgOk}]"/>
             <div v-if="!bgOk" class="note" style="margin-top:8px">إزالة الخلفية غير متاحة على السيرفر حالياً</div>
             <div v-if="st.cutout && kind === 'item'" class="studio-row" style="justify-content:space-between">
@@ -696,7 +1026,7 @@ export function installStudio(app, Vue, L) {
 
           <div v-else-if="st.tab === 'crop'">
             <div v-if="shapes.length" style="margin-bottom:10px"><x-seg block v-model="st.shape" :options="shapes"/></div>
-            <div class="slider"><span>التكبير</span><input type="range" min="0.5" max="6" step="0.01" v-model.number="st.crop.zoom" @input="clampCrop"><output>{{ st.crop.zoom.toFixed(1) }}×</output></div>
+            <div class="slider"><span>التكبير</span><input type="range" min="0.5" :max="maxZoom" step="0.01" v-model.number="st.crop.zoom" @input="clampCrop"><output>{{ st.crop.zoom.toFixed(1) }}×</output></div>
             <div class="slider"><span>الاستقامة</span><input type="range" min="-45" max="45" step="0.5" v-model.number="st.crop.rotate"><output>{{ st.crop.rotate }}°</output></div>
             <div class="studio-row">
               <button class="btn ghost sm" type="button" @click="turn90"><x-icon name="rotate"/>تدوير</button>

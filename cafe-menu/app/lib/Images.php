@@ -231,6 +231,9 @@ final class Images
         if (is_numeric($ar) && (float) $ar >= 0.1 && (float) $ar <= 10) {
             $out['ar'] = round((float) $ar, 4);
         }
+        if (array_key_exists('trim', $e)) {
+            $out['trim'] = V::bool($e['trim']);
+        }
         if ($cutout) {
             $out['method'] = V::enum($e['method'] ?? 'ai', ['ai', 'key', 'alpha'], 'ai');
             if ($out['method'] === 'key' && is_array($e['key'] ?? null)) {
@@ -238,6 +241,7 @@ final class Images
                 $out['key'] = [
                     'bg' => preg_match('/^#[0-9a-f]{6}$/i', $bg) ? strtolower($bg) : '#ffffff',
                     'tol' => V::int($e['key']['tol'] ?? 30, 0, 100, 30),
+                    'all' => V::bool($e['key']['all'] ?? true),
                 ];
             }
         }

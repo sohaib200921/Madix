@@ -155,13 +155,28 @@ const root = $('#menu');
 const body = document.body;
 let el = {};
 
+// the café's logo in the header: see-through logos are drawn as they are, others as a rounded badge
+function logoImg(logo) {
+  const sizes = Math.min(300, Math.round(60 * Math.max(0.1, logo.w / Math.max(1, logo.h))));
+  return `<img class="brand-logo${logo.alpha ? '' : ' solid'}" src="${esc(logo.sm)}" srcset="${esc(logo.sm)} 320w, ${esc(logo.md)} 640w" sizes="${sizes}px" width="${logo.w}" height="${logo.h}" alt="">`;
+}
+// logo size and "logo only" (the name stays for screen readers)
+function applyBrand() {
+  const a = $('.brand', root);
+  if (!a) return;
+  const b = D.cafe.brand || {};
+  a.classList.remove('sz-s', 'sz-m', 'sz-l');
+  a.classList.add('sz-' + (['s', 'm', 'l'].includes(b.size) ? b.size : 'm'));
+  a.classList.toggle('logo-only', !!D.cafe.logo && b.mode === 'logo');
+}
+
 function build() {
   const logo = D.cafe.logo;
   root.innerHTML = `
     ${D.offers.length ? `<div class="offers" role="note">${icon('sparkle')}<span class="t"></span><button class="x" type="button" aria-label="${esc(t('close'))}">${icon('close')}</button></div>` : ''}
     <header class="top">
       <a class="brand" href="${esc(location.pathname)}">
-        ${logo ? `<img class="brand-logo${logo.cutout || logo.shape !== 'square' ? ' cut' : ''}" src="${esc(logo.sm)}" alt="">` : ''}
+        ${logo ? logoImg(logo) : ''}
         <span class="brand-name"></span>
       </a>
       <nav class="cats" role="tablist"></nav>
@@ -205,6 +220,7 @@ function build() {
     pair: $('.pairwrap', root), ctrl: $('.ctrl', root), prev: $('.nav.prev', root), next: $('.nav.next', root),
     dsheet: $('.dsheet', root), dinner: $('.dsheet .inner', root),
   };
+  applyBrand();
   if (B.textures.backdrop) body.style.setProperty('--bd', `url("${B.textures.backdrop}")`);
   if (B.textures.mat) root.style.setProperty('--mat-tex', `url("${B.textures.mat}")`);
   if (D.offers.length) body.classList.add('has-offers');
@@ -1295,6 +1311,11 @@ if (B.preview) {
       if (m.tableUrl) el.disc.src = m.tableUrl;
       body.style.setProperty('--bd', m.backdropUrl ? `url("${m.backdropUrl}")` : 'none');
     }
+    if (m.type === 'tawla:brand' && m.brand && typeof m.brand === 'object' && el.brandName) {
+      D.cafe.brand = { mode: m.brand.mode === 'logo' ? 'logo' : 'both', size: ['s', 'm', 'l'].includes(m.brand.size) ? m.brand.size : 'm' };
+      applyBrand();
+      layout();
+    }
     if (m.type === 'tawla:reload') location.reload();
   });
 }
@@ -1302,7 +1323,7 @@ if (B.preview) {
 /* ------------------------------------------------------------------ start */
 function start() {
   if (!cats.length) {
-    root.innerHTML = `<div class="coming"><div>${D.cafe.logo ? `<img src="${esc(D.cafe.logo.sm)}" alt="" style="width:84px;height:84px;object-fit:contain;margin-bottom:12px">` : ''}<h1>${esc(pick(D.cafe.name))}</h1><p>${esc(t('soon'))}</p></div></div>`;
+    root.innerHTML = `<div class="coming"><div>${D.cafe.logo ? `<img class="coming-logo${D.cafe.logo.alpha ? '' : ' solid'}" src="${esc(D.cafe.logo.md)}" alt="">` : ''}<h1>${esc(pick(D.cafe.name))}</h1><p>${esc(t('soon'))}</p></div></div>`;
     html.lang = L;
     html.dir = L === 'ar' ? 'rtl' : 'ltr';
     return;

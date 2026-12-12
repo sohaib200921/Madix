@@ -19,17 +19,58 @@ export function installSettings(app, Vue, L, T, O) {
       const prevOn = ref(wide.value);
       const busy = ref(false);
       const scale = ref(0.4);
+      // the logo in the menu header: with the name or alone, and its size (saved in the café settings)
+      const brand = ref(null);
+      const savedBrand = ref(null);
+      const logoBusy = ref(false);
       watch(c.cafe, (cf) => {
         if (cf && !t.value) { t.value = L.clone(cf.theme_resolved); saved.value = L.clone(cf.theme_resolved); }
+        if (cf && !brand.value) { brand.value = { mode: 'both', size: 'm', ...(cf.settings.brand || {}) }; savedBrand.value = { ...brand.value }; }
       }, { immediate: true });
-      const dirty = computed(() => !!t.value && !L.same(T.forSave(t.value), T.forSave(saved.value)));
+      const themeDirty = computed(() => !!t.value && !L.same(T.forSave(t.value), T.forSave(saved.value)));
+      const brandDirty = computed(() => !!brand.value && !L.same(brand.value, savedBrand.value));
+      const dirty = computed(() => themeDirty.value || brandDirty.value);
       useGuard(() => dirty.value);
       const presets = computed(() => L.store.presets || {});
       const post = () => {
         const w = frame.value && frame.value.contentWindow;
-        if (w && t.value) w.postMessage(L.clone(T.message(t.value)), location.origin);
+        if (!w) return;
+        if (t.value) w.postMessage(L.clone(T.message(t.value)), location.origin);
+        if (brand.value) w.postMessage({ type: 'tawla:brand', brand: { ...brand.value } }, location.origin);
       };
       watch(t, post, { deep: true });
+      watch(brand, post, { deep: true });
+      const reloadPreview = () => {
+        const w = frame.value && frame.value.contentWindow;
+        if (w) w.postMessage({ type: 'tawla:reload' }, location.origin);
+      };
+      const logoAlpha = computed(() => { const l = c.cafe.value && c.cafe.value.logo; return !!(l && (l.edit && l.edit.alpha !== undefined ? l.edit.alpha : l.cutout || l.shape === 'circle')); });
+      async function setLogo(m) {
+        logoBusy.value = true;
+        try {
+          const j = await L.api.put('/api/cafes/' + c.cid + '/branding', { logo_media_id: m ? m.id : null });
+          L.store.cafes[c.cid].logo = j.cafe.logo;
+          reloadPreview();
+          L.toast(m ? 'تم حفظ الشعار' : 'تمت إزالة الشعار');
+        } catch (e) { L.fail(e); } finally { logoBusy.value = false; }
+      }
+      async function logoNew() {
+        const [file] = await O.pickFiles();
+        if (!file) return;
+        const m = await L.openStudio({ cafeId: c.cid, kind: 'logo', file });
+        if (m) setLogo(m);
+      }
+      async function logoEdit() {
+        const m = await L.openStudio({ cafeId: c.cid, kind: 'logo', media: c.cafe.value.logo });
+        if (m) { O.syncMedia(c.cid, m); reloadPreview(); L.toast('تم حفظ الشعار'); }
+      }
+      async function logoLib() {
+        const m = await L.component(L.MediaPicker, { cafeId: c.cid, kind: 'logo' });
+        if (m) setLogo(m);
+      }
+      async function logoRemove() {
+        if (await L.confirmDlg({ title: 'إزالة الشعار من المنيو؟', text: 'تبقى الصورة في مكتبة الصور.', ok: 'إزالة', danger: true })) setLogo(null);
+      }
       const src = computed(() => (c.cafe.value ? '/' + c.cafe.value.slug + '?preview=1' : ''));
       const applyPreset = (id) => { t.value = T.fromPreset(id, t.value); };
       const resetColors = () => { const p = presets.value[t.value.preset]; if (p) t.value.colors = { ...p.colors }; };
@@ -42,14 +83,23 @@ export function installSettings(app, Vue, L, T, O) {
       async function save() {
         busy.value = true;
         try {
-          const j = await L.api.put('/api/cafes/' + c.cid + '/theme', { theme: T.forSave(t.value) });
-          L.store.cafes[c.cid] = j.cafe;
-          t.value = L.clone(j.cafe.theme_resolved);
-          saved.value = L.clone(j.cafe.theme_resolved);
+          if (themeDirty.value) {
+            const j = await L.api.put('/api/cafes/' + c.cid + '/theme', { theme: T.forSave(t.value) });
+            L.store.cafes[c.cid] = j.cafe;
+            t.value = L.clone(j.cafe.theme_resolved);
+            saved.value = L.clone(j.cafe.theme_resolved);
+          }
+          if (brandDirty.value) {
+            const j = await L.api.put('/api/cafes/' + c.cid + '/info', { settings: { brand: brand.value } });
+            L.store.cafes[c.cid] = j.cafe;
+            if (L.store.me && L.store.me.cafe && L.store.me.cafe.id === c.cid) L.store.me.cafe = j.cafe;
+            brand.value = { ...j.cafe.settings.brand };
+            savedBrand.value = { ...j.cafe.settings.brand };
+          }
           L.toast('تم حفظ التصميم');
         } catch (e) { L.fail(e); } finally { busy.value = false; }
       }
-      const discard = () => { t.value = L.clone(saved.value); };
+      const discard = () => { t.value = L.clone(saved.value); brand.value = { ...savedBrand.value }; };
       function fit() {
         if (box.value && box.value.clientWidth) scale.value = box.value.clientWidth / (device.value === 'desk' && wide.value ? 1440 : 390);
       }
@@ -67,6 +117,9 @@ export function installSettings(app, Vue, L, T, O) {
       return {
         ...c, t, frame, box, device, wide, showPrev, prevOn, busy, scale, dirty, presets, src, post, applyPreset, resetColors,
         colorsCustom, setHex, save, discard, openPreview, motion, T, fonts: L.boot.fonts || {}, manage: canManage(),
+        brand, logoBusy, logoAlpha, logoNew, logoEdit, logoLib, logoRemove,
+        brandModes: computed(() => [{ value: 'both', label: 'الشعار والاسم' }, { value: 'logo', label: 'الشعار فقط', disabled: !(c.cafe.value && c.cafe.value.logo) }]),
+        brandSizes: [{ value: 's', label: 'صغير' }, { value: 'm', label: 'متوسط' }, { value: 'l', label: 'كبير' }],
       };
     },
     template: `<template v-if="!manage">${NoAccess}</template>
@@ -76,6 +129,24 @@ export function installSettings(app, Vue, L, T, O) {
       <div v-if="!t" class="design-layout"><div class="skel" style="height:520px;border-radius:20px"></div></div>
       <div v-else class="design-layout">
         <div style="min-width:0">
+          <div class="card">
+            <div class="card-h"><h3>الشعار</h3></div>
+            <div class="logo-strip" :class="{busy: logoBusy}" :style="{background: t.colors.bg, color: t.colors.accent}">
+              <div class="ls-brand" :class="'sz-' + brand.size">
+                <img v-if="cafe.logo" :src="cafe.logo.url_sm" :class="{solid: !logoAlpha}" alt="">
+                <span v-if="!cafe.logo || brand.mode !== 'logo'" class="ls-name" :style="{fontFamily: fonts[t.fonts] && fonts[t.fonts].display_ar}">{{ cafe.name_ar || cafe.name_en }}</span>
+              </div>
+            </div>
+            <div class="logo-actions">
+              <button class="btn sm" type="button" :disabled="logoBusy" @click="logoNew"><x-icon name="upload"/>{{ cafe.logo ? 'شعار جديد' : 'رفع الشعار' }}</button>
+              <button v-if="cafe.logo" class="btn ghost sm" type="button" :disabled="logoBusy" @click="logoEdit"><x-icon name="edit"/>تعديل الشعار</button>
+              <button class="btn ghost sm" type="button" :disabled="logoBusy" @click="logoLib"><x-icon name="photo"/>من المكتبة</button>
+              <button v-if="cafe.logo" class="btn danger-ghost sm" type="button" :disabled="logoBusy" @click="logoRemove"><x-icon name="trash"/>إزالة</button>
+            </div>
+            <p class="logo-hint">من «تعديل الشعار» تختار إبقاء خلفيته الأصلية أو جعلها شفافة.</p>
+            <div class="switch-row"><div class="t"><b>أعلى المنيو</b></div><x-seg v-model="brand.mode" :options="brandModes"/></div>
+            <div class="switch-row"><div class="t"><b>حجم الشعار</b></div><x-seg v-model="brand.size" :options="brandSizes"/></div>
+          </div>
           <div class="card">
             <div class="card-h"><h3>الثيم</h3></div>
             <div class="presets">

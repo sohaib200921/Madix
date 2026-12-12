@@ -28,6 +28,11 @@ if ($c['cover']) {
     }
 }
 $icon = $c['logo'] ? $c['logo']['sm'] : App::asset('img/favicon.svg');
+// header brand: logo and/or name, at the owner's chosen size (menu.js draws the same markup)
+$logo = $c['logo'];
+$brand = $c['brand'] ?? ['mode' => 'both', 'size' => 'm'];
+$brandCls = 'brand sz-' . $brand['size'] . ($logo && $brand['mode'] === 'logo' ? ' logo-only' : '');
+$logoSizes = $logo ? min(300, (int) round(60 * max(0.1, $logo['w'] / max(1, $logo['h'])))) . 'px' : '';
 $cur = $data['currency'];
 $byCat = [];
 foreach ($data['items'] as $it) {
@@ -99,8 +104,8 @@ $boot = [
 <div class="backdrop" aria-hidden="true"<?= $boot['textures']['backdrop'] ? ' style="--bd:url(\'' . App::e($boot['textures']['backdrop']) . '\')"' : '' ?>></div>
 <div id="menu" class="menu">
   <header class="top">
-    <a class="brand" href="<?= App::e($url) ?>">
-      <?php if ($c['logo']): ?><img class="brand-logo<?= $c['logo']['cutout'] ? ' cut' : '' ?>" src="<?= App::e($c['logo']['sm']) ?>" alt=""><?php endif; ?>
+    <a class="<?= App::e($brandCls) ?>" href="<?= App::e($url) ?>">
+      <?php if ($logo): ?><img class="brand-logo<?= $logo['alpha'] ? '' : ' solid' ?>" src="<?= App::e($logo['sm']) ?>" srcset="<?= App::e($logo['sm']) ?> 320w, <?= App::e($logo['md']) ?> 640w" sizes="<?= $logoSizes ?>" width="<?= (int) $logo['w'] ?>" height="<?= (int) $logo['h'] ?>" alt=""><?php endif; ?>
       <span class="brand-name"><?= App::e($name) ?></span>
     </a>
   </header>
