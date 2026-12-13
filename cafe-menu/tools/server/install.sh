@@ -579,7 +579,8 @@ apache_files() {
 # Tawla — shared by every Tawla site (the platform and the café addresses). Written by the installer.
 DocumentRoot $TAWLA_APP/public
 <Directory $TAWLA_BASE>
-    Options None
+    # $TAWLA_APP is a link to the version in use
+    Options FollowSymLinks
     AllowOverride None
     Require all denied
 </Directory>
@@ -866,10 +867,10 @@ verify() {
     local code url=http://$DOMAIN/panel reg
     if [ -f "$TAWLA_HTTPS_MARK" ]; then
         url=https://$DOMAIN/panel
-        if https_ok "$DOMAIN" "$TAWLA_CERT"; then
+        if cert_served "$DOMAIN" "$TAWLA_CERT"; then
             code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 20 --noproxy '*' --resolve "$DOMAIN:443:127.0.0.1" "$url" || true)
         else
-            code="another certificate"
+            code="with another site's certificate"
         fi
     else
         code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 --noproxy '*' -H "Host: $DOMAIN" "http://127.0.0.1/panel" || true)

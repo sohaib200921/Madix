@@ -344,14 +344,20 @@ cert_ok() {
     openssl x509 -in "$LE_LIVE/$name/cert.pem" -noout -checkend $((days * 86400)) >/dev/null 2>&1
 }
 
-# https_ok NAME CERTNAME → 0 when Apache here serves NAME over HTTPS with that very certificate (not another
-# site's, as the first HTTPS site would for a name it does not know) and the page answers
-https_ok() {
-    local want served code
+# cert_served NAME CERTNAME → 0 when Apache here answers NAME over HTTPS with that very certificate (not another
+# site's, as the first HTTPS site would for a name it does not know)
+cert_served() {
+    local want served
     want=$(openssl x509 -in "$LE_LIVE/$2/cert.pem" -noout -fingerprint -sha256 2>/dev/null) || return 1
     served=$(timeout 15 openssl s_client -connect 127.0.0.1:443 -servername "$1" </dev/null 2>/dev/null \
         | openssl x509 -noout -fingerprint -sha256 2>/dev/null) || return 1
-    [ -n "$want" ] && [ "$served" = "$want" ] || return 1
+    [ -n "$want" ] && [ "$served" = "$want" ]
+}
+
+# https_ok NAME CERTNAME → 0 when, on top of that, the page answers
+https_ok() {
+    local code
+    cert_served "$1" "$2" || return 1
     code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 15 --noproxy '*' --resolve "$1:443:127.0.0.1" "https://$1/robots.txt" 2>/dev/null || true)
     [ "$code" = 200 ]
 }
@@ -539,7 +545,10 @@ ai_setup() {
     fi
     if ! "$venv/bin/python" -c 'import onnxruntime, numpy, PIL' >/dev/null 2>&1; then
         say "    downloading the AI libraries (about 100 MB), please wait…"
-        quiet "$venv/bin/pip" install --disable-pip-version-check --no-cache-dir -q \
+        # the server's own certificate store, as apt and curl use (pip's built-in one leaves out local CAs)
+        local pip_ca=()
+        [ -z "${PIP_CERT:-}" ] && [ -s /etc/ssl/certs/ca-certificates.crt ] && pip_ca=(--cert /etc/ssl/certs/ca-certificates.crt)
+        quiet "$venv/bin/pip" install --disable-pip-version-check --no-cache-dir -q "${pip_ca[@]}" \
             'onnxruntime>=1.16,<2' 'numpy>=1.24,<3' 'pillow>=10,<13' \
             || { warn "The AI libraries could not be downloaded."; return 1; }
     fi
