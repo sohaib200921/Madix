@@ -386,6 +386,10 @@ cert_issue() { # cert_issue CERTNAME name...
     fi
     local detail
     detail=$(printf '%s\n' "$out" | grep -m1 -i '^ *Detail:' | sed 's/^ *Detail: *//' | cut -c1-160 || true)
+    if [ -z "$detail" ]; then
+        detail=$(printf '%s\n' "$out" | grep -m1 -A1 '^An unexpected error occurred:' | tail -n 1 | cut -c1-160 || true)
+        [ "$detail" = "An unexpected error occurred:" ] && detail=""
+    fi
     if printf '%s' "$out" | grep -qi 'caa'; then
         CERT_ERROR="سجل CAA في DNS النطاق لا يسمح لـ Let's Encrypt بإصدار الشهادة"
     elif printf '%s' "$out" | grep -qiE 'too many|rateLimited|rate limit'; then

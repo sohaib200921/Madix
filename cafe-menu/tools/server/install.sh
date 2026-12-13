@@ -42,6 +42,7 @@ FAILED=0
 AI_LOW_MEM=0
 DEMO_INFO=""
 PASS_GENERATED=0
+HTTPS_WAIT=""
 
 # ---------------------------------------------------------------- output (before lib.sh is loaded)
 if [ -t 1 ]; then C_HEAD=$'\e[36;1m'; C_ERR=$'\e[31m'; C_OFF=$'\e[0m'; else C_HEAD=""; C_ERR=""; C_OFF=""; fi
@@ -561,7 +562,9 @@ database() {
     if [ "$DEMO" = 1 ]; then
         if out=$(new_cli demo 2>&1); then
             DEMO_INFO=$(grep -E '^(username|password):' <<<"$out" | tr '\n' ' ' | xargs || true)
-            ok "Demo café: /demo ($DEMO_INFO)"
+            # the password goes to the screen and /root/tawla.txt, not to the log
+            printf '    %s✔%s %s\n' "$C_OK" "$C_OFF" "Demo café: /demo ($DEMO_INFO)"
+            log "ok: Demo café: /demo"
         else
             warn "The demo café was not created: ${out##*$'\n'}"
         fi
@@ -739,6 +742,7 @@ ssl() {
     fi
     if ! reach "$DOMAIN"; then
         https_mark
+        HTTPS_WAIT=dns
         warn "$DOMAIN does not lead to this server yet (it points to: $REACH_IPS; this server: ${SERVER_IPS:-?})."
         warn "Add the DNS record  $DOMAIN  A  ${SERVER_IPS%% *}  : the certificate is then taken by itself within minutes."
         return 0
@@ -754,6 +758,7 @@ ssl() {
         fi
     else
         https_mark
+        HTTPS_WAIT=retry
         warn "The certificate was not issued: $CERT_ERROR"
         warn "It is tried again by itself. Meanwhile the platform works on http://$DOMAIN"
     fi
@@ -927,7 +932,11 @@ summary() {
         fi
     fi
     if [ "$scheme" = http ] && [ "$SSL" = 1 ]; then
-        printf '  HTTPS:        by itself, as soon as %s points to this server\n' "$DOMAIN"
+        if [ "$HTTPS_WAIT" = dns ]; then
+            printf '  HTTPS:        by itself, as soon as %s points to this server\n' "$DOMAIN"
+        else
+            printf '  HTTPS:        tried again by itself (tawla status shows how it goes)\n'
+        fi
     fi
     printf '  Café menus:   %s://%s/<café>, or their own address (admin panel → café → menu address)\n' "$scheme" "$DOMAIN"
     printf '  Subdomains:   with the DNS record  *.%s  A  %s  cafés can have  name.%s\n' "$DOMAIN" "${ip:-<server address>}" "$DOMAIN"
