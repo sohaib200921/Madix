@@ -396,8 +396,10 @@ cert_issue() { # cert_issue CERTNAME name...
 
 # ---------------------------------------------------------------- packages
 # Debian restarts php-fpm when a PHP extension is added, and Apache when mod_php's extensions change: those may
-# serve the other sites. While Tawla adds packages such restarts are held back (policy-rc.d) and done right after
-# as graceful reloads, so running requests finish. A server's own policy-rc.d is left alone.
+# serve the other sites. While Tawla adds packages such restarts are held back (policy-rc.d). Right after, Apache
+# gets a graceful reload (running requests finish). The system php-fpm is left running: a php-fpm reload ends the
+# requests running at that moment, and the other sites do not use what Tawla adds (Tawla runs its own php-fpm);
+# only when its program itself was replaced by an update is it reloaded. A server's own policy-rc.d is left alone.
 POLICY_RC=/usr/sbin/policy-rc.d
 POLICY_RC_LOG=/run/tawla-policy-rc.log
 POLICY_RC_OURS=0
@@ -437,10 +439,12 @@ release_restarts() {
                 log "apache2: graceful reload (held back while packages were added)"
                 systemctl reload apache2 >/dev/null 2>&1 || true
             fi
+        elif [ -n "$pid" ] && [ "$pid" != 0 ] && [[ "$(readlink "/proc/$pid/exe" 2>/dev/null)" == *"(deleted)"* ]]; then
+            # updated along with the PHP extension: its reload starts the new program on the same socket
+            log "$svc itself was updated: reload"
+            systemctl reload "$svc" >/dev/null 2>&1 || log "$svc: reload failed"
         else
-            # php-fpm's reload starts the new program too, without dropping requests
-            log "$svc: graceful reload (held back while packages were added)"
-            systemctl reload "$svc" >/dev/null 2>&1 || systemctl restart "$svc" >/dev/null 2>&1 || true
+            log "$svc: left running (nothing it uses changed)"
         fi
     done < <(awk '{print $1}' "$POLICY_RC_LOG" 2>/dev/null | sed 's/\.service$//' | sort -u)
     rm -f "$POLICY_RC_LOG"

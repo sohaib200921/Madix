@@ -310,6 +310,13 @@ packages() {
     php -r 'exit(function_exists("imagewebp") && class_exists("finfo") && function_exists("idn_to_ascii") && class_exists("ZipArchive")
         && class_exists("PDO") && in_array("sqlite", PDO::getAvailableDrivers(), true) ? 0 : 1);' \
         || die "PHP lacks one of: WebP images, fileinfo, intl, zip, SQLite. Details: $LOG_FILE"
+    # Tawla's PHP-FPM reads the system's PHP-FPM settings: an extension switched off there only is caught here
+    local m fpm_mods off=()
+    fpm_mods=$("/usr/sbin/php-fpm$PHPV" -m 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    for m in pdo_sqlite gd mbstring intl curl zip dom fileinfo; do
+        grep -qx "$m" <<<"$fpm_mods" || off+=("$m")
+    done
+    [ ${#off[@]} -eq 0 ] || die "PHP-FPM $PHPV has these extensions switched off: ${off[*]} (they are on for the command line). Switch them on with: phpenmod -v $PHPV -s fpm ${off[*]}"
     if [ ${#added[@]} -gt 0 ]; then ok "Added: ${added[*]}"; else ok "Everything needed is already installed"; fi
     ok "PHP $PHPV"
 }
