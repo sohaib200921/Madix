@@ -329,9 +329,18 @@ cmd_update() {
         file=$src
     else
         file=$(mktemp /tmp/tawla-update.XXXXXX.sh)
+        # shellcheck disable=SC2064  # file is fixed now
+        trap "rm -f '$file'" EXIT
         printf 'Downloading %s…\n' "$src"
         curl -fL --retry 3 --max-time 900 -o "$file" "$src" || die "The update could not be downloaded."
     fi
+    # only a built Tawla installer is run (not an error page saved by mistake, nor another script)
+    local new
+    new=$(sed -n 's/^TAWLA_VERSION="\([^"@]*\)"$/\1/p' "$file" 2>/dev/null | head -n 1)
+    if [ -z "$new" ] || ! grep -qa '^__TAWLA_PAYLOAD_BELOW__$' "$file"; then
+        die "This is not a Tawla installer: $src"
+    fi
+    printf 'Tawla %s → %s\n' "${VERSION:-?}" "$new"
     bash "$file" --yes
 }
 

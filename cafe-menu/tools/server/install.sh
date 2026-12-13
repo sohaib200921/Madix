@@ -853,7 +853,7 @@ EOF
     systemctl enable --now tawla-domains.timer tawla-domains.path tawla-backup.timer >/dev/null 2>&1 \
         || warn "The timers did not start. Details: systemctl status tawla-domains.timer"
     ok "Café addresses: looked at every minute, and right after a change in the admin panel"
-    ok "Backup every night (about 03:50), the 14 newest are kept"
+    ok "Backup every night (between 03:47 and 04:02), the 14 newest are kept"
     ok "Command: tawla"
 }
 
