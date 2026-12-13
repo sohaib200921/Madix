@@ -113,7 +113,7 @@ apache_owner() {
 
 # The other sites (not Tawla) to watch while Apache changes: "port name" lines.
 apache_watch_list() {
-    apache_vhosts | awk -F'\t' '$2 !~ /\*/ && $3 !~ /\/tawla(-d-[^\/]*)?\.conf$/ && !seen[$1 FS $2]++ { print $1 " " $2 }' | head -n 8
+    apache_vhosts | awk -F'\t' '$2 !~ /\*/ && $3 !~ /\/tawla(-d-[^\/]*)?\.conf$/ && !seen[$1 FS $2]++ && n++ < 8 { print $1 " " $2 }'
 }
 
 # HTTP status the site NAME answers with on this server (000: no answer)
@@ -276,7 +276,7 @@ detect_ips() {
 }
 
 # every address NAME points to (ahostsv6 also lists IPv4 as ::ffff:a.b.c.d: those are left out)
-resolve_all() { { getent ahostsv4 "$1"; getent ahostsv6 "$1"; } 2>/dev/null | awk '$1 !~ /^::ffff:/ {print $1}' | sort -u | xargs; }
+resolve_all() { { getent ahostsv4 "$1"; getent ahostsv6 "$1"; true; } 2>/dev/null | awk '$1 !~ /^::ffff:/ {print $1}' | sort -u | xargs; }
 
 # reach NAME → 0 when every address NAME points to leads to this server: one of the server's own addresses, or an
 # address (a CDN, a NAT) through which a test file put under /.well-known/acme-challenge/ comes back.
@@ -331,7 +331,7 @@ https_mark() {
 cert_names() {
     local f="$LE_LIVE/$1/cert.pem"
     [ -f "$f" ] || return 0
-    openssl x509 -in "$f" -noout -ext subjectAltName 2>/dev/null | grep -o 'DNS:[^,]*' | cut -d: -f2 | tr -d ' ' | sort | xargs
+    openssl x509 -in "$f" -noout -ext subjectAltName 2>/dev/null | grep -o 'DNS:[^,]*' | cut -d: -f2 | tr -d ' ' | sort | xargs || true
 }
 
 # the certificate is there, covers exactly NAMES and has more than DAYS days left
@@ -385,7 +385,7 @@ cert_issue() { # cert_issue CERTNAME name...
         return 1
     fi
     local detail
-    detail=$(printf '%s\n' "$out" | grep -m1 -i '^ *Detail:' | sed 's/^ *Detail: *//' | cut -c1-160)
+    detail=$(printf '%s\n' "$out" | grep -m1 -i '^ *Detail:' | sed 's/^ *Detail: *//' | cut -c1-160 || true)
     if printf '%s' "$out" | grep -qi 'caa'; then
         CERT_ERROR="سجل CAA في DNS النطاق لا يسمح لـ Let's Encrypt بإصدار الشهادة"
     elif printf '%s' "$out" | grep -qiE 'too many|rateLimited|rate limit'; then

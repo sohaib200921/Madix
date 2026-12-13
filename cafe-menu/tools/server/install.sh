@@ -55,6 +55,17 @@ cleanup() {
     return 0
 }
 
+# an unexpected stop says where (die() gives its own reason; commands inside $(…) are left alone)
+# shellcheck disable=SC2317  # run by the ERR trap
+on_error() {
+    local rc=$? line=${BASH_LINENO[0]:-?} cmd=${BASH_COMMAND:-?}
+    [ "$BASHPID" = "$$" ] || return 0
+    printf '\n%s✘ The installer stopped unexpectedly (line %s: %s, code %s). Details: %s%s\n' \
+        "$C_ERR" "$line" "$cmd" "$rc" "$LOG_FILE" "$C_OFF" >&2
+    if declare -F log >/dev/null; then log "error: stopped unexpectedly at line $line: $cmd (code $rc)"; fi
+    return 0
+}
+
 usage() {
     cat <<'EOF'
 Tawla — café menu platform: install or update.
@@ -158,7 +169,7 @@ preflight() {
     touch "$LOG_FILE"
     chmod 600 "$LOG_FILE"
     TAWLA_LOG_FILE=$LOG_FILE
-    log "==== $(date -u '+%F %T') Tawla $TAWLA_VERSION"
+    log "==== Tawla $TAWLA_VERSION ($(date '+%Z'))"
     exec 8>/run/lock/tawla-install.lock
     flock -n 8 || die "Another Tawla install or update is running."
     # the café address helper waits until this is done (both change Apache)
@@ -283,12 +294,12 @@ packages() {
         added+=("${pkgs[@]}")
         pkgs=()
     fi
-    PHPV=$(php_version)
+    PHPV=$(php_version || true)
     [ -n "$PHPV" ] || die "PHP is not working."
     if [ "$(printf '%s\n8.1\n' "$PHPV" | sort -V | head -n1)" != 8.1 ]; then
         die "PHP $PHPV is too old (8.1 or newer is needed)."
     fi
-    mods=$(php -m 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    mods=$(php -m 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
     if [ ! -x "/usr/sbin/php-fpm$PHPV" ]; then pkgs+=("php$PHPV-fpm"); fpm_new=1; fi
     grep -qx pdo_sqlite <<<"$mods" || pkgs+=("php$PHPV-sqlite3")
     grep -qx gd <<<"$mods" || pkgs+=("php$PHPV-gd")
@@ -312,7 +323,7 @@ packages() {
         || die "PHP lacks one of: WebP images, fileinfo, intl, zip, SQLite. Details: $LOG_FILE"
     # Tawla's PHP-FPM reads the system's PHP-FPM settings: an extension switched off there only is caught here
     local m fpm_mods off=()
-    fpm_mods=$("/usr/sbin/php-fpm$PHPV" -m 2>/dev/null | tr '[:upper:]' '[:lower:]')
+    fpm_mods=$("/usr/sbin/php-fpm$PHPV" -m 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
     for m in pdo_sqlite gd mbstring intl curl zip dom fileinfo; do
         grep -qx "$m" <<<"$fpm_mods" || off+=("$m")
     done
@@ -549,7 +560,7 @@ database() {
     fi
     if [ "$DEMO" = 1 ]; then
         if out=$(new_cli demo 2>&1); then
-            DEMO_INFO=$(grep -E '^(username|password):' <<<"$out" | tr '\n' ' ' | xargs)
+            DEMO_INFO=$(grep -E '^(username|password):' <<<"$out" | tr '\n' ' ' | xargs || true)
             ok "Demo café: /demo ($DEMO_INFO)"
         else
             warn "The demo café was not created: ${out##*$'\n'}"
@@ -562,7 +573,7 @@ switch_release() {
     ln -sfn "$NEW_RELEASE" "$tmp"
     mv -Tf "$tmp" "$TAWLA_APP"
     # keep the three newest releases (the running one always)
-    cur=$(readlink -f "$TAWLA_APP")
+    cur=$(readlink -f "$TAWLA_APP" || true)
     while read -r r; do
         [ -n "$r" ] || continue
         [ "$r" = "$cur" ] && continue
@@ -704,12 +715,13 @@ apache() {
     ok "Site $DOMAIN (the other sites were checked: they answer as before)"
     if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
         if ! ufw status 2>/dev/null | grep -qE '^(80|80/tcp|Apache|Apache Full|WWW|WWW Full)[[:space:]]'; then
-            quiet ufw allow 80/tcp && ok "Firewall: port 80 opened"
+            if quiet ufw allow 80/tcp; then ok "Firewall: port 80 opened"; else warn "Firewall: port 80 could not be opened (ufw allow 80/tcp)"; fi
         fi
         if [ "$SSL" = 1 ] && ! ufw status 2>/dev/null | grep -qE '^(443|443/tcp|Apache Full|Apache Secure|WWW Full|WWW Secure)[[:space:]]'; then
-            quiet ufw allow 443/tcp && ok "Firewall: port 443 opened"
+            if quiet ufw allow 443/tcp; then ok "Firewall: port 443 opened"; else warn "Firewall: port 443 could not be opened (ufw allow 443/tcp)"; fi
         fi
     fi
+    return 0
 }
 
 # ---------------------------------------------------------------- HTTPS for the platform
@@ -901,8 +913,8 @@ summary() {
                 printf 'Tawla — %s\n' "$(date '+%F %T')"
                 printf 'Panel:     https://%s/panel\n' "$DOMAIN"
                 printf 'Username:  %s\n' "$ADMIN_USER"
-                [ "$PASS_GENERATED" = 1 ] && printf 'Password:  %s\n' "$ADMIN_PASS"
-                [ -n "$DEMO_INFO" ] && printf 'Demo café: /demo (%s)\n' "$DEMO_INFO"
+                if [ "$PASS_GENERATED" = 1 ]; then printf 'Password:  %s\n' "$ADMIN_PASS"; fi
+                if [ -n "$DEMO_INFO" ]; then printf 'Demo café: /demo (%s)\n' "$DEMO_INFO"; fi
             } >"$CRED_FILE"
         )
     fi
@@ -928,6 +940,7 @@ main() {
     parse_args "$@"
     [ "$(id -u)" -eq 0 ] || early_die "Run as root:  sudo bash $0"
     trap cleanup EXIT
+    trap on_error ERR
     load_payload
     # shellcheck source=lib.sh
     . "$STAGE/tools/server/lib.sh"
