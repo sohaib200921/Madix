@@ -1,0 +1,864 @@
+From acccc8ec3899a1eedcdf69a02ba01a086985ecb5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 19:03:58 +0000
+Subject: [PATCH] Hidden Telegram bot token and instant outage alerts
+
+- Telegram bot tokens (admin and customer bot) work like the SMS key: never
+  shown after saving (web page and app API), an empty field keeps the saved
+  token, a new token replaces it, and "remove token" clears it.
+- Instant outage alert (off by default, outage settings page): Telegram to the
+  bot's chats and/or SMS to chosen numbers when a MikroTik device goes down,
+  a message when it returns with the outage length, and escalation to other
+  chats/numbers after a set time. Sent only if the outage lasts the
+  confirmation time (3 min default), so short drops send nothing. Devices that
+  go down together come in one message. While it is on, the regular router
+  down/up alert is not pushed to Telegram, so nothing is sent twice.
+- Schema 27: routers.alert_down_since and routers.alert_escalated_at.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqPxNgp1FPA6mpkCxA
+---
+ FEATURES.md                                |  10 +
+ app/Controllers/MobileSystemController.php |   8 +
+ app/Controllers/OutageController.php       | 119 ++++++++-
+ app/Controllers/TelegramController.php     |  19 +-
+ app/Core/Migrator.php                      |   6 +-
+ app/Core/Settings.php                      |  12 +
+ app/Lang/en.php                            |  26 ++
+ app/Services/CronService.php               |   3 +
+ app/Services/OutageAlerts.php              | 293 +++++++++++++++++++++
+ app/Services/RouterSync.php                |   6 +-
+ app/Services/Telegram.php                  |   2 +-
+ app/Views/outages/settings.php             |  75 +++++-
+ app/Views/telegram/index.php               |   8 +-
+ app/routes.php                             |   1 +
+ database/schema.sql                        |   2 +
+ 15 files changed, 580 insertions(+), 10 deletions(-)
+ create mode 100644 app/Services/OutageAlerts.php
+
+diff --git a/FEATURES.md b/FEATURES.md
+index 54645ff..3bec182 100644
+--- a/FEATURES.md
++++ b/FEATURES.md
+@@ -260,6 +260,16 @@
+ - ملخص السنة: عرض قصصي من بيانات الشبكة وصورة للنشر تُرسم في المتصفح.
+ - بلا نصوص إرشادية أو تعليمات في الواجهة.
+ 
++### إضافات تحديث 2026-12-13 (ترحيل قاعدة الشبكة حتى 27)
++- **رمز بوت تيليجرام مخفي** كمفتاح الرسائل النصية: لا يظهر بعد حفظه (لا في الموقع ولا في واجهة التطبيق)، والحقل الفارغ يُبقيه، ولا يتغير إلا بكتابة رمز جديد، ويُحذف بخيار «إزالة الرمز». ينطبق على بوت الإدارة وبوت الزبائن.
++- **التنبيه الفوري للانقطاع** (إعدادات الانقطاعات، مطفأ افتراضياً):
++  - رسالة تيليجرام إلى محادثات البوت و/أو رسالة نصية إلى أرقام محددة عند انقطاع جهاز MikroTik، ورسالة عند عودته بمدة الانقطاع.
++  - لا يُرسل إلا إن دام الانقطاع مدة التأكيد (3 دقائق افتراضياً) من آخر اتصال ناجح، فلا رسائل لانقطاع ثوانٍ، ولا رسالة عودة لانقطاع لم يُبلَّغ عنه.
++  - التصعيد: إن طال الانقطاع المدة المحددة (30 دقيقة افتراضياً) يُبلَّغ مستلمون آخرون (محادثات تيليجرام و/أو أرقام)، وتصلهم رسالة العودة أيضاً.
++  - الأجهزة التي تنقطع معاً في الدقيقة نفسها تصل في رسالة واحدة، والانقطاعات التي سبقت التفعيل لا تُرسل.
++  - مع تفعيله لا يرسل تنبيه الانقطاع والعودة العادي إلى تيليجرام، فلا تتكرر الرسائل. التنبيه داخل النظام باقٍ كما هو.
++  - زر «رسالة تجريبية» يرسل إلى المستلمين كما في النموذج قبل الحفظ.
++
+ ## 7. ترتيب التنفيذ
+ 
+ | المرحلة | المحتوى |
+diff --git a/app/Controllers/MobileSystemController.php b/app/Controllers/MobileSystemController.php
+index b558e3a..cc77bdd 100644
+--- a/app/Controllers/MobileSystemController.php
++++ b/app/Controllers/MobileSystemController.php
+@@ -51,6 +51,13 @@ final class MobileSystemController extends Controller
+         foreach (TelegramController::FIELDS as $key => [$rule]) {
+             $values[str_replace('.', '__', $key)] = $rule === 'bool' ? (Settings::bool($key) ? '1' : '0') : (string) Settings::get($key, '');
+         }
++        // الرموز لا تخرج من الخادم بعد حفظها: الحقل الفارغ عند الحفظ يُبقيها كما هي
++        $saved = [];
++        foreach (array_keys(TelegramController::SECRETS) as $key) {
++            $form = str_replace('.', '__', $key);
++            $saved[$form] = trim($values[$form]) !== '';
++            $values[$form] = '';
++        }
+         $offered = Ai::offered();
+         if (!$offered) {
+             // خيار التحليل الذكي لا يظهر والذكاء مطفأ (الحفظ يتركه على قيمته)
+@@ -64,6 +71,7 @@ final class MobileSystemController extends Controller
+         return json_response([
+             'ok' => true,
+             'values' => $values,
++            'saved' => $saved,
+             'bot' => (string) Settings::get('telegram.bot_username', ''),
+             'customer_bot' => Telegram::customerToken() !== '' ? (string) Settings::get('telegram.customer_username', '') : '',
+             'enabled' => Telegram::enabled(),
+diff --git a/app/Controllers/OutageController.php b/app/Controllers/OutageController.php
+index 414a1e7..a5d2107 100644
+--- a/app/Controllers/OutageController.php
++++ b/app/Controllers/OutageController.php
+@@ -10,8 +10,11 @@ use App\Core\HttpException;
+ use App\Core\Paginator;
+ use App\Core\Request;
+ use App\Core\Response;
++use App\Core\Session;
+ use App\Core\Settings;
++use App\Services\OutageAlerts;
+ use App\Services\OutageService;
++use App\Services\TweetSms;
+ use Throwable;
+ 
+ /**
+@@ -188,7 +191,106 @@ final class OutageController extends Controller
+ 
+     public function settings(Request $request): Response
+     {
+-        return view('outages/settings', ['rule' => OutageService::rule(), 'owner' => Auth::isOwner()]);
++        return view('outages/settings', [
++            'rule' => OutageService::rule(), 'owner' => Auth::isOwner(),
++            'tgReady' => \App\Services\Telegram::token() !== '' && \App\Services\Telegram::chats() !== [],
++            'tgToken' => \App\Services\Telegram::token() !== '',
++            'smsReady' => \App\Services\SmsService::configured(),
++        ]);
++    }
++
++    /**
++     * حقول التنبيه الفوري من النموذج بعد التحقق.
++     * @return array<string,string>
++     */
++    private function alertInput(Request $request): array
++    {
++        $d = $this->validate($request, [
++            'alert_confirm' => 'required|int|between:1,' . OutageAlerts::CONFIRM_MAX,
++            'alert_escalate_after' => 'required|int|between:2,' . OutageAlerts::ESCALATE_MAX,
++            'alert_numbers' => 'nullable|max:500', 'alert_escalate_chats' => 'nullable|max:255', 'alert_escalate_numbers' => 'nullable|max:500',
++        ], [
++            'alert_confirm' => 'مدة التأكيد', 'alert_escalate_after' => 'مدة التصعيد', 'alert_numbers' => 'أرقام الرسائل',
++            'alert_escalate_chats' => 'محادثات التصعيد', 'alert_escalate_numbers' => 'أرقام التصعيد',
++        ], function ($v) use ($request): void {
++            foreach (['alert_numbers', 'alert_escalate_numbers'] as $f) {
++                [, $bad] = TweetSms::parseNumbers($request->str($f));
++                if ($bad) {
++                    $v->addError($f, 'رقم غير صالح: ' . implode('، ', array_slice($bad, 0, 3)));
++                }
++            }
++            $chats = trim($request->str('alert_escalate_chats'));
++            if ($chats !== '' && count(preg_split('/[\s,،;]+/u', $chats, -1, PREG_SPLIT_NO_EMPTY) ?: []) !== count(\App\Services\Telegram::parseChats($chats))) {
++                $v->addError('alert_escalate_chats', 'معرّف المحادثة غير صالح: يكون أرقاماً مثل 123456789 أو -1001234567890.');
++            }
++            if ($request->int('alert_escalate_after') <= $request->int('alert_confirm')) {
++                $v->addError('alert_escalate_after', 'مدة التصعيد يجب أن تكون أطول من مدة التأكيد.');
++            }
++            if (!$request->bool('alert_enabled')) {
++                return;
++            }
++            $tg = $request->bool('alert_telegram');
++            $sms = $request->bool('alert_sms');
++            if (!$tg && !$sms) {
++                $v->addError('alert_telegram', 'اختر تيليجرام أو الرسائل النصية.');
++            }
++            if ($tg && (\App\Services\Telegram::token() === '' || \App\Services\Telegram::chats() === [])) {
++                $v->addError('alert_telegram', 'اضبط بوت تيليجرام ومعرّفات المحادثات أولاً.');
++            }
++            if ($sms && !\App\Services\SmsService::configured()) {
++                $v->addError('alert_sms', 'أكمل إعدادات الرسائل النصية أولاً.');
++            } elseif ($sms && !TweetSms::parseNumbers($request->str('alert_numbers'))[0]) {
++                $v->addError('alert_numbers', 'أدخل رقماً واحداً على الأقل.');
++            }
++            if ($request->bool('alert_escalate') && trim($request->str('alert_escalate_chats')) === '' && trim($request->str('alert_escalate_numbers')) === '') {
++                $v->addError('alert_escalate_chats', 'أدخل محادثة تيليجرام أو رقماً للتصعيد.');
++            }
++        });
++        $numbers = static fn (?string $raw) => implode(', ', TweetSms::parseNumbers((string) $raw)[0]);
++        return [
++            'outage_alert.enabled' => $request->bool('alert_enabled') ? '1' : '0',
++            'outage_alert.telegram' => $request->bool('alert_telegram') ? '1' : '0',
++            'outage_alert.sms' => $request->bool('alert_sms') ? '1' : '0',
++            'outage_alert.sms_numbers' => $numbers($d['alert_numbers']),
++            'outage_alert.confirm' => (string) (int) $d['alert_confirm'],
++            'outage_alert.back' => $request->bool('alert_back') ? '1' : '0',
++            'outage_alert.escalate' => $request->bool('alert_escalate') ? '1' : '0',
++            'outage_alert.escalate_after' => (string) (int) $d['alert_escalate_after'],
++            'outage_alert.escalate_chats' => implode(', ', \App\Services\Telegram::parseChats((string) $d['alert_escalate_chats'])),
++            'outage_alert.escalate_numbers' => $numbers($d['alert_escalate_numbers']),
++        ];
++    }
++
++    /** رسالة تجريبية إلى مستلمي التنبيه الفوري كما في النموذج قبل الحفظ */
++    public function alertTest(Request $request): Response
++    {
++        Session::release();
++        $values = [
++            'outage_alert.telegram' => $request->bool('alert_telegram') ? '1' : '0',
++            'outage_alert.sms' => $request->bool('alert_sms') ? '1' : '0',
++            'outage_alert.sms_numbers' => $request->str('alert_numbers'),
++            'outage_alert.escalate_chats' => $request->str('alert_escalate_chats'),
++            'outage_alert.escalate_numbers' => $request->str('alert_escalate_numbers'),
++        ];
++        $to = OutageAlerts::recipients(false, $values);
++        if ($request->bool('alert_escalate')) {
++            $more = OutageAlerts::recipients(true, $values);
++            $to = ['chats' => array_values(array_unique([...$to['chats'], ...$more['chats']])), 'numbers' => array_values(array_unique([...$to['numbers'], ...$more['numbers']]))];
++        }
++        if (!$to['chats'] && !$to['numbers']) {
++            return json_response(['ok' => false, 'message' => 'لا يوجد مستلمون: اختر تيليجرام أو أدخل أرقام الرسائل.'], 422);
++        }
++        $r = OutageAlerts::deliver($to, [
++            'html' => '🔔 <b>رسالة تجريبية</b>' . "
++التنبيه الفوري لانقطاع أجهزة MikroTik يعمل.",
++            'sms' => Settings::networkName() . ': رسالة تجريبية من التنبيه الفوري للانقطاع.',
++        ]);
++        $parts = [];
++        if ($r['sent'] > 0) {
++            $parts[] = $r['sent'] === $r['total'] ? 'تم الإرسال.' : 'تم الإرسال إلى ' . $r['sent'] . ' من ' . $r['total'] . '.';
++        }
++        array_push($parts, ...array_unique($r['errors']));
++        return json_response(['ok' => $r['sent'] > 0, 'message' => implode(' ', $parts) ?: 'تعذّر الإرسال.'], $r['sent'] > 0 ? 200 : 422);
+     }
+ 
+     public function settingsSave(Request $request): Response
+@@ -203,8 +305,21 @@ final class OutageController extends Controller
+                 'outages.comp_min_hours' => (string) (float) $d['min_hours'], 'outages.comp_hours_per_day' => (string) (float) $d['hours_per_day'], 'outages.comp_max_days' => (string) (int) $d['max_days'],
+             ];
+         }
++        // التطبيق يحفظ النموذج القديم بلا حقول التنبيه الفوري: لا تتغير إلا إن أُرسلت
++        $alertsWere = OutageAlerts::enabled();
++        if ($request->has('alert_form')) {
++            $values += $this->alertInput($request);
++            if ($values['outage_alert.enabled'] === '1' && !$alertsWere) {
++                // الانقطاعات التي سبقت التفعيل لا تُرسل
++                $values['outage_alert.since'] = now();
++            }
++        }
+         Settings::setMany($values);
+-        Audit::log('outage.settings', 'تعديل إعدادات الانقطاعات' . (Auth::isOwner() ? ' والتعويض (' . (($values['outages.comp_enabled'] ?? '0') === '1' ? 'مفعّل' : 'مطفأ') . ')' : ''), 'settings');
++        if ($alertsWere && ($values['outage_alert.enabled'] ?? '1') === '0') {
++            OutageAlerts::reset();
++        }
++        Audit::log('outage.settings', 'تعديل إعدادات الانقطاعات' . (Auth::isOwner() ? ' والتعويض (' . (($values['outages.comp_enabled'] ?? '0') === '1' ? 'مفعّل' : 'مطفأ') . ')' : '')
++            . (isset($values['outage_alert.enabled']) ? '، التنبيه الفوري (' . ($values['outage_alert.enabled'] === '1' ? 'مفعّل' : 'مطفأ') . ')' : ''), 'settings');
+         return $this->ok('تم حفظ الإعدادات.', '/outages/settings');
+     }
+ }
+diff --git a/app/Controllers/TelegramController.php b/app/Controllers/TelegramController.php
+index 4efc5af..ab64f3e 100644
+--- a/app/Controllers/TelegramController.php
++++ b/app/Controllers/TelegramController.php
+@@ -40,6 +40,12 @@ final class TelegramController extends Controller
+         'telegram.remind_days'    => ['required|int|between:1,30', 'أيام التذكير'],
+     ];
+ 
++    /** الرموز السرية [المفتاح => خيار الإزالة في النموذج] */
++    public const SECRETS = [
++        'notify.telegram_token'   => 'remove_token',
++        'telegram.customer_token' => 'remove_customer_token',
++    ];
++
+     public function index(Request $request): Response
+     {
+         $stats = [
+@@ -65,7 +71,18 @@ final class TelegramController extends Controller
+             unset($fields['telegram.ai_summary']);
+         }
+         $input = $this->settingsInput($request, $fields);
+-        if ($input['notify.telegram_token'] === '' || $input['notify.telegram_chat'] === '') {
++        // الرمز لا يُعرض بعد حفظه: الحقل الفارغ يُبقي الرمز المحفوظ، ولا يُحذف إلا بخيار «إزالة الرمز»
++        foreach (self::SECRETS as $key => $remove) {
++            if ($input[$key] === '') {
++                if ($request->bool($remove)) {
++                    $input[$key] = '';
++                } else {
++                    unset($input[$key]);
++                }
++            }
++        }
++        $token = $input['notify.telegram_token'] ?? trim((string) Settings::get('notify.telegram_token', ''));
++        if ($token === '' || $input['notify.telegram_chat'] === '') {
+             $input['notify.telegram_enabled'] = '0';
+         }
+         Settings::setMany($input);
+diff --git a/app/Core/Migrator.php b/app/Core/Migrator.php
+index edd08ca..a44b868 100644
+--- a/app/Core/Migrator.php
++++ b/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 26;
++    public const VERSION = 27;
+ 
+     private static bool $checked = false;
+ 
+@@ -214,6 +214,10 @@ final class Migrator
+                 // (تتراكم بالآلاف حين ينقطع جهاز MikroTik)
+                 self::addIndex('router_tasks', 'idx_rt_target', '(target, status)');
+                 break;
++            case 27:
++                // التنبيه الفوري للانقطاع: بداية الانقطاع الذي أُرسل تنبيهه ومتى صُعِّد، لإرسال كلٍّ مرة واحدة ثم رسالة العودة بمدته
++                self::addColumns('routers', ['alert_down_since' => 'DATETIME NULL', 'alert_escalated_at' => 'DATETIME NULL']);
++                break;
+         }
+     }
+ 
+diff --git a/app/Core/Settings.php b/app/Core/Settings.php
+index 81d2112..05ebb95 100644
+--- a/app/Core/Settings.php
++++ b/app/Core/Settings.php
+@@ -108,6 +108,18 @@ final class Settings
+         'outages.comp_min_hours'      => '6',
+         'outages.comp_hours_per_day'  => '24',
+         'outages.comp_max_days'       => '7',
++        // التنبيه الفوري لانقطاع أجهزة MikroTik عبر تيليجرام والرسائل النصية: مطفأ حتى يفعّله صاحب الشبكة
++        'outage_alert.enabled'        => '0',
++        'outage_alert.since'          => '',
++        'outage_alert.telegram'       => '1',
++        'outage_alert.sms'            => '0',
++        'outage_alert.sms_numbers'    => '',
++        'outage_alert.confirm'        => '3',
++        'outage_alert.back'           => '1',
++        'outage_alert.escalate'       => '0',
++        'outage_alert.escalate_after' => '30',
++        'outage_alert.escalate_chats' => '',
++        'outage_alert.escalate_numbers' => '',
+         // الاحتفاظ بالبيانات
+         'retention.power_days'        => '35',
+         'retention.metrics_days'      => '30',
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 576bee4..132e779 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -5743,4 +5743,30 @@ return [
+     'و PPPoE' => 'and PPPoE',
+     'خط التصميم' => 'Design font',
+     'خط الجهاز' => 'Device font',
++    'التنبيه الفوري للانقطاع' => 'Instant outage alert',
++    'رسالة فورية عند انقطاع جهاز MikroTik' => 'Instant message when a MikroTik device goes down',
++    'تيليجرام (محادثات البوت)' => 'Telegram (bot chats)',
++    'البوت غير مضبوط' => 'Bot not set up',
++    'رسالة نصية' => 'Text message',
++    'الرسائل غير مضبوطة' => 'SMS not set up',
++    'أرقام الرسائل' => 'SMS numbers',
++    'الإرسال إن دام الانقطاع' => 'Send if the outage lasts',
++    'رسالة عند العودة' => 'Message when back',
++    'التصعيد' => 'Escalation',
++    'إبلاغ مستلم آخر إن طال الانقطاع' => 'Notify another recipient if the outage lasts',
++    'بعد انقطاع' => 'After an outage of',
++    'محادثات تيليجرام (Chat ID)' => 'Telegram chats (Chat ID)',
++    'إزالة الرمز' => 'Remove token',
++    'مدة التأكيد' => 'Confirmation time',
++    'مدة التصعيد' => 'Escalation time',
++    'محادثات التصعيد' => 'Escalation chats',
++    'أرقام التصعيد' => 'Escalation numbers',
++    'رقم غير صالح:' => 'Invalid number:',
++    'مدة التصعيد يجب أن تكون أطول من مدة التأكيد.' => 'The escalation time must be longer than the confirmation time.',
++    'اختر تيليجرام أو الرسائل النصية.' => 'Choose Telegram or text messages.',
++    'اضبط بوت تيليجرام ومعرّفات المحادثات أولاً.' => 'Set up the Telegram bot and chat IDs first.',
++    'أكمل إعدادات الرسائل النصية أولاً.' => 'Complete the SMS settings first.',
++    'أدخل رقماً واحداً على الأقل.' => 'Enter at least one number.',
++    'أدخل محادثة تيليجرام أو رقماً للتصعيد.' => 'Enter a Telegram chat or a number for escalation.',
++    'لا يوجد مستلمون: اختر تيليجرام أو أدخل أرقام الرسائل.' => 'No recipients: choose Telegram or enter SMS numbers.',
+ ];
+diff --git a/app/Services/CronService.php b/app/Services/CronService.php
+index 7368e18..04097d3 100644
+--- a/app/Services/CronService.php
++++ b/app/Services/CronService.php
+@@ -46,6 +46,9 @@ final class CronService
+                 $r['ok'] ? $synced++ : $failed++;
+             }
+ 
++            // التنبيه الفوري للانقطاع والعودة والتصعيد، بعد معرفة حالة الأجهزة مباشرة
++            self::guard(static fn () => OutageAlerts::tick());
++
+             // الكوكيز: تطبيق أي تغيير من مسؤول المنصة أو من إعدادات الشبكة على أجهزة MikroTik
+             self::guard(static fn () => CookiePolicy::syncIfChanged());
+ 
+diff --git a/app/Services/OutageAlerts.php b/app/Services/OutageAlerts.php
+new file mode 100644
+index 0000000..113d580
+--- /dev/null
++++ b/app/Services/OutageAlerts.php
+@@ -0,0 +1,293 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\DB;
++use App\Core\Settings;
++use Throwable;
++
++/**
++ * التنبيه الفوري لانقطاع أجهزة MikroTik: رسالة تيليجرام أو رسالة نصية عند الانقطاع، ورسالة عند العودة،
++ * وتصعيد إلى مستلمين آخرين إن طال الانقطاع. مطفأ حتى يفعّله صاحب الشبكة.
++ *
++ * الانقطاع يُحسب من آخر اتصال ناجح بالجهاز، ولا يُرسل تنبيهه إلا إن دام مدة التأكيد،
++ * فلا تصل رسالة عن انقطاع ثوانٍ، ولا رسالة عودة لانقطاع لم يُبلَّغ عنه.
++ * تعمل مع المهمة المجدولة كل دقيقة بعد مزامنة الأجهزة.
++ */
++final class OutageAlerts
++{
++    public const CONFIRM_MAX = 60;
++    public const ESCALATE_MAX = 1440;
++
++    public static function enabled(): bool
++    {
++        return Settings::bool('outage_alert.enabled');
++    }
++
++    /** التنبيه الفوري يرسل إلى تيليجرام بنفسه بعد التأكيد، فلا يُرسل تنبيه الانقطاع والعودة العادي إليه */
++    public static function handlesTelegram(): bool
++    {
++        return self::enabled() && Settings::bool('outage_alert.telegram');
++    }
++
++    /** مدة التأكيد بالثواني */
++    public static function confirmSeconds(): int
++    {
++        return max(1, min(self::CONFIRM_MAX, Settings::int('outage_alert.confirm', 3))) * 60;
++    }
++
++    /**
++     * المستلمون: الأساسيون، أو مستلمو التصعيد.
++     * @return array{chats:list<string>, numbers:list<string>}
++     */
++    public static function recipients(bool $escalation = false, ?array $values = null): array
++    {
++        $get = static fn (string $k) => $values !== null && array_key_exists($k, $values) ? (string) $values[$k] : (string) Settings::get($k, '');
++        $token = Telegram::token() !== '';
++        if ($escalation) {
++            return [
++                'chats' => $token ? Telegram::parseChats($get('outage_alert.escalate_chats')) : [],
++                'numbers' => SmsService::configured() ? TweetSms::parseNumbers($get('outage_alert.escalate_numbers'))[0] : [],
++            ];
++        }
++        return [
++            'chats' => $token && $get('outage_alert.telegram') === '1' ? Telegram::chats() : [],
++            'numbers' => SmsService::configured() && $get('outage_alert.sms') === '1' ? TweetSms::parseNumbers($get('outage_alert.sms_numbers'))[0] : [],
++        ];
++    }
++
++    /**
++     * فحص كل دقيقة: الانقطاعات التي تأكدت، ثم التصعيد، ثم العودة.
++     * @return array{down:int, escalated:int, back:int}
++     */
++    public static function tick(?int $now = null): array
++    {
++        $out = ['down' => 0, 'escalated' => 0, 'back' => 0];
++        if (!self::enabled()) {
++            return $out;
++        }
++        $now ??= time();
++        $since = (string) Settings::get('outage_alert.since', '');
++        if ($since === '') {
++            $since = date('Y-m-d H:i:s', $now);
++            Settings::set('outage_alert.since', $since);
++        }
++
++        // 1) انقطاع دام مدة التأكيد (انقطاعات ما قبل التفعيل لا تُبلَّغ)
++        $down = DB::rows(
++            "SELECT * FROM routers
++             WHERE is_active = 1 AND status = 'offline' AND alert_down_since IS NULL
++               AND last_seen_at IS NOT NULL AND last_seen_at <= ? AND status_changed_at >= ?
++             ORDER BY last_seen_at, name LIMIT 100",
++            [date('Y-m-d H:i:s', $now - self::confirmSeconds()), $since]
++        );
++        if ($down && self::send(self::recipients(), self::downMessage($down, $now))) {
++            // بداية الانقطاع تُحفظ: آخر اتصال يتغير عند العودة، ومدة الانقطاع في رسالة العودة تُحسب منها
++            self::markDown(array_column($down, 'id'));
++            $out['down'] = count($down);
++        }
++
++        // 2) التصعيد: انقطاع أُبلغ عنه وما زال بعد المدة المحددة من بدايته
++        if (Settings::bool('outage_alert.escalate')) {
++            $after = max(1, min(self::ESCALATE_MAX, Settings::int('outage_alert.escalate_after', 30))) * 60;
++            $long = DB::rows(
++                "SELECT * FROM routers
++                 WHERE is_active = 1 AND status = 'offline' AND alert_down_since IS NOT NULL AND alert_escalated_at IS NULL AND alert_down_since <= ?
++                 ORDER BY alert_down_since, name LIMIT 100",
++                [date('Y-m-d H:i:s', $now - $after)]
++            );
++            if ($long && self::send(self::recipients(true), self::escalationMessage($long, $now))) {
++                self::markEscalated(array_column($long, 'id'), $now);
++                $out['escalated'] = count($long);
++            }
++        }
++
++        // 3) العودة: رسالة لكل من أُبلغ بالانقطاع
++        $back = DB::rows("SELECT * FROM routers WHERE alert_down_since IS NOT NULL AND (status = 'online' OR is_active = 0) ORDER BY name LIMIT 100");
++        $online = array_values(array_filter($back, static fn ($r) => (int) $r['is_active'] === 1 && $r['status'] === 'online'));
++        if ($online && Settings::bool('outage_alert.back')) {
++            $html = self::backMessage($online);
++            self::send(self::recipients(), $html);
++            $escalated = array_values(array_filter($online, static fn ($r) => $r['alert_escalated_at'] !== null));
++            if ($escalated) {
++                $primary = self::recipients();
++                $more = self::recipients(true);
++                // من وصلته رسالة العودة مع المستلمين الأساسيين لا تصله مرتين
++                $more = ['chats' => array_values(array_diff($more['chats'], $primary['chats'])), 'numbers' => array_values(array_diff($more['numbers'], $primary['numbers']))];
++                self::send($more, count($escalated) === count($online) ? $html : self::backMessage($escalated));
++            }
++        }
++        if ($back) {
++            self::clear(array_column($back, 'id'));
++            $out['back'] = count($online);
++        }
++        return $out;
++    }
++
++    /** إيقاف التنبيه: لا تبقى انقطاعات مُبلَّغ عنها تنتظر رسالة عودة */
++    public static function reset(): void
++    {
++        DB::query('UPDATE routers SET alert_down_since = NULL, alert_escalated_at = NULL WHERE alert_down_since IS NOT NULL OR alert_escalated_at IS NOT NULL');
++    }
++
++    // ------------------------------------------------------------------
++    // الرسائل
++    // ------------------------------------------------------------------
++
++    /** @return array{html:string, sms:string} */
++    public static function downMessage(array $routers, int $now): array
++    {
++        $net = Settings::networkName();
++        if (count($routers) === 1) {
++            $r = $routers[0];
++            $start = self::start($r);
++            $affected = OutageService::affectedCount((int) $r['id'], null);
++            $html = '🔴 <b>انقطع جهاز MikroTik ' . Telegram::esc((string) $r['name']) . '</b>'
++                . "\nآخر اتصال: " . date('H:i', $start) . ' (منذ ' . fmt_duration($now - $start) . ')'
++                . ($affected > 0 ? "\nالمشتركون المتأثرون: " . num($affected) : '');
++            $sms = $net . ': انقطع جهاز MikroTik ' . $r['name'] . ' منذ ' . date('H:i', $start) . '.';
++            return ['html' => $html, 'sms' => $sms];
++        }
++        $lines = array_map(static fn ($r) => '• ' . Telegram::esc((string) $r['name']) . ' — منذ ' . date('H:i', self::start($r)), $routers);
++        $html = '🔴 <b>انقطاع ' . num(count($routers)) . ' من أجهزة MikroTik</b>' . "\n" . implode("\n", $lines);
++        $sms = $net . ': انقطاع ' . count($routers) . ' من أجهزة MikroTik: ' . self::names($routers) . '.';
++        return ['html' => $html, 'sms' => $sms];
++    }
++
++    /** @return array{html:string, sms:string} */
++    public static function escalationMessage(array $routers, int $now): array
++    {
++        $net = Settings::networkName();
++        if (count($routers) === 1) {
++            $r = $routers[0];
++            $start = self::start($r);
++            $html = '⚠️ <b>ما زال جهاز MikroTik ' . Telegram::esc((string) $r['name']) . ' منقطعاً</b>'
++                . "\nمنذ " . date('H:i', $start) . ' (' . fmt_duration($now - $start) . ')';
++            $sms = $net . ': ما زال جهاز MikroTik ' . $r['name'] . ' منقطعاً منذ ' . fmt_duration($now - $start) . '.';
++            return ['html' => $html, 'sms' => $sms];
++        }
++        $lines = array_map(static fn ($r) => '• ' . Telegram::esc((string) $r['name']) . ' — ' . fmt_duration($now - self::start($r)), $routers);
++        $html = '⚠️ <b>ما زالت ' . num(count($routers)) . ' من أجهزة MikroTik منقطعة</b>' . "\n" . implode("\n", $lines);
++        $sms = $net . ': ما زالت ' . count($routers) . ' من أجهزة MikroTik منقطعة: ' . self::names($routers) . '.';
++        return ['html' => $html, 'sms' => $sms];
++    }
++
++    /** @return array{html:string, sms:string} */
++    public static function backMessage(array $routers): array
++    {
++        $net = Settings::networkName();
++        $took = static function (array $r): int {
++            $back = $r['status_changed_at'] ? (int) strtotime((string) $r['status_changed_at']) : time();
++            return max(0, $back - self::start($r));
++        };
++        if (count($routers) === 1) {
++            $r = $routers[0];
++            $html = '🟢 <b>عاد جهاز MikroTik ' . Telegram::esc((string) $r['name']) . ' للعمل</b>' . "\nمدة الانقطاع: " . fmt_duration($took($r));
++            $sms = $net . ': عاد جهاز MikroTik ' . $r['name'] . ' للعمل بعد انقطاع ' . fmt_duration($took($r)) . '.';
++            return ['html' => $html, 'sms' => $sms];
++        }
++        $lines = array_map(static fn ($r) => '• ' . Telegram::esc((string) $r['name']) . ' — بعد ' . fmt_duration($took($r)), $routers);
++        $html = '🟢 <b>عادت ' . num(count($routers)) . ' من أجهزة MikroTik للعمل</b>' . "\n" . implode("\n", $lines);
++        $sms = $net . ': عادت ' . count($routers) . ' من أجهزة MikroTik للعمل: ' . self::names($routers) . '.';
++        return ['html' => $html, 'sms' => $sms];
++    }
++
++    // ------------------------------------------------------------------
++    // الإرسال
++    // ------------------------------------------------------------------
++
++    /**
++     * إرسال الرسالة إلى مستلمي تيليجرام والرسائل النصية.
++     * @param array{chats:list<string>, numbers:list<string>} $to
++     * @param array{html:string, sms:string} $msg
++     * @return bool وصلت إلى مستلم واحد على الأقل، أو لا مستلمين (فلا يُعاد المحاولة بلا فائدة)
++     */
++    public static function send(array $to, array $msg): bool
++    {
++        $r = self::deliver($to, $msg);
++        return $r['sent'] > 0 || $r['total'] === 0;
++    }
++
++    /**
++     * @return array{sent:int, total:int, errors:list<string>}
++     */
++    public static function deliver(array $to, array $msg): array
++    {
++        $sent = 0;
++        $errors = [];
++        $total = count($to['chats']) + ($to['numbers'] ? 1 : 0);
++        if ($to['chats']) {
++            $html = '<b>' . Telegram::esc(Settings::networkName()) . "</b>\n" . $msg['html'];
++            foreach ($to['chats'] as $chat) {
++                try {
++                    $r = Telegram::call('sendMessage', ['chat_id' => $chat, 'text' => Telegram::clip($html), 'parse_mode' => 'HTML', 'disable_web_page_preview' => true], 15);
++                    if (!empty($r['ok'])) {
++                        $sent++;
++                    } else {
++                        $errors[] = 'تيليجرام ' . $chat . ': ' . Telegram::explain($r);
++                    }
++                } catch (Throwable $e) {
++                    $errors[] = 'تيليجرام: ' . str_replace(Telegram::token(), '***', $e->getMessage());
++                }
++            }
++        }
++        if ($to['numbers']) {
++            try {
++                // تدخل طابور الرسائل فتُعاد محاولتها مع المهمة المجدولة إن تعذّر إرسالها الآن
++                $id = SmsService::queue($msg['sms'], [], $to['numbers'], 'auto', 'تنبيه انقطاع جهاز MikroTik');
++                SmsService::process($id, 15.0);
++                $sent++;
++                $row = DB::row('SELECT status, error FROM sms_messages WHERE id = ?', [$id]);
++                if ($row && $row['status'] === 'failed') {
++                    $errors[] = 'الرسائل النصية: ' . ((string) ($row['error'] ?? '') ?: 'تعذّر الإرسال.');
++                    $sent--;
++                }
++            } catch (Throwable $e) {
++                $errors[] = 'الرسائل النصية: ' . $e->getMessage();
++            }
++        }
++        foreach ($errors as $e) {
++            log_message('warning', 'outage alert: ' . $e);
++        }
++        return ['sent' => $sent, 'total' => $total, 'errors' => $errors];
++    }
++
++    // ------------------------------------------------------------------
++
++    /** بداية الانقطاع: المحفوظة عند التنبيه، وإلا آخر اتصال ناجح بالجهاز */
++    private static function start(array $r): int
++    {
++        $t = (string) ($r['alert_down_since'] ?? '') ?: ((string) ($r['last_seen_at'] ?? '') ?: (string) ($r['status_changed_at'] ?? ''));
++        return $t !== '' ? (int) strtotime($t) : time();
++    }
++
++    private static function names(array $routers): string
++    {
++        $names = array_map(static fn ($r) => (string) $r['name'], array_slice($routers, 0, 5));
++        return implode('، ', $names) . (count($routers) > 5 ? ' و' . (count($routers) - 5) . ' غيرها' : '');
++    }
++
++    private static function markDown(array $ids): void
++    {
++        $ids = array_map('intval', $ids);
++        DB::query('UPDATE routers SET alert_down_since = COALESCE(last_seen_at, status_changed_at), alert_escalated_at = NULL WHERE id IN (' . self::in($ids) . ')', $ids);
++    }
++
++    private static function markEscalated(array $ids, int $now): void
++    {
++        $ids = array_map('intval', $ids);
++        DB::query('UPDATE routers SET alert_escalated_at = ? WHERE id IN (' . self::in($ids) . ')', [date('Y-m-d H:i:s', $now), ...$ids]);
++    }
++
++    private static function in(array $ids): string
++    {
++        return implode(',', array_fill(0, count($ids), '?'));
++    }
++
++    private static function clear(array $ids): void
++    {
++        $ids = array_map('intval', $ids);
++        DB::query('UPDATE routers SET alert_down_since = NULL, alert_escalated_at = NULL WHERE id IN (' . self::in($ids) . ')', $ids);
++    }
++}
+diff --git a/app/Services/RouterSync.php b/app/Services/RouterSync.php
+index c7b43f3..a33d816 100644
+--- a/app/Services/RouterSync.php
++++ b/app/Services/RouterSync.php
+@@ -129,7 +129,8 @@ final class RouterSync
+                 self::guard(static fn () => OutageService::closeAuto($router));
+             }
+             if ($wasOffline && Settings::bool('notify.router_up')) {
+-                Notifier::alert('router_up', 'success', 'عاد جهاز MikroTik ' . $router['name'] . ' للعمل', null, (int) $router['id']);
++                // مع التنبيه الفوري تصل رسالة العودة إلى تيليجرام منه، وفقط لانقطاع أُبلغ عنه
++                Notifier::alert('router_up', 'success', 'عاد جهاز MikroTik ' . $router['name'] . ' للعمل', null, (int) $router['id'], telegram: !OutageAlerts::handlesTelegram());
+             }
+             self::checkLoad($router, $update);
+             $gw->close();
+@@ -363,7 +364,8 @@ final class RouterSync
+             $update['active_ppp'] = 0;
+             SessionTracker::closeAll((int) $router['id'], 'router_offline');
+             if (Settings::bool('notify.router_down')) {
+-                Notifier::alert('router_down', 'danger', 'انقطع الاتصال بجهاز MikroTik ' . $router['name'], $error, (int) $router['id']);
++                // مع التنبيه الفوري يصل الانقطاع إلى تيليجرام منه بعد مدة التأكيد، فلا تصل رسالة عن انقطاع ثوانٍ
++                Notifier::alert('router_down', 'danger', 'انقطع الاتصال بجهاز MikroTik ' . $router['name'], $error, (int) $router['id'], telegram: !OutageAlerts::handlesTelegram());
+             }
+             DB::insert('router_metrics', ['router_id' => $router['id'], 'created_at' => now(), 'online' => 0]);
+             self::guard(static fn () => OutageService::openAuto($update + $router));
+diff --git a/app/Services/Telegram.php b/app/Services/Telegram.php
+index 75543b8..f4c3c1e 100644
+--- a/app/Services/Telegram.php
++++ b/app/Services/Telegram.php
+@@ -379,7 +379,7 @@ final class Telegram
+     }
+ 
+     /** الحد الأقصى لطول الرسالة 4096 حرفاً */
+-    private static function clip(string $html): string
++    public static function clip(string $html): string
+     {
+         return mb_strlen($html) > 4000 ? mb_substr($html, 0, 3990) . "\n…" : $html;
+     }
+diff --git a/app/Views/outages/settings.php b/app/Views/outages/settings.php
+index 738ddb9..790edc5 100644
+--- a/app/Views/outages/settings.php
++++ b/app/Views/outages/settings.php
+@@ -1,9 +1,10 @@
+ <?php
+-/** @var App\Core\View $v @var array $rule @var bool $owner */
++/** @var App\Core\View $v @var array $rule @var bool $owner @var bool $tgReady @var bool $tgToken @var bool $smsReady */
+ use App\Core\Settings;
+ 
+ $v->title = 'إعدادات الانقطاعات';
+ $on = static fn (string $k) => Settings::bool($k);
++$val = static fn (string $form, string $key) => old($form, (string) Settings::get($key, ''));
+ $num = static fn (float $x) => rtrim(rtrim(number_format($x, 1, '.', ''), '0'), '.');
+ ?>
+ <form method="post" action="<?= e(url('/outages/settings')) ?>" class="stack">
+@@ -16,6 +17,62 @@ $num = static fn (float $x) => rtrim(rtrim(number_format($x, 1, '.', ''), '0'),
+     </div>
+   </div>
+ 
++  <div class="panel">
++    <div class="panel-head"><h3><?= icon('bell') ?>التنبيه الفوري للانقطاع</h3><span class="badge <?= $on('outage_alert.enabled') ? 'badge-success' : 'badge-outline' ?>"><?= $on('outage_alert.enabled') ? 'مفعّل' : 'مطفأ' ?></span></div>
++    <div class="panel-body">
++      <input type="hidden" name="alert_form" value="1">
++      <div class="form-grid" data-alert-form>
++        <div class="field col-12"><label class="switch"><input type="checkbox" name="alert_enabled" value="1"<?= checked($on('outage_alert.enabled')) ?>><span class="track"></span><span>رسالة فورية عند انقطاع جهاز MikroTik</span></label></div>
++        <div class="field col-12 stack" style="gap:14px" data-show-when="alert_enabled=1">
++          <div class="form-grid">
++            <div class="field col-6">
++              <label class="check"><input type="checkbox" name="alert_telegram" value="1"<?= checked($on('outage_alert.telegram')) ?>><?= icon('send') ?>تيليجرام (محادثات البوت)</label>
++              <?php if (!$tgReady): ?><a class="badge badge-warning mt-2" href="<?= e(url('/telegram')) ?>">البوت غير مضبوط</a><?php endif; ?>
++              <?= error_html('alert_telegram') ?>
++            </div>
++            <div class="field col-6">
++              <label class="check"><input type="checkbox" name="alert_sms" value="1"<?= checked($on('outage_alert.sms')) ?>><?= icon('message-square') ?>رسالة نصية</label>
++              <?php if (!$smsReady): ?><a class="badge badge-warning mt-2" href="<?= e(url('/sms/settings')) ?>">الرسائل غير مضبوطة</a><?php endif; ?>
++              <?= error_html('alert_sms') ?>
++            </div>
++            <div class="field col-12" data-show-when="alert_sms=1">
++              <label for="alert_numbers">أرقام الرسائل</label>
++              <input class="input input-ltr" id="alert_numbers" name="alert_numbers" value="<?= e($val('alert_numbers', 'outage_alert.sms_numbers')) ?>" placeholder="0599123456, 0569123456" inputmode="tel">
++              <?= error_html('alert_numbers') ?>
++            </div>
++            <div class="field col-6">
++              <label for="alert_confirm">الإرسال إن دام الانقطاع</label>
++              <div class="input-group"><input class="input input-ltr" id="alert_confirm" name="alert_confirm" value="<?= e($val('alert_confirm', 'outage_alert.confirm')) ?>" inputmode="numeric"><span class="input-addon">دقيقة</span></div>
++              <?= error_html('alert_confirm') ?>
++            </div>
++            <div class="field col-6" style="display:flex;align-items:flex-end"><label class="switch"><input type="checkbox" name="alert_back" value="1"<?= checked($on('outage_alert.back')) ?>><span class="track"></span><span>رسالة عند العودة</span></label></div>
++          </div>
++
++          <div class="form-section-title">التصعيد</div>
++          <div class="form-grid">
++            <div class="field col-6"><label class="switch"><input type="checkbox" name="alert_escalate" value="1"<?= checked($on('outage_alert.escalate')) ?>><span class="track"></span><span>إبلاغ مستلم آخر إن طال الانقطاع</span></label></div>
++            <div class="field col-6" data-show-when="alert_escalate=1">
++              <label for="alert_escalate_after">بعد انقطاع</label>
++              <div class="input-group"><input class="input input-ltr" id="alert_escalate_after" name="alert_escalate_after" value="<?= e($val('alert_escalate_after', 'outage_alert.escalate_after')) ?>" inputmode="numeric"><span class="input-addon">دقيقة</span></div>
++              <?= error_html('alert_escalate_after') ?>
++            </div>
++            <div class="field col-6" data-show-when="alert_escalate=1">
++              <label for="alert_escalate_chats">محادثات تيليجرام (Chat ID)</label>
++              <input class="input input-ltr" id="alert_escalate_chats" name="alert_escalate_chats" value="<?= e($val('alert_escalate_chats', 'outage_alert.escalate_chats')) ?>" placeholder="123456789">
++              <?= error_html('alert_escalate_chats') ?>
++            </div>
++            <div class="field col-6" data-show-when="alert_escalate=1">
++              <label for="alert_escalate_numbers">أرقام الرسائل</label>
++              <input class="input input-ltr" id="alert_escalate_numbers" name="alert_escalate_numbers" value="<?= e($val('alert_escalate_numbers', 'outage_alert.escalate_numbers')) ?>" placeholder="0599123456" inputmode="tel">
++              <?= error_html('alert_escalate_numbers') ?>
++            </div>
++          </div>
++          <div><button type="button" class="btn" data-alert-test="<?= e(url('/outages/alerts/test')) ?>"><?= icon('send') ?>رسالة تجريبية</button></div>
++        </div>
++      </div>
++    </div>
++  </div>
++
+   <div class="panel">
+     <div class="panel-head"><h3><?= icon('hand-coins') ?>تعويض المشتركين</h3><span class="badge <?= $on('outages.comp_enabled') ? 'badge-success' : 'badge-outline' ?>"><?= $on('outages.comp_enabled') ? 'مفعّل' : 'مطفأ' ?></span></div>
+     <div class="panel-body">
+@@ -34,3 +91,19 @@ $num = static fn (float $x) => rtrim(rtrim(number_format($x, 1, '.', ''), '0'),
+   </div>
+   <div class="form-actions"><button class="btn btn-primary"><?= icon('save') ?>حفظ</button></div>
+ </form>
++<script>
++document.addEventListener('click', function (e) {
++  var b = e.target.closest('[data-alert-test]');
++  if (!b) { return; }
++  var data = {};
++  b.closest('form').querySelectorAll('[name^="alert_"]').forEach(function (i) {
++    if (i.type === 'checkbox') { if (i.checked) { data[i.name] = '1'; } } else { data[i.name] = i.value; }
++  });
++  b.classList.add('is-loading');
++  b.disabled = true;
++  SN.api(b.getAttribute('data-alert-test'), { method: 'POST', data: data })
++    .then(function (r) { SN.toast('success', r.message); })
++    .catch(function () {})
++    .then(function () { b.classList.remove('is-loading'); b.disabled = false; });
++});
++</script>
+diff --git a/app/Views/telegram/index.php b/app/Views/telegram/index.php
+index 543361d..5e5cd71 100644
+--- a/app/Views/telegram/index.php
++++ b/app/Views/telegram/index.php
+@@ -15,6 +15,8 @@ $switch = static function (string $key, string $label, string $hint = '') use ($
+     return '<label class="switch"><input type="checkbox" name="' . e($name($key)) . '" value="1"' . checked(Settings::bool($key)) . '><span class="track"></span><span>' . e($label)
+         . ($hint !== '' ? '<span class="d-block hint">' . e($hint) . '</span>' : '') . '</span></label>';
+ };
++$hasToken = trim((string) Settings::get('notify.telegram_token', '')) !== '';
++$hasCustomer = trim((string) Settings::get('telegram.customer_token', '')) !== '';
+ $tgMode = (string) Settings::get('telegram.mode', '');
+ $tgBot = (string) Settings::get('telegram.bot_username', '');
+ $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+@@ -40,8 +42,9 @@ $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء',
+       <div class="field col-12"><?= $switch('notify.telegram_enabled', 'تفعيل البوت والتنبيهات') ?></div>
+       <div class="field col-6">
+         <label>رمز البوت (Bot Token)</label>
+-        <input class="input input-ltr" id="tg-token" name="<?= e($name('notify.telegram_token')) ?>" value="<?= e($s('notify.telegram_token')) ?>" autocomplete="off" placeholder="123456789:AA...">
++        <input class="input input-ltr" id="tg-token" name="<?= e($name('notify.telegram_token')) ?>" type="password" autocomplete="new-password" placeholder="<?= $hasToken ? '••••••••••••' : '123456789:AA...' ?>">
+         <?= error_html($name('notify.telegram_token')) ?>
++        <?php if ($hasToken): ?><label class="check mt-2"><input type="checkbox" name="remove_token" value="1">إزالة الرمز</label><?php endif; ?>
+       </div>
+       <div class="field col-6">
+         <label>معرّفات المحادثات (Chat ID)</label>
+@@ -82,9 +85,10 @@ $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء',
+       <div class="field col-12"><?= $switch('telegram.customers', 'خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)') ?></div>
+       <div class="field col-6">
+         <label>رمز بوت منفصل للزبائن</label>
+-        <div class="field-row"><input class="input input-ltr" id="tg-ctoken" name="<?= e($name('telegram.customer_token')) ?>" value="<?= e($s('telegram.customer_token')) ?>" autocomplete="off" placeholder="نفس بوت الإدارة"><button type="button" class="btn" data-tg-test="<?= e(url('/telegram/customer-test')) ?>" data-tg-token="#tg-ctoken"><?= icon('scan-line') ?>فحص</button></div>
++        <div class="field-row"><input class="input input-ltr" id="tg-ctoken" name="<?= e($name('telegram.customer_token')) ?>" type="password" autocomplete="new-password" placeholder="<?= $hasCustomer ? '••••••••••••' : 'نفس بوت الإدارة' ?>"><button type="button" class="btn" data-tg-test="<?= e(url('/telegram/customer-test')) ?>" data-tg-token="#tg-ctoken"><?= icon('scan-line') ?>فحص</button></div>
+         <?= error_html($name('telegram.customer_token')) ?>
+         <?php if (($cu = (string) Settings::get('telegram.customer_username', '')) !== '' && \App\Services\Telegram::customerToken() !== ''): ?><span class="hint" dir="ltr">@<?= e($cu) ?></span><?php endif; ?>
++        <?php if ($hasCustomer): ?><label class="check mt-2"><input type="checkbox" name="remove_customer_token" value="1">إزالة الرمز</label><?php endif; ?>
+       </div>
+       <div class="field col-6">
+         <label>تذكير المشترك قبل الانتهاء بـ</label>
+diff --git a/app/routes.php b/app/routes.php
+index 5330ea3..efcb572 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -539,6 +539,7 @@ return static function (Router $r): void {
+     $r->post('/outages', [\App\Controllers\OutageController::class, 'store'], ['perm' => 'outages.manage']);
+     $r->get('/outages/settings', [\App\Controllers\OutageController::class, 'settings'], ['perm' => 'settings.manage']);
+     $r->post('/outages/settings', [\App\Controllers\OutageController::class, 'settingsSave'], ['perm' => 'settings.manage']);
++    $r->post('/outages/alerts/test', [\App\Controllers\OutageController::class, 'alertTest'], ['perm' => 'settings.manage']);
+     $r->get('/outages/{id}', [\App\Controllers\OutageController::class, 'show'], ['perm' => 'outages.view']);
+     $r->post('/outages/{id}', [\App\Controllers\OutageController::class, 'update'], ['perm' => 'outages.manage']);
+     $r->post('/outages/{id}/close', [\App\Controllers\OutageController::class, 'close'], ['perm' => 'outages.manage']);
+diff --git a/database/schema.sql b/database/schema.sql
+index e48a3c9..bd797a8 100644
+--- a/database/schema.sql
++++ b/database/schema.sql
+@@ -147,6 +147,8 @@ CREATE TABLE IF NOT EXISTS routers (
+   status_changed_at  DATETIME     NULL,
+   fail_count         INT UNSIGNED NOT NULL DEFAULT 0,
+   last_seen_at       DATETIME     NULL,
++  alert_down_since   DATETIME     NULL,
++  alert_escalated_at DATETIME     NULL,
+   last_polled_at     DATETIME     NULL,
+   next_poll_at       DATETIME     NULL,
+   last_error         VARCHAR(255) NULL,
+-- 
+2.43.0
+
