@@ -1,7 +1,7 @@
 From acccc8ec3899a1eedcdf69a02ba01a086985ecb5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 19:03:58 +0000
-Subject: [PATCH] Hidden Telegram bot token and instant outage alerts
+Subject: [PATCH 1/2] Hidden Telegram bot token and instant outage alerts
 
 - Telegram bot tokens (admin and customer bot) work like the SMS key: never
   shown after saving (web page and app API), an empty field keeps the saved
@@ -859,6 +859,1634 @@ index e48a3c9..bd797a8 100644
    last_polled_at     DATETIME     NULL,
    next_poll_at       DATETIME     NULL,
    last_error         VARCHAR(255) NULL,
+-- 
+2.43.0
+
+
+From 393b766720e38a72158600fe9d051b7c82667f30 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 19:41:54 +0000
+Subject: [PATCH 2/2] Link quality monitoring per tower with alerts
+
+Monitored links measured from a MikroTik device: wireless signal, SNR,
+CCQ and rate from the registration table, ping and packet loss. Readings
+log with charts, global and per-link limits, degraded/recovered states
+after consecutive readings, and Telegram/SMS alerts through the instant
+alert channels (off by default). Schema version 28.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqPxNgp1FPA6mpkCxA
+---
+ FEATURES.md                        |  13 +
+ app/Controllers/LinkController.php | 253 +++++++++++++++++
+ app/Controllers/SiteController.php |   4 +
+ app/Core/Migrator.php              |   6 +-
+ app/Core/Settings.php              |  10 +
+ app/Lang/en.php                    |  71 +++++
+ app/MikroTik/Gateway.php           |  83 ++++++
+ app/Permissions.php                |   6 +-
+ app/Services/CronService.php       |   6 +
+ app/Services/LinkMonitor.php       | 424 +++++++++++++++++++++++++++++
+ app/Services/Notifier.php          |   1 +
+ app/Views/links/form.php           | 108 ++++++++
+ app/Views/links/index.php          | 107 ++++++++
+ app/Views/links/show.php           | 187 +++++++++++++
+ app/Views/partials/sidebar.php     |   1 +
+ app/Views/sites/show.php           |  17 ++
+ app/routes.php                     |  12 +
+ database/schema.sql                |  54 ++++
+ public/assets/css/pages/links.css  |   1 +
+ public/assets/js/app.js            |   2 +-
+ 20 files changed, 1362 insertions(+), 4 deletions(-)
+ create mode 100644 app/Controllers/LinkController.php
+ create mode 100644 app/Services/LinkMonitor.php
+ create mode 100644 app/Views/links/form.php
+ create mode 100644 app/Views/links/index.php
+ create mode 100644 app/Views/links/show.php
+ create mode 100644 public/assets/css/pages/links.css
+
+diff --git a/FEATURES.md b/FEATURES.md
+index 3bec182..226dc48 100644
+--- a/FEATURES.md
++++ b/FEATURES.md
+@@ -270,6 +270,19 @@
+   - مع تفعيله لا يرسل تنبيه الانقطاع والعودة العادي إلى تيليجرام، فلا تتكرر الرسائل. التنبيه داخل النظام باقٍ كما هو.
+   - زر «رسالة تجريبية» يرسل إلى المستلمين كما في النموذج قبل الحفظ.
+ 
++### إضافات تحديث 2026-12-13 (2) (ترحيل قاعدة الشبكة حتى 28)
++- **مراقبة جودة الروابط** (صفحة «جودة الروابط»، وقسم في صفحة كل برج):
++  - رابط مراقب لكل وصلة: يُقاس من جهاز MikroTik إلى الطرف الآخر، مع البرج والواجهة اللاسلكية وMAC الطرف الآخر.
++  - زر «اكتشاف» يقرأ الأطراف اللاسلكية والأجهزة المجاورة من الجهاز ويملأ الحقول.
++  - كل قياس (كل دقيقتين افتراضياً): الإشارة وSNR وCCQ والسرعة من جدول التسجيل اللاسلكي (wireless وwifi وwifiwave2)، وping بخمس حزم مع الفقد ومتوسط الاستجابة وأعلاها. الروابط غير اللاسلكية أو غير MikroTik تُقاس بالـ ping والفقد فقط.
++  - سجل القراءات مع رسم بياني للإشارة، وآخر للـ ping والفقد (24 ساعة، 7 أيام، 30 يوماً)، وخط الحد، وملخص المدة (أضعف إشارة، متوسط وأعلى ping، متوسط الفقد، نسبة وقت الجودة الجيدة). يُحذف القديم حسب مدة الاحتفاظ بالقياسات.
++  - حدود عامة (أضعف إشارة -75 dBm، أعلى ping ‏50 ms، أعلى فقد 5%) وحدود خاصة لكل رابط.
++  - يصير الرابط «متراجعاً» بعد 3 قراءات متتالية تحت الحد (قابلة للضبط)، ويعود «جيداً» بعد 3 قراءات جيدة، فلا تنبيه من قراءة عابرة. تنبيه داخل النظام عند التراجع والتحسن.
++  - إن انقطع جهاز MikroTik الذي يقيس لا تُسجَّل قراءة، ويتولى التنبيه الفوري للانقطاع أمره.
++  - زر «قياس الآن».
++- **تنبيه تراجع الجودة** (مطفأ افتراضياً): رسالة تيليجرام و/أو نصية إلى مستلمي التنبيه الفوري للانقطاع عند تراجع رابط، ورسالة عند تحسّنه (اختيارية). الروابط التي تتراجع معاً في رسالة واحدة، والتراجع الذي سبق التفعيل لا يُرسل.
++- صلاحيتان جديدتان: عرض جودة الروابط، وإدارتها (للفني، والعرض للمشاهد).
++
+ ## 7. ترتيب التنفيذ
+ 
+ | المرحلة | المحتوى |
+diff --git a/app/Controllers/LinkController.php b/app/Controllers/LinkController.php
+new file mode 100644
+index 0000000..38f184c
+--- /dev/null
++++ b/app/Controllers/LinkController.php
+@@ -0,0 +1,253 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Audit;
++use App\Core\Auth;
++use App\Core\DB;
++use App\Core\HttpException;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Session;
++use App\Core\Settings;
++use App\MikroTik\Gateway;
++use App\MikroTik\MikroTikException;
++use App\Services\LinkMonitor;
++use App\Services\OutageAlerts;
++
++/**
++ * جودة الروابط: الروابط المراقبة لكل برج، وسجلها ورسمها، وحدود الجودة وتنبيه التراجع.
++ */
++final class LinkController extends Controller
++{
++    private function monitor(int $id): array
++    {
++        $m = DB::row(
++            'SELECT m.*, r.name AS router_name, r.status AS router_status, s.name AS site_name
++             FROM link_monitors m JOIN routers r ON r.id = m.router_id LEFT JOIN sites s ON s.id = m.site_id WHERE m.id = ?',
++            [$id]
++        );
++        if (!$m) {
++            throw new HttpException(404);
++        }
++        if (!Auth::canRouter((int) $m['router_id'])) {
++            throw new HttpException(403);
++        }
++        return $m;
++    }
++
++    public function index(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('m.router_id');
++        $links = DB::rows(
++            "SELECT m.*, r.name AS router_name, r.status AS router_status, s.name AS site_name
++             FROM link_monitors m JOIN routers r ON r.id = m.router_id LEFT JOIN sites s ON s.id = m.site_id
++             WHERE 1 = 1 $scope ORDER BY s.name IS NULL, s.name, m.name",
++            $params
++        );
++        $counts = ['all' => count($links), 'good' => 0, 'degraded' => 0, 'unknown' => 0];
++        foreach ($links as $l) {
++            $state = (int) $l['is_active'] === 1 ? $l['state'] : 'unknown';
++            $counts[$state]++;
++        }
++        return view('links/index', [
++            'links' => $links, 'counts' => $counts, 'sparks' => LinkMonitor::sparks(array_column($links, 'id')),
++            'recipients' => OutageAlerts::recipients(),
++        ]);
++    }
++
++    public function show(Request $request, int $id): Response
++    {
++        $m = $this->monitor($id);
++        $range = isset(LinkMonitor::RANGES[$request->str('range')]) ? $request->str('range') : '24h';
++        return view('links/show', [
++            'link' => $m, 'range' => $range, 'series' => LinkMonitor::series($id, $range), 'limits' => LinkMonitor::limits($m),
++            'samples' => DB::rows('SELECT * FROM link_samples WHERE monitor_id = ? ORDER BY id DESC LIMIT 60', [$id]),
++            'events' => DB::rows("SELECT * FROM alerts WHERE type = 'link_quality' AND ref = ? ORDER BY id DESC LIMIT 20", ['link:' . $id]),
++        ]);
++    }
++
++    public function data(Request $request, int $id): Response
++    {
++        $this->monitor($id);
++        $range = isset(LinkMonitor::RANGES[$request->str('range')]) ? $request->str('range') : '24h';
++        return json_response(['ok' => true, 'range' => $range] + LinkMonitor::series($id, $range));
++    }
++
++    public function create(Request $request): Response
++    {
++        $m = ['id' => null, 'name' => '', 'site_id' => $request->int('site') ?: null, 'router_id' => null, 'address' => '', 'interface' => '', 'remote_mac' => '',
++            'signal_min' => null, 'ping_max' => null, 'loss_max' => null, 'is_active' => 1];
++        return view('links/form', $this->formData($m));
++    }
++
++    public function edit(Request $request, int $id): Response
++    {
++        return view('links/form', $this->formData($this->monitor($id)));
++    }
++
++    private function formData(array $m): array
++    {
++        [$scope, $params] = Auth::routerScope('id');
++        return [
++            'link' => $m,
++            'sites' => DB::pairs('SELECT id, name FROM sites ORDER BY name'),
++            'routers' => DB::rows("SELECT id, name, site_id, status FROM routers WHERE is_active = 1 $scope ORDER BY name", $params),
++        ];
++    }
++
++    public function store(Request $request): Response
++    {
++        $data = $this->input($request);
++        $id = DB::insert('link_monitors', $data + ['created_at' => now()]);
++        Audit::log('link.save', 'إضافة الرابط المراقب ' . $data['name'], 'link', $id);
++        return $this->ok('تمت إضافة الرابط.', '/links/' . $id);
++    }
++
++    public function update(Request $request, int $id): Response
++    {
++        $old = $this->monitor($id);
++        $data = $this->input($request);
++        // تغيّر ما يُقاس أو حدوده: تبدأ الحالة من جديد بالقراءة التالية
++        $reset = $data['router_id'] !== (int) $old['router_id'] || $data['address'] !== $old['address'] || $data['interface'] !== $old['interface']
++            || $data['remote_mac'] !== $old['remote_mac'] || $data['is_active'] !== (int) $old['is_active'];
++        if ($reset) {
++            $data += ['state' => 'unknown', 'bad_count' => 0, 'good_count' => 0, 'reasons' => null, 'last_checked_at' => null];
++        }
++        DB::update('link_monitors', $data + ['updated_at' => now()], 'id = ?', [$id]);
++        Audit::log('link.save', 'تعديل الرابط المراقب ' . $data['name'], 'link', $id);
++        return $this->ok('تم حفظ الرابط.', '/links/' . $id);
++    }
++
++    public function destroy(Request $request, int $id): Response
++    {
++        $m = $this->monitor($id);
++        DB::delete('link_monitors', 'id = ?', [$id]);
++        Audit::log('link.delete', 'حذف الرابط المراقب ' . $m['name'], 'link', $id);
++        return $this->ok('تم حذف الرابط وسجله.', '/links');
++    }
++
++    /** @return array<string,mixed> */
++    private function input(Request $request): array
++    {
++        $d = $this->validate($request, [
++            'name' => 'required|max:120',
++            'site_id' => 'nullable|int',
++            'router_id' => 'required|int',
++            'address' => 'nullable|max:64|host',
++            'interface' => 'nullable|max:64',
++            'remote_mac' => 'nullable|mac',
++            'signal_min' => 'nullable|int|between:-100,-30',
++            'ping_max' => 'nullable|int|between:1,5000',
++            'loss_max' => 'nullable|int|between:0,99',
++        ], [
++            'name' => 'الاسم', 'site_id' => 'البرج', 'router_id' => 'جهاز MikroTik', 'address' => 'عنوان الطرف الآخر', 'interface' => 'الواجهة اللاسلكية',
++            'remote_mac' => 'MAC الطرف الآخر', 'signal_min' => 'أضعف إشارة', 'ping_max' => 'أعلى ping', 'loss_max' => 'أعلى فقد',
++        ], function ($v) use ($request): void {
++            if (trim($request->str('address')) === '' && trim($request->str('interface')) === '' && trim($request->str('remote_mac')) === '') {
++                $v->addError('address', 'أدخل عنوان الطرف الآخر أو الواجهة اللاسلكية.');
++            }
++            if ($request->int('site_id') && !DB::value('SELECT 1 FROM sites WHERE id = ?', [$request->int('site_id')])) {
++                $v->addError('site_id', 'البرج غير موجود.');
++            }
++            if (!DB::value('SELECT 1 FROM routers WHERE id = ?', [$request->int('router_id')])) {
++                $v->addError('router_id', 'اختر جهاز MikroTik.');
++            } elseif (!Auth::canRouter($request->int('router_id'))) {
++                $v->addError('router_id', 'لا تملك صلاحية على هذا الجهاز.');
++            }
++        });
++        $opt = static fn ($x) => $x === null || $x === '' ? null : (int) $x;
++        return [
++            'name' => trim((string) $d['name']),
++            'site_id' => $opt($d['site_id']),
++            'router_id' => (int) $d['router_id'],
++            'address' => trim((string) $d['address']) ?: null,
++            'interface' => trim((string) $d['interface']) ?: null,
++            'remote_mac' => $d['remote_mac'] ? normalize_mac((string) $d['remote_mac']) : null,
++            'signal_min' => $opt($d['signal_min']),
++            'ping_max' => $opt($d['ping_max']),
++            'loss_max' => $opt($d['loss_max']),
++            'is_active' => $request->bool('is_active') ? 1 : 0,
++        ];
++    }
++
++    /** الأطراف اللاسلكية والجيران على جهاز، لتعبئة النموذج */
++    public function discover(Request $request): Response
++    {
++        Session::release();
++        $id = $request->int('router_id');
++        $router = DB::row('SELECT * FROM routers WHERE id = ?', [$id]);
++        if (!$router || !Auth::canRouter($id)) {
++            return json_response(['ok' => false, 'message' => 'اختر جهاز MikroTik.'], 422);
++        }
++        try {
++            $gw = Gateway::for($router, 6.0);
++            $wireless = $gw->wirelessClients();
++            $neighbors = array_map(static fn ($n) => [
++                'address' => (string) ($n['address'] ?? ''), 'identity' => (string) ($n['identity'] ?? ''), 'board' => (string) ($n['board'] ?? ''),
++                'interface' => (string) ($n['interface'] ?? ''), 'mac' => strtoupper((string) ($n['mac-address'] ?? '')),
++            ], $gw->neighbors());
++            $gw->close();
++        } catch (MikroTikException $e) {
++            return json_response(['ok' => false, 'message' => $e->friendly()], 422);
++        }
++        $neighbors = array_values(array_filter($neighbors, static fn ($n) => $n['address'] !== ''));
++        return json_response(['ok' => true, 'wireless' => $wireless, 'neighbors' => $neighbors]);
++    }
++
++    /** قياس الرابط الآن */
++    public function check(Request $request, int $id): Response
++    {
++        $m = $this->monitor($id);
++        Session::release();
++        $router = DB::row('SELECT * FROM routers WHERE id = ?', [$m['router_id']]);
++        if (!$router || $router['status'] === 'offline') {
++            return json_response(['ok' => false, 'message' => 'جهاز MikroTik الذي يقيس الرابط غير متصل.'], 422);
++        }
++        LinkMonitor::checkRouter($router, [$m], microtime(true) + 25, time());
++        $m = $this->monitor($id);
++        if ($m['last_error']) {
++            return json_response(['ok' => false, 'message' => $m['last_error']], 422);
++        }
++        $summary = LinkMonitor::summary($m);
++        return json_response(['ok' => true, 'message' => $summary !== '' ? $summary : 'تم القياس.']);
++    }
++
++    public function settingsSave(Request $request): Response
++    {
++        $d = $this->validate($request, [
++            'interval' => 'required|int|between:1,30',
++            'signal_min' => 'required|int|between:-100,-30',
++            'ping_max' => 'required|int|between:1,5000',
++            'loss_max' => 'required|int|between:0,99',
++            'confirm' => 'required|int|between:1,10',
++        ], [
++            'interval' => 'القياس كل', 'signal_min' => 'أضعف إشارة', 'ping_max' => 'أعلى ping', 'loss_max' => 'أعلى فقد', 'confirm' => 'القراءات المتتالية',
++        ], function ($v) use ($request): void {
++            if ($request->bool('alert_enabled')) {
++                $to = OutageAlerts::recipients();
++                if (!$to['chats'] && !$to['numbers']) {
++                    $v->addError('alert_enabled', 'لا يوجد مستلمون: اضبطهم في التنبيه الفوري للانقطاع.');
++                }
++            }
++        });
++        $was = LinkMonitor::alertsEnabled();
++        $on = $request->bool('alert_enabled');
++        $values = [
++            'links.interval' => (string) (int) $d['interval'], 'links.signal_min' => (string) (int) $d['signal_min'],
++            'links.ping_max' => (string) (int) $d['ping_max'], 'links.loss_max' => (string) (int) $d['loss_max'], 'links.confirm' => (string) (int) $d['confirm'],
++            'link_alert.enabled' => $on ? '1' : '0', 'link_alert.back' => $request->bool('alert_back') ? '1' : '0',
++        ];
++        if ($on && !$was) {
++            // التراجع الذي سبق التفعيل لا يُرسل
++            $values['link_alert.since'] = now();
++        }
++        Settings::setMany($values);
++        if ($was && !$on) {
++            LinkMonitor::resetAlerts();
++        }
++        Audit::log('link.settings', 'تعديل حدود جودة الروابط، والتنبيه ' . ($on ? 'مفعّل' : 'مطفأ'), 'settings');
++        return $this->ok('تم حفظ الإعدادات.', '/links');
++    }
++}
+diff --git a/app/Controllers/SiteController.php b/app/Controllers/SiteController.php
+index d0cd9ad..5fc4c2f 100644
+--- a/app/Controllers/SiteController.php
++++ b/app/Controllers/SiteController.php
+@@ -53,6 +53,10 @@ final class SiteController extends Controller
+             ),
+             'sites' => Geo::sitePairs(),
+             'areas' => DB::pairs('SELECT id, name FROM areas ORDER BY name'),
++            'monitors' => can('links.view') ? DB::rows(
++                "SELECT m.* FROM link_monitors m JOIN routers r ON r.id = m.router_id WHERE m.site_id = ?$rScope ORDER BY m.name",
++                array_merge([$id], $rParams)
++            ) : [],
+         ]);
+     }
+ 
+diff --git a/app/Core/Migrator.php b/app/Core/Migrator.php
+index a44b868..a0a2510 100644
+--- a/app/Core/Migrator.php
++++ b/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 27;
++    public const VERSION = 28;
+ 
+     private static bool $checked = false;
+ 
+@@ -218,6 +218,10 @@ final class Migrator
+                 // التنبيه الفوري للانقطاع: بداية الانقطاع الذي أُرسل تنبيهه ومتى صُعِّد، لإرسال كلٍّ مرة واحدة ثم رسالة العودة بمدته
+                 self::addColumns('routers', ['alert_down_since' => 'DATETIME NULL', 'alert_escalated_at' => 'DATETIME NULL']);
+                 break;
++            case 28:
++                // جودة الروابط: الروابط المراقبة وقراءاتها (الإشارة والـ ping والفقد)
++                self::createTables(['link_monitors', 'link_samples']);
++                break;
+         }
+     }
+ 
+diff --git a/app/Core/Settings.php b/app/Core/Settings.php
+index 05ebb95..f20304f 100644
+--- a/app/Core/Settings.php
++++ b/app/Core/Settings.php
+@@ -120,6 +120,16 @@ final class Settings
+         'outage_alert.escalate_after' => '30',
+         'outage_alert.escalate_chats' => '',
+         'outage_alert.escalate_numbers' => '',
++        // جودة الروابط: كل كم دقيقة تُقاس، والحدود العامة (لكل رابط حدوده إن أراد)، وكم قراءة متتالية تؤكد التراجع أو التحسن
++        'links.interval'              => '2',
++        'links.signal_min'            => '-75',
++        'links.ping_max'              => '50',
++        'links.loss_max'              => '5',
++        'links.confirm'               => '3',
++        // تنبيه تراجع الجودة عبر قنوات التنبيه الفوري: مطفأ حتى يفعّله صاحب الشبكة
++        'link_alert.enabled'          => '0',
++        'link_alert.since'            => '',
++        'link_alert.back'             => '1',
+         // الاحتفاظ بالبيانات
+         'retention.power_days'        => '35',
+         'retention.metrics_days'      => '30',
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 132e779..d325e0d 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -5769,4 +5769,75 @@ return [
+     'أدخل رقماً واحداً على الأقل.' => 'Enter at least one number.',
+     'أدخل محادثة تيليجرام أو رقماً للتصعيد.' => 'Enter a Telegram chat or a number for escalation.',
+     'لا يوجد مستلمون: اختر تيليجرام أو أدخل أرقام الرسائل.' => 'No recipients: choose Telegram or enter SMS numbers.',
++    // جودة الروابط
++    'جودة الروابط' => 'Link quality',
++    'الروابط المراقبة' => 'Monitored links',
++    'جودة جيدة' => 'Good quality',
++    'متراجعة' => 'Degraded',
++    'بلا قراءة' => 'No reading',
++    'البرج' => 'Tower',
++    'الإشارة' => 'Signal',
++    'الفقد' => 'Loss',
++    'جيدة' => 'Good',
++    'الحدود والتنبيه' => 'Limits and alerts',
++    'التنبيه مطفأ' => 'Alerts off',
++    'التنبيه مفعّل' => 'Alerts on',
++    'أضعف إشارة' => 'Weakest signal',
++    'أعلى' => 'Max',
++    'أعلى فقد' => 'Max loss',
++    'التراجع بعد قراءات متتالية' => 'Degraded after consecutive readings',
++    'قراءات' => 'readings',
++    'القياس كل' => 'Measure every',
++    'رسالة عند تراجع الجودة' => 'Message when quality drops',
++    'رسالة عند تحسّنها' => 'Message when it recovers',
++    'قنوات التنبيه الفوري' => 'Instant alert channels',
++    'يُقاس من' => 'Measured from',
++    'يُقاس' => 'Measured',
++    'عنوان الطرف الآخر' => 'Other end address',
++    'الواجهة اللاسلكية' => 'Wireless interface',
++    'المراقبة مفعّلة' => 'Monitoring enabled',
++    'حدود خاصة بهذا الرابط' => 'Custom limits for this link',
++    'برج الشمال ← برج الوسط' => 'North tower ← Middle tower',
++    'قياس الآن' => 'Measure now',
++    'آخر قياس' => 'Last measured',
++    'الجودة' => 'Quality',
++    'والفقد' => 'and loss',
++    'متوسط الفقد' => 'Average loss',
++    '7 أيام' => '7 days',
++    'وقت الجودة الجيدة' => 'Good quality time',
++    'أقل من الحد' => 'Below limit',
++    'حدود خاصة' => 'Custom limits',
++    'الحدود العامة' => 'Global limits',
++    'التراجع والتحسن' => 'Drops and recoveries',
++    'تحسّنت' => 'Recovered',
++    'تراجعت' => 'Dropped',
++    'متوسط ping' => 'Average ping',
++    'حد ping' => 'Ping limit',
++    'وسجل قراءاته' => 'and its readings log',
++    'الأطراف اللاسلكية' => 'Wireless peers',
++    'لم يُعثر على أطراف لاسلكية أو أجهزة مجاورة.' => 'No wireless peers or neighbor devices found.',
++    'أدخل عنوان الطرف الآخر أو الواجهة اللاسلكية.' => 'Enter the other end address or the wireless interface.',
++    'تم حفظ الرابط.' => 'Link saved.',
++    'تم حذف الرابط وسجله.' => 'Link and its log deleted.',
++    'البرج غير موجود.' => 'Tower not found.',
++    'لا تملك صلاحية على هذا الجهاز.' => 'You have no permission on this device.',
++    'تم القياس.' => 'Measured.',
++    'القراءات المتتالية' => 'Consecutive readings',
++    'لا يوجد مستلمون: اضبطهم في التنبيه الفوري للانقطاع.' => 'No recipients: set them in instant outage alerts.',
++    'جهاز MikroTik الذي يقيس الرابط غير متصل.' => 'The MikroTik device measuring the link is offline.',
++    'الطرف الآخر غير متصل لاسلكياً' => 'The other end is not connected wirelessly',
++    'لا يستجيب للـ ping' => 'Not responding to ping',
++    'الـ ping' => 'Ping',
++    'تراجع جودة الرابط' => 'Link quality dropped:',
++    'تحسّنت جودة الرابط' => 'Link quality recovered:',
++    'عادت جودة الرابط' => 'Link quality is back to normal:',
++    'من الروابط' => 'links',
++    'طبيعية' => 'normal',
++    'لا تُقرأ' => 'Not readable',
++    'عرض جودة الروابط وسجلها' => 'View link quality and its log',
++    'إضافة الروابط المراقبة وضبط حدود الجودة وتنبيهها' => 'Add monitored links and set quality limits and alerts',
++    'إضافة الرابط المراقب' => 'Added monitored link',
++    'تعديل الرابط المراقب' => 'Edited monitored link',
++    'حذف الرابط المراقب' => 'Deleted monitored link',
++    'تعديل حدود جودة الروابط، والتنبيه' => 'Edited link quality limits, alerts',
+ ];
+diff --git a/app/MikroTik/Gateway.php b/app/MikroTik/Gateway.php
+index 70e0711..4876a2a 100644
+--- a/app/MikroTik/Gateway.php
++++ b/app/MikroTik/Gateway.php
+@@ -938,6 +938,89 @@ final class Gateway
+         return $rows;
+     }
+ 
++    /**
++     * قياس سريع لرابط: عدة رسائل ping بفاصل قصير (ثانية تقريباً للخمس).
++     * @return array{sent:int, received:int, loss:?float, rtt:?float, rtt_max:?float}
++     */
++    public function pingStats(string $address, int $count = 5): array
++    {
++        $client = $this->client();
++        $client->setReadTimeout($count + 6);
++        $rows = $client->command('/ping', ['address' => $address, 'count' => $count, 'interval' => '200ms']);
++        $times = [];
++        $sent = 0;
++        $lossReported = null;
++        foreach ($rows as $r) {
++            if (isset($r['time']) && $r['time'] !== '') {
++                $times[] = self::millis((string) $r['time']);
++            }
++            if (isset($r['sent'])) {
++                $sent = max($sent, (int) $r['sent']);
++            }
++            if (isset($r['packet-loss']) && is_numeric($r['packet-loss'])) {
++                $lossReported = (float) $r['packet-loss'];
++            }
++        }
++        $sent = max($sent, count($rows), count($times));
++        $received = count($times);
++        // آخر سطر يحمل نسبة الفقد للرسائل كلها، وإلا تُحسب من الردود
++        $loss = $sent > 0 ? ($lossReported ?? round(($sent - $received) / $sent * 100, 2)) : null;
++        return [
++            'sent' => $sent, 'received' => $received, 'loss' => $loss,
++            'rtt' => $times ? round(array_sum($times) / count($times), 2) : null,
++            'rtt_max' => $times ? round(max($times), 2) : null,
++        ];
++    }
++
++    /** زمن RouterOS (1ms · 12ms345us · 850us · 1s2ms) بالملّي ثانية */
++    public static function millis(string $t): float
++    {
++        $ms = 0.0;
++        if (preg_match_all('/(\d+(?:\.\d+)?)(ms|us|s)/', $t, $m, PREG_SET_ORDER)) {
++            foreach ($m as $x) {
++                $ms += (float) $x[1] * match ($x[2]) { 's' => 1000.0, 'ms' => 1.0, default => 0.001 };
++            }
++        } elseif (is_numeric($t)) {
++            $ms = (float) $t;
++        }
++        return $ms;
++    }
++
++    /**
++     * جدول التسجيل اللاسلكي بصيغة واحدة: الحزمة القديمة wireless، ثم wifi وwifiwave2 في RouterOS 7.
++     * @return list<array{interface:string, mac:string, signal:?int, snr:?int, ccq:?int, rate:string, ip:string, uptime:string}>
++     */
++    public function wirelessClients(): array
++    {
++        $client = $this->client();
++        foreach (['/interface/wireless/registration-table', '/interface/wifi/registration-table', '/interface/wifiwave2/registration-table'] as $menu) {
++            try {
++                $rows = $client->print($menu);
++            } catch (MikroTikException $e) {
++                if ($e->isConnection()) {
++                    throw $e;
++                }
++                // الحزمة غير موجودة على هذا الجهاز
++                continue;
++            }
++            if (!$rows) {
++                continue;
++            }
++            $num = static fn ($v) => $v !== null && $v !== '' && preg_match('/^-?\d+/', (string) $v, $m) ? (int) $m[0] : null;
++            return array_map(static fn (array $r) => [
++                'interface' => (string) ($r['interface'] ?? ''),
++                'mac' => strtoupper((string) ($r['mac-address'] ?? '')),
++                'signal' => $num($r['signal-strength'] ?? $r['signal'] ?? null),
++                'snr' => $num($r['signal-to-noise'] ?? null),
++                'ccq' => $num($r['tx-ccq'] ?? null),
++                'rate' => trim((string) ($r['tx-rate'] ?? '') . ((isset($r['rx-rate']) && $r['rx-rate'] !== '') ? ' / ' . $r['rx-rate'] : '')),
++                'ip' => (string) ($r['last-ip'] ?? ''),
++                'uptime' => (string) ($r['uptime'] ?? ''),
++            ], $rows);
++        }
++        return [];
++    }
++
+     public function reboot(): void
+     {
+         try {
+diff --git a/app/Permissions.php b/app/Permissions.php
+index 3196f54..ce1f1cb 100644
+--- a/app/Permissions.php
++++ b/app/Permissions.php
+@@ -107,6 +107,8 @@ final class Permissions
+             'outages.view'           => 'عرض سجل الانقطاعات',
+             'outages.manage'         => 'إضافة الانقطاعات وتعديلها',
+             'outages.compensate'     => 'تعويض المشتركين عن الانقطاعات',
++            'links.view'             => 'عرض جودة الروابط وسجلها',
++            'links.manage'           => 'إضافة الروابط المراقبة وضبط حدود الجودة وتنبيهها',
+         ],
+         'الذكاء الاصطناعي' => [
+             'assistant.use'          => 'استخدام المساعد الذكي (يرى ما تسمح به بقية صلاحياته فقط)',
+@@ -149,7 +151,7 @@ final class Permissions
+                 'categories.view', 'cards.view', 'cards.monitor', 'check.use', 'check.actions',
+                 'subscribers.view', 'subscribers.status', 'plans.view', 'hotspot.manage', 'hotspot.log',
+                 'reports.view', 'alerts.view', 'jobs.view', 'map.view', 'map.manage', 'inventory.view', 'inventory.manage',
+-                'power.view', 'power.manage', 'outages.view', 'outages.manage', 'assistant.use', 'maintenance.work',
++                'power.view', 'power.manage', 'outages.view', 'outages.manage', 'links.view', 'links.manage', 'assistant.use', 'maintenance.work',
+             ],
+         ],
+         'seller' => [
+@@ -165,7 +167,7 @@ final class Permissions
+             'permissions' => [
+                 'dashboard.view', 'routers.view', 'sessions.view', 'devices.view', 'usage.view', 'categories.view',
+                 'cards.view', 'check.use', 'subscribers.view', 'plans.view', 'sales.view',
+-                'distributors.view', 'reports.view', 'alerts.view', 'map.view', 'inventory.view', 'power.view', 'outages.view',
++                'distributors.view', 'reports.view', 'alerts.view', 'map.view', 'inventory.view', 'power.view', 'outages.view', 'links.view',
+             ],
+         ],
+     ];
+diff --git a/app/Services/CronService.php b/app/Services/CronService.php
+index 04097d3..1a98bbc 100644
+--- a/app/Services/CronService.php
++++ b/app/Services/CronService.php
+@@ -49,6 +49,11 @@ final class CronService
+             // التنبيه الفوري للانقطاع والعودة والتصعيد، بعد معرفة حالة الأجهزة مباشرة
+             self::guard(static fn () => OutageAlerts::tick());
+ 
++            // جودة الروابط: قياس المستحق منها ثم تنبيهات التراجع والتحسن
++            if ((int) DB::value('SELECT COUNT(*) FROM link_monitors WHERE is_active = 1') > 0) {
++                self::guard(static fn () => LinkMonitor::run(min($deadline, microtime(true) + 20)));
++            }
++
+             // الكوكيز: تطبيق أي تغيير من مسؤول المنصة أو من إعدادات الشبكة على أجهزة MikroTik
+             self::guard(static fn () => CookiePolicy::syncIfChanged());
+ 
+@@ -210,6 +215,7 @@ final class CronService
+         };
+         $del('DELETE FROM router_metrics WHERE created_at < ?', Settings::int('retention.metrics_days', 30));
+         PowerMonitor::prune();
++        LinkMonitor::prune();
+         CableDoctor::prune();
+         $del('DELETE FROM sessions WHERE stopped_at IS NOT NULL AND stopped_at < ?', Settings::int('retention.sessions_days', 180));
+         $del('DELETE FROM login_log WHERE created_at < ?', Settings::int('retention.login_log_days', 60));
+diff --git a/app/Services/LinkMonitor.php b/app/Services/LinkMonitor.php
+new file mode 100644
+index 0000000..c64e2e8
+--- /dev/null
++++ b/app/Services/LinkMonitor.php
+@@ -0,0 +1,424 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\DB;
++use App\Core\Settings;
++use App\MikroTik\Gateway;
++use App\MikroTik\MikroTikException;
++use Throwable;
++
++/**
++ * جودة الروابط: لكل رابط مراقَب يُقرأ من جهاز MikroTik الذي يقيسه
++ * إشارةُ الطرف الآخر من جدول التسجيل اللاسلكي، والـ ping ونسبة الفقد إلى عنوانه.
++ *
++ * التراجع لا يُعتمد إلا بعد قراءات سيئة متتالية (3 افتراضياً)، والتحسن كذلك، فلا تنبيه عن تذبذب لحظي.
++ * تنبيه التراجع يصل عبر قنوات التنبيه الفوري (تيليجرام والرسائل النصية)، وهو مطفأ حتى يُفعَّل.
++ */
++final class LinkMonitor
++{
++    public const STATES = [
++        'good'     => ['جيدة', 'badge-success'],
++        'degraded' => ['متراجعة', 'badge-danger'],
++        'unknown'  => ['بلا قراءة', 'badge-outline'],
++    ];
++
++    /** [المدة، حجم الخانة، صيغة التسمية] */
++    public const RANGES = [
++        '24h' => [86400, 300, 'H:i'],
++        '7d'  => [7 * 86400, 1800, 'm-d H:i'],
++        '30d' => [30 * 86400, 7200, 'm-d H:i'],
++    ];
++
++    private const PINGS = 5;
++
++    /**
++     * الحدود الفعلية للرابط: حدوده إن ضُبطت، وإلا الحدود العامة.
++     * @return array{signal:int, ping:int, loss:int}
++     */
++    public static function limits(array $m): array
++    {
++        return [
++            'signal' => $m['signal_min'] !== null && $m['signal_min'] !== '' ? (int) $m['signal_min'] : Settings::int('links.signal_min', -75),
++            'ping' => $m['ping_max'] !== null && $m['ping_max'] !== '' ? (int) $m['ping_max'] : Settings::int('links.ping_max', 50),
++            'loss' => $m['loss_max'] !== null && $m['loss_max'] !== '' ? (int) $m['loss_max'] : Settings::int('links.loss_max', 5),
++        ];
++    }
++
++    public static function confirmCount(): int
++    {
++        return max(1, min(10, Settings::int('links.confirm', 3)));
++    }
++
++    public static function interval(): int
++    {
++        return max(1, min(30, Settings::int('links.interval', 2))) * 60;
++    }
++
++    /** هل يُقرأ للرابط إشارة لاسلكية */
++    public static function wireless(array $m): bool
++    {
++        return trim((string) $m['interface']) !== '' || trim((string) $m['remote_mac']) !== '';
++    }
++
++    // ------------------------------------------------------------------
++    // القياس
++    // ------------------------------------------------------------------
++
++    /**
++     * قياس الروابط المستحقة، ثم تنبيهات التراجع والتحسن.
++     * @return array{checked:int, alerts:int}
++     */
++    public static function run(float $deadline, ?int $now = null): array
++    {
++        $now ??= time();
++        $due = DB::rows(
++            "SELECT m.*, r.name AS router_name, r.status AS router_status
++             FROM link_monitors m JOIN routers r ON r.id = m.router_id
++             WHERE m.is_active = 1 AND r.is_active = 1 AND (m.last_checked_at IS NULL OR m.last_checked_at <= ?)
++             ORDER BY COALESCE(m.last_checked_at, '1970-01-01') LIMIT 60",
++            [date('Y-m-d H:i:s', $now - self::interval() + 15)]
++        );
++        $checked = 0;
++        $byRouter = [];
++        foreach ($due as $m) {
++            $byRouter[(int) $m['router_id']][] = $m;
++        }
++        foreach ($byRouter as $routerId => $monitors) {
++            if (microtime(true) > $deadline - 4) {
++                break;
++            }
++            $router = DB::row('SELECT * FROM routers WHERE id = ?', [$routerId]);
++            if (!$router || $router['status'] !== 'online') {
++                // الجهاز الذي يقيس منقطع: لا قراءة، والتنبيه عنه من التنبيه الفوري للانقطاع
++                foreach ($monitors as $m) {
++                    DB::update('link_monitors', ['last_checked_at' => date('Y-m-d H:i:s', $now), 'last_error' => 'جهاز MikroTik الذي يقيس الرابط غير متصل.'], 'id = ?', [$m['id']]);
++                }
++                continue;
++            }
++            $checked += self::checkRouter($router, $monitors, $deadline, $now);
++        }
++        $alerts = 0;
++        try {
++            $alerts = self::alerts($now);
++        } catch (Throwable $e) {
++            log_message('warning', 'link alerts: ' . $e->getMessage());
++        }
++        return ['checked' => $checked, 'alerts' => $alerts];
++    }
++
++    /** قياس روابط جهاز واحد باتصال واحد */
++    public static function checkRouter(array $router, array $monitors, float $deadline, int $now): int
++    {
++        $n = 0;
++        try {
++            $gw = Gateway::for($router, 6.0);
++            $clients = null;
++            foreach ($monitors as $m) {
++                if (microtime(true) > $deadline - 3) {
++                    break;
++                }
++                $reading = ['signal' => null, 'snr' => null, 'ccq' => null, 'rate' => null, 'rtt' => null, 'rtt_max' => null, 'loss' => null, 'error' => null, 'found' => null];
++                if (self::wireless($m)) {
++                    $clients ??= $gw->wirelessClients();
++                    $hit = self::pick($clients, (string) $m['interface'], (string) $m['remote_mac']);
++                    $reading['found'] = $hit !== null;
++                    if ($hit) {
++                        $reading = array_merge($reading, array_intersect_key($hit, array_flip(['signal', 'snr', 'ccq', 'rate'])));
++                    }
++                }
++                $address = trim((string) $m['address']);
++                if ($address !== '') {
++                    $p = $gw->pingStats($address, self::PINGS);
++                    $reading['rtt'] = $p['rtt'];
++                    $reading['rtt_max'] = $p['rtt_max'];
++                    $reading['loss'] = $p['loss'];
++                }
++                self::record($m, $reading, $now);
++                $n++;
++            }
++            $gw->close();
++        } catch (MikroTikException $e) {
++            foreach ($monitors as $m) {
++                DB::update('link_monitors', ['last_checked_at' => date('Y-m-d H:i:s', $now), 'last_error' => mb_substr($e->friendly(), 0, 255)], 'id = ? AND (last_checked_at IS NULL OR last_checked_at < ?)', [$m['id'], date('Y-m-d H:i:s', $now)]);
++            }
++        }
++        return $n;
++    }
++
++    /** اختيار الطرف من جدول التسجيل: بعنوان MAC إن حُدد، وإلا أول طرف على الواجهة */
++    public static function pick(array $clients, string $interface, string $mac): ?array
++    {
++        $mac = strtoupper(trim($mac));
++        $interface = trim($interface);
++        foreach ($clients as $c) {
++            if ($mac !== '' && $c['mac'] !== $mac) {
++                continue;
++            }
++            if ($interface !== '' && $c['interface'] !== $interface) {
++                continue;
++            }
++            return $c;
++        }
++        return null;
++    }
++
++    /**
++     * أسباب التراجع لقراءة، فارغة إن كانت جيدة.
++     * @return list<string>
++     */
++    public static function problems(array $m, array $reading): array
++    {
++        $lim = self::limits($m);
++        $out = [];
++        if ($reading['found'] === false) {
++            $out[] = 'الطرف الآخر غير متصل لاسلكياً';
++        } elseif ($reading['signal'] !== null && (int) $reading['signal'] < $lim['signal']) {
++            $out[] = 'الإشارة ' . $reading['signal'] . ' dBm (الحد ' . $lim['signal'] . ')';
++        }
++        if ($reading['loss'] !== null && (float) $reading['loss'] >= 100) {
++            $out[] = 'لا يستجيب للـ ping';
++        } else {
++            if ($reading['loss'] !== null && (float) $reading['loss'] > $lim['loss']) {
++                $out[] = 'الفقد ' . self::trim((float) $reading['loss']) . '% (الحد ' . $lim['loss'] . '%)';
++            }
++            if ($reading['rtt'] !== null && (float) $reading['rtt'] > $lim['ping']) {
++                $out[] = 'ping ' . self::trim((float) $reading['rtt']) . ' ms (الحد ' . $lim['ping'] . ')';
++            }
++        }
++        return $out;
++    }
++
++    /** حفظ القراءة وتحديث حالة الرابط */
++    public static function record(array $m, array $reading, int $now): void
++    {
++        $problems = self::problems($m, $reading);
++        $bad = $problems !== [];
++        $at = date('Y-m-d H:i:s', $now);
++        DB::insert('link_samples', [
++            'monitor_id' => $m['id'], 'created_at' => $at, 'signal' => $reading['signal'], 'snr' => $reading['snr'], 'ccq' => $reading['ccq'],
++            'rtt' => $reading['rtt'], 'rtt_max' => $reading['rtt_max'], 'loss' => $reading['loss'], 'bad' => $bad ? 1 : 0,
++        ]);
++        $badCount = $bad ? min(60000, (int) $m['bad_count'] + 1) : 0;
++        $goodCount = $bad ? 0 : min(60000, (int) $m['good_count'] + 1);
++        $state = (string) $m['state'];
++        $need = self::confirmCount();
++        $update = [
++            'bad_count' => $badCount, 'good_count' => $goodCount, 'last_checked_at' => $at, 'last_error' => null,
++            'last_signal' => $reading['signal'], 'last_snr' => $reading['snr'], 'last_ccq' => $reading['ccq'],
++            'last_rate' => $reading['rate'] !== null && $reading['rate'] !== '' ? mb_substr((string) $reading['rate'], 0, 40) : null,
++            'last_rtt' => $reading['rtt'], 'last_loss' => $reading['loss'],
++        ];
++        if ($bad) {
++            $update['reasons'] = mb_substr(implode('، ', $problems), 0, 255);
++        }
++        if ($bad && $badCount >= $need && $state !== 'degraded') {
++            $update += ['state' => 'degraded', 'state_changed_at' => $at];
++            Notifier::alert('link_quality', 'warning', 'تراجع جودة الرابط ' . $m['name'], implode('، ', $problems), (int) $m['router_id'], 'link:' . $m['id'], 0, false);
++        } elseif (!$bad && ($state === 'unknown' || ($state === 'degraded' && $goodCount >= $need))) {
++            $update += ['state' => 'good', 'state_changed_at' => $at, 'reasons' => null];
++            if ($state === 'degraded') {
++                Notifier::alert('link_quality', 'success', 'تحسّنت جودة الرابط ' . $m['name'], null, (int) $m['router_id'], 'link:' . $m['id'], 0, false);
++            }
++        }
++        DB::update('link_monitors', $update, 'id = ?', [$m['id']]);
++    }
++
++    // ------------------------------------------------------------------
++    // التنبيه
++    // ------------------------------------------------------------------
++
++    public static function alertsEnabled(): bool
++    {
++        return Settings::bool('link_alert.enabled');
++    }
++
++    /**
++     * رسائل التراجع ثم التحسن عبر قنوات التنبيه الفوري، رسالة واحدة لكل مجموعة.
++     * @return int عدد الروابط التي أُرسل عنها
++     */
++    public static function alerts(int $now): int
++    {
++        if (!self::alertsEnabled()) {
++            return 0;
++        }
++        $since = (string) Settings::get('link_alert.since', '');
++        if ($since === '') {
++            $since = date('Y-m-d H:i:s', $now);
++            Settings::set('link_alert.since', $since);
++        }
++        $sent = 0;
++        // التراجع الذي بدأ قبل التفعيل لا يُرسل
++        $bad = DB::rows(
++            "SELECT m.*, s.name AS site_name FROM link_monitors m LEFT JOIN sites s ON s.id = m.site_id
++             WHERE m.is_active = 1 AND m.state = 'degraded' AND m.alerted_at IS NULL AND m.state_changed_at >= ? ORDER BY m.name LIMIT 100",
++            [$since]
++        );
++        if ($bad && OutageAlerts::send(OutageAlerts::recipients(), self::degradedMessage($bad))) {
++            self::mark(array_column($bad, 'id'), date('Y-m-d H:i:s', $now));
++            $sent += count($bad);
++        }
++        $good = DB::rows(
++            "SELECT m.*, s.name AS site_name FROM link_monitors m LEFT JOIN sites s ON s.id = m.site_id
++             WHERE m.alerted_at IS NOT NULL AND (m.state <> 'degraded' OR m.is_active = 0) ORDER BY m.name LIMIT 100"
++        );
++        $back = array_values(array_filter($good, static fn ($m) => (int) $m['is_active'] === 1 && $m['state'] === 'good'));
++        if ($back && Settings::bool('link_alert.back')) {
++            OutageAlerts::send(OutageAlerts::recipients(), self::recoveredMessage($back, $now));
++            $sent += count($back);
++        }
++        if ($good) {
++            self::mark(array_column($good, 'id'), null);
++        }
++        return $sent;
++    }
++
++    /** إيقاف التنبيه: لا تبقى روابط تنتظر رسالة تحسّن */
++    public static function resetAlerts(): void
++    {
++        DB::query('UPDATE link_monitors SET alerted_at = NULL WHERE alerted_at IS NOT NULL');
++    }
++
++    /** @return array{html:string, sms:string} */
++    public static function degradedMessage(array $links): array
++    {
++        $net = Settings::networkName();
++        $where = static fn (array $m) => $m['site_name'] ? ' — ' . $m['site_name'] : '';
++        if (count($links) === 1) {
++            $m = $links[0];
++            $html = '🟠 <b>تراجع جودة الرابط ' . Telegram::esc((string) $m['name']) . '</b>' . Telegram::esc($where($m))
++                . "\n" . Telegram::esc((string) $m['reasons']);
++            $sms = $net . ': تراجع جودة الرابط ' . $m['name'] . $where($m) . '. ' . $m['reasons'] . '.';
++            return ['html' => $html, 'sms' => $sms];
++        }
++        $lines = array_map(static fn ($m) => '• <b>' . Telegram::esc((string) $m['name']) . '</b>' . Telegram::esc($where($m)) . ': ' . Telegram::esc((string) $m['reasons']), $links);
++        $html = '🟠 <b>تراجع جودة ' . num(count($links)) . ' من الروابط</b>' . "\n" . implode("\n", $lines);
++        $sms = $net . ': تراجع جودة ' . count($links) . ' من الروابط: ' . self::names($links) . '.';
++        return ['html' => $html, 'sms' => $sms];
++    }
++
++    /** @return array{html:string, sms:string} */
++    public static function recoveredMessage(array $links, int $now): array
++    {
++        $net = Settings::networkName();
++        $took = static function (array $m) use ($now): string {
++            $from = $m['alerted_at'] ? (int) strtotime((string) $m['alerted_at']) : $now;
++            return fmt_duration(max(0, $now - $from));
++        };
++        if (count($links) === 1) {
++            $m = $links[0];
++            $html = '🟢 <b>عادت جودة الرابط ' . Telegram::esc((string) $m['name']) . ' طبيعية</b>' . "\n" . self::summary($m);
++            $sms = $net . ': عادت جودة الرابط ' . $m['name'] . ' طبيعية بعد ' . $took($m) . '.';
++            return ['html' => $html, 'sms' => $sms];
++        }
++        $lines = array_map(static fn ($m) => '• ' . Telegram::esc((string) $m['name']) . ' — بعد ' . $took($m), $links);
++        $html = '🟢 <b>عادت جودة ' . num(count($links)) . ' من الروابط طبيعية</b>' . "\n" . implode("\n", $lines);
++        $sms = $net . ': عادت جودة ' . count($links) . ' من الروابط طبيعية: ' . self::names($links) . '.';
++        return ['html' => $html, 'sms' => $sms];
++    }
++
++    /** آخر قراءة في سطر: الإشارة · ping · الفقد */
++    public static function summary(array $m): string
++    {
++        $parts = [];
++        if ($m['last_signal'] !== null) {
++            $parts[] = 'الإشارة ' . (int) $m['last_signal'] . ' dBm';
++        }
++        if ($m['last_rtt'] !== null) {
++            $parts[] = 'ping ' . self::trim((float) $m['last_rtt']) . ' ms';
++        }
++        if ($m['last_loss'] !== null) {
++            $parts[] = 'الفقد ' . self::trim((float) $m['last_loss']) . '%';
++        }
++        return implode(' · ', $parts);
++    }
++
++    // ------------------------------------------------------------------
++    // السجل والرسم
++    // ------------------------------------------------------------------
++
++    /**
++     * سلسلة الرسم لمدة: متوسط الإشارة والـ ping وأقصى فقد في كل خانة.
++     * @return array{labels:list<string>, signal:list<?float>, rtt:list<?float>, loss:list<?float>, count:int, stats:array}
++     */
++    public static function series(int $id, string $range, ?int $now = null): array
++    {
++        [$span, $bucket, $format] = self::RANGES[$range] ?? self::RANGES['24h'];
++        $now ??= time();
++        $from = date('Y-m-d H:i:s', $now - $span);
++        $rows = DB::rows(
++            'SELECT FLOOR(UNIX_TIMESTAMP(created_at) / ' . (int) $bucket . ') * ' . (int) $bucket . ' AS t,
++                    AVG(`signal`) AS sg, AVG(rtt) AS rt, MAX(loss) AS ls
++             FROM link_samples WHERE monitor_id = ? AND created_at >= ? GROUP BY t ORDER BY t',
++            [$id, $from]
++        );
++        $out = ['labels' => [], 'signal' => [], 'rtt' => [], 'loss' => [], 'count' => count($rows)];
++        foreach ($rows as $r) {
++            $out['labels'][] = date($format, (int) $r['t']);
++            $out['signal'][] = $r['sg'] !== null ? round((float) $r['sg'], 1) : null;
++            $out['rtt'][] = $r['rt'] !== null ? round((float) $r['rt'], 2) : null;
++            $out['loss'][] = $r['ls'] !== null ? round((float) $r['ls'], 1) : null;
++        }
++        $s = DB::row(
++            'SELECT MIN(`signal`) AS sg_min, AVG(`signal`) AS sg_avg, AVG(rtt) AS rt_avg, MAX(rtt_max) AS rt_max, AVG(loss) AS ls_avg,
++                    COUNT(*) AS n, SUM(bad) AS bad
++             FROM link_samples WHERE monitor_id = ? AND created_at >= ?',
++            [$id, $from]
++        ) ?: [];
++        $n = (int) ($s['n'] ?? 0);
++        $out['stats'] = [
++            'signal_min' => $s['sg_min'] !== null ? (int) $s['sg_min'] : null,
++            'signal_avg' => $s['sg_avg'] !== null ? round((float) $s['sg_avg'], 1) : null,
++            'rtt_avg' => $s['rt_avg'] !== null ? round((float) $s['rt_avg'], 1) : null,
++            'rtt_max' => $s['rt_max'] !== null ? round((float) $s['rt_max'], 1) : null,
++            'loss_avg' => $s['ls_avg'] !== null ? round((float) $s['ls_avg'], 2) : null,
++            'good_pct' => $n > 0 ? round(($n - (int) $s['bad']) / $n * 100, 1) : null,
++        ];
++        return $out;
++    }
++
++    /** خط صغير لآخر 24 ساعة لكل رابط: الإشارة إن وُجدت، وإلا الـ ping */
++    public static function sparks(array $ids, ?int $now = null): array
++    {
++        if (!$ids) {
++            return [];
++        }
++        $now ??= time();
++        $in = implode(',', array_fill(0, count($ids), '?'));
++        $out = [];
++        foreach (DB::rows(
++            "SELECT monitor_id, FLOOR(UNIX_TIMESTAMP(created_at) / 1800) AS t, AVG(`signal`) AS sg, AVG(rtt) AS rt
++             FROM link_samples WHERE monitor_id IN ($in) AND created_at >= ? GROUP BY monitor_id, t ORDER BY t",
++            [...array_map('intval', $ids), date('Y-m-d H:i:s', $now - 86400)]
++        ) as $r) {
++            $out[(int) $r['monitor_id']]['signal'][] = $r['sg'] !== null ? (float) $r['sg'] : null;
++            $out[(int) $r['monitor_id']]['rtt'][] = $r['rt'] !== null ? (float) $r['rt'] : null;
++        }
++        return $out;
++    }
++
++    public static function prune(): void
++    {
++        DB::query('DELETE FROM link_samples WHERE created_at < ?', [date('Y-m-d H:i:s', time() - max(7, Settings::int('retention.metrics_days', 30)) * 86400)]);
++    }
++
++    // ------------------------------------------------------------------
++
++    public static function trim(float $x): string
++    {
++        return rtrim(rtrim(number_format($x, 1, '.', ''), '0'), '.');
++    }
++
++    private static function names(array $links): string
++    {
++        $names = array_map(static fn ($m) => (string) $m['name'], array_slice($links, 0, 5));
++        return implode('، ', $names) . (count($links) > 5 ? ' و' . (count($links) - 5) . ' غيرها' : '');
++    }
++
++    private static function mark(array $ids, ?string $at): void
++    {
++        $ids = array_map('intval', $ids);
++        DB::query('UPDATE link_monitors SET alerted_at = ? WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [$at, ...$ids]);
++    }
++}
+diff --git a/app/Services/Notifier.php b/app/Services/Notifier.php
+index fb3cff7..7d9e8db 100644
+--- a/app/Services/Notifier.php
++++ b/app/Services/Notifier.php
+@@ -28,6 +28,7 @@ final class Notifier
+         'security'     => 'الأمان',
+         'tamper'       => 'تنبيهات التلاعب',
+         'cable'        => 'خلل في كابل أو منفذ',
++        'link_quality' => 'جودة الروابط',
+         'heavy_usage'  => 'استهلاك زائد',
+         'system'       => 'النظام',
+         'messages'     => 'رسائل المشتركين',
+diff --git a/app/Views/links/form.php b/app/Views/links/form.php
+new file mode 100644
+index 0000000..8128b53
+--- /dev/null
++++ b/app/Views/links/form.php
+@@ -0,0 +1,108 @@
++<?php
++/**
++ * إضافة رابط مراقب أو تعديله.
++ * @var App\Core\View $v @var array $link @var array $sites @var array $routers
++ */
++use App\Services\LinkMonitor;
++
++$editing = $link['id'] !== null;
++$v->title = $editing ? 'تعديل ' . $link['name'] : 'رابط جديد';
++$v->breadcrumbs = $editing ? [['جودة الروابط', '/links'], [$link['name'], '/links/' . $link['id']], ['تعديل']] : [['جودة الروابط', '/links'], ['رابط جديد']];
++$v->style('css/pages/links.css');
++$f = static fn (string $k) => old($k, $link[$k] === null ? '' : (string) $link[$k]);
++$active = old('name', null) !== null ? old('is_active') === '1' : (int) $link['is_active'] === 1;
++$global = LinkMonitor::limits(['signal_min' => null, 'ping_max' => null, 'loss_max' => null]);
++?>
++<form method="post" action="<?= e(url($editing ? '/links/' . $link['id'] : '/links')) ?>" class="stack" data-link-form>
++  <?= csrf_field() ?>
++  <div class="panel">
++    <div class="panel-head"><h3><?= icon('signal') ?>الرابط</h3></div>
++    <div class="panel-body">
++      <div class="form-grid">
++        <div class="field col-6"><label for="lk-name">الاسم <span class="req">*</span></label><input class="input" id="lk-name" name="name" value="<?= e($f('name')) ?>" required maxlength="120" placeholder="برج الشمال ← برج الوسط"><?= error_html('name') ?></div>
++        <div class="field col-6"><label for="lk-site">البرج</label>
++          <select class="input" id="lk-site" name="site_id"><option value="">—</option><?php foreach ($sites as $id => $name): ?><option value="<?= (int) $id ?>"<?= selected($f('site_id'), (string) $id) ?>><?= e($name) ?></option><?php endforeach; ?></select>
++          <?= error_html('site_id') ?>
++        </div>
++        <div class="field col-6"><label for="lk-router">يُقاس من جهاز MikroTik <span class="req">*</span></label>
++          <div class="field-row">
++            <select class="input" id="lk-router" name="router_id" required><option value="">—</option><?php foreach ($routers as $r): ?><option value="<?= (int) $r['id'] ?>" data-site="<?= (int) $r['site_id'] ?>"<?= selected($f('router_id'), (string) $r['id']) ?>><?= e($r['name']) ?><?= $r['status'] === 'offline' ? ' (غير متصل)' : '' ?></option><?php endforeach; ?></select>
++            <button type="button" class="btn" data-link-discover="<?= e(url('/links/discover')) ?>"><?= icon('scan-line') ?>اكتشاف</button>
++          </div>
++          <?= error_html('router_id') ?>
++        </div>
++        <div class="field col-6"><label for="lk-address">عنوان الطرف الآخر (ping)</label><input class="input input-ltr" id="lk-address" name="address" value="<?= e($f('address')) ?>" maxlength="64" placeholder="10.0.0.2"><?= error_html('address') ?></div>
++        <div class="field col-6"><label for="lk-iface">الواجهة اللاسلكية</label><input class="input input-ltr" id="lk-iface" name="interface" value="<?= e($f('interface')) ?>" maxlength="64" placeholder="wlan1"><?= error_html('interface') ?></div>
++        <div class="field col-6"><label for="lk-mac">MAC الطرف الآخر</label><input class="input input-ltr" id="lk-mac" name="remote_mac" value="<?= e($f('remote_mac')) ?>" maxlength="17" placeholder="AA:BB:CC:DD:EE:FF"><?= error_html('remote_mac') ?></div>
++        <div class="field col-12 link-found" data-link-found hidden></div>
++        <div class="field col-12"><label class="switch"><input type="checkbox" name="is_active" value="1"<?= checked($active) ?>><span class="track"></span><span>المراقبة مفعّلة</span></label></div>
++      </div>
++    </div>
++  </div>
++
++  <div class="panel">
++    <div class="panel-head"><h3><?= icon('sliders-horizontal') ?>حدود خاصة بهذا الرابط</h3></div>
++    <div class="panel-body">
++      <div class="form-grid">
++        <div class="field col-4"><label for="lk-sig">أضعف إشارة</label><div class="input-group"><input class="input input-ltr" id="lk-sig" name="signal_min" value="<?= e($f('signal_min')) ?>" inputmode="numeric" placeholder="<?= e((string) $global['signal']) ?>"><span class="input-addon">dBm</span></div><?= error_html('signal_min') ?></div>
++        <div class="field col-4"><label for="lk-ping">أعلى ping</label><div class="input-group"><input class="input input-ltr" id="lk-ping" name="ping_max" value="<?= e($f('ping_max')) ?>" inputmode="numeric" placeholder="<?= e((string) $global['ping']) ?>"><span class="input-addon">ms</span></div><?= error_html('ping_max') ?></div>
++        <div class="field col-4"><label for="lk-loss">أعلى فقد</label><div class="input-group"><input class="input input-ltr" id="lk-loss" name="loss_max" value="<?= e($f('loss_max')) ?>" inputmode="numeric" placeholder="<?= e((string) $global['loss']) ?>"><span class="input-addon">%</span></div><?= error_html('loss_max') ?></div>
++      </div>
++    </div>
++  </div>
++
++  <div class="form-actions">
++    <?php if ($editing): ?><button type="submit" form="link-delete" class="btn btn-soft-danger"><?= icon('trash-2') ?>حذف</button><?php endif; ?>
++    <a class="btn" href="<?= e(url($editing ? '/links/' . $link['id'] : '/links')) ?>">إلغاء</a>
++    <button class="btn btn-primary"><?= icon('save') ?>حفظ</button>
++  </div>
++</form>
++<?php if ($editing): ?>
++<form method="post" id="link-delete" action="<?= e(url('/links/' . $link['id'] . '/delete')) ?>" data-confirm="حذف الرابط <?= e($link['name']) ?> وسجل قراءاته؟" hidden><?= csrf_field() ?></form>
++<?php endif; ?>
++<script>
++document.addEventListener('DOMContentLoaded', function () {
++  var form = document.querySelector('[data-link-form]');
++  var router = form.querySelector('#lk-router'), site = form.querySelector('#lk-site'), box = form.querySelector('[data-link-found]');
++  // site follows the MikroTik device when not chosen
++  router.addEventListener('change', function () {
++    var o = router.options[router.selectedIndex];
++    if (o && o.getAttribute('data-site') !== '0' && !site.value) { site.value = o.getAttribute('data-site'); }
++  });
++  function chip(main, sub, fill) {
++    var b = document.createElement('button');
++    b.type = 'button'; b.className = 'tg-chip';
++    var t = document.createElement('b'); t.textContent = main;
++    var s = document.createElement('span'); s.dir = 'ltr'; s.textContent = sub;
++    b.appendChild(t); b.appendChild(s);
++    b.addEventListener('click', function () {
++      Object.keys(fill).forEach(function (k) { if (fill[k]) { form.querySelector(k).value = fill[k]; } });
++      box.querySelectorAll('.tg-chip').forEach(function (x) { x.classList.toggle('is-picked', x === b); });
++    });
++    return b;
++  }
++  function group(title, items) {
++    if (!items.length) { return; }
++    var h = document.createElement('div'); h.className = 'link-found-title'; h.textContent = title;
++    var row = document.createElement('div'); row.className = 'tg-found';
++    items.forEach(function (i) { row.appendChild(i); });
++    box.appendChild(h); box.appendChild(row);
++  }
++  form.querySelector('[data-link-discover]').addEventListener('click', function () {
++    var b = this;
++    if (!router.value) { SN.toast('warning', 'اختر جهاز MikroTik.'); return; }
++    b.classList.add('is-loading'); b.disabled = true;
++    SN.api(b.getAttribute('data-link-discover'), { method: 'POST', data: { router_id: router.value } }).then(function (r) {
++      box.innerHTML = '';
++      group('الأطراف اللاسلكية', (r.wireless || []).map(function (w) {
++        return chip((w.signal !== null ? w.signal + ' dBm' : w.mac) + ' · ' + w.interface, (w.ip || w.mac), { '#lk-iface': w.interface, '#lk-mac': w.mac, '#lk-address': w.ip });
++      }));
++      group('الأجهزة المجاورة', (r.neighbors || []).map(function (n) {
++        return chip(n.identity || n.board || n.address, n.address, { '#lk-address': n.address });
++      }));
++      box.hidden = !box.children.length;
++      if (box.hidden) { SN.toast('warning', 'لم يُعثر على أطراف لاسلكية أو أجهزة مجاورة.'); }
++    }).catch(function () {}).then(function () { b.classList.remove('is-loading'); b.disabled = false; });
++  });
++});
++</script>
+diff --git a/app/Views/links/index.php b/app/Views/links/index.php
+new file mode 100644
+index 0000000..4d5ab71
+--- /dev/null
++++ b/app/Views/links/index.php
+@@ -0,0 +1,107 @@
++<?php
++/**
++ * جودة الروابط: كل الروابط المراقبة مجمّعة حسب البرج، مع إعدادات الحدود والتنبيه.
++ * @var App\Core\View $v @var array $links @var array $counts @var array $sparks @var array $recipients
++ */
++use App\Core\Settings;
++use App\Services\LinkMonitor;
++
++$v->title = 'جودة الروابط';
++$v->style('css/pages/links.css');
++if (can('links.manage')) {
++    $v->actions = '<a class="btn btn-primary" href="' . e(url('/links/create')) . '">' . icon('plus') . 'رابط جديد</a>';
++}
++$on = static fn (string $k) => Settings::bool($k);
++$set = static fn (string $form, string $key) => old($form, (string) Settings::get($key, ''));
++$dash = '—';
++/** خط صغير لآخر 24 ساعة (القيم الفارغة تُتخطى) */
++$spark = static function (array $values): string {
++    $values = array_values(array_filter($values, static fn ($x) => $x !== null));
++    if (count($values) < 2) {
++        return '';
++    }
++    $min = min($values);
++    $max = max($values);
++    $span = max(0.5, $max - $min);
++    $n = count($values) - 1;
++    $pts = [];
++    foreach ($values as $i => $val) {
++        $pts[] = round($i / $n * 120, 1) . ',' . round(30 - (($val - $min) / $span) * 26 - 2, 1);
++    }
++    return '<svg class="spark" viewBox="0 0 120 32" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" points="' . implode(' ', $pts) . '"/></svg>';
++};
++$hasRecipients = $recipients['chats'] || $recipients['numbers'];
++?>
++<div class="stats">
++  <div class="stat"><div class="stat-icon"><?= icon('signal') ?></div><div class="stat-body"><div class="stat-label">الروابط المراقبة</div><div class="stat-value"><?= num($counts['all']) ?></div></div></div>
++  <div class="stat"><div class="stat-icon is-success"><?= icon('circle-check') ?></div><div class="stat-body"><div class="stat-label">جودة جيدة</div><div class="stat-value"><?= num($counts['good']) ?></div></div></div>
++  <div class="stat"><div class="stat-icon is-danger"><?= icon('triangle-alert') ?></div><div class="stat-body"><div class="stat-label">متراجعة</div><div class="stat-value"><?= num($counts['degraded']) ?></div></div></div>
++  <div class="stat"><div class="stat-icon"><?= icon('circle-help') ?></div><div class="stat-body"><div class="stat-label">بلا قراءة</div><div class="stat-value"><?= num($counts['unknown']) ?></div></div></div>
++</div>
++
++<div class="grid grid-main-side">
++  <div class="panel">
++    <?php if (!$links): ?>
++      <div class="empty"><?= icon('signal') ?><div class="empty-title">لا توجد روابط مراقبة</div>
++        <?php if (can('links.manage')): ?><a class="btn btn-primary" href="<?= e(url('/links/create')) ?>"><?= icon('plus') ?>رابط جديد</a><?php endif; ?>
++      </div>
++    <?php else: ?>
++    <div class="table-wrap">
++      <table class="table">
++        <thead><tr><th>الرابط</th><th>البرج</th><th class="num">الإشارة</th><th class="num">ping</th><th class="num">الفقد</th><th>آخر 24 ساعة</th><th>الحالة</th></tr></thead>
++        <tbody>
++        <?php foreach ($links as $l):
++            $state = (int) $l['is_active'] === 1 ? $l['state'] : 'unknown';
++            [$sl, $sc] = LinkMonitor::STATES[$state];
++            $sp = $sparks[(int) $l['id']] ?? [];
++            $line = array_filter($sp['signal'] ?? [], static fn ($x) => $x !== null) ? $sp['signal'] : ($sp['rtt'] ?? []);
++            $lim = LinkMonitor::limits($l);
++        ?>
++          <tr>
++            <td>
++              <a class="cell-title" href="<?= e(url('/links/' . $l['id'])) ?>"><?= e($l['name']) ?></a>
++              <div class="cell-sub"><?= e($l['router_name']) ?><?= $l['address'] ? ' · <span dir="ltr">' . e($l['address']) . '</span>' : '' ?></div>
++            </td>
++            <td><?= e($l['site_name'] ?? $dash) ?></td>
++            <td class="num nowrap<?= $l['last_signal'] !== null && (int) $l['last_signal'] < $lim['signal'] ? ' text-danger' : '' ?>"><?= $l['last_signal'] !== null ? ltr((int) $l['last_signal'] . ' dBm') : $dash ?></td>
++            <td class="num nowrap<?= $l['last_rtt'] !== null && (float) $l['last_rtt'] > $lim['ping'] ? ' text-danger' : '' ?>"><?= $l['last_rtt'] !== null ? ltr(LinkMonitor::trim((float) $l['last_rtt']) . ' ms') : $dash ?></td>
++            <td class="num nowrap<?= $l['last_loss'] !== null && (float) $l['last_loss'] > $lim['loss'] ? ' text-danger' : '' ?>"><?= $l['last_loss'] !== null ? ltr(LinkMonitor::trim((float) $l['last_loss']) . '%') : $dash ?></td>
++            <td class="link-spark"><?= $spark($line) ?></td>
++            <td>
++              <span class="badge <?= $sc ?>"><?= e((int) $l['is_active'] === 1 ? $sl : 'موقوف') ?></span>
++              <?php if ($state === 'degraded' && $l['reasons']): ?><div class="cell-sub"><?= e($l['reasons']) ?></div><?php elseif ($l['last_error']): ?><div class="cell-sub"><?= e($l['last_error']) ?></div><?php endif; ?>
++            </td>
++          </tr>
++        <?php endforeach; ?>
++        </tbody>
++      </table>
++    </div>
++    <?php endif; ?>
++  </div>
++
++  <form method="post" action="<?= e(url('/links/settings')) ?>" class="panel">
++    <?= csrf_field() ?>
++    <div class="panel-head"><h3><?= icon('sliders-horizontal') ?>الحدود والتنبيه</h3><span class="badge <?= $on('link_alert.enabled') ? 'badge-success' : 'badge-outline' ?>"><?= $on('link_alert.enabled') ? 'التنبيه مفعّل' : 'التنبيه مطفأ' ?></span></div>
++    <div class="panel-body stack" style="gap:14px">
++      <?php $ro = can('links.manage') ? '' : ' disabled'; ?>
++      <div class="field"><label for="ls-signal">أضعف إشارة</label><div class="input-group"><input class="input input-ltr" id="ls-signal" name="signal_min" value="<?= e($set('signal_min', 'links.signal_min')) ?>" inputmode="numeric"<?= $ro ?>><span class="input-addon">dBm</span></div><?= error_html('signal_min') ?></div>
++      <div class="field"><label for="ls-ping">أعلى ping</label><div class="input-group"><input class="input input-ltr" id="ls-ping" name="ping_max" value="<?= e($set('ping_max', 'links.ping_max')) ?>" inputmode="numeric"<?= $ro ?>><span class="input-addon">ms</span></div><?= error_html('ping_max') ?></div>
++      <div class="field"><label for="ls-loss">أعلى فقد</label><div class="input-group"><input class="input input-ltr" id="ls-loss" name="loss_max" value="<?= e($set('loss_max', 'links.loss_max')) ?>" inputmode="numeric"<?= $ro ?>><span class="input-addon">%</span></div><?= error_html('loss_max') ?></div>
++      <div class="field"><label for="ls-confirm">التراجع بعد قراءات متتالية</label><div class="input-group"><input class="input input-ltr" id="ls-confirm" name="confirm" value="<?= e($set('confirm', 'links.confirm')) ?>" inputmode="numeric"<?= $ro ?>><span class="input-addon">قراءات</span></div><?= error_html('confirm') ?></div>
++      <div class="field"><label for="ls-interval">القياس كل</label><div class="input-group"><input class="input input-ltr" id="ls-interval" name="interval" value="<?= e($set('interval', 'links.interval')) ?>" inputmode="numeric"<?= $ro ?>><span class="input-addon">دقيقة</span></div><?= error_html('interval') ?></div>
++      <div class="form-section-title">التنبيه</div>
++      <label class="switch"><input type="checkbox" name="alert_enabled" value="1"<?= checked($on('link_alert.enabled')) ?><?= $ro ?>><span class="track"></span><span>رسالة عند تراجع الجودة</span></label>
++      <?= error_html('alert_enabled') ?>
++      <label class="switch"><input type="checkbox" name="alert_back" value="1"<?= checked($on('link_alert.back')) ?><?= $ro ?>><span class="track"></span><span>رسالة عند تحسّنها</span></label>
++      <div class="text-sm">
++        <span class="text-muted">المستلمون:</span>
++        <?php if ($hasRecipients): ?>
++          <?php if ($recipients['chats']): ?><span class="badge badge-info"><?= icon('send', 'icon-sm') ?>تيليجرام · <?= num(count($recipients['chats'])) ?></span><?php endif; ?>
++          <?php if ($recipients['numbers']): ?><span class="badge badge-info"><?= icon('message-square', 'icon-sm') ?>رسائل نصية · <?= num(count($recipients['numbers'])) ?></span><?php endif; ?>
++        <?php else: ?><span class="badge badge-warning">غير مضبوطين</span><?php endif; ?>
++        <?php if (can('settings.manage')): ?><a class="d-block mt-2" href="<?= e(url('/outages/settings')) ?>">قنوات التنبيه الفوري</a><?php endif; ?>
++      </div>
++      <?php if (can('links.manage')): ?><button class="btn btn-primary"><?= icon('save') ?>حفظ</button><?php endif; ?>
++    </div>
++  </form>
++</div>
+diff --git a/app/Views/links/show.php b/app/Views/links/show.php
+new file mode 100644
+index 0000000..f3612f5
+--- /dev/null
++++ b/app/Views/links/show.php
+@@ -0,0 +1,187 @@
++<?php
++/**
++ * صفحة رابط: آخر قراءة، والرسم البياني للإشارة والـ ping والفقد، والسجل.
++ * @var App\Core\View $v @var array $link @var string $range @var array $series @var array $limits @var array $samples @var array $events
++ */
++use App\Services\LinkMonitor;
++
++$v->title = $link['name'];
++$v->breadcrumbs = [['جودة الروابط', '/links'], [$link['name']]];
++$v->script('vendor/chart.umd.min.js');
++$v->style('css/pages/links.css');
++$active = (int) $link['is_active'] === 1;
++[$sl, $sc] = LinkMonitor::STATES[$active ? $link['state'] : 'unknown'];
++$ranges = ['24h' => '24 ساعة', '7d' => '7 أيام', '30d' => '30 يوماً'];
++$dash = '—';
++$wireless = LinkMonitor::wireless($link);
++$st = $series['stats'];
++$actions = '';
++if ($active) {
++    $actions .= '<button type="button" class="btn" data-link-check="' . e(url('/links/' . $link['id'] . '/check')) . '">' . icon('refresh-cw') . 'قياس الآن</button>';
++}
++if (can('links.manage')) {
++    $actions .= '<a class="btn" href="' . e(url('/links/' . $link['id'] . '/edit')) . '">' . icon('pencil') . 'تعديل</a>';
++}
++$v->actions = $actions;
++$val = static fn ($x, string $unit) => $x === null ? $dash : ltr(LinkMonitor::trim((float) $x) . ' ' . $unit);
++?>
++<div class="stats">
++  <div class="stat"><div class="stat-icon <?= $link['state'] === 'degraded' && $active ? 'is-danger' : ($link['state'] === 'good' && $active ? 'is-success' : '') ?>"><?= icon('signal') ?></div><div class="stat-body"><div class="stat-label">الحالة</div><div class="stat-value"><span class="badge <?= $sc ?>"><?= e($active ? $sl : 'موقوف') ?></span></div><?php if ($link['last_checked_at']): ?><div class="stat-meta">آخر قياس <?= e(time_ago($link['last_checked_at'])) ?></div><?php endif; ?></div></div>
++  <div class="stat"><div class="stat-icon is-info"><?= icon('wifi') ?></div><div class="stat-body"><div class="stat-label">الإشارة</div><div class="stat-value"><?= $wireless ? $val($link['last_signal'], 'dBm') : $dash ?></div><div class="stat-meta"><?= $wireless ? 'الحد ' . ltr($limits['signal'] . ' dBm') : 'لا تُقرأ' ?></div></div></div>
++  <div class="stat"><div class="stat-icon"><?= icon('activity') ?></div><div class="stat-body"><div class="stat-label">ping</div><div class="stat-value"><?= $val($link['last_rtt'], 'ms') ?></div><div class="stat-meta">الحد <?= ltr($limits['ping'] . ' ms') ?></div></div></div>
++  <div class="stat"><div class="stat-icon"><?= icon('gauge') ?></div><div class="stat-body"><div class="stat-label">الفقد</div><div class="stat-value"><?= $val($link['last_loss'], '%') ?></div><div class="stat-meta">الحد <?= ltr($limits['loss'] . '%') ?></div></div></div>
++</div>
++
++<?php if ($active && $link['state'] === 'degraded' && $link['reasons']): ?>
++<div class="notice notice-danger mb-3"><?= icon('triangle-alert') ?><div><?= e($link['reasons']) ?></div></div>
++<?php elseif ($link['last_error']): ?>
++<div class="notice notice-warning mb-3"><?= icon('circle-alert') ?><div><?= e($link['last_error']) ?></div></div>
++<?php endif; ?>
++
++<div class="grid grid-main-side">
++  <div class="stack">
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('chart-line') ?>الجودة</h3>
++        <div class="segmented" data-link-ranges data-url="<?= e(url('/links/' . $link['id'] . '/data')) ?>">
++          <?php foreach ($ranges as $k => $l): ?><a class="<?= $range === $k ? 'is-active' : '' ?>" href="<?= e(url('/links/' . $link['id'], ['range' => $k])) ?>" data-range="<?= $k ?>"><?= e($l) ?></a><?php endforeach; ?>
++        </div>
++      </div>
++      <div class="panel-body">
++        <div data-link-charts<?= $series['count'] ? '' : ' hidden' ?>>
++          <?php if ($wireless): ?><div class="link-chart-title">الإشارة</div><div class="chart-box"><canvas id="link-signal"></canvas></div><?php endif; ?>
++          <?php if ($link['address']): ?><div class="link-chart-title">ping والفقد</div><div class="chart-box"><canvas id="link-ping"></canvas></div><?php endif; ?>
++        </div>
++        <div class="empty" data-link-empty<?= $series['count'] ? ' hidden' : '' ?>><?= icon('chart-line') ?><div class="empty-title">لا توجد قراءات في هذه المدة</div></div>
++        <dl class="link-facts" data-link-stats>
++          <?php if ($wireless): ?><div><dt>أضعف إشارة</dt><dd data-k="signal_min"><?= $st['signal_min'] !== null ? ltr($st['signal_min'] . ' dBm') : $dash ?></dd></div><?php endif; ?>
++          <div><dt>متوسط ping</dt><dd data-k="rtt_avg"><?= $val($st['rtt_avg'], 'ms') ?></dd></div>
++          <div><dt>أعلى ping</dt><dd data-k="rtt_max"><?= $val($st['rtt_max'], 'ms') ?></dd></div>
++          <div><dt>متوسط الفقد</dt><dd data-k="loss_avg"><?= $val($st['loss_avg'], '%') ?></dd></div>
++          <div><dt>وقت الجودة الجيدة</dt><dd data-k="good_pct"><?= $val($st['good_pct'], '%') ?></dd></div>
++        </dl>
++      </div>
++    </div>
++
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('history') ?>السجل</h3></div>
++      <?php if (!$samples): ?>
++        <div class="empty"><?= icon('history') ?><div class="empty-title">لا توجد قراءات بعد</div></div>
++      <?php else: ?>
++      <div class="table-wrap">
++        <table class="table">
++          <thead><tr><th>الوقت</th><?php if ($wireless): ?><th class="num">الإشارة</th><th class="num">SNR</th><th class="num">CCQ</th><?php endif; ?><th class="num">ping</th><th class="num">أعلى ping</th><th class="num">الفقد</th><th></th></tr></thead>
++          <tbody>
++          <?php foreach ($samples as $s): ?>
++            <tr class="<?= (int) $s['bad'] ? 'is-bad' : '' ?>">
++              <td class="nowrap"><?= e(fmt_dt($s['created_at'])) ?></td>
++              <?php if ($wireless): ?>
++              <td class="num"><?= $s['signal'] !== null ? ltr((int) $s['signal'] . ' dBm') : $dash ?></td>
++              <td class="num"><?= $s['snr'] !== null ? ltr((int) $s['snr'] . ' dB') : $dash ?></td>
++              <td class="num"><?= $s['ccq'] !== null ? ltr((int) $s['ccq'] . '%') : $dash ?></td>
++              <?php endif; ?>
++              <td class="num"><?= $val($s['rtt'], 'ms') ?></td>
++              <td class="num"><?= $val($s['rtt_max'], 'ms') ?></td>
++              <td class="num"><?= $val($s['loss'], '%') ?></td>
++              <td><?= (int) $s['bad'] ? '<span class="badge badge-danger">أقل من الحد</span>' : '' ?></td>
++            </tr>
++          <?php endforeach; ?>
++          </tbody>
++        </table>
++      </div>
++      <?php endif; ?>
++    </div>
++  </div>
++
++  <div class="stack">
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('radio-tower') ?>الرابط</h3></div>
++      <div class="panel-body">
++        <dl class="kv">
++          <dt>البرج</dt><dd><?= $link['site_id'] ? '<a href="' . e(url('/sites/' . $link['site_id'])) . '">' . e($link['site_name']) . '</a>' : $dash ?></dd>
++          <dt>يُقاس من</dt><dd><?= e($link['router_name']) ?><?= $link['router_status'] === 'offline' ? ' <span class="badge badge-outline">غير متصل</span>' : '' ?></dd>
++          <dt>الطرف الآخر</dt><dd><?= $link['address'] ? '<span dir="ltr">' . e($link['address']) . '</span>' : $dash ?></dd>
++          <?php if ($wireless): ?>
++          <dt>الواجهة</dt><dd><?= $link['interface'] ? '<span dir="ltr">' . e($link['interface']) . '</span>' : $dash ?></dd>
++          <dt>MAC</dt><dd><?= $link['remote_mac'] ? '<span class="mono" dir="ltr">' . e($link['remote_mac']) . '</span>' : $dash ?></dd>
++          <dt>السرعة</dt><dd><?= $link['last_rate'] ? '<span dir="ltr">' . e($link['last_rate']) . '</span>' : $dash ?></dd>
++          <?php endif; ?>
++          <dt>حدود خاصة</dt><dd><?= $link['signal_min'] !== null || $link['ping_max'] !== null || $link['loss_max'] !== null ? 'نعم' : 'الحدود العامة' ?></dd>
++        </dl>
++      </div>
++    </div>
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('bell') ?>التراجع والتحسن</h3></div>
++      <?php if (!$events): ?>
++        <div class="empty"><?= icon('circle-check') ?><div class="empty-title">لا توجد أحداث</div></div>
++      <?php else: ?>
++      <ul class="link-events">
++        <?php foreach ($events as $ev): ?>
++        <li class="is-<?= e($ev['level']) ?>"><span class="badge <?= $ev['level'] === 'success' ? 'badge-success' : 'badge-danger' ?>"><?= $ev['level'] === 'success' ? 'تحسّنت' : 'تراجعت' ?></span>
++          <div><div class="text-sm"><?= e(fmt_dt($ev['created_at'])) ?></div><?php if ($ev['message']): ?><div class="cell-sub"><?= e($ev['message']) ?></div><?php endif; ?></div></li>
++        <?php endforeach; ?>
++      </ul>
++      <?php endif; ?>
++    </div>
++  </div>
++</div>
++<script>
++document.addEventListener('DOMContentLoaded', function () {
++  var limits = <?= json_encode($limits) ?>;
++  var charts = [];
++  var num = function (v, unit) { return v === null || v === undefined ? '—' : '⁦' + (Math.round(v * 10) / 10) + ' ' + unit + '⁩'; };
++  function flat(labels, v) { return labels.map(function () { return v; }); }
++  function draw(s) {
++    var has = s.count > 0;
++    document.querySelector('[data-link-charts]').hidden = !has;
++    document.querySelector('[data-link-empty]').hidden = has;
++    var st = s.stats || {};
++    document.querySelectorAll('[data-link-stats] [data-k]').forEach(function (dd) {
++      var k = dd.getAttribute('data-k');
++      dd.textContent = k === 'signal_min' ? num(st[k], 'dBm') : num(st[k], k.indexOf('loss') === 0 || k === 'good_pct' ? '%' : 'ms');
++    });
++    charts.forEach(function (c) { c.destroy(); });
++    charts = [];
++    if (!has) { return; }
++    var dots = s.labels.length < 40 ? 3 : 0;
++    var sig = document.getElementById('link-signal');
++    if (sig) {
++      charts.push(SN.chart(sig, { type: 'line', labels: s.labels, fromZero: false, animate: false, xTicks: 8,
++        datasets: [{ label: 'الإشارة', data: s.signal, spanGaps: true, points: dots, fill: false }, { label: 'الحد', data: flat(s.labels, limits.signal), dash: [6, 5], color: '#dc2626' }],
++        yFormat: function (v) { return '⁦' + v + ' dBm⁩'; }, tooltip: function (v) { return num(v, 'dBm'); } }));
++    }
++    var png = document.getElementById('link-ping');
++    if (png) {
++      charts.push(SN.chart(png, { type: 'line', labels: s.labels, animate: false, xTicks: 8, y2: { format: function (v) { return v + '%'; } },
++        datasets: [
++          { label: 'ping', data: s.rtt, spanGaps: true, points: dots },
++          { label: 'الفقد', data: s.loss, type: 'bar', yAxisID: 'y2', color: '#f59e0b' },
++          { label: 'حد ping', data: flat(s.labels, limits.ping), dash: [6, 5], color: '#dc2626' }
++        ],
++        yFormat: function (v) { return '⁦' + v + ' ms⁩'; },
++        tooltip: function (v, ctx) { return ctx.dataset.yAxisID === 'y2' ? num(v, '%') : num(v, 'ms'); } }));
++    }
++  }
++  draw(<?= json_encode($series) ?>);
++  var box = document.querySelector('[data-link-ranges]');
++  box.addEventListener('click', function (e) {
++    var a = e.target.closest('[data-range]');
++    if (!a) { return; }
++    e.preventDefault();
++    box.querySelectorAll('[data-range]').forEach(function (x) { x.classList.toggle('is-active', x === a); });
++    SN.api(box.getAttribute('data-url') + '?range=' + a.getAttribute('data-range')).then(function (s) {
++      draw(s);
++      history.replaceState(null, '', a.getAttribute('href'));
++    }).catch(function () {});
++  });
++  var chk = document.querySelector('[data-link-check]');
++  if (chk) {
++    chk.addEventListener('click', function () {
++      chk.classList.add('is-loading'); chk.disabled = true;
++      SN.api(chk.getAttribute('data-link-check'), { method: 'POST' })
++        .then(function (r) { SN.toast('success', r.message); setTimeout(function () { location.reload(); }, 900); })
++        .catch(function () {})
++        .then(function () { chk.classList.remove('is-loading'); chk.disabled = false; });
++    });
++  }
++});
++</script>
+diff --git a/app/Views/partials/sidebar.php b/app/Views/partials/sidebar.php
+index bd1fa40..30d88ad 100644
+--- a/app/Views/partials/sidebar.php
++++ b/app/Views/partials/sidebar.php
+@@ -19,6 +19,7 @@ $nav = [
+         ['الأجهزة', '/devices', 'smartphone', 'devices.view'],
+         ['خريطة الشبكة', '/map', 'map', 'map.view'],
+         ['الأبراج والمواقع', '/sites', 'radio-tower', 'map.view'],
++        ['جودة الروابط', '/links', 'signal', 'links.view'],
+         ['مراقبة الطاقة', '/power', 'zap', 'power.view'],
+         ['سجل الانقطاعات', '/outages', 'unplug', 'outages.view'],
+         ['إعدادات الانقطاعات', '/outages/settings', 'settings', 'settings.manage', 'outages'],
+diff --git a/app/Views/sites/show.php b/app/Views/sites/show.php
+index c18ede1..7e709aa 100644
+--- a/app/Views/sites/show.php
++++ b/app/Views/sites/show.php
+@@ -39,6 +39,23 @@ $routerStatus = ['online' => ['متصل', 'badge-success'], 'offline' => ['غي
+       <?php endif; ?>
+     </div>
+ 
++    <?php if (can('links.view')): ?>
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('signal') ?>جودة الروابط</h3><?php if (can('links.manage')): ?><a class="btn btn-sm" href="<?= e(url('/links/create', ['site' => $site['id']])) ?>"><?= icon('plus') ?>رابط</a><?php endif; ?></div>
++      <?php if (!$monitors): ?><div class="empty"><?= icon('signal') ?><div>لا توجد روابط مراقبة لهذا البرج.</div></div><?php else: ?>
++      <ul class="list">
++        <?php foreach ($monitors as $m): $mActive = (int) $m['is_active'] === 1; [$mL, $mC] = \App\Services\LinkMonitor::STATES[$mActive ? $m['state'] : 'unknown']; ?>
++          <li class="list-item">
++            <span class="list-icon <?= $mActive && $m['state'] === 'good' ? 'is-success' : ($mActive && $m['state'] === 'degraded' ? 'is-danger' : '') ?>"><?= icon('signal') ?></span>
++            <div class="list-item-main"><a class="list-item-title" href="<?= e(url('/links/' . $m['id'])) ?>"><?= e($m['name']) ?></a><div class="list-item-sub"><?= e(\App\Services\LinkMonitor::summary($m) ?: '—') ?></div></div>
++            <div class="list-item-end"><span class="badge <?= $mC ?>"><?= e($mActive ? $mL : 'موقوف') ?></span></div>
++          </li>
++        <?php endforeach; ?>
++      </ul>
++      <?php endif; ?>
++    </div>
++    <?php endif; ?>
++
+     <?php if (can('subscribers.view')): ?>
+     <div class="panel">
+       <div class="panel-head"><h3><?= icon('users') ?>المشتركون</h3><span class="badge"><?= num(count($subscribers)) ?></span></div>
+diff --git a/app/routes.php b/app/routes.php
+index efcb572..e10ca1d 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -565,6 +565,18 @@ return static function (Router $r): void {
+     $r->post('/map/nodes/{id}/delete', [MapController::class, 'nodeDestroy'], ['perm' => 'map.manage']);
+     $r->post('/map/links', [MapController::class, 'linkStore'], ['perm' => 'map.manage']);
+     $r->post('/map/links/{id}/delete', [MapController::class, 'linkDestroy'], ['perm' => 'map.manage']);
++    // جودة الروابط
++    $r->get('/links', [\App\Controllers\LinkController::class, 'index'], ['perm' => 'links.view']);
++    $r->get('/links/create', [\App\Controllers\LinkController::class, 'create'], ['perm' => 'links.manage']);
++    $r->post('/links', [\App\Controllers\LinkController::class, 'store'], ['perm' => 'links.manage']);
++    $r->post('/links/settings', [\App\Controllers\LinkController::class, 'settingsSave'], ['perm' => 'links.manage']);
++    $r->post('/links/discover', [\App\Controllers\LinkController::class, 'discover'], ['perm' => 'links.manage']);
++    $r->get('/links/{id}', [\App\Controllers\LinkController::class, 'show'], ['perm' => 'links.view']);
++    $r->get('/links/{id}/data', [\App\Controllers\LinkController::class, 'data'], ['perm' => 'links.view']);
++    $r->get('/links/{id}/edit', [\App\Controllers\LinkController::class, 'edit'], ['perm' => 'links.manage']);
++    $r->post('/links/{id}', [\App\Controllers\LinkController::class, 'update'], ['perm' => 'links.manage']);
++    $r->post('/links/{id}/check', [\App\Controllers\LinkController::class, 'check'], ['perm' => 'links.view']);
++    $r->post('/links/{id}/delete', [\App\Controllers\LinkController::class, 'destroy'], ['perm' => 'links.manage']);
+     $r->get('/sites', [SiteController::class, 'index'], ['perm' => 'map.view']);
+     $r->post('/sites/links', [SiteController::class, 'linkStore'], ['perm' => 'map.manage']);
+     $r->post('/sites/links/{id}/delete', [SiteController::class, 'linkDestroy'], ['perm' => 'map.manage']);
+diff --git a/database/schema.sql b/database/schema.sql
+index bd797a8..703e5c4 100644
+--- a/database/schema.sql
++++ b/database/schema.sql
+@@ -1194,6 +1194,60 @@ CREATE TABLE IF NOT EXISTS map_links (
+   KEY idx_map_links_b (b_type, b_id)
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ 
++-- جودة الروابط (الترحيل 28): رابط يُقاس من جهاز MikroTik، بالإشارة من جدول التسجيل اللاسلكي وبالـ ping والفقد إلى الطرف الآخر
++CREATE TABLE IF NOT EXISTS link_monitors (
++  id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
++  name            VARCHAR(120) NOT NULL,
++  site_id         INT UNSIGNED NULL,
++  router_id       INT UNSIGNED NOT NULL,
++  address         VARCHAR(64)  NULL,
++  interface       VARCHAR(64)  NULL,
++  remote_mac      VARCHAR(17)  NULL,
++  signal_min      SMALLINT     NULL,
++  ping_max        SMALLINT UNSIGNED NULL,
++  loss_max        TINYINT UNSIGNED NULL,
++  is_active       TINYINT(1)   NOT NULL DEFAULT 1,
++  state           ENUM('unknown','good','degraded') NOT NULL DEFAULT 'unknown',
++  state_changed_at DATETIME    NULL,
++  bad_count       SMALLINT UNSIGNED NOT NULL DEFAULT 0,
++  good_count      SMALLINT UNSIGNED NOT NULL DEFAULT 0,
++  reasons         VARCHAR(255) NULL,
++  alerted_at      DATETIME     NULL,
++  last_checked_at DATETIME     NULL,
++  last_signal     SMALLINT     NULL,
++  last_snr        SMALLINT     NULL,
++  last_ccq        TINYINT UNSIGNED NULL,
++  last_rate       VARCHAR(40)  NULL,
++  last_rtt        DECIMAL(8,2) NULL,
++  last_loss       DECIMAL(5,2) NULL,
++  last_error      VARCHAR(255) NULL,
++  created_at      DATETIME     NOT NULL,
++  updated_at      DATETIME     NULL,
++  PRIMARY KEY (id),
++  KEY idx_lm_site (site_id),
++  KEY idx_lm_router (router_id),
++  KEY idx_lm_due (is_active, last_checked_at),
++  CONSTRAINT fk_lm_site FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE SET NULL,
++  CONSTRAINT fk_lm_router FOREIGN KEY (router_id) REFERENCES routers (id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS link_samples (
++  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
++  monitor_id  INT UNSIGNED NOT NULL,
++  created_at  DATETIME     NOT NULL,
++  `signal`    SMALLINT     NULL,
++  snr         SMALLINT     NULL,
++  ccq         TINYINT UNSIGNED NULL,
++  rtt         DECIMAL(8,2) NULL,
++  rtt_max     DECIMAL(8,2) NULL,
++  loss        DECIMAL(5,2) NULL,
++  bad         TINYINT(1)   NOT NULL DEFAULT 0,
++  PRIMARY KEY (id),
++  KEY idx_ls_monitor (monitor_id, created_at),
++  KEY idx_ls_created (created_at),
++  CONSTRAINT fk_ls_monitor FOREIGN KEY (monitor_id) REFERENCES link_monitors (id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
+ CREATE TABLE IF NOT EXISTS undo_actions (
+   id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+   token       CHAR(32)     NOT NULL,
+diff --git a/public/assets/css/pages/links.css b/public/assets/css/pages/links.css
+new file mode 100644
+index 0000000..fb7edc6
+--- /dev/null
++++ b/public/assets/css/pages/links.css
+@@ -0,0 +1 @@
++.link-spark{width:130px;min-width:90px;height:34px;color:var(--primary)}.link-spark .spark{height:30px}.link-chart-title{font-size:13px;font-weight:600;color:var(--muted);margin:2px 0 6px}.link-chart-title:not(:first-child){margin-top:18px}.link-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--border)}.link-facts div{min-width:0}.link-facts dt{font-size:12px;color:var(--muted)}.link-facts dd{margin:2px 0 0;font-weight:600}.table tr.is-bad td{background:color-mix(in srgb,var(--danger-soft) 55%,transparent)}.link-events{list-style:none;margin:0;padding:6px 16px 14px}.link-events li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border)}.link-events li:last-child{border-bottom:0}.link-found{display:flex;flex-direction:column;gap:8px}.link-found-title{font-size:12.5px;font-weight:600;color:var(--muted)}
+diff --git a/public/assets/js/app.js b/public/assets/js/app.js
+index 5f05648..ce2ef3b 100644
+--- a/public/assets/js/app.js
++++ b/public/assets/js/app.js
+@@ -1126,7 +1126,7 @@ fill:dt==='line'?!mixedLine&&ds.fill!==false:undefined,borderRadius:dt==='bar'?5
+ maxBarThickness:34,yAxisID:ds.yAxisID,order:mixedLine?0:1
+ };
+ if(ds.dash){o.borderDash=ds.dash;o.borderWidth=1.5;o.fill=false;o.backgroundColor='transparent';o.tension=0;}
+-if(ds.spanGaps){o.spanGaps=true;}
++if(ds.spanGaps){o.spanGaps=true;}if(ds.points!=null){o.pointRadius=ds.points;}
+ if(ds.type){o.type=ds.type;}
+ return o;
+ });
 -- 
 2.43.0
 

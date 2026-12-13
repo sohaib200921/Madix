@@ -1,8 +1,22 @@
 """جهاز MikroTik وهمي للاختبار المحلي: يتكلم بروتوكول RouterOS API (كلمات بطول مرمّز) ويحفظ القوائم في الذاكرة."""
+import json
+import os
 import socketserver
 import threading
 import time
 import random
+
+# جودة الروابط: قيم يغيّرها الاختبار أثناء التشغيل، مثل {"ping": {"10.5.50.250": {"rtt": 80, "loss": 40}}, "signal": {"74:4D:28:00:00:01": -84}}
+LINKS = os.environ.get('ROS_MOCK_LINKS', '/srv/madix-dev/ros_mock_links.json')
+
+
+def link_overrides():
+    try:
+        with open(LINKS, encoding='utf-8') as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 LOCK = threading.Lock()
 NEXT = [100]
@@ -92,6 +106,10 @@ DB = {
     '/queue/simple': rows(
         {'name': 'shop1', 'target': '10.10.0.6/32', 'max-limit': '5M/10M', 'rate': '120000/2400000', 'bytes': '12345678/987654321', 'disabled': 'false', 'dynamic': 'false'},
         {'name': '<hotspot-583920>', 'target': '10.5.50.12/32', 'max-limit': '1M/2M', 'rate': '30000/1800000', 'bytes': '22334455/334455667', 'disabled': 'false', 'dynamic': 'true'},
+    ),
+    '/interface/wireless/registration-table': rows(
+        {'interface': 'wlan1', 'mac-address': '74:4D:28:00:00:01', 'signal-strength': '-62dBm@6Mbps', 'signal-to-noise': '41', 'tx-ccq': '92', 'tx-rate': '130Mbps-20MHz/2S', 'rx-rate': '117Mbps-20MHz/2S', 'last-ip': '10.5.50.250', 'uptime': '6d2h11m'},
+        {'interface': 'wlan1', 'mac-address': '74:4D:28:00:00:07', 'signal-strength': '-71dBm@6Mbps', 'signal-to-noise': '33', 'tx-ccq': '78', 'tx-rate': '65Mbps-20MHz/1S', 'rx-rate': '58.5Mbps-20MHz/1S', 'last-ip': '10.5.50.251', 'uptime': '1d4h'},
     ),
     '/ip/neighbor': rows(
         {'interface': 'ether2', 'address': '10.77.0.11', 'mac-address': '48:A9:8A:20:00:01', 'identity': 'MikroTik-2', 'platform': 'MikroTik', 'board': 'RB4011iGS+', 'version': '7.15.2', 'interface-name': 'ether5', 'discovered-by': 'mndp,lldp', 'uptime': '12d3h'},
@@ -233,6 +251,20 @@ class Handler(socketserver.BaseRequestHandler):
         with LOCK:
             if cmd == '/login':
                 pass
+            elif cmd == '/ping' and 'interval' in args:
+                # قياس جودة رابط: ثابت إلا ما يحدده الاختبار
+                count = int(args.get('count', '5'))
+                o = link_overrides().get('ping', {}).get(args.get('address', ''), {})
+                lost = round(count * float(o.get('loss', 0)) / 100)
+                for i in range(count):
+                    row = {'seq': str(i), 'host': args.get('address', ''), 'sent': str(i + 1)}
+                    if i < lost:
+                        row['status'] = 'timeout'
+                    else:
+                        row.update({'size': '56', 'ttl': '64', 'time': '%gms' % (float(o.get('rtt', 3)) + i * 0.2)})
+                    row['received'] = str(max(0, i + 1 - min(lost, i + 1)))
+                    row['packet-loss'] = str(int(min(lost, i + 1) * 100 / (i + 1)))
+                    out.append(row)
             elif cmd == '/ping':
                 count = int(args.get('count', '4'))
                 for i in range(count):
@@ -271,9 +303,14 @@ class Handler(socketserver.BaseRequestHandler):
                 pass
             elif cmd == '/tool/fetch':
                 out.append({'status': 'finished', 'downloaded': '4'})
+            elif cmd.endswith('/print') and cmd[:-6] in ('/interface/wifi/registration-table', '/interface/wifiwave2/registration-table'):
+                trap = 'no such command prefix'
             elif cmd.endswith('/print'):
                 menu = cmd[:-6]
                 data = DB.get(menu, [])
+                if menu == '/interface/wireless/registration-table':
+                    sig = link_overrides().get('signal', {})
+                    data = [dict(r, **({'signal-strength': '%sdBm@6Mbps' % sig[r['mac-address']]} if r['mac-address'] in sig else {})) for r in data]
                 if menu == '/interface/ethernet' and 'stats' in args:
                     # أخطاء تزيد أثناء الفحص على ether2
                     for r in data:
