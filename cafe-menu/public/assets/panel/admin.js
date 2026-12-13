@@ -25,11 +25,7 @@ export function installAdmin(app, Vue, L, T, O) {
     if (c.days_left <= 14) return { cls: 'warn', label: c.days_left === 0 ? 'ينتهي اليوم' : 'باقي ' + c.days_left + ' يوم' };
     return { cls: 'ok', label: 'حتى ' + L.shortDate(c.expires_at) };
   }
-  const addMonths = (months) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + months);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  };
+  const addMonths = (months) => L.monthsFromToday(months);
 
   /* ------------------------------------------------------------ overview */
   const AdminHome = {

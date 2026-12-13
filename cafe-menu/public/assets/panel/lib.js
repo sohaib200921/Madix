@@ -176,6 +176,7 @@ export function createLib(Vue, boot) {
     return j;
   }
   function applyMe(j) {
+    setClock(j.clock);
     store.csrf = j.csrf;
     store.me = j.user ? { ...j.user, impersonating: !!j.impersonating, cafe: j.cafe || null } : null;
     store.platform = j.platform || {};
@@ -253,15 +254,45 @@ export function createLib(Vue, boot) {
     const s = Number(n).toLocaleString('en-US', { minimumFractionDigits: whole ? 0 : c.decimals, maximumFractionDigits: whole ? 0 : c.decimals });
     return c.position === 'before' ? c.symbol_ar + s : s + ' ' + c.symbol_ar;
   }
-  const parseDate = (s) => (s ? new Date(String(s).replace(' ', 'T')) : null);
+  /* Times from the API are the server's wall clock ("Y-m-d H:i:s" in clock.tz), whatever zone the browser is in.
+     Until /api/auth/me tells the server's zone, the browser's own is assumed. */
+  const clock = { tz: '', offset: -new Date().getTimezoneOffset() * 60, parts: null };
+  function setClock(c) {
+    if (!c) return;
+    if (Number.isFinite(c.offset)) clock.offset = c.offset;
+    try {
+      clock.parts = c.tz ? new Intl.DateTimeFormat('en-US', { timeZone: c.tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }) : null;
+      clock.tz = c.tz || '';
+    } catch (e) { clock.parts = null; clock.tz = ''; }
+  }
+  // seconds east of UTC in the server's zone at the instant t (daylight saving included)
+  function zoneOffset(t) {
+    if (!clock.parts) return clock.offset;
+    const p = {};
+    clock.parts.formatToParts(new Date(t)).forEach((x) => { p[x.type] = +x.value; });
+    return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second) - Math.floor(t / 1000) * 1000) / 1000);
+  }
+  const DT = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/;
+  function parseDate(s) {
+    if (!s) return null;
+    const m = DT.exec(String(s));
+    if (!m) return new Date(String(s));
+    // a calendar date: noon UTC, the same day in every zone
+    if (m[4] === undefined) return new Date(Date.UTC(+m[1], m[2] - 1, +m[3], 12));
+    const wall = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    return new Date(wall - zoneOffset(wall - clock.offset * 1000) * 1000);
+  }
+  // a calendar date ("Y-m-d") is shown as written; a time in the server's zone
+  const isDay = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s));
+  const fmt = (s, o) => new Intl.DateTimeFormat(LOC, isDay(s) ? { ...o, timeZone: 'UTC' } : clock.tz ? { ...o, timeZone: clock.tz } : o);
   function date(s, withTime = false) {
     const d = parseDate(s);
     if (!d || isNaN(d)) return '—';
     const o = { day: 'numeric', month: 'long', year: 'numeric' };
-    if (withTime) Object.assign(o, { hour: 'numeric', minute: '2-digit' });
-    return new Intl.DateTimeFormat(LOC, o).format(d);
+    if (withTime && !isDay(s)) Object.assign(o, { hour: 'numeric', minute: '2-digit' });
+    return fmt(s, o).format(d);
   }
-  const shortDate = (s) => { const d = parseDate(s); return d && !isNaN(d) ? new Intl.DateTimeFormat(LOC, { day: 'numeric', month: 'short' }).format(d) : ''; };
+  const shortDate = (s) => { const d = parseDate(s); return d && !isNaN(d) ? fmt(s, { day: 'numeric', month: 'short' }).format(d) : ''; };
   function ago(s) {
     const d = parseDate(s);
     if (!d || isNaN(d)) return '—';
@@ -282,7 +313,10 @@ export function createLib(Vue, boot) {
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
     return (i ? v.toFixed(v < 10 ? 1 : 0) : v) + ' ' + u[i];
   }
-  const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  // the server's date today, and that date some months on ("Y-m-d")
+  const serverWall = () => new Date(Date.now() + zoneOffset(Date.now()) * 1000);
+  const todayIso = () => serverWall().toISOString().slice(0, 10);
+  const monthsFromToday = (n) => { const d = serverWall(); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
 
   /* ---------------------------------------------------------------- misc */
   const clone = (o) => (o === undefined ? undefined : JSON.parse(JSON.stringify(o)));
@@ -338,7 +372,7 @@ export function createLib(Vue, boot) {
 
   return {
     ICONS, icon, store, toasts, toast, dialogs, openDialog, confirmDlg, promptDlg, component, api, ApiError, fail, loadMe, applyMe,
-    route, addRoute, readLocation, navigate, setGuard, num, money, date, shortDate, ago, bytes, todayIso, parseDate,
+    route, addRoute, readLocation, navigate, setGuard, num, money, date, shortDate, ago, bytes, todayIso, monthsFromToday, parseDate,
     clone, same, debounce, copy, loadScript, slugify, pick, toArabicDigits, waLink, download, TAGS, ALLERGENS, DAYS, boot,
   };
 }

@@ -15,6 +15,8 @@ return static function (Router $r): void {
                 'support_phone' => $s['support_phone'], 'support_whatsapp' => $s['support_whatsapp'],
             ],
             'version' => APP_VERSION,
+            // the API's times are this clock's ("Y-m-d H:i:s"): the panel reads them in this zone
+            'clock' => ['tz' => date_default_timezone_get(), 'offset' => (int) date('Z')],
             'base_url' => App::baseUrl(),
             'max_upload_mb' => (int) App::cfg('max_upload_mb', 20),
         ];
