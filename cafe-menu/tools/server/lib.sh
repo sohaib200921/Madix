@@ -344,6 +344,13 @@ cert_ok() {
     openssl x509 -in "$LE_LIVE/$name/cert.pem" -noout -checkend $((days * 86400)) >/dev/null 2>&1
 }
 
+# cert_covers CERTNAME DAYS NAME → 0 when that certificate exists, is good DAYS more days and covers NAME
+cert_covers() {
+    local f="$LE_LIVE/$1/cert.pem"
+    [ -f "$f" ] && openssl x509 -in "$f" -noout -checkend $(($2 * 86400)) >/dev/null 2>&1 || return 1
+    [[ " $(cert_names "$1") " == *" $3 "* ]]
+}
+
 # cert_served NAME CERTNAME → 0 when Apache here answers NAME over HTTPS with that very certificate (not another
 # site's, as the first HTTPS site would for a name it does not know)
 cert_served() {

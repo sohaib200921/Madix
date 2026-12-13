@@ -149,6 +149,22 @@ if [ ${#to_write[@]} -gt 0 ] || [ ${#to_remove[@]} -gt 0 ]; then
     fi
 fi
 
+# ---------------------------------------------------------------- working addresses: is their certificate still there?
+# A certificate deleted by hand, gone with an uninstall, or not renewed in time: the address is worked on again
+# (a few per run). One that already reports a problem is retried on its own schedule (Let's Encrypt's limits).
+if [ "${SSL:-1}" = 1 ]; then
+    again=0
+    while IFS=$'\t' read -r id h www manual state stage; do
+        if [ -z "$h" ] || [ -z "${WANT[$h]+x}" ] || [ "$manual" = 1 ] || [ "$state" != active ] || [ "$stage" != - ] || [ -n "${QUEUED[$id]+x}" ]; then continue; fi
+        cert_covers "tawla-d-$h" 20 "$h" && continue
+        [ "$again" -lt 4 ] || break
+        again=$((again + 1))
+        log "address $h: certificate missing or running out, worked on again"
+        QUEUE_RAW+=$'\n'"$id"$'\t'"$h"$'\t'"$www"$'\t'"$state"$'\t'"$stage"
+        QUEUED[$id]=1
+    done <<<"$HOSTS_RAW"
+fi
+
 # ---------------------------------------------------------------- addresses waiting for work
 READY=()
 RELOAD=0
