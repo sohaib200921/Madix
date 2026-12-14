@@ -5,6 +5,7 @@ import socketserver
 import threading
 import time
 import random
+import re
 
 # جودة الروابط: قيم يغيّرها الاختبار أثناء التشغيل، مثل {"ping": {"10.5.50.250": {"rtt": 80, "loss": 40}}, "signal": {"74:4D:28:00:00:01": -84}}
 LINKS = os.environ.get('ROS_MOCK_LINKS', '/srv/madix-dev/ros_mock_links.json')
@@ -65,7 +66,7 @@ DB = {
         {'name': 'sfp-sfpplus1', 'default-name': 'sfp-sfpplus1', 'mac-address': '48:A9:8A:10:00:09', 'disabled': 'false', 'comment': 'ألياف البرج', 'rx-fcs-error': '0', 'rx-align-error': '0', 'rx-fragment': '0', 'rx-too-long': '0', 'tx-collision': '0', 'rx-bytes': '772234123', 'tx-bytes': '1199123987'},
     ),
     '/ip/hotspot': rows({'name': 'hs1', 'interface': 'bridge-lan', 'profile': 'hsprof1', 'address-pool': 'hs-pool', 'disabled': 'false'}),
-    '/ip/hotspot/profile': rows({'name': 'default', 'html-directory': 'flash/hotspot'}, {'name': 'hsprof1', 'html-directory': 'flash/hotspot', 'dns-name': 'login.net', 'login-by': 'http-chap,cookie'}),
+    '/ip/hotspot/profile': rows({'name': 'default', 'html-directory': 'flash/hotspot', 'use-radius': 'false', 'radius-accounting': 'true'}, {'name': 'hsprof1', 'html-directory': 'flash/hotspot', 'dns-name': 'login.net', 'login-by': 'http-chap,cookie', 'use-radius': 'false', 'radius-accounting': 'true'}),
     '/ip/hotspot/user': rows(
         {'server': 'all', 'name': 'guest01', 'password': '1234', 'profile': 'default', 'limit-uptime': '1d', 'uptime': '2h3m', 'bytes-in': '123456789', 'bytes-out': '23456789', 'disabled': 'false', 'comment': 'ضيف المكتب', 'dynamic': 'false'},
         {'server': 'all', 'name': 'office', 'password': 'x', 'profile': '2M', 'limit-bytes-total': '10737418240', 'uptime': '12h', 'bytes-in': '5123456789', 'bytes-out': '223456789', 'disabled': 'true', 'comment': '', 'dynamic': 'false'},
@@ -139,6 +140,18 @@ DB = {
         {'mac-address': '48:A9:8A:10:00:02', 'on-interface': 'bridge-lan', 'interface': 'bridge-lan', 'local': 'true', 'external': 'false'},
     ),
     '/system/scheduler': [],
+    # RADIUS وUser Manager (RouterOS 7)
+    '/radius': [],
+    '/radius/incoming': [{'accept': 'false', 'port': '3799'}],
+    '/ppp/aaa': [{'use-radius': 'false', 'accounting': 'true', 'interim-update': '0s'}],
+    '/user-manager': [{'enabled': 'false', 'authentication-port': '1812', 'accounting-port': '1813'}],
+    '/user-manager/user': [],
+    '/user-manager/profile': [],
+    '/user-manager/limitation': [],
+    '/user-manager/profile-limitation': [],
+    '/user-manager/user-profile': [],
+    '/user-manager/router': [],
+    '/user-manager/session': [],
 }
 
 topics = ['system,info', 'hotspot,info,debug', 'interface,info', 'system,error,critical', 'dhcp,warning', 'ppp,info']
@@ -157,6 +170,16 @@ MONITOR = {
                      'sfp-vendor-part-number': 'S+31DLC10D', 'sfp-temperature': '38', 'sfp-supply-voltage': '3.291', 'sfp-tx-bias-current': '32', 'sfp-tx-power': '-2.104', 'sfp-rx-power': '-24.950'},
 }
 # الكابل مفصول: الزوج 3 مقطوع على 18 م من كابل طوله 52 م
+SINGLETONS = ('/user-manager', '/radius/incoming', '/ppp/aaa')
+
+
+def secs(v):
+    total = 0
+    for n, u in re.findall(r'(\d+)([wdhms])', v or ''):
+        total += int(n) * {'w': 604800, 'd': 86400, 'h': 3600, 'm': 60, 's': 1}[u]
+    return total
+
+
 TDR = {'ether3': 'open:52,open:52,open:18,open:52'}
 # الفحص العميق (المنفذ معطّل مؤقتاً): نهاية الكابل
 DEEP = {'ether2': 'open:41,open:41,open:41,open:41', 'ether5': 'open:23,open:23,open:23,open:23'}
@@ -274,6 +297,20 @@ class Handler(socketserver.BaseRequestHandler):
                         out.append({'seq': str(i), 'host': args.get('address', ''), 'size': '56', 'ttl': '117', 'time': '%dms' % random.randint(18, 40), 'sent': str(i + 1), 'received': str(i + 1 - (1 if i > 2 else 0)), 'packet-loss': '0' if i < 2 else '25', 'avg-rtt': '24ms'})
             elif cmd == '/cancel':
                 pass
+            elif cmd == '/user-manager/user/monitor':
+                key = args.get('numbers', '')
+                user = next((r for r in DB['/user-manager/user'] if r['.id'] == key or r['name'] == key), None)
+                if user is None:
+                    trap = 'no such item'
+                else:
+                    ss = [x for x in DB['/user-manager/session'] if x.get('user') == user['name']]
+                    out.append({
+                        'total-sessions': str(len(ss)),
+                        'total-uptime': '%ds' % sum(secs(x.get('uptime')) for x in ss),
+                        'total-download': str(sum(int(x.get('download', 0)) for x in ss)),
+                        'total-upload': str(sum(int(x.get('upload', 0)) for x in ss)),
+                        'active-sessions': str(sum(1 for x in ss if x.get('active') == 'true')),
+                    })
             elif cmd == '/interface/ethernet/monitor':
                 port = args.get('numbers', '')
                 row = next((r for r in DB['/interface/ethernet'] if r['name'] == port), None)
@@ -322,19 +359,28 @@ class Handler(socketserver.BaseRequestHandler):
                 else:
                     for r in res:
                         out.append({k: v for k, v in r.items() if proplist is None or k in proplist})
+            elif cmd.endswith('/add') and cmd[:-4] in ('/user-manager/user', '/user-manager/profile', '/user-manager/limitation', '/user-manager/router') \
+                    and any(r.get('name') == args.get('name') for r in DB.get(cmd[:-4], [])):
+                trap = 'failure: entry with the same name already exists'
             elif cmd.endswith('/add'):
                 menu = cmd[:-4]
                 row = {'.id': nid()}
                 row.update(args)
+                if row.get('disabled') in ('yes', 'no'):
+                    row['disabled'] = 'true' if row['disabled'] == 'yes' else 'false'
                 row.setdefault('disabled', 'false')
                 DB.setdefault(menu, []).append(row)
                 done = ['!done', '=ret=' + row['.id']]
             elif cmd.endswith('/set'):
                 menu = cmd[:-4]
+                given = '.id' in args
                 ids = args.pop('.id', '').split(',')
                 hit = False
                 if args.get('disabled') in ('yes', 'no'):
                     args['disabled'] = 'true' if args['disabled'] == 'yes' else 'false'
+                if menu in SINGLETONS and not given:
+                    DB[menu][0].update(args)
+                    hit = True
                 for r in DB.get(menu, []):
                     if r.get('.id') in ids:
                         r.update(args)

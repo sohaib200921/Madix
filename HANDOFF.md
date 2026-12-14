@@ -177,14 +177,16 @@
    ```bash
    W=$(mktemp -d) && mkdir "$W/tree"
    git -C /srv/madix archive HEAD | tar -x -C "$W/tree" && rm -f "$W/tree/config/config.php"
+   ver="$(TZ=Asia/Gaza date +%Y.%m.%d)-$(git -C /srv/madix rev-parse --short=8 HEAD)"
+   echo "$ver" > "$W/tree/RELEASE"   # منذ 2026.12.14: رقم الإصدار في القائمة الجانبية يُقرأ منه
    python3 dev/build_payload.py "$W/tree" "$W/payload.tgz"
    sum=$(sha256sum "$W/payload.tgz" | cut -c1-64)
-   ver="$(date +%Y.%m.%d)-$(git -C /srv/madix rev-parse --short=8 HEAD)"
    L=$(grep -n '^__MADIX_PAYLOAD_BELOW__$' madix-nexus-vps.sh | cut -d: -f1)
    { head -n "$L" madix-nexus-vps.sh | sed -e "12s/.*/MADIX_VERSION=\"$ver\"/" -e "13s/.*/PAYLOAD_SHA256=\"$sum\"/"; base64 -w 76 "$W/payload.tgz"; } > "$W/installer.sh"
    bash -n "$W/installer.sh" && cp "$W/installer.sh" madix-nexus-vps.sh
    ```
-   هذه الخطوات أعادت بناء مثبّت 2026.12.07-7abe4431 بايتاً ببايت. والسطران 12 و13 هما `MADIX_VERSION` و`PAYLOAD_SHA256`.
+   هذه الخطوات أعادت بناء مثبّت 2026.12.07-7abe4431 بايتاً ببايت (قبل سطر `RELEASE`). والسطران 12 و13 هما `MADIX_VERSION` و`PAYLOAD_SHA256`.
+   - ملف `RELEASE` في جذر الحزمة يحمل الإصدار نفسه، والمثبّت ينسخه إلى مجلد التطبيق. `APP_RELEASE` في `app/bootstrap.php` يقرؤه، ويرجع إلى `APP_VERSION` إن غاب (كما في `/srv/madix` المحلي).
 
 ### تطوير الموقع نفسه (منذ 2026-12-13)
 - المستخدم يعطي طلبات الموقع خطوة خطوة. ابدأ `/srv/madix` من المثبّت الحالي (`dev/local-server.sh setup`)، ثم طبّق تعديلات الموقع: `git -C /srv/madix am < madix-web.patch`.
@@ -209,6 +211,25 @@
     - `insights` تُصاغ باللغة الحالية (`Lang::pick`)، لذلك مفتاح التخزين المؤقت للنوع `smart` فيه اللغة. تظهر في `reports/index.php` و`print.php`.
   - **القائمة الجانبية:** بطاقة المستخدم مع الخروج في `partials/sidebar.php`، وقواعد CSS في آخر `app.css`.
   - `I18n` يقبل `Drive` ضمن الكلمات اللاتينية في المقطع.
+- **2026-12-14 (`2026.12.14-b25f51ca`):**
+  - **الرسائل النصية مثل الكاشير** (إيداع `SMS like Madix Cashier`):
+    - `app/Support/Countries.php` (الدول ومفاتيح الاتصال)، و`app/Services/SmsProviders.php` (المزودون وحقولهم ودولهم)، و`app/Services/SmsGateway.php` (الإرسال وصيغ الأرقام والدفعات).
+    - إعدادات `sms.country` و`sms.provider` و`sms.enabled`. TweetSMS لفلسطين بمفاتيحه القديمة `sms.api_key` و`sms.sender`، فالإعدادات القديمة تعمل كما هي.
+    - `SmsService::enabled()` يوقف كل الإرسال. `OutageAlerts::send()` (ومعه `LinkMonitor`) يرسل عبر `SmsService::queue/process`، فتظهر الرسالة في سجل الرسائل وتمر عبر `SmsGateway`.
+    - التبويبات في `partials/sms-tabs.php`، والقوالب في `sms/templates.php`.
+    - `PlatformSms::send($phone, $text, $kind, $tenant, $logBody)`: مع `$kind` تُسجَّل الرسالة في `platform_sms` كما يعرضها سجل المسؤول. رموز التحقق تُسجَّل مخفية.
+    - التذييل أزيل من `layouts/split.php`، ورابط الكاشير في `partials/madix-credit.php`.
+  - **RADIUS (User Manager):** `app/Services/Radius.php` و`RadiusController` و`app/Views/radius/index.php`، وصلاحية `radius.manage`.
+    - ترحيل 29: أعمدة `routers.radius_*` (`radius_mode` للجهاز المربوط، و`radius_backup` لإعداداته الأصلية)، وجدول `radius_users` (لكل كرت أو مشترك أو ملف: اسمه في User Manager، وبصمة خصائصه `hash`، وبصمة حدوده `phash`، والعدادات).
+    - إعدادات `radius.*` في `Settings`. كلمة السر المشتركة مشفّرة بـ `Crypto`.
+    - الربط: `Radius::applyServer()` على السيرفر (`/user-manager` و`/user-manager/router`)، و`applyNas()` على كل جهاز (`/radius` و`/radius/incoming` وملفات الهوتسبوت و`/ppp/aaa`). `detachNas()` يعيد النسخة المحفوظة. كل ما يضيفه النظام عليه التعليق `madix-radius`.
+    - الحسابات: ملف مشترك `mx-c<فئة>` و`mx-p<باقة>`، وملف خاص `mx-k<كرت>` إن كان للكرت إضافات أو استهلاك سابق، حدوده = `CardRules::remaining`. الخصائص `Mikrotik-Rate-Limit` و`Mikrotik-Group` و`Framed-IP-Address`.
+    - الربط مع الموجود: `Provisioner::provisionCard/provisionSubscriber/removeSubscriber` تحوّل الجهاز المربوط إلى `Radius` (وتعود إلى الحساب المحلي عند انقطاع السيرفر إن كان `radius.fallback=local`). `CardService` و`Enforcer` و`UsageGuard` و`RouterTasks` تنادي `Radius::cardsChanged()`. `CardUsage::recompute` يجمع `card_routers` و`radius_users`.
+    - المهمة المجدولة: `Radius::tick()` من `CronService` (الفحص، ثم الصحة والتشغيل المحلي المؤقت، ثم `reconcile` و`syncUsage` و`enforceAllowed` ونقل الحسابات المحلية).
+    - محاكي RouterOS (`dev/ros_mock.py`) صار فيه `/radius` و`/radius/incoming` و`/ppp/aaa` وقوائم `/user-manager` مع `user/monitor`، والقوائم المفردة (singleton) تقبل `set` بلا `.id`، ويرفض الاسم المكرر في User Manager كالجهاز الحقيقي.
+    - لم يُجرَّب على RouterOS وUser Manager حقيقيين.
+  - **رقم الإصدار:** `APP_RELEASE` (من ملف `RELEASE`) في القائمة الجانبية وصفحة المسؤول، ومفتاح `Cache` يتغير معه، فيُبطل التخزين المؤقت مع كل تحديث.
+  - **`I18n`:** لا يترجم عنصراً عليه `translate="no"` (بلا عنصر من نوعه بداخله) ولا الخاصية `data-body`. استعمله لنص يكتبه المستخدم أو يُرسل كما هو (نص الرسائل والقوالب). `RADIUS` و`User Manager` ضمن الكلمات اللاتينية في المقطع.
 
 ### نسخة جديدة من المثبّت
 إن نزلت نسخة أحدث من `madix-nexus-vps.sh` على فرع آخر: ادمج ذلك الفرع، ثم في `/srv/madix` أنشئ commit أساس جديداً بلا أب من حزمة المثبّت الجديد (فهرس مؤقت + `git commit-tree`)، وانقل التعديلات فوقه بـ `git rebase --onto <الأساس-الجديد> <الأساس-القديم> master`، ثم أعد تصدير الباتش وتحقق منه كما في الأعلى.
@@ -534,4 +555,5 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 | 2026-12-07 | الرابعة | `5802062` | اكتمل 3.0.1: الخريطة ببلاطات حقيقية كالموقع (شوارع OpenStreetMap وقمر صناعي Esri، ومخزن بلاطات بعميل منفصل)، ونقل الجلسة والبصمة من خادم 3.0.0 إلى madix.org، والتطبيق الموقّع `release/Madix-Nexus-3.0.1.apk` بدل 3.0.0 مع README. البناء الكامل بلا تحذيرات، والاختبارات 89/89 دون تخطٍّ، وLint بلا ملاحظات، وجولة 86 شاشة. رابط التحميل جُرِّب من GitHub وتطابقت بصمته. لم يُجرَّب على هاتف حقيقي. التالي: ملاحظات المستخدم بعد التجربة |
 | 2026-12-13 | الخامسة (فرع `claude/admiring-noether-1gql5c`) | `759d85b` | العمل انتقل إلى الموقع بطلب المستخدم. مثبّت `2026.12.13-acccc8ec`: رمز بوت تيليجرام مخفي، والتنبيه الفوري للانقطاع بتيليجرام والرسائل النصية مع التصعيد ورسالة العودة، مطفأ افتراضياً. اختُبر محلياً بمحاكيات تيليجرام والرسائل وبالمهمة المجدولة الحقيقية. التالي: خطوة المستخدم التالية |
 | 2026-12-13 | الخامسة (فرع `claude/admiring-noether-1gql5c`) | `6c08e98` | مثبّت `2026.12.13-393b7667`: مراقبة جودة الروابط لكل برج (الإشارة وping والفقد، سجل ورسم بياني، حدود عامة وخاصة)، وتنبيه تراجع الجودة بتيليجرام والرسائل النصية، مطفأ افتراضياً. اختُبر محلياً بمحاكي RouterOS ومحاكيات الرسائل، وبتثبيت جديد. التالي: خطوة المستخدم التالية |
-| 2026-12-13 | الخامسة (فرع `claude/admiring-noether-1gql5c`) | (هذا الرفع) | مثبّت `2026.12.13-49ff17c8`: النسخ الاحتياطي على Google Drive (ربط لكل شبكة، رفع مجدول بعدد نسخ، استرجاع)، والتقارير الذكية (مقارنة بالشهر الماضي، الربح لكل برج، الفئات الأكثر مبيعاً، من لم يجدد، من ينتهي قريباً، ملاحظات)، وتعديلات القائمة الجانبية. اختُبر محلياً بمحاكٍ لـ Google وبتثبيت جديد، ولم يُجرَّب Google الحقيقي. التالي: خطوة المستخدم التالية |
+| 2026-12-13 | الخامسة (فرع `claude/admiring-noether-1gql5c`) | `3b4f56f` | مثبّت `2026.12.13-49ff17c8`: النسخ الاحتياطي على Google Drive (ربط لكل شبكة، رفع مجدول بعدد نسخ، استرجاع)، والتقارير الذكية (مقارنة بالشهر الماضي، الربح لكل برج، الفئات الأكثر مبيعاً، من لم يجدد، من ينتهي قريباً، ملاحظات)، وتعديلات القائمة الجانبية. اختُبر محلياً بمحاكٍ لـ Google وبتثبيت جديد، ولم يُجرَّب Google الحقيقي. التالي: خطوة المستخدم التالية |
+| 2026-12-14 | الخامسة (فرع `claude/admiring-noether-1gql5c`) | (هذا الرفع) | مثبّت `2026.12.14-b25f51ca`: الرسائل النصية مثل الكاشير (الدولة والمزود، تبويبات، قوالب، تشغيل وإيقاف)، ورسائل المنصة التلقائية في سجل المسؤول، وإزالة التذييل من الدخول والتسجيل، ورابط cashier.madix.org، وRADIUS عبر User Manager (الكروت والمشتركون والسرعات والمدة والحجم وجلسة واحدة والتشغيل المحلي المؤقت عند انقطاع السيرفر)، ورقم الإصدار في القائمة الجانبية. اختُبر محلياً بمحاكي RouterOS وUser Manager ومحاكيات الرسائل، وبتثبيت جديد وتحديث من الإصدار السابق. لم يُجرَّب RADIUS على أجهزة حقيقية. التالي: خطوة المستخدم التالية |
