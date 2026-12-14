@@ -1,7 +1,7 @@
 From acccc8ec3899a1eedcdf69a02ba01a086985ecb5 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 19:03:58 +0000
-Subject: [PATCH 1/9] Hidden Telegram bot token and instant outage alerts
+Subject: [PATCH 01/10] Hidden Telegram bot token and instant outage alerts
 
 - Telegram bot tokens (admin and customer bot) work like the SMS key: never
   shown after saving (web page and app API), an empty field keeps the saved
@@ -866,7 +866,7 @@ index e48a3c9..bd797a8 100644
 From 393b766720e38a72158600fe9d051b7c82667f30 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 19:41:54 +0000
-Subject: [PATCH 2/9] Link quality monitoring per tower with alerts
+Subject: [PATCH 02/10] Link quality monitoring per tower with alerts
 
 Monitored links measured from a MikroTik device: wireless signal, SNR,
 CCQ and rate from the registration table, ping and packet loss. Readings
@@ -2494,7 +2494,7 @@ index 5f05648..ce2ef3b 100644
 From 49ff17c81b2866eb3c1c97561e90ea780ff97ee6 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 20:13:52 +0000
-Subject: [PATCH 3/9] Google Drive offsite backup, smart reports, sidebar
+Subject: [PATCH 03/10] Google Drive offsite backup, smart reports, sidebar
  refresh
 
 - Back up each network to its own Google Drive account. Uploads run daily or
@@ -4260,7 +4260,7 @@ index 226aedb..f61be38 100644
 From b868527b330ab9a6e292b8e9b5aca00806ace4fa Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 23:14:04 +0000
-Subject: [PATCH 4/9] SMS like Madix Cashier: country and provider, tabs,
+Subject: [PATCH 04/10] SMS like Madix Cashier: country and provider, tabs,
  templates, on/off; platform auto messages in the admin log; footer and
  cashier link
 
@@ -6507,7 +6507,7 @@ index 182f4cc..55f5d23 100644
 From 52de63baf521d9e242e83f33e73973a6462482fc Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sun, 13 Dec 2026 23:59:06 +0000
-Subject: [PATCH 5/9] RADIUS (MikroTik User Manager) support, release version
+Subject: [PATCH 05/10] RADIUS (MikroTik User Manager) support, release version
  in the sidebar
 
 - Link MikroTik devices to a User Manager server per network. Cards and
@@ -9013,7 +9013,7 @@ index eddc58e..73dfe96 100644
 From b25f51ca3d9b4ac6adea0ca67e83172412f95e9c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 14 Dec 2026 00:04:23 +0000
-Subject: [PATCH 6/9] FEATURES: notes for the 2026-12-14 update (RADIUS, SMS,
+Subject: [PATCH 06/10] FEATURES: notes for the 2026-12-14 update (RADIUS, SMS,
  footer, version)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -9059,8 +9059,8 @@ index 2cac426..88a1280 100644
 From 10538e86950e608f52f127fc57d1f3c2cb20a043 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 14 Dec 2026 14:23:27 +0000
-Subject: [PATCH 7/9] Teal design with live sidebar card, long-press dashboard
- arranging, 3-day sign-in
+Subject: [PATCH 07/10] Teal design with live sidebar card, long-press
+ dashboard arranging, 3-day sign-in
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -10284,7 +10284,7 @@ index 14b5d61..4d67466 100644
 From 83d8bc5a4ce77f60ab8f9542e73e4fa3e5aa6c15 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 14 Dec 2026 14:23:41 +0000
-Subject: [PATCH 8/9] FEATURES: notes for the second 2026-12-14 update (teal
+Subject: [PATCH 08/10] FEATURES: notes for the second 2026-12-14 update (teal
  design, long-press arranging, 3-day sign-in)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
@@ -10319,7 +10319,7 @@ index 88a1280..c8fd52d 100644
 From af55370b390ef24cb2fd910d88a629db0a5aeede Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Mon, 14 Dec 2026 15:20:21 +0000
-Subject: [PATCH 9/9] Release 2.4.0: new sidebar on every design, modern
+Subject: [PATCH 09/10] Release 2.4.0: new sidebar on every design, modern
  dashboard cards, landing colors switch, clearer text
 
 - Version is now a plain number (APP_VERSION 2.4.0), used by RELEASE, the installer, the sidebar, the admin and madix status.
@@ -11798,6 +11798,34 @@ index 4d67466..ffdac1f 100644
  var NAMES={};
  Array.prototype.forEach.call(form.querySelectorAll('[data-preset]'),function(b){
  NAMES[b.getAttribute('data-preset')]=(b.querySelector('.dz-preset-text b')||{}).textContent||'';
+-- 
+2.43.0
+
+
+From c43794c46d08206e4eb7766542ae0d23d0e23812 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 14 Dec 2026 15:22:53 +0000
+Subject: [PATCH 10/10] Sidebar: solid white alert dot on brand and gradient
+ sidebars
+
+The red dot was hard to see on red and colored sidebars.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014Gj9MqPxNgp1FPA6mpkCxA
+---
+ public/assets/css/app.css | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/public/assets/css/app.css b/public/assets/css/app.css
+index 87a3e80..04f3887 100644
+--- a/public/assets/css/app.css
++++ b/public/assets/css/app.css
+@@ -79,4 +79,4 @@ a.dtile-col:hover .dtile-value{color:var(--primary)}
+ [data-nav-layout="sections"]{--sidebar-w:300px}
+ [data-nav-style="filled"] .section-link.is-active{border-color:var(--primary);background:var(--primary);color:var(--on-primary);font-weight:700;box-shadow:0 10px 22px -14px color-mix(in srgb,var(--primary) 90%,#000),inset 0 1px 0 rgba(255,255,255,.16)}[data-nav-style="filled"] .section-link.is-active .section-icon{background:color-mix(in srgb,var(--on-primary) 18%,transparent);color:inherit;box-shadow:none}[data-nav-style="filled"] .section-link:not(.is-active) .section-icon{background:color-mix(in srgb,var(--primary) 10%,transparent);color:var(--primary)}[data-nav-style="filled"] .section-link.is-active:hover{color:var(--on-primary);border-color:var(--primary)}
+ :is([data-sidebar-style="dark"],[data-sidebar-style="brand"],[data-sidebar-style="gradient"]) .nav-search.has-slash .nav-kbd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);color:rgba(255,255,255,.82)}[data-sidebar-head="stats"] .topbar-brand .net-mark:not(.has-logo),[data-sidebar-head="stats"][data-sidebar-style="dark"] .sidebar-card .net-mark:not(.has-logo){background:linear-gradient(135deg,color-mix(in srgb,var(--primary) 62%,#fff) 0%,var(--primary) 55%,color-mix(in srgb,var(--primary) 78%,#000) 100%);color:var(--on-primary)}[data-sidebar-head="stats"]:is([data-sidebar-style="brand"],[data-sidebar-style="gradient"]) .sidebar-card .net-mark:not(.has-logo){background:rgba(255,255,255,.18);color:#fff}
+-:is([data-sidebar-style="brand"],[data-sidebar-style="gradient"]) .nav-dept-dot{box-shadow:0 0 0 2px rgba(255,255,255,.9)}
++:is([data-sidebar-style="brand"],[data-sidebar-style="gradient"]) .nav-dept-dot{background:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.3)}
 -- 
 2.43.0
 
