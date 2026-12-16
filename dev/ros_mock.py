@@ -152,6 +152,11 @@ DB = {
     '/user-manager/user-profile': [],
     '/user-manager/router': [],
     '/user-manager/session': [],
+    # DNS والجدار الناري (فلترة المحتوى): مدخلات صاحب الشبكة تبقى كما هي
+    '/ip/dns': [{'servers': '8.8.8.8', 'allow-remote-requests': 'true', 'cache-size': '2048KiB'}],
+    '/ip/dns/static': rows({'name': 'router.lan', 'address': '10.5.50.1', 'type': 'A', 'ttl': '1d'}),
+    '/ip/firewall/nat': rows({'chain': 'srcnat', 'action': 'masquerade', 'out-interface': 'ether1', 'packets': '983421', 'bytes': '771234123', 'comment': ''}),
+    '/ip/firewall/address-list': rows({'list': 'blocked', 'address': '203.0.113.7', 'comment': ''}),
 }
 
 topics = ['system,info', 'hotspot,info,debug', 'interface,info', 'system,error,critical', 'dhcp,warning', 'ppp,info']
@@ -170,7 +175,7 @@ MONITOR = {
                      'sfp-vendor-part-number': 'S+31DLC10D', 'sfp-temperature': '38', 'sfp-supply-voltage': '3.291', 'sfp-tx-bias-current': '32', 'sfp-tx-power': '-2.104', 'sfp-rx-power': '-24.950'},
 }
 # الكابل مفصول: الزوج 3 مقطوع على 18 م من كابل طوله 52 م
-SINGLETONS = ('/user-manager', '/radius/incoming', '/ppp/aaa')
+SINGLETONS = ('/user-manager', '/radius/incoming', '/ppp/aaa', '/ip/dns')
 
 
 def secs(v):
@@ -336,7 +341,7 @@ class Handler(socketserver.BaseRequestHandler):
                 DB['/file'].extend(rows({'name': args.get('name', 'backup') + '.backup', 'type': 'backup', 'size': '391168', 'creation-time': time.strftime('%Y-%m-%d %H:%M:%S')}))
             elif cmd == '/export':
                 DB['/file'].extend(rows({'name': args.get('file', 'export') + '.rsc', 'type': 'script', 'size': '18432', 'creation-time': time.strftime('%Y-%m-%d %H:%M:%S')}))
-            elif cmd in ('/system/reboot', '/ip/hotspot/user/reset-counters'):
+            elif cmd in ('/system/reboot', '/ip/hotspot/user/reset-counters', '/ip/dns/cache/flush'):
                 pass
             elif cmd == '/tool/fetch':
                 out.append({'status': 'finished', 'downloaded': '4'})
@@ -353,6 +358,18 @@ class Handler(socketserver.BaseRequestHandler):
                     for r in data:
                         if r['name'] == 'ether2':
                             r['rx-fcs-error'] = str(int(r['rx-fcs-error']) + random.randint(2, 6))
+                if menu == '/ip/firewall/nat':
+                    # قواعد الفلترة تلتقط طلبات DNS
+                    for r in data:
+                        if r.get('comment', '').startswith('madix-filter:') and r.get('disabled') != 'true':
+                            r['packets'] = str(int(r.get('packets', '0')) + random.randint(3, 40))
+                if menu == '/ip/firewall/address-list':
+                    # PPP يضيف عنوان المشترك إلى قائمة ملفه عند اتصاله
+                    lists = {p.get('name'): p.get('address-list', '') for p in DB['/ppp/profile']}
+                    secrets = {x.get('name'): x.get('profile', 'default') for x in DB['/ppp/secret']}
+                    dyn = [{'.id': '*D%d' % i, 'list': lists.get(secrets.get(a.get('name')), ''), 'address': a.get('address', ''), 'dynamic': 'true', 'disabled': 'false'}
+                           for i, a in enumerate(DB['/ppp/active']) if lists.get(secrets.get(a.get('name')), '')]
+                    data = data + dyn
                 res = [r for r in data if all(r.get(k, '') == v for k, v in where.items())]
                 if 'count-only' in args:
                     done = ['!done', '=ret=%d' % len(res)]
@@ -369,6 +386,9 @@ class Handler(socketserver.BaseRequestHandler):
                 if row.get('disabled') in ('yes', 'no'):
                     row['disabled'] = 'true' if row['disabled'] == 'yes' else 'false'
                 row.setdefault('disabled', 'false')
+                if menu == '/ip/firewall/nat':
+                    row.setdefault('packets', '0')
+                    row.setdefault('bytes', '0')
                 DB.setdefault(menu, []).append(row)
                 done = ['!done', '=ret=' + row['.id']]
             elif cmd.endswith('/set'):
