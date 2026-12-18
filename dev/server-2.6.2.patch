@@ -1,0 +1,28 @@
+diff --git a/RELEASE b/RELEASE
+index 6a6a3d8..097a15a 100644
+--- a/RELEASE
++++ b/RELEASE
+@@ -1 +1 @@
+-2.6.1
++2.6.2
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index 0628ca5..cc612ff 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -10,5 +10,5 @@ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.6.1');
++define('APP_VERSION', '2.6.2');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+diff --git a/public/assets/css/app.css b/public/assets/css/app.css
+index d010893..8950d23 100644
+--- a/public/assets/css/app.css
++++ b/public/assets/css/app.css
+@@ -104,4 +104,5 @@ a.dtile-col:hover .dtile-value{color:var(--primary)}
+ .nav-sub>.nav-link:last-child .nav-branch::after{display:none}
+ .nav-sub>.nav-link:hover .nav-branch::before{border-color:color-mix(in srgb,var(--primary) 55%,var(--sidebar-border,var(--border)))}
++.sidebar-nav.is-sections:not(.is-searching) .nav-sub>.nav-link.is-active::before{content:none}
+ .nav-sub>.nav-link.is-active .nav-branch{width:calc(-1 * var(--tree-start) - 1px)}
+ .nav-sub>.nav-link.is-active .nav-branch::before{border-color:var(--tree-on)}
