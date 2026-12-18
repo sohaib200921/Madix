@@ -1,0 +1,384 @@
+diff --git a/RELEASE b/RELEASE
+index e70b452..6a6a3d8 100644
+--- a/RELEASE
++++ b/RELEASE
+@@ -1 +1 @@
+-2.6.0
++2.6.1
+diff --git a/app/Controllers/MobileOpsController.php b/app/Controllers/MobileOpsController.php
+index b879152..819d0cf 100644
+--- a/app/Controllers/MobileOpsController.php
++++ b/app/Controllers/MobileOpsController.php
+@@ -534,7 +534,7 @@ final class MobileOpsController extends Controller
+         return MobileController::paged(array_map(static fn ($a) => [
+             'id' => (int) $a['id'], 'employee' => $a['employee_name'], 'employee_id' => self::i($a['employee_id']), 'action' => (string) $a['action'],
+             'action_label' => Audit::ACTIONS[$a['action']] ?? (string) $a['action'], 'entity_type' => $a['entity_type'], 'entity_id' => self::i($a['entity_id']),
+-            'summary' => (string) $a['summary'], 'ip' => $a['ip'], 'created_at' => $a['created_at'],
++            'summary' => Audit::summary($a['action'], (string) $a['summary']), 'ip' => $a['ip'], 'created_at' => $a['created_at'],
+         ], $rows), $total, $page, 50, [
+             'employees' => self::pairs(DB::pairs('SELECT id, name FROM employees ORDER BY name')),
+             'actions' => self::options(Audit::ACTIONS),
+diff --git a/app/Core/Audit.php b/app/Core/Audit.php
+index 2075134..9dc1768 100644
+--- a/app/Core/Audit.php
++++ b/app/Core/Audit.php
+@@ -154,6 +154,17 @@ final class Audit
+         }
+     }
+ 
++    /** Localize the action only. Package names are user data, including in older records. */
++    public static function summary(string $action, string $text, bool $html = false): string
++    {
++        if ($action !== 'cards.generate' || !Lang::isEn()
++            || !preg_match('/^توليد ([0-9]+) كرت من باقة (.+)$/usD', $text, $match)) {
++            return $html ? e($text) : $text;
++        }
++        $prefix = 'Generated ' . $match[1] . ($match[1] === '1' ? ' card' : ' cards') . ' from package ';
++        return $prefix . ($html ? '<bdi translate="no">' . e($match[2]) . '</bdi>' : I18n::keep($match[2]));
++    }
++
+     public static function label(string $action): string
+     {
+         return self::ACTIONS[$action] ?? $action;
+diff --git a/app/Services/AssistantActions.php b/app/Services/AssistantActions.php
+index 2cfdf2c..4fb11fa 100644
+--- a/app/Services/AssistantActions.php
++++ b/app/Services/AssistantActions.php
+@@ -31,7 +31,7 @@ final class AssistantActions
+         'card_extend'         => ['cards.manage', 'تمديد كرت: {"type":"card_extend","card":"رقم الكرت","days":1,"hours":0}'],
+         'disconnect'          => ['sessions.disconnect', 'فصل متصل: {"type":"disconnect","user":"رقم الكرت أو اسم دخول المشترك"}'],
+         'block_device'        => ['devices.block', 'حظر جهاز من الشبكة: {"type":"block_device","mac":"AA:BB:CC:DD:EE:FF","reason":"السبب"}'],
+-        'router_reboot'       => ['routers.control', 'إعادة تشغيل جهاز MikroTik: {"type":"router_reboot","router":"اسم الجهاز"}'],
++        'router_reboot'       => ['routers.reboot', 'إعادة تشغيل جهاز MikroTik: {"type":"router_reboot","router":"اسم الجهاز"}'],
+         'router_sync'         => ['routers.view', 'مزامنة جهاز MikroTik الآن: {"type":"router_sync","router":"اسم الجهاز"}'],
+         'router_backup'       => ['routers.backup', 'نسخة احتياطية على جهاز MikroTik: {"type":"router_backup","router":"اسم الجهاز"}'],
+         'routeros'            => ['routers.control', 'أمر RouterOS مباشر على جهاز MikroTik (لصاحب الشبكة فقط؛ القراءة بـ print): {"type":"routeros","router":"اسم الجهاز","command":"/ip/hotspot/active/print","params":{"مفتاح":"قيمة"}}'],
+diff --git a/app/Services/MonthlyReport.php b/app/Services/MonthlyReport.php
+index 7806a37..ba7c936 100644
+--- a/app/Services/MonthlyReport.php
++++ b/app/Services/MonthlyReport.php
+@@ -172,7 +172,10 @@ final class MonthlyReport
+     public static function write(string $month, string $path, ?string $lang = null, ?int $now = null): array
+     {
+         if (!self::available()) {
+-            throw new RuntimeException('الخادم لا يدعم إنشاء ملفات PDF (إضافة GD مع FreeType).');
++            throw new RuntimeException(Lang::pick(
++                'تعذر إنشاء التقرير. تحقق من دعم GD وFreeType وJPEG وملفات خطوط Cairo على الخادم.',
++                'Report unavailable. Check GD, FreeType, JPEG and the Cairo font files on the server.'
++            ));
+         }
+         $lang ??= Lang::default();
+         $before = Lang::current();
+diff --git a/app/Services/TelegramBot.php b/app/Services/TelegramBot.php
+index 8571437..5876bee 100644
+--- a/app/Services/TelegramBot.php
++++ b/app/Services/TelegramBot.php
+@@ -327,46 +327,108 @@ final class TelegramBot
+         $sent = [];
+         $hm = date('H:i', $now);
+         $today = date('Y-m-d', $now);
+-        if (Settings::bool('telegram.report_daily') && $hm >= self::time('telegram.daily_time', '23:00') && Settings::get('telegram.last_daily', '') !== $today) {
+-            Settings::set('telegram.last_daily', $today);
+-            Telegram::broadcast(Digest::telegram('التقرير اليومي', $today, $today, true));
+-            $sent[] = 'daily';
+-        }
+         $week = date('o-W', $now);
+-        if (Settings::bool('telegram.report_weekly') && (int) date('w', $now) === Settings::int('telegram.weekly_day', 6)
+-            && $hm >= self::time('telegram.weekly_time', '22:00') && Settings::get('telegram.last_weekly', '') !== $week) {
+-            Settings::set('telegram.last_weekly', $week);
+-            Telegram::broadcast(Digest::telegram('التقرير الأسبوعي', date('Y-m-d', $now - 6 * 86400), $today));
+-            $sent[] = 'weekly';
+-        }
+         $month = date('Y-m', $now);
+-        if (Settings::bool('telegram.report_monthly') && (int) date('j', $now) === 1
+-            && $hm >= self::time('telegram.monthly_time', '09:00') && Settings::get('telegram.last_monthly', '') !== $month) {
+-            Settings::set('telegram.last_monthly', $month);
+-            $prev = strtotime('first day of last month', $now);
+-            Telegram::broadcast(Digest::telegram('التقرير الشهري · ' . date('Y-m', $prev), date('Y-m-01', $prev), date('Y-m-t', $prev)));
+-            $sent[] = 'monthly';
+-        }
+-        // ملف PDF للشهر المكتمل، بخيار مستقل عن التقرير النصي وفي نفس الموعد
+-        if (Settings::bool('telegram.monthly_pdf') && (int) date('j', $now) === 1
+-            && $hm >= self::time('telegram.monthly_time', '09:00') && Settings::get('telegram.last_monthly_pdf', '') !== $month) {
+-            Settings::set('telegram.last_monthly_pdf', $month);
+-            $r = self::sendMonthlyPdf(MonthlyReport::lastMonth($now), $now);
+-            if (!$r['ok']) {
+-                log_message('warning', 'telegram monthly pdf: ' . $r['message']);
++        $monthlyDue = (int) date('j', $now) === 1 && $hm >= self::time('telegram.monthly_time', '09:00');
++        $previous = strtotime('first day of last month', $now);
++        $jobs = [
++            'daily' => ['report_daily', $today, $hm >= self::time('telegram.daily_time', '23:00'),
++                static fn (string $day) => Digest::telegram('التقرير اليومي', $day, $day, true)],
++            'weekly' => ['report_weekly', $week, (int) date('w', $now) === Settings::int('telegram.weekly_day', 6)
++                && $hm >= self::time('telegram.weekly_time', '22:00'),
++                static fn (string $day) => Digest::telegram('التقرير الأسبوعي', date('Y-m-d', strtotime('-6 days', strtotime($day))), $day)],
++            'monthly' => ['report_monthly', $month, $monthlyDue,
++                static fn (string $day) => Digest::telegram('تقرير الشهر · ' . date('Y-m', $previous), date('Y-m-01', $previous), date('Y-m-t', $previous))],
++            'monthly_pdf' => ['monthly_pdf', $month, $monthlyDue, null],
++        ];
++        foreach ($jobs as $type => [$flag, $period, $due, $digest]) {
++            if (!Settings::bool('telegram.' . $flag) || Settings::get('telegram.last_' . $type) === $period) {
++                continue;
++            }
++            try {
++                if (self::deliverScheduled($type, $period, $due, $digest, $now)) {
++                    $sent[] = $type;
++                }
++            } catch (Throwable $e) {
++                log_message('warning', "telegram scheduled $type: " . $e->getMessage());
+             }
+-            $sent[] = 'monthly_pdf';
+         }
+         return $sent;
+     }
+ 
++    // CronService serializes runs. Keep a receipt for each confirmed chat, even
++    // if another chat fails or the next run takes place after the first day.
++    private static function deliverScheduled(string $type, string $period, bool $due, ?callable $digest, int $now): bool
++    {
++        $key = 'telegram.pending_' . $type;
++        $state = json_decode((string) Settings::get($key, ''), true);
++        // A late text report can cross midnight. Keep its original dates until
++        // the next scheduled report, even when the ISO week changed overnight.
++        $today = date('Y-m-d', $now);
++        if (!$due && in_array($type, ['daily', 'weekly'], true) && isset($state['period'], $state['date'])) {
++            $oldest = date('Y-m-d', strtotime($type === 'weekly' ? '-7 days' : '-1 day', $now));
++            if ($state['date'] >= $oldest && $state['date'] <= $today) {
++                $period = $state['period'];
++            }
++        }
++        if (($state['period'] ?? null) !== $period) {
++            if (!$due) {
++                return false;
++            }
++            $state = ['period' => $period, 'attempt' => 0, 'done' => [], 'date' => $today];
++        } elseif ($now < ($state['next'] ?? 0)) {
++            return false;
++        }
++        $chats = Telegram::chats();
++        $pending = array_values(array_diff($chats, $state['done']));
++        if (!$chats) {
++            return false;
++        }
++        $persist = static function () use ($key, &$state): void {
++            Settings::set($key, json_encode($state, JSON_THROW_ON_ERROR));
++        };
++        $state['attempt']++;
++        $delays = [300, 900, 1800, 3600, 10800, 21600];
++        $state['next'] = $now + $delays[min($state['attempt'] - 1, count($delays) - 1)];
++        $persist();
++        $confirm = static function (string $chat) use (&$state, $persist): void {
++            $state['done'][] = $chat;
++            $persist();
++        };
++        if ($pending && $digest === null) {
++            $result = self::deliverPdf(MonthlyReport::lastMonth($now), $now, $pending, $confirm);
++            if (!$result['ok']) {
++                log_message('warning', 'telegram monthly pdf: ' . $result['message']);
++            }
++        } elseif ($pending) {
++            $html = $digest($state['date']);
++            foreach ($pending as $chat) {
++                if (Telegram::send($chat, $html)) {
++                    $confirm($chat);
++                }
++            }
++        }
++        $missing = count(array_diff($chats, $state['done']));
++        if ($missing > 0) {
++            log_message('warning', "telegram $type $period: $missing pending, retry at " . date('Y-m-d H:i', $state['next']));
++            return false;
++        }
++        Settings::setMany(['telegram.last_' . $type => $period, $key => null]);
++        log_message('info', "telegram $type $period: delivered to " . count($chats));
++        return true;
++    }
++
+     /**
+      * إرسال ملف التقرير الشهري لشهر (Y-m) إلى محادثات الإدارة.
+      * @return array{ok:bool, message:string}
+      */
+     public static function sendMonthlyPdf(string $month, ?int $now = null): array
+     {
+-        $chats = Telegram::chats();
++        return self::deliverPdf($month, $now, Telegram::chats(), null);
++    }
++
++    private static function deliverPdf(string $month, ?int $now, array $chats, ?callable $confirm): array
++    {
+         if (Telegram::token() === '' || !$chats) {
+             return ['ok' => false, 'message' => 'أدخل رمز البوت ومعرّف المحادثة.'];
+         }
+@@ -385,6 +447,9 @@ final class TelegramBot
+                     $r = Telegram::sendDocument(Telegram::token(), $chat, $path, MonthlyReport::fileName($month), $caption);
+                     if ($r['ok'] ?? false) {
+                         $sent++;
++                        if ($confirm !== null) {
++                            $confirm($chat);
++                        }
+                     } else {
+                         $error = (count($chats) > 1 ? 'المحادثة ' . $chat . ': ' : '') . Telegram::explain($r);
+                     }
+@@ -400,8 +465,11 @@ final class TelegramBot
+                 @unlink($path);
+             }
+         }
+-        return $sent > 0
+-            ? ['ok' => true, 'message' => $sent === count($chats) ? 'تم الإرسال.' : 'تم الإرسال إلى ' . $sent . ' من ' . count($chats) . '.']
++        if ($sent > 0 && $sent < count($chats)) {
++            return ['ok' => false, 'message' => 'تم الإرسال إلى ' . $sent . ' من ' . count($chats) . '.'];
++        }
++        return $sent === count($chats)
++            ? ['ok' => true, 'message' => 'تم الإرسال.']
+             : ['ok' => false, 'message' => $error !== '' ? $error : 'تعذّر الإرسال.'];
+     }
+ 
+diff --git a/app/Support/GdText.php b/app/Support/GdText.php
+index 71ea3ab..6dd6609 100644
+--- a/app/Support/GdText.php
++++ b/app/Support/GdText.php
+@@ -16,7 +16,28 @@ final class GdText
+     /** هل يستطيع الخادم رسم النصوص؟ (GD مع FreeType) */
+     public static function available(): bool
+     {
+-        return function_exists('imagettftext') && function_exists('imagejpeg') && is_file(self::font(true, true));
++        static $ready = null;
++        if ($ready !== null) {
++            return $ready;
++        }
++        if (!function_exists('gd_info') || !(gd_info()['FreeType Support'] ?? false)
++            || !function_exists('imagettftext') || !function_exists('imagettfbbox')
++            || !function_exists('imagejpeg') || !(gd_info()['JPEG Support'] ?? false)) {
++            return $ready = false;
++        }
++        try {
++            foreach ([true, false] as $arabic) {
++                foreach ([true, false] as $bold) {
++                    $path = self::font($arabic, $bold);
++                    if (!is_readable($path) || @imagettfbbox(12, 0, $path, $arabic ? 'س' : 'A') === false) {
++                        return $ready = false;
++                    }
++                }
++            }
++        } catch (\Throwable $e) {
++            return $ready = false;
++        }
++        return $ready = true;
+     }
+ 
+     public static function font(bool $arabic, bool $bold): string
+diff --git a/app/Support/ImagePdf.php b/app/Support/ImagePdf.php
+index 12fff9c..d5f0404 100644
+--- a/app/Support/ImagePdf.php
++++ b/app/Support/ImagePdf.php
+@@ -38,8 +38,15 @@ final class ImagePdf
+     public function addPage(\GdImage $img, int $quality = 82): void
+     {
+         ob_start();
+-        imagejpeg($img, null, $quality);
+-        $jpeg = (string) ob_get_clean();
++        try {
++            $encoded = imagejpeg($img, null, $quality);
++            $jpeg = (string) ob_get_contents();
++        } finally {
++            ob_end_clean();
++        }
++        if (!$encoded || !str_starts_with($jpeg, "\xFF\xD8") || !str_ends_with($jpeg, "\xFF\xD9")) {
++            throw new RuntimeException('تعذّر إنشاء صورة صفحة التقرير.');
++        }
+         $w = imagesx($img);
+         $h = imagesy($img);
+         $imgObj = $this->next++;
+@@ -81,7 +88,9 @@ final class ImagePdf
+         }
+         $out .= "trailer\n<< /Size " . $size . ' /Root 1 0 R /Info ' . $info . " 0 R >>\nstartxref\n" . $xref . "\n%%EOF\n";
+         $this->write($out);
+-        fclose($this->fh);
++        if (!fflush($this->fh) || !fclose($this->fh)) {
++            throw new RuntimeException('تعذّر حفظ ملف PDF.');
++        }
+         $this->closed = true;
+     }
+ 
+@@ -100,7 +109,7 @@ final class ImagePdf
+ 
+     private function write(string $s): void
+     {
+-        if (fwrite($this->fh, $s) === false) {
++        if (fwrite($this->fh, $s) !== strlen($s)) {
+             throw new RuntimeException('تعذّر كتابة ملف PDF.');
+         }
+     }
+diff --git a/app/Views/admin/tenant.php b/app/Views/admin/tenant.php
+index 8166cec..aab7d6e 100644
+--- a/app/Views/admin/tenant.php
++++ b/app/Views/admin/tenant.php
+@@ -91,7 +91,7 @@ $s = static fn (string $k) => $stats[$k] ?? 0;
+         <thead><tr><th>التاريخ</th><th>العملية</th><th>الوصف</th><th>المستخدم</th></tr></thead>
+         <tbody>
+         <?php foreach ($audit as $a): ?>
+-          <tr><td class="nowrap text-sm"><?= e(fmt_dt($a['created_at'])) ?></td><td class="nowrap text-sm"><?= e(Audit::label($a['action'])) ?></td><td class="text-sm"><?= e($a['description']) ?></td><td class="text-sm"><?= e($a['employee_name'] ?? '—') ?></td></tr>
++          <tr><td class="nowrap text-sm"><?= e(fmt_dt($a['created_at'])) ?></td><td class="nowrap text-sm"><?= e(Audit::label($a['action'])) ?></td><td class="text-sm"><?= Audit::summary($a['action'], (string) $a['description'], true) ?></td><td class="text-sm"><?= e($a['employee_name'] ?? '—') ?></td></tr>
+         <?php endforeach; ?>
+         </tbody>
+       </table></div>
+diff --git a/app/Views/audit/index.php b/app/Views/audit/index.php
+index cb43609..710ccfd 100644
+--- a/app/Views/audit/index.php
++++ b/app/Views/audit/index.php
+@@ -47,7 +47,7 @@ $req = Request::current();
+           <td><?= e($r['employee_name'] ?? 'النظام') ?></td>
+           <td class="nowrap"><span class="badge <?= str_contains($r['action'], 'delete') || $r['action'] === 'auth.failed' ? 'badge-danger' : (str_contains($r['action'], 'create') || str_contains($r['action'], 'generate') ? 'badge-success' : 'badge-primary') ?>"><?= e(Audit::label($r['action'])) ?></span></td>
+           <td>
+-            <?= e($r['summary']) ?>
++            <?= Audit::summary($r['action'], (string) $r['summary'], true) ?>
+             <?php if ($r['details']): ?>
+               <details class="text-sm text-muted"><summary style="cursor:pointer">عرض البيانات</summary><pre class="code-block mt-1" style="max-height:200px"><?= e(json_encode(json_decode($r['details'], true), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) ?></pre></details>
+             <?php endif; ?>
+diff --git a/app/Views/telegram/index.php b/app/Views/telegram/index.php
+index 69c57fc..68cc23b 100644
+--- a/app/Views/telegram/index.php
++++ b/app/Views/telegram/index.php
+@@ -6,6 +6,8 @@
+  * @var array $staff
+  */
+ use App\Core\Settings;
++use App\Core\Lang;
++use App\Services\MonthlyReport;
+ 
+ $v->title = 'بوت تيليجرام';
+ $v->script('js/telegram-tools.js');
+@@ -90,6 +92,20 @@ $days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء',
+         </div>
+       </div>
+ 
++      <?php if (!MonthlyReport::available()): ?>
++        <div role="status" class="field col-12 text-warning"><?= e(Lang::pick(
++            'إنشاء التقرير الشهري غير متاح على هذا الخادم. تحقّق من دعم GD وFreeType وJPEG وخطوط Cairo.',
++            'Monthly PDF unavailable on this server. Check GD, FreeType, JPEG and the Cairo fonts.'
++        )) ?></div>
++      <?php endif; ?>
++      <?php $pendingPdf = json_decode((string) Settings::get('telegram.pending_monthly_pdf', ''), true); ?>
++      <?php if (Settings::bool('telegram.monthly_pdf') && ($pendingPdf['period'] ?? '') === date('Y-m') && isset($pendingPdf['next'])): ?>
++        <div role="status" class="field col-12 text-warning"><?= e(Lang::pick(
++            'لم يكتمل إرسال التقرير الشهري. موعد إعادة المحاولة عند تشغيل الجدولة بعد',
++            'Monthly PDF delivery incomplete. Scheduled retry from'
++        )) ?> <bdi><?= e(date('Y-m-d H:i', (int) $pendingPdf['next'])) ?></bdi></div>
++      <?php endif; ?>
++
+       <div class="form-section-title">بوت الزبائن</div>
+       <div class="field col-12"><?= $switch('telegram.customers', 'خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)') ?></div>
+       <div class="field col-6">
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index f1ca6e4..0628ca5 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.6.0');
++define('APP_VERSION', '2.6.1');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
