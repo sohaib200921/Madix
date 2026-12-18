@@ -1,0 +1,1637 @@
+diff --git a/RELEASE b/RELEASE
+index 097a15a..f67fd02 100644
+--- a/RELEASE
++++ b/RELEASE
+@@ -1 +1 @@
+-2.6.2
++2.7.0-rc1
+diff --git a/app/Controllers/MetroController.php b/app/Controllers/MetroController.php
+new file mode 100644
+index 0000000..818a956
+--- /dev/null
++++ b/app/Controllers/MetroController.php
+@@ -0,0 +1,71 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\{Auth,Request,Response};
++use App\Services\{Metro,Prefs};
++use InvalidArgumentException;
++
++final class MetroController extends Controller
++{
++    public function index(Request $request): Response
++    {
++        return view('metro/index', ['editable'=>Metro::editable()]);
++    }
++
++    public function window(Request $request): Response
++    {
++        $end = time();
++        $at = $request->str('at');
++        if ($at !== '') {
++            $target = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $at);
++            if (!$target || $target->format('Y-m-d\TH:i') !== $at || $target->getTimestamp() > $end || $target->getTimestamp() < 0) {
++                return json_response(['ok'=>false], 422);
++            }
++            $end = min($end, $target->getTimestamp() + 1800);
++        }
++        return json_response(Metro::window($end, $at === '') + ['target'=>isset($target) ? $target->getTimestamp() : $end]);
++    }
++
++    public function capacity(Request $request): Response
++    {
++        return json_response(Metro::capacity());
++    }
++
++    public function profile(Request $request): Response
++    {
++        if (!Metro::editable()) {
++            abort(403);
++        }
++        $input = [];
++        foreach (['site','gateway','primary','backup','revision'] as $key) {
++            $value = $request->str($key);
++            if (!preg_match('/^\d{1,10}$/D', $value)) {
++                return json_response(['ok'=>false],422);
++            }
++            $input[$key] = (int) $value;
++        }
++        $capacity = latin_digits($request->str('capacity'));
++        if ($capacity !== '' && (!preg_match('/^\d{1,8}(\.\d{1,2})?$/D', $capacity) || (float) $capacity <= 0)) {
++            return json_response(['ok'=>false],422);
++        }
++        try {
++            Metro::save(['site_id'=>$input['site'], 'router_id'=>$input['gateway'],
++                'primary_link'=>$input['primary'] ?: null, 'backup_link'=>$input['backup'] ?: null,
++                'is_source'=>(int) $request->bool('source'), 'down_mbps'=>$capacity === '' ? null : $capacity], $input['revision']);
++        } catch (InvalidArgumentException) {
++            return json_response(['ok'=>false],422);
++        }
++        return json_response(['ok'=>true]);
++    }
++
++    public function adaptive(Request $request): Response
++    {
++        if (!can('map.view')) {
++            abort(403);
++        }
++        Prefs::set((int) Auth::id(),'adaptive', $request->bool('enabled'));
++        return redirect('/');
++    }
++}
+diff --git a/app/Core/Migrator.php b/app/Core/Migrator.php
+index 2a9b3b0..3d04217 100644
+--- a/app/Core/Migrator.php
++++ b/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 37;
++    public const VERSION = 38;
+
+     private static bool $checked = false;
+
+@@ -269,6 +269,9 @@ final class Migrator
+                 // فلترة المحتوى (الشبكة الآمنة): مطفأة على كل جهاز حتى يشغّلها صاحب الشبكة
+                 self::createTables(['router_filters']);
+                 break;
++            case 38:
++                self::createTables(['metro_profiles']);
++                break;
+             case 37:
+                 // أوامر تيليجرام التنفيذية: ربط الموظفين وأزرار التأكيد (مطفأة حتى يشغّلها صاحب الشبكة)
+                 self::createTables(['telegram_staff', 'telegram_actions']);
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 62ecbf5..ff119c2 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -2,6 +2,102 @@
+ // Arabic → English dictionary for the interface (written by hand; no machine translation).
+ // Keys are the Arabic texts as written in the code; {0} {1} mark numbers in templates.
+ return [
++    'اشتراكات مرتبطة بالأجهزة المنقطعة' => 'Subscriptions linked to offline devices',
++    'مسارات الشبكة' => 'Network paths',
++    'الخريطة الجغرافية' => 'Geographic map',
++    'أجهزة منقطعة' => 'Offline devices',
++    'ضغط على السعة' => 'Capacity pressure',
++    'الترتيب العادي' => 'Normal order',
++    'استعادة ترتيبي الثابت' => 'Restore my fixed layout',
++    'ترتيب حسب حالة الشبكة' => 'Adapt layout to network status',
++    'خريطة المسارات' => 'Route map',
++    'مختبر السعة' => 'Capacity lab',
++    'جارٍ تحميل القراءات' => 'Loading readings',
++    'اتجاه التغذية' => 'Feed direction',
++    'اختيار موقع' => 'Select site',
++    'متأثر' => 'Affected',
++    'لا توجد قراءة' => 'No reading',
++    'إعادة الزمن' => 'Replay',
++    'جلسات متصلة' => 'Online sessions',
++    'توقيت العرض' => 'Playback time',
++    'وقت الشبكة' => 'Network time',
++    'المباشر' => 'Live',
++    'ضبط التغذية والسعة' => 'Feed and capacity settings',
++    'جهاز قياس البرج' => 'Tower monitoring device',
++    'مصدر مستقل' => 'Independent source',
++    'التغذية الرئيسية' => 'Primary feed',
++    'التغذية الاحتياطية' => 'Backup feed',
++    'سعة التنزيل الفعلية' => 'Actual download capacity',
++    'تسلسل الأحداث' => 'Event timeline',
++    'تجربة توسعة' => 'Expansion scenario',
++    'محاكاة فقط' => 'Simulation only',
++    'البرج أو خط الإنترنت' => 'Tower or internet line',
++    'الذروة' => 'Peak',
++    'حد التخطيط' => 'Planning limit',
++    'الطلب لكل اشتراك' => 'Demand per subscription',
++    'اشتراكات إضافية' => 'Additional subscriptions',
++    'عدد الاشتراكات الإضافية' => 'Additional subscription count',
++    'توقّع الاختناق' => 'Bottleneck forecast',
++    'يعتمد التقدير على اتجاه ذروة التنزيل اليومية قبل التوسعة. الفراغات تعني غياب القياس.' => 'The estimate uses daily peak download rates before expansion. Gaps indicate missing readings.',
++    'تعديل مسار التغذية والسعة' => 'Update feed and capacity',
++    'لا توجد بيانات' => 'No data',
++    'انقطاع مسجّل' => 'Outage logged',
++    'نقطة مرجّحة' => 'Likely origin',
++    'لا توجد مواقع ضمن نطاق العرض' => 'No sites in scope',
++    'جهاز القياس غير محدد' => 'Monitoring device not selected',
++    'عطل مشترك مرجّح' => 'Likely shared incident',
++    'السبب غير محسوم' => 'Cause unconfirmed',
++    'المدة بالدقائق' => 'Minutes elapsed',
++    'اشتراكات محتمل تأثرها' => 'Potentially affected subscriptions',
++    'انقطاعات خلال خمس دقائق على مسار واحد. افحص التغذية والطاقة أولًا.' => 'Outages within five minutes on one path. Check the feed and power first.',
++    'تحقّق من الوصول إلى الجهاز ومن المسار البديل.' => 'Verify device reachability and the alternate feed.',
++    'اتجاه التغذية غير مؤكّد' => 'Feed direction unconfirmed',
++    'الرئيسي' => 'Primary',
++    'الاحتياطي' => 'Alternate',
++    'الفروع' => 'Branches',
++    'سجل الانقطاع' => 'Outage record',
++    'اختبار سعة هذا البرج' => 'Simulate this tower',
++    'تقدير الأثر حسب اشتراكات المواقع النشطة حاليًا.' => 'Impact uses current active site subscriptions.',
++    'عرض تاريخي' => 'Historical',
++    'المواقع المتصلة' => 'Sites online',
++    'حوادث الانقطاع' => 'Offline incidents',
++    'أولوية الفحص' => 'Check first',
++    'المسارات البديلة' => 'Alternate routes',
++    'الفراغات تعني أن قياس الجلسات غير مكتمل.' => 'Gaps indicate incomplete session readings.',
++    'بدء الانقطاع' => 'Outage started',
++    'انتهاء الانقطاع' => 'Outage ended',
++    'عودة الاتصال' => 'Back online',
++    'انقطاع الاتصال' => 'Device offline',
++    'انخفاض الجهد' => 'Voltage drop',
++    'فقد الحزم' => 'Packet loss',
++    'لا أحداث مسجّلة في هذه الساعة' => 'No events recorded in this hour',
++    'وقت غير صالح أو في المستقبل' => 'Invalid or future time',
++    'تعذّر تحديث القراءات. الوقت المعروض لآخر قراءة محمّلة.' => 'Refresh failed. The timestamp shows the last loaded reading.',
++    'تعذّر الحفظ. راجع المسارات المكررة والدائرية أو تعارض التعديلات.' => 'Cannot save. Check for duplicate feeds, cycles or conflicting edits.',
++    'تعذّر الاتصال. بقيت التعديلات في النموذج.' => 'Connection failed. Your edits are still in the form.',
++    'تجاوز السعة الفعلية' => 'Over physical capacity',
++    'تجاوز حد التخطيط' => 'Over planning limit',
++    'ضمن حد التخطيط' => 'Within planning limit',
++    'أكمل القيم الصالحة' => 'Enter valid values',
++    'الحمل المتوقع' => 'Projected load',
++    'المتبقي الفعلي' => 'Physical headroom',
++    'هامش التخطيط' => 'Planning margin',
++    'اشتراكات إضافية ممكنة' => 'More subscriptions to limit',
++    'بيانات غير كافية لتقدير الموعد' => 'Not enough data for an estimate',
++    'حد التخطيط غير محدد' => 'Planning limit unavailable',
++    'بلغت آخر ذروة مكتملة حد التخطيط' => 'Latest complete peak reached the limit',
++    'لا اتجاه تصاعدي واضح' => 'No upward trend',
++    'تذبذب مرتفع، لا موعد موثوق' => 'Too variable to estimate',
++    'خارج فترة التوقع البالغة 90 يومًا' => 'Outside the 90-day forecast window',
++    'أيام تقريبية حتى حد التخطيط' => 'Estimated days to the limit',
++    'أيام بقراءات كافية' => 'Well-sampled days',
++    'يلزم سبعة أيام حديثة على الأقل، بتغطية 18 ساعة في اليوم.' => 'Requires at least seven recent days with 18 hours of readings per day.',
++    'اتجاه الذروة يوميًا' => 'Daily peak trend',
++    'أقل هامش على المسار المقاس' => 'Least headroom on measured path',
++    'المسار غير مكتمل أو له بديل. التقدير للأجزاء المقاسة فقط.' => 'Incomplete or redundant path. Estimate covers measured segments only.',
++    'ذروة آخر 28 يومًا' => 'Peak over 28 days',
++    'سيناريو يدوي' => 'Manual scenario',
++    'تعذّر تحميل سجل الذروة' => 'Peak history unavailable',
+     '(كان اسمه' => '(previously named',
+     'Google تضاريس' => 'Google Terrain',
+     'Google قمر صناعي' => 'Google Satellite',
+diff --git a/app/Services/Metro.php b/app/Services/Metro.php
+new file mode 100644
+index 0000000..306a439
+--- /dev/null
++++ b/app/Services/Metro.php
+@@ -0,0 +1,296 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\{Auth, Audit, Cache, DB, I18n, Settings};
++use InvalidArgumentException;
++
++/** البيانات المرسلة للمتصفح تخص قاعدة الشبكة الحالية وأجهزة الموظف فقط. */
++final class Metro
++{
++    public static function editable(): bool
++    {
++        return can('map.view') && can('map.manage') && Auth::routerIds() === null;
++    }
++
++    /** الأطراف الجغرافية ليست دليلاً على اتجاه الخدمة. */
++    private static function links(array $visible): array
++    {
++        $links = [];
++        foreach (DB::rows('SELECT id, site_a, site_b FROM site_links') as $l) {
++            $a = $l['site_a'];
++            $b = $l['site_b'];
++            if (isset($visible[$a], $visible[$b]) && $a != $b) {
++                $links[$a][$l['id']] = (int) $b;
++                $links[$b][$l['id']] = (int) $a;
++            }
++        }
++        return $links;
++    }
++
++    /** حفظ نسخة جديدة فقط عند تغيّر البيانات. قفل المواقع يمنع حفظ دورتين متزامنتين. */
++    public static function save(array $row, int $revision): void
++    {
++        DB::transaction(static function () use ($row, $revision) {
++            $sites = DB::pairs('SELECT id, name FROM sites ORDER BY id FOR UPDATE');
++            $id = $row['site_id'];
++            $links = self::links($sites);
++            $a = $row['primary_link'];
++            $b = $row['backup_link'];
++            if (!isset($sites[$id]) || !DB::value('SELECT id FROM routers WHERE id=? AND site_id=? AND is_active=1 FOR UPDATE', [$row['router_id'], $id])
++                || ($a && (!isset($links[$id][$a]) || $row['is_source']))
++                || ($b && (!$a || !isset($links[$id][$b]) || $links[$id][$a] === $links[$id][$b]))) {
++                throw new InvalidArgumentException();
++            }
++            $profiles = self::current();
++            $old = $profiles[$id] ?? [];
++            if ($old && array_intersect_key($old, $row) == $row) {
++                return;
++            }
++            if ((int) ($old['id'] ?? 0) !== $revision) {
++                throw new InvalidArgumentException();
++            }
++            $profiles[$id] = $row;
++            $queue = [$id];
++            $seen = [];
++            while ($queue) {
++                $at = array_pop($queue);
++                if (isset($seen[$at])) {
++                    continue;
++                }
++                $seen[$at] = true;
++                foreach (['primary_link','backup_link'] as $key) {
++                    $parent = $links[$at][$profiles[$at][$key] ?? 0] ?? null;
++                    if ($parent === $id) {
++                        throw new InvalidArgumentException();
++                    }
++                    if ($parent) {
++                        $queue[] = $parent;
++                    }
++                }
++            }
++            DB::insert('metro_profiles', $row + ['recorded_at' => now()]);
++            Audit::log('site.save', 'تعديل مسار التغذية والسعة', 'site', $id);
++        });
++    }
++
++    public static function current(): array
++    {
++        return array_column(DB::rows('SELECT p.* FROM metro_profiles p JOIN
++            (SELECT MAX(id) id FROM metro_profiles GROUP BY site_id) latest ON latest.id=p.id'), null, 'site_id');
++    }
++
++    public static function window(int $end, bool $live): array
++    {
++        $start = $end - 3600;
++        $fmt = static fn (int $t): string => date('Y-m-d H:i:s', $t);
++        $ttl = max(120, Settings::int('sync.metrics_interval', 5) * 120);
++        $powerTtl = max(120, Settings::int('power.interval', 5) * 120);
++        $linkTtl = max(120, Settings::int('links.interval', 2) * 120);
++        $from = $fmt($start - max(660, $ttl, $powerTtl, $linkTtl));
++        $until = $fmt($end);
++        [$scope, $params] = Auth::routerScope('r.id');
++        $routers = DB::rows("SELECT r.id, r.name, r.site_id, r.status,
++            r.last_seen_at, r.active_hotspot + r.active_ppp AS clients, r.rx_bps, r.tx_bps
++            FROM routers r WHERE r.is_active=1 AND r.site_id IS NOT NULL AND r.created_at<=?$scope ORDER BY r.id", [$until,...$params]);
++        $sites = [];
++        $devices = [];
++        $visible = array_flip(array_column($routers, 'site_id'));
++        foreach (DB::rows('SELECT id, name FROM sites WHERE created_at<=? ORDER BY name', [$until]) as $s) {
++            $id = (int) $s['id'];
++            if (Auth::routerIds() !== null && !isset($visible[$id])) {
++                continue;
++            }
++            $sites[$id] = ['id'=>$id,'name'=>I18n::keep($s['name']),'devices'=>[],'profiles'=>[],
++                'subs'=>can('subscribers.view') ? 0 : null];
++        }
++        $links = self::links($sites);
++        $manage = self::editable() && $live;
++        foreach ($routers as $r) {
++            $id = (int) $r['id'];
++            if (!isset($sites[$r['site_id']])) {
++                continue;
++            }
++            $sites[$r['site_id']]['devices'][] = $id;
++            $devices[$id] = ['name'=>I18n::keep($r['name']), 'site'=>(int) $r['site_id'],
++                'metrics'=>[], 'power'=>[], 'quality'=>[], 'outages'=>[]];
++        }
++        // Include only the last revision preceding the window and changes within it.
++        foreach (DB::rows('SELECT * FROM metro_profiles WHERE recorded_at<=? AND
++            (recorded_at>=? OR id IN (SELECT MAX(id) FROM metro_profiles WHERE recorded_at<? GROUP BY site_id))
++            ORDER BY recorded_at,id', [$until,$fmt($start),$fmt($start)]) as $p) {
++            $s = $p['site_id'];
++            if (!isset($sites[$s])) {
++                continue;
++            }
++            $available = in_array($p['router_id'], $sites[$s]['devices'], true);
++            $a = $links[$s][$p['primary_link']] ?? null;
++            $b = $links[$s][$p['backup_link']] ?? null;
++            $sites[$s]['profiles'][] = [
++                'time'=>strtotime($p['recorded_at']), 'revision'=>(int) $p['id'],
++                'gateway'=>$available ? (int) $p['router_id'] : null,
++                'source'=>$available && (bool) $p['is_source'],
++                'parent'=>$available ? $a : null, 'backup'=>$available ? $b : null,
++                'uncertain'=>!$available || ($p['primary_link'] && !$a) || ($p['backup_link'] && !$b),
++                'capacity'=>$available && $p['down_mbps'] !== null ? (float) $p['down_mbps'] : null,
++            ];
++        }
++        if ($devices && can('subscribers.view')) {
++            // Each subscription has one serving site, even when site_id and router_id both match.
++            [$ss,$sp] = Auth::routerScope('s.router_id');
++            $rows = DB::rows("SELECT COALESCE(s.site_id,r.site_id) AS sid, COUNT(DISTINCT s.id) AS n FROM subscribers s
++                LEFT JOIN routers r ON r.id=s.router_id WHERE s.status='active' AND s.expires_at>?$ss GROUP BY sid", [now(),...$sp]);
++            foreach ($rows as $r) {
++                if (isset($sites[$r['sid']])) {
++                    $sites[$r['sid']]['subs'] = (int) $r['n'];
++                }
++            }
++        }
++        $events = [];
++        if ($devices) {
++            $ids = array_keys($devices);
++            $in = DB::in($ids);
++            $args = [...$ids,$from,$until];
++            foreach (DB::rows("SELECT router_id, created_at, online, active_hotspot + active_ppp AS clients, rx_bps, tx_bps
++                FROM router_metrics WHERE router_id IN ($in) AND created_at BETWEEN ? AND ? ORDER BY created_at,id", $args) as $m) {
++                $devices[$m['router_id']]['metrics'][] = [strtotime($m['created_at']), (int) $m['online'], $m['clients'], $m['rx_bps'], $m['tx_bps']];
++            }
++            if ($live) {
++                foreach ($routers as $r) {
++                    $t = strtotime((string) $r['last_seen_at']);
++                    if (isset($devices[$r['id']]) && $r['status'] === 'online' && $t && $t <= $end && $t >= $start - $ttl) {
++                        $devices[$r['id']]['metrics'][] = [$t, 1, $r['clients'], $r['rx_bps'], $r['tx_bps']];
++                    }
++                }
++            }
++            if (can('outages.view')) {
++                foreach (DB::rows("SELECT id,router_id,started_at,ended_at,cause,source FROM outages WHERE router_id IN ($in)
++                    AND (ended_at IS NULL OR ended_at>?) AND started_at<=? ORDER BY started_at,id", [...$ids,$fmt($start),$until]) as $o) {
++                    $devices[$o['router_id']]['outages'][] = [(int) $o['id'],strtotime($o['started_at']),
++                        $o['ended_at'] && $o['ended_at'] <= $until ? strtotime($o['ended_at']) : null,$o['cause'],$o['source']];
++                }
++            }
++            if (can('power.view')) {
++                foreach (DB::rows("SELECT router_id,created_at,voltage,temperature FROM router_power WHERE router_id IN ($in)
++                    AND created_at BETWEEN ? AND ? ORDER BY created_at,id", $args) as $p) {
++                    $devices[$p['router_id']]['power'][] = [strtotime($p['created_at']),$p['voltage'],$p['temperature']];
++                }
++            }
++            if (can('links.view')) {
++                foreach (DB::rows("SELECT m.router_id,s.created_at,MAX(s.loss) loss,MIN(s.signal) dbm
++                    FROM link_samples s JOIN link_monitors m ON m.id=s.monitor_id WHERE m.router_id IN ($in)
++                    AND s.created_at BETWEEN ? AND ? GROUP BY m.router_id,s.created_at ORDER BY s.created_at", $args) as $l) {
++                    $devices[$l['router_id']]['quality'][] = [strtotime($l['created_at']),$l['loss'],$l['dbm']];
++                }
++            }
++            if (can('alerts.view')) {
++                foreach (DB::rows("SELECT router_id,title,created_at FROM alerts WHERE router_id IN ($in)
++                    AND created_at BETWEEN ? AND ? ORDER BY created_at DESC,id DESC LIMIT 100", [...$ids,$fmt($start),$until]) as $a) {
++                    $events[] = [strtotime($a['created_at']),$devices[$a['router_id']]['site'],I18n::keep($a['title'])];
++                }
++            }
++        }
++        if (!$manage) {
++            $links = [];
++        }
++        return compact('start','end','live','ttl','powerTtl','linkTtl','sites','devices','events','links','manage') +
++            ['zone'=>date_default_timezone_get(),'stamp'=>date('Y-m-d\TH:i',$end)];
++    }
++
++    /** Decide once at page load. Never write the temporary order back to the employee layout. */
++    public static function dashboard(array $layout, bool $financial): array
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        $fresh = date('Y-m-d H:i:s', time() - max(660, Settings::int('sync.metrics_interval', 5) * 120));
++        $rows = DB::rows("SELECT r.id, r.name, r.status, r.site_id, r.rx_bps, p.down_mbps
++            FROM routers r LEFT JOIN metro_profiles p ON p.router_id=r.id AND p.id=(
++                SELECT MAX(q.id) FROM metro_profiles q WHERE q.site_id=r.site_id)
++            WHERE r.is_active=1 AND ((r.status='offline' AND r.last_polled_at>=?)
++                OR (r.status='online' AND r.last_seen_at>=? AND r.rx_bps>=p.down_mbps*850000))$scope
++            ORDER BY r.status_changed_at, r.id", [$fresh, $fresh, ...$params]);
++        $down = array_filter($rows, static fn ($r) => $r['status'] === 'offline');
++        $state = $down ? 'incident' : ($rows ? 'busy' : 'normal');
++        $first = match ($state) {
++            'incident' => ['routers','online','subs','traffic','mikrotik'],
++            'busy' => ['traffic','online','routers','chart'],
++            default => $financial ? ['money','sales','collected','days'] : [],
++        };
++        foreach ($layout as $group=>$cards) {
++            $front = [];
++            foreach ($first as $name) {
++                if (isset($cards[$name])) {
++                    $front[$name] = $cards[$name];
++                }
++            }
++            $layout[$group] = $front + $cards;
++        }
++        $affected = null;
++        if ($down && can('subscribers.view')) {
++            $ids = array_column($down,'id');
++            $in = DB::in($ids);
++            $affected = (int) DB::value("SELECT COUNT(*) FROM subscribers
++                WHERE router_id IN ($in) AND status='active' AND expires_at>?", [...$ids, now()]);
++        }
++        $list = $down ?: $rows;
++        return ['layout'=>$layout,'state'=>$state,'affected'=>$affected,'count'=>count($list),
++            'names'=>array_slice(array_column($list,'name'),0,3)];
++    }
++
++    /** Daily download peaks per monitored interface. Missing days are not zeroes. */
++    public static function capacity(): array
++    {
++        return Cache::remember('metro.peaks', [date('Y-m-d')], ['routers','sites','site_links','metro_profiles','internet_lines','router_metrics','line_samples'], static function () {
++            [$scope,$params] = Auth::routerScope('r.id');
++            $from = date('Y-m-d 00:00:00', strtotime('-27 days'));
++            $rows = [];
++            foreach (DB::rows("SELECT r.id,r.site_id,r.name,s.name site FROM routers r JOIN sites s ON s.id=r.site_id
++                WHERE r.is_active=1$scope ORDER BY s.name,r.name", $params) as $r) {
++                $rows['r'.$r['id']] = ['name'=>I18n::keep($r['site'].' · '.$r['name']), 'site'=>(int) $r['site_id'], 'days'=>[], 'capacity'=>null];
++            }
++            $profiles = self::current();
++            $feeds = self::links(array_flip(array_column($rows, 'site')));
++            foreach ($rows as $key=>$row) {
++                $p = $profiles[$row['site']] ?? null;
++                if ($p && $key === 'r'.$p['router_id']) {
++                    $rows[$key]['source'] = (bool) $p['is_source'];
++                    $parent = $feeds[$row['site']][$p['primary_link']] ?? null;
++                    $gateway = $profiles[$parent]['router_id'] ?? null;
++                    if (!$p['backup_link'] && $gateway && ($rows['r'.$gateway]['site'] ?? null) === $parent) {
++                        $rows[$key]['upstream'] = (int) $gateway;
++                    }
++                }
++                if ($p && $key === 'r'.$p['router_id'] && $p['down_mbps'] !== null) {
++                    $rows[$key]['capacity'] = (float) $p['down_mbps'];
++                }
++            }
++            $series = [['r','router_metrics','router_id',' AND online=1']];
++            if (can('lines.view')) {
++                foreach (DB::rows("SELECT l.id,l.name,l.down_mbps,r.name AS device FROM internet_lines l JOIN routers r ON r.id=l.router_id
++                    WHERE l.is_active=1 AND r.is_active=1$scope ORDER BY l.name", $params) as $l) {
++                    $rows['l'.$l['id']] = ['name'=>I18n::keep($l['name'].' · '.$l['device']), 'site'=>null, 'days'=>[],
++                        'capacity'=>$l['down_mbps'] > 0 ? (float) $l['down_mbps'] : null];
++                }
++                $series[] = ['l','line_samples','line_id'," AND state IN ('up','degraded')"];
++            }
++            foreach ($series as [$prefix,$table,$field,$where]) {
++                $ids = [];
++                foreach ($rows as $key=>$row) {
++                    if ($key[0] === $prefix) {
++                        $ids[] = (int) substr($key,1);
++                    }
++                }
++                if (!$ids) {
++                    continue;
++                }
++                $in = DB::in($ids);
++                foreach (DB::rows("SELECT $field AS rid,DATE(created_at) AS d,MAX(rx_bps) AS peak,COUNT(DISTINCT HOUR(created_at)) AS hours
++                    FROM $table WHERE $field IN ($in) AND created_at BETWEEN ? AND ? AND rx_bps IS NOT NULL$where
++                    GROUP BY $field,DATE(created_at) ORDER BY d", [...$ids,$from,now()]) as $m) {
++                    $rows[$prefix.$m['rid']]['days'][] = [$m['d'], (float) $m['peak']/1000000, (int) $m['hours']];
++                }
++            }
++            return ['rows'=>$rows,'today'=>date('Y-m-d')];
++        }, 300);
++    }
++}
+diff --git a/app/Services/RouterSync.php b/app/Services/RouterSync.php
+index a33d816..f66cc4e 100644
+--- a/app/Services/RouterSync.php
++++ b/app/Services/RouterSync.php
+@@ -313,8 +313,11 @@ final class RouterSync
+     {
+         $interval = max(1, Settings::int('sync.metrics_interval', 5)) * 60;
+         $last = $router['metrics_at'] ? (int) strtotime($router['metrics_at']) : 0;
+-        if (time() - $last < $interval - 20) {
+-            return;
++        // Record the first successful reading immediately after an outage.
++        if (!$online || $router['status'] === 'online') {
++            if (time() - $last < $interval - 20) {
++                return;
++            }
+         }
+         $memPct = null;
+         if (!empty($update['memory_total']) && isset($update['memory_free'])) {
+@@ -368,7 +371,11 @@ final class RouterSync
+                 Notifier::alert('router_down', 'danger', 'انقطع الاتصال بجهاز MikroTik ' . $router['name'], $error, (int) $router['id'], telegram: !OutageAlerts::handlesTelegram());
+             }
+             DB::insert('router_metrics', ['router_id' => $router['id'], 'created_at' => now(), 'online' => 0]);
++            $update['metrics_at'] = now();
+             self::guard(static fn () => OutageService::openAuto($update + $router));
++        } elseif ($connection && $router['status'] === 'offline') {
++            // No synthetic traffic or session values when only reachability is known.
++            self::metrics($router, [], false);
+         }
+         DB::update('routers', $update, 'id = ?', [$router['id']]);
+     }
+diff --git a/app/Views/dashboard/index.php b/app/Views/dashboard/index.php
+index 76c4c43..b31adcd 100644
+--- a/app/Views/dashboard/index.php
++++ b/app/Views/dashboard/index.php
+@@ -12,6 +12,14 @@ $hourUsers = array_map(static fn ($r) => (int) $r['users'], $online24);
+ $dayLabels = array_map(static fn ($d) => substr($d, 5), array_keys($days));
+ // البند 108: ترتيب الموظف (أو ترتيب المنصة أو الأصل) يُطبَّق هنا عند الرسم؛ التعديل بالضغط المطوّل على أي بطاقة ثم سحبها وإفلاتها
+ $L = \App\Services\DashLayout::net();
++if (can('map.view')) {
++    $adaptive = \App\Services\Prefs::get('adaptive', false);
++    if ($adaptive) {
++        $focus = \App\Services\Metro::dashboard($L, $financial);
++        $L = $focus['layout'];
++    }
++    require __DIR__ . '/../metro/focus.php';
++}
+ $modernTiles = (\App\Core\Theme::current()['dash_cards'] ?? 'modern') === 'modern';
+ $sz = static fn (string $g, string $k): string => \App\Services\DashLayout::size($L, $g, $k);
+ $S = [];
+diff --git a/app/Views/map/index.php b/app/Views/map/index.php
+index e3b3b63..ea6da17 100644
+--- a/app/Views/map/index.php
++++ b/app/Views/map/index.php
+@@ -15,6 +15,7 @@ if ($canManage) {
+         . '<button type="button" class="btn" data-map-act="router" aria-pressed="false">' . icon('router') . 'إضافة جهاز</button>'
+         . '<button type="button" class="btn btn-primary" data-map-act="add" aria-pressed="false">' . icon('plus') . 'موقع جديد</button>';
+ }
++$v->actions .= '<a class="btn btn-soft" href="' . e(url('/metro')) . '">' . icon('waypoints') . 'مسارات الشبكة</a>';
+ $config = [
+     'view' => $view,
+     'savedView' => \App\Core\Settings::get('map.zoom', '') !== '',
+diff --git a/app/Views/metro/focus.php b/app/Views/metro/focus.php
+new file mode 100644
+index 0000000..a684df4
+--- /dev/null
++++ b/app/Views/metro/focus.php
+@@ -0,0 +1,24 @@
++<div data-network-state="<?= e($focus['state'] ?? 'fixed') ?>" class="panel panel-body mb-3" style="display:flex;align-items:center;flex-wrap:wrap;gap:10px">
++  <a class="btn btn-soft" href="<?= e(url('/metro')) ?>"><?= icon('waypoints') ?>مسارات الشبكة</a>
++  <?php if ($adaptive && $focus['state'] === 'incident'): ?>
++    <strong class="text-danger">أجهزة منقطعة · <?= (int) $focus['count'] ?></strong>
++    <?php if ($focus['affected'] !== null): ?>
++      <span>اشتراكات مرتبطة بالأجهزة المنقطعة · <?= (int) $focus['affected'] ?></span>
++    <?php endif; ?>
++    <?php if (can('maintenance.work') || can('maintenance.manage') || can('maintenance.view')): ?>
++      <a href="<?= e(url('/maintenance')) ?>">مهام الصيانة</a>
++    <?php endif; ?>
++  <?php elseif ($adaptive && $focus['state'] === 'busy'): ?>
++    <a href="<?= e(url('/metro')) ?>#capacity">ضغط على السعة · <?= (int) $focus['count'] ?></a>
++  <?php elseif ($adaptive): ?>
++    <span>الترتيب العادي</span>
++  <?php endif; ?>
++  <?php if ($adaptive && $focus['names']): ?>
++    <span style="overflow-wrap:anywhere" translate="no"><?= e(implode(' · ', $focus['names'])) ?></span>
++  <?php endif; ?>
++  <form method="post" action="<?= e(url('/dashboard/adaptive')) ?>" style="margin-inline-start:auto">
++    <?= csrf_field() ?>
++    <input type="hidden" name="enabled" value="<?= $adaptive ? 0 : 1 ?>">
++    <button class="btn btn-sm" type="submit"><?= $adaptive ? 'استعادة ترتيبي الثابت' : 'ترتيب حسب حالة الشبكة' ?></button>
++  </form>
++</div>
+diff --git a/app/Views/metro/index.php b/app/Views/metro/index.php
+new file mode 100644
+index 0000000..28965c1
+--- /dev/null
++++ b/app/Views/metro/index.php
+@@ -0,0 +1,129 @@
++<?php
++/** @var App\Core\View $v */
++$v->title = 'مسارات الشبكة';
++$v->bodyClass = 'metro-page';
++$v->style('css/pages/metro.css');
++$v->script('js/metro-model.js');
++$v->script('js/metro.js');
++$v->actions = '<a class="btn" href="'.e(url('/map')).'">'.icon('map').'الخريطة الجغرافية</a>';
++if (can('alerts.view')) {
++    $v->actions .= '<a class="btn" href="'.e(url('/alerts')).'">'.icon('bell').'التنبيهات</a>';
++}
++?>
++<div id="metro" data-url="<?= e(url('/metro')) ?>" data-outage="<?= e(url('/outages')) ?>">
++  <div class="mx-head">
++    <div class="mx-switch">
++      <button type="button" id="mx-watch" aria-pressed="true"><?= icon('waypoints') ?>خريطة المسارات</button>
++      <button type="button" id="mx-lab" aria-pressed="false"><?= icon('activity') ?>مختبر السعة</button>
++    </div>
++    <div class="mx-clock" id="mx-clock"><b id="mx-mode"></b><time dir="ltr" id="mx-time"></time></div>
++  </div>
++  <div id="mx-error" class="notice notice-warning" role="alert" hidden></div>
++  <div id="mx-loading" role="status">جارٍ تحميل القراءات…</div>
++  <section id="mx-live" hidden>
++    <div class="mx-summary" id="mx-summary"></div>
++    <div class="mx-columns">
++      <div class="mx-stack"><div class="panel mx-main">
++        <div class="mx-line">
++          <h2>اتجاه التغذية</h2>
++          <select id="mx-select" class="input" aria-label="اختيار موقع"></select>
++        </div>
++        <div class="mx-scroll" tabindex="0" aria-label="خريطة المسارات">
++          <div id="mx-grid"></div>
++        </div>
++        <div class="mx-key">
++          <span class="up">✓ متصل</span>
++          <span class="down">! انقطاع</span>
++          <span class="branch">┄ متأثر</span>
++          <span class="unknown">؟ لا توجد قراءة</span>
++          <span class="reserve">··· احتياطي</span>
++        </div>
++        <div class="mx-player">
++          <div class="mx-line">
++            <h3>إعادة الزمن</h3>
++            <div class="mx-clock"><span>جلسات متصلة</span><strong id="mx-total"></strong></div>
++          </div>
++          <div class="mx-series" dir="ltr">
++            <svg viewBox="0 0 600 63" preserveAspectRatio="none" aria-hidden="true" id="mx-chart"></svg>
++            <i id="mx-cursor"></i>
++            <input type="range" id="mx-range" min="0" max="3600" step="1" value="3600" aria-label="توقيت العرض">
++          </div>
++          <div class="mx-line mx-axis" dir="ltr"><span id="mx-start"></span><strong id="mx-pointer"></strong><span id="mx-end"></span></div>
++          <div class="mx-line mx-controls">
++            <button type="button" class="btn btn-soft" id="mx-play">تشغيل</button>
++            <form id="mx-dateform">
++              <input type="datetime-local" class="input" id="mx-date" required aria-label="وقت الشبكة">
++              <button class="btn" type="submit">عرض</button>
++            </form>
++            <button type="button" class="btn btn-primary" id="mx-now"><?= icon('radio') ?>المباشر</button>
++          </div>
++          <small id="mx-zone"></small>
++        </div>
++      </div>
++        <section class="panel mx-box">
++          <div class="mx-line"><h3>تسلسل الأحداث</h3><span id="mx-count"></span></div>
++          <div id="mx-events"></div>
++        </section>
++      </div>
++      <aside class="mx-side">
++        <section class="panel mx-box" id="mx-detail" tabindex="-1"></section>
++        <?php if ($editable): ?>
++        <details class="panel mx-box" id="mx-settings" hidden>
++          <summary><?= icon('settings') ?>ضبط التغذية والسعة</summary>
++          <form id="mx-profile">
++            <?= csrf_field() ?>
++            <input type="hidden" name="site">
++            <input type="hidden" name="revision">
++            <strong id="mx-config-name"></strong>
++            <label>جهاز قياس البرج<select class="input" name="gateway" required></select></label>
++            <label><input type="checkbox" name="source" value="1"> مصدر مستقل</label>
++            <label>التغذية الرئيسية<select class="input" name="primary"></select></label>
++            <label>التغذية الاحتياطية<select class="input" name="backup"></select></label>
++            <label>سعة التنزيل الفعلية (Mbps)<input class="input" name="capacity" type="number" step=".01" min=".01" max="99999999.99" inputmode="decimal"></label>
++            <div class="mx-line"><button type="submit" class="btn btn-primary">حفظ</button>
++              <a href="<?= e(url('/sites')) ?>">الأبراج والمواقع</a>
++            </div>
++            <span role="status" id="mx-save"></span>
++          </form>
++        </details>
++        <?php endif; ?>
++      </aside>
++    </div>
++  </section>
++  <section id="mx-capacity" hidden>
++    <div class="mx-columns">
++      <div class="panel mx-box">
++        <div class="mx-line"><h2>تجربة توسعة</h2><span class="mx-tag">محاكاة فقط</span></div>
++        <label>البرج أو خط الإنترنت<select id="mx-target" class="input"></select></label>
++        <div class="mx-sim">
++          <div>
++            <svg viewBox="0 0 300 168" id="mx-gauge" aria-hidden="true">
++              <path d="M20 150 A130 130 0 0 1 280 150" class="mx-track"/>
++              <path d="M20 150 A130 130 0 0 1 280 150" pathLength="100" id="mx-load"/>
++              <path d="M150 4 V36" id="mx-tick"/>
++              <text x="150" y="123" id="mx-ratio" text-anchor="middle" direction="ltr"></text>
++            </svg>
++            <h2 id="mx-verdict" role="status"></h2>
++          </div>
++          <div class="mx-form">
++            <label>السعة (Mbps)<input class="input" type="number" id="mx-cap" step="any" min="0.01" max="100000000" required></label>
++            <label>الذروة (Mbps)<input class="input" type="number" id="mx-peak" step="any" min="0" max="100000000" required></label>
++            <label>حد التخطيط (%)<input class="input" type="number" min="1" max="100" id="mx-limit" value="85" required></label>
++            <label>الطلب لكل اشتراك (Mbps)<input class="input" type="number" min="0.01" step="any" max="100000" id="mx-demand" value="3" required></label>
++          </div>
++        </div>
++        <label>اشتراكات إضافية</label>
++        <div class="mx-add"><input type="range" id="mx-slider" min="0" max="100" value="20" aria-label="اشتراكات إضافية">
++          <input type="number" class="input" id="mx-added" min="0" max="1000000" value="20" required aria-label="عدد الاشتراكات الإضافية"></div>
++        <div id="mx-result" class="mx-summary"></div>
++      </div>
++      <aside class="panel mx-box">
++        <h2>توقّع الاختناق</h2>
++        <p id="mx-observed"></p>
++        <div class="mx-bars" id="mx-bars" dir="ltr"></div>
++        <div id="mx-forecast"></div>
++        <small>يعتمد التقدير على اتجاه ذروة التنزيل اليومية قبل التوسعة. الفراغات تعني غياب القياس.</small>
++      </aside>
++    </div>
++  </section>
++</div>
+diff --git a/app/Views/partials/sidebar.php b/app/Views/partials/sidebar.php
+index 12cee10..d535dcc 100644
+--- a/app/Views/partials/sidebar.php
++++ b/app/Views/partials/sidebar.php
+@@ -20,6 +20,7 @@ $nav = [
+         ['سجل الجلسات', '/sessions/history', 'history', 'sessions.view'],
+         ['الأجهزة', '/devices', 'smartphone', 'devices.view'],
+         ['خريطة الشبكة', '/map', 'map', 'map.view'],
++        ['مسارات الشبكة', '/metro', 'waypoints', 'map.view'],
+         ['الأبراج والمواقع', '/sites', 'radio-tower', 'map.view'],
+         ['خطوط الإنترنت', '/lines', 'globe', 'lines.view'],
+         ['الشبكة الآمنة', '/filter', 'shield-ban', 'filter.manage'],
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index cc612ff..f771891 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.6.2');
++define('APP_VERSION', '2.7.0-rc1');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
+diff --git a/app/routes.php b/app/routes.php
+index a5a32fe..41e268c 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -569,6 +569,12 @@ return static function (Router $r): void {
+     $r->post('/areas/{id}/inline', [AreaController::class, 'inline'], ['perm' => 'areas.manage']);
+
+     // خريطة الشبكة والمواقع
++    $metro = \App\Controllers\MetroController::class;
++    $r->get('/metro', [$metro, 'index'], ['perm' => 'map.view']);
++    $r->get('/metro/window', [$metro, 'window'], ['perm' => 'map.view']);
++    $r->get('/metro/capacity', [$metro, 'capacity'], ['perm' => 'map.view']);
++    $r->post('/metro/profile', [$metro, 'profile'], ['perm' => 'map.manage']);
++    $r->post('/dashboard/adaptive', [$metro, 'adaptive'], ['perm' => 'dashboard.view']);
+     $r->get('/map', [MapController::class, 'index'], ['perm' => 'map.view']);
+     $r->get('/map/data', [MapController::class, 'data'], ['perm' => 'map.view']);
+     $r->get('/map/heat', [MapController::class, 'heat'], ['perm' => 'map.view']);
+diff --git a/database/schema.sql b/database/schema.sql
+index 5311f9c..e52e465 100644
+--- a/database/schema.sql
++++ b/database/schema.sql
+@@ -1548,3 +1548,18 @@ CREATE TABLE IF NOT EXISTS telegram_actions (
+   KEY idx_telegram_actions_created (created_at),
+   CONSTRAINT fk_telegram_actions_emp FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++-- Versioned monitoring configuration. Link identifiers are never reused to infer direction.
++CREATE TABLE IF NOT EXISTS metro_profiles (
++  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
++  site_id      INT UNSIGNED NOT NULL,
++  router_id    INT UNSIGNED NOT NULL,
++  primary_link INT UNSIGNED NULL,
++  backup_link  INT UNSIGNED NULL,
++  is_source    TINYINT UNSIGNED NOT NULL DEFAULT 0,
++  down_mbps    DECIMAL(10,2) NULL,
++  recorded_at  DATETIME NOT NULL,
++  PRIMARY KEY (id),
++  KEY idx_metro_time (site_id, recorded_at, id),
++  CONSTRAINT fk_metro_site FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/public/assets/css/pages/metro.css b/public/assets/css/pages/metro.css
+new file mode 100644
+index 0000000..02a9bc6
+--- /dev/null
++++ b/public/assets/css/pages/metro.css
+@@ -0,0 +1,147 @@
++#metro{--gap:clamp(12px,1.3vw,22px);display:grid;gap:var(--gap);min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
++#metro [hidden]{display:none!important}
++#metro :is(button,a,input,select,summary,.mx-scroll):focus-visible{outline:3px solid var(--primary);outline-offset:2px}
++#metro :is(button,.btn){cursor:pointer;white-space:normal;min-height:38px;height:auto;max-width:100%;line-height:1.5;overflow-wrap:anywhere}
++#metro :is(input,select){min-width:0;max-width:100%;accent-color:var(--primary)}
++#metro :is(select,input:not([type=range],[type=checkbox],[type=hidden])){width:100%;font:inherit;padding:7px 10px;height:auto;min-height:40px;box-sizing:border-box;border:1px solid var(--border-strong);border-radius:var(--control-radius);background:var(--surface);color:var(--text)}
++#metro small,#metro .mx-axis,#metro .mx-clock span{color:var(--muted);font-size:.91em}
++#metro .up,#metro .safe{--tone:var(--success)}
++#metro :is(.down,.suspect,.excess){--tone:var(--danger)}
++#metro :is(.branch,.record,.margin){--tone:var(--warning)}
++#metro .unknown{--tone:var(--muted)}
++#metro .reserve{--tone:var(--violet)}
++#metro :is(.up,.down,.suspect,.branch,.record,.unknown,.reserve){color:var(--tone)}
++.mx-head,.mx-line,.mx-clock,.mx-switch,.mx-key,.mx-add,#mx-dateform{display:flex;align-items:center;flex-wrap:wrap;gap:10px;min-width:0}
++.mx-head,.mx-line,.mx-add{justify-content:space-between}
++.mx-line>*{min-width:0;max-width:100%}
++.mx-switch{padding:4px;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);gap:4px}
++.mx-switch button{border:0;border-radius:var(--radius-sm);display:flex;align-items:center;gap:8px;background:transparent;padding:6px 16px;font:inherit;font-weight:600;color:var(--text-2);justify-content:center;flex:auto}
++.mx-switch [aria-pressed=true]{background:var(--primary);color:var(--on-primary)}
++.mx-clock b,.mx-tag{display:inline-flex;align-items:center;gap:8px;padding:3px 11px;border-radius:20px;background:color-mix(in srgb,var(--tone,var(--primary)) 10%,transparent)}
++.mx-clock b:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
++.mx-clock time,.mx-axis,#mx-total,.mx-event time{font-variant-numeric:tabular-nums;font-weight:600}
++.mx-columns{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(306px,1fr);align-items:start;gap:var(--gap)}
++.mx-columns>*,.mx-side>*,.mx-summary>*{min-width:0}
++.mx-summary,.mx-metrics,.mx-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
++.mx-summary{margin-block-end:var(--gap)}
++.mx-summary>div,.mx-priority,.mx-metrics>div{display:grid;align-content:center;gap:3px;padding:10px 16px;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-xs)}
++.mx-summary span,.mx-metrics span{color:var(--muted);font-size:.92em}
++.mx-summary bdi,.mx-metrics bdi{font-size:1.42em;font-weight:700;line-height:1.35;min-width:0}
++.mx-priority{background:var(--danger-soft);color:var(--danger);font:inherit;font-weight:700;border-color:color-mix(in srgb,var(--danger) 24%,transparent);text-align:start}
++.mx-main>.mx-line,.mx-player,.mx-box{padding:var(--gap)}
++#metro #mx-select{width:min(100%,220px)}
++.mx-scroll{max-height:58vh;min-height:260px;overflow:auto;background-color:var(--surface-2);background-image:radial-gradient(var(--border-strong) .85px,transparent .9px);background-size:17px 17px;border-block:1px solid var(--border);direction:ltr;scrollbar-gutter:stable both-edges}
++#mx-grid{display:grid;min-width:100%;width:max-content;min-height:260px;gap:30px;align-content:center;justify-items:center;position:relative;padding:22px 14px}
++#mx-grid>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
++#mx-grid path{stroke:currentColor;stroke-width:4;stroke-linecap:round;fill:none}
++#mx-grid path:is(.unknown,.record,.branch){stroke-dasharray:6 7}
++#mx-grid path.reserve{stroke-dasharray:1 7;stroke-width:3}
++.mx-tree,.mx-kids,.mx-branch,.mx-free{display:flex;align-items:start;justify-content:center;gap:18px}
++.mx-branch{flex-direction:column;align-items:center;gap:36px}
++.mx-free{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));width:min(660px,68vw);justify-items:center}
++#metro .mx-station{position:relative;padding:9px 10px;display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center;gap:1px 7px;text-align:start;border:1px solid color-mix(in srgb,var(--tone) 50%,var(--border));background:var(--surface);box-shadow:var(--shadow-sm);border-radius:var(--radius);font:inherit;width:145px}
++[dir=rtl] .mx-station,[dir=rtl] #mx-grid p{direction:rtl}
++.mx-station bdi{font-size:1.04em;font-weight:700;line-height:1.35;color:var(--text)}
++.mx-station i{display:grid;place-items:center;border-radius:50%;grid-row:1/3;background:var(--tone);color:var(--surface);height:26px;font-size:1.2em;font-weight:bold;font-style:normal}
++#metro .mx-station small{color:var(--tone);font-weight:600}
++#metro .mx-station:is([aria-pressed=true],:hover){box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--tone),var(--shadow)}
++.mx-key{justify-content:center;gap:6px 16px;font-size:.92em;padding:10px 8px;font-weight:600}
++.mx-player{border-top:1px solid var(--border)}
++.mx-series{margin:12px 8px 0;position:relative;padding-bottom:14px;background:repeating-linear-gradient(0deg,transparent,transparent 23px,var(--border) 24px)}
++#mx-chart{display:block;width:100%;height:60px}
++#mx-chart path{stroke:var(--primary);stroke-width:2;vector-effect:non-scaling-stroke;fill:none}
++#mx-cursor{position:absolute;top:0;bottom:12px;width:2px;background:var(--primary);pointer-events:none}
++#metro #mx-range{position:absolute;bottom:-3px;left:-8px;max-width:none;width:calc(100% + 16px);height:30px;cursor:pointer;margin:0}
++.mx-controls{margin:12px 0 6px}
++#mx-dateform{flex:1 1 230px}
++#metro #mx-date{flex:1 1 158px;direction:ltr}
++.mx-side,.mx-box,#mx-profile,#mx-forecast,#metro label{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
++.mx-side{gap:var(--gap)}
++#metro label{gap:5px;font-size:.95em;font-weight:500;align-content:end}
++#metro label:has([type=checkbox]){display:block}
++.mx-incident{display:grid;gap:5px;border-radius:var(--radius);background:var(--warning-soft);padding:12px 14px}
++.mx-incident strong,#metro .mx-incident small{color:var(--warning)}
++#metro .mx-member{display:inline-flex;align-items:center;border:none;background:var(--surface);color:var(--text-2);padding:3px 9px;border-radius:var(--radius-sm);text-align:start;font:inherit;min-height:34px;box-shadow:var(--shadow-xs)}
++#metro .mx-member:hover,.mx-event:hover{background:var(--primary-soft)}
++.mx-metrics,.mx-form{grid-template-columns:repeat(2,minmax(0,1fr))}
++.mx-metrics>div{background:var(--surface-2);padding:8px 10px;border:0;box-shadow:none}
++.mx-metrics bdi{font-size:1.08em}
++#mx-events{max-height:380px;overflow:auto}
++.mx-event{width:100%;display:grid;grid-template-columns:86px 1fr 1fr;align-items:center;gap:1px 12px;padding:9px 4px;border:none;background:none;border-bottom:1px solid var(--border);font:inherit;text-align:start;color:var(--text)}
++.mx-event time{direction:ltr;color:var(--primary)}
++#mx-settings summary{cursor:pointer;font-weight:600}
++#mx-settings[open] summary{margin-bottom:14px}
++.mx-sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;gap:var(--gap);padding-block:12px}
++#mx-gauge{width:100%;display:block;margin:auto;max-width:340px}
++#mx-gauge path{stroke:var(--tone);stroke-width:18;stroke-linecap:round;fill:none}
++#mx-gauge .mx-track{stroke:var(--surface-3)}
++#mx-gauge #mx-tick{stroke:var(--text);stroke-width:4}
++#mx-ratio{font:bold 36px var(--font);fill:var(--text)}
++#mx-verdict{text-align:center}
++#metro #mx-added{width:95px;direction:ltr}
++#mx-slider{flex:1;min-width:0;cursor:pointer}
++.mx-bars{display:flex;align-items:end;gap:4px;height:96px;border-bottom:1px solid var(--border);margin-bottom:10px}
++.mx-bars i{flex:1;background:var(--primary);border-radius:3px 3px 0 0}
++#mx-result{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:0}
++#mx-result bdi{font-size:1.18em}
++#mx-forecast>strong{font-size:1.15em;color:var(--primary)}
++#mx-loading{padding:20px;color:var(--muted);text-align:center}
++@media(max-width:1120px){.mx-sim{grid-template-columns:minmax(0,1fr)}}
++@media(max-width:900px){.mx-columns{grid-template-columns:minmax(0,1fr)}.mx-scroll{max-height:55vh}}
++@media(max-width:650px){
++ .mx-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
++ .mx-switch{width:100%}.mx-switch button{padding:6px 8px}
++ .mx-station i{height:21px;font-size:1em}
++ #metro .mx-station{width:103px;grid-template-columns:21px minmax(0,1fr);font-size:.93em;gap:1px 5px;padding:8px 6px}
++ .mx-tree,.mx-kids{gap:9px}.mx-branch{gap:30px}
++ .mx-free{width:76vw;gap:12px;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
++ .mx-summary>div,.mx-priority{padding:9px 11px}
++ .mx-controls{gap:8px}#mx-dateform{order:3;flex-basis:100%}
++ #metro #mx-select{width:100%}
++ .mx-clock{flex-wrap:wrap}
++}
++@media(max-width:365px){.mx-form{grid-template-columns:minmax(0,1fr)}.mx-switch button{padding-inline:5px}.mx-switch .icon{display:none}}
++@media print{.mx-controls,.mx-switch,#mx-settings{display:none}.mx-scroll,#mx-events{max-height:none;overflow:visible}.mx-columns{display:block}.mx-box{break-inside:avoid}}
++.metro-page .app-footer{position:static;margin-block-start:20px}
++.metro-page .app-footer .madix-credit{white-space:normal;flex-wrap:wrap;overflow:visible}
++#metro,.mx-scroll{scroll-margin-top:calc(var(--topbar-h) + 12px)}
++.mx-stack{display:grid;gap:var(--gap);grid-template-columns:minmax(0,1fr)}
++.mx-metrics bdi,.mx-summary bdi{justify-self:start}
++@media(max-width:650px){
++ .mx-event{grid-template-columns:auto minmax(0,1fr)}
++ .mx-event time{grid-row:1/3}
++ .mx-scroll{scrollbar-gutter:auto}
++ #mx-grid{padding-inline:7px}
++ #metro .mx-station{width:clamp(78px,calc((100vw - 79px)/3),103px);padding-inline:4px;gap:1px 3px}
++ .mx-kids,.mx-tree{gap:8px}
++ #mx-grid .mx-free{width:70vw;grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
++}
++@media(max-width:370px){
++ #metro .mx-station{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center}
++ .mx-station i{grid-row:auto;width:21px}
++}
++@media(max-width:430px){
++ #metro #mx-date{flex-basis:100%}
++ #mx-dateform button{flex:1}
++}
++@media(max-width:900px){
++ .mx-columns .mx-stack{display:contents}
++ .mx-stack .mx-box{order:3}
++ .mx-side{order:2}
++}
++#metro .mx-scroll{overscroll-behavior-inline:contain}
++#metro #mx-profile input,#metro #mx-profile select{scroll-margin-block:calc(var(--topbar-h) + 18px)}
++#metro #mx-grid.mx-paper{min-width:0;width:max-content;margin-inline:auto;padding:18px 12px;font-size:14px;line-height:1.5}
++#mx-grid.mx-paper .mx-tree,#mx-grid.mx-paper .mx-kids{gap:16px}
++#mx-grid.mx-paper .mx-branch{gap:34px}
++#mx-grid.mx-paper .mx-free{width:606px;grid-template-columns:repeat(4,1fr);gap:10px}
++#metro #mx-grid.mx-paper .mx-station{width:140px;grid-template-columns:24px minmax(0,1fr);text-align:start;justify-items:stretch;gap:1px 6px;padding:8px 9px;font:inherit}
++#mx-grid.mx-paper .mx-station i{grid-row:1/3;width:24px;height:24px;font-size:1.1em}
++@media print{
++ .metro-page .app-main{padding:8px}
++ #metro .mx-stack,#metro .mx-side{display:block}
++ #metro .mx-main,#metro .mx-box{margin-block:12px;break-inside:avoid}
++ #metro .mx-event{break-inside:avoid}
++ #metro .mx-member,#metro .mx-event{color:inherit}
++ #metro #mx-select,#metro #mx-range,#metro #mx-detail .btn{display:none}
++}
+diff --git a/public/assets/js/metro-model.js b/public/assets/js/metro-model.js
+new file mode 100644
+index 0000000..7a3270b
+--- /dev/null
++++ b/public/assets/js/metro-model.js
+@@ -0,0 +1,134 @@
++/* The same model runs in the browser and in the offline regression suite. */
++(function (root) {
++    'use strict';
++    function latest(rows, t) {
++        let lo = 0, hi = rows.length;
++        while (lo < hi) {
++            const i = (lo + hi) >> 1;
++            if ((rows[i].time ?? rows[i][0]) <= t) lo = i + 1;
++            else hi = i;
++        }
++        return rows[lo - 1];
++    }
++    function fresh(rows, t, ttl) {
++        const row = latest(rows, t);
++        return row && t - row[0] <= ttl ? row : null;
++    }
++    function prepare(data) {
++        for (const d of Object.values(data.devices)) {
++            d.metrics.sort((a,b) => a[0] - b[0]);
++            let lastDown;
++            for (const m of d.metrics) {
++                if (m[1]) { lastDown=null; continue; }
++                const contiguous = lastDown && (m[0]-lastDown[0])<=Math.max(660,data.ttl);
++                m[5] = m[5] || (contiguous ? lastDown[5] : m[0]);
++                lastDown=m;
++            }
++        }
++        return data;
++    }
++    function reading(d, data, t) {
++        const recent = latest(d.metrics,t);
++        const sample = recent && t-recent[0] <= (recent[1] ? data.ttl : Math.max(660,data.ttl)) ? recent : null;
++        const outages = d.outages.filter(o => o[1] <= t && (o[2] == null || o[2] > t));
++        const down = sample?.[1] === 0;
++        // A manual outage or an outdated open record does not overrule a newer positive sample.
++        const state = sample ? (down ? 'down' : 'up') : outages.length ? 'record' : 'unknown';
++        return {
++            state, sample, outages,
++            since: down ? Math.min(sample[0],sample[5] || sample[0],...outages.filter(o=>o[4]==='auto').map(o => o[1])) : null,
++            power: fresh(d.power,t,data.powerTtl),
++            link: fresh(d.quality,t,data.linkTtl),
++            clients: state === 'up' ? sample[2] : null,
++            rx: state === 'up' && sample[3] != null ? sample[3]/1e6 : null,
++            tx: state === 'up' && sample[4] != null ? sample[4]/1e6 : null
++        };
++    }
++    function scene(data, t) {
++        const nodes = {}, groups = new Map();
++        for (const s of Object.values(data.sites)) {
++            const profile = latest(s.profiles,t);
++            const gateway = profile ? profile.gateway : s.devices.length === 1 ? s.devices[0] : null;
++            const device = data.devices[gateway];
++            const stats = device ? reading(device,data,t) : {state:'unknown',outages:[]};
++            nodes[s.id] = {...s,...stats,profile,gateway,parent:profile?.parent,backup:profile?.backup,children:[]};
++        }
++        for (const n of Object.values(nodes)) {
++            if (nodes[n.parent]) nodes[n.parent].children.push(n.id);
++            if (n.state !== 'down' || n.group) continue;
++            // Resolve ancestors first, independently of site ID order. A late branch
++            // can start its own incident, but cannot reuse an earlier incident's member.
++            let top = n;
++            const path = [n];
++            const seen = new Set([top.id]);
++            while (!top.group && top.parent && !top.backup && !top.profile.uncertain) {
++                const parent = nodes[top.parent];
++                if (!parent || seen.has(parent.id) || parent.state !== 'down' || top.profile.time > top.since ||
++                    parent.since > top.since || top.since - parent.since > 300) break;
++                top = parent;
++                if (!top.group) path.push(top);
++                seen.add(top.id);
++            }
++            let group = top.group;
++            while (path.length) {
++                const node = path.pop();
++                if (!group || node.since - group.since > 300) {
++                    group = {id:node.id,members:[],since:node.since,subs:0};
++                    groups.set(node.id,group);
++                }
++                group.members.push(node.id);
++                group.subs = group.subs == null || node.subs == null ? null : group.subs + node.subs;
++                node.group = group;
++            }
++        }
++        for (const g of groups.values()) {
++            const n = nodes[g.id];
++            g.likely = g.members.length > 1 && !n.backup && !n.profile?.uncertain && n.profile?.time <= n.since &&
++                !!(n.profile?.source || nodes[n.parent]?.state === 'up');
++            for (const id of g.members) nodes[id].role = id !== g.id ? 'branch' : g.likely ? 'suspect' : 'down';
++        }
++        return {nodes, groups:[...groups.values()].sort((a,b) => b.members.length-a.members.length || a.since-b.since)};
++    }
++    function clients(data,t) {
++        let total = 0, count = 0;
++        for (const d of Object.values(data.devices)) {
++            const m = fresh(d.metrics,t,data.ttl);
++            if (!m || !m[1] || m[2] == null) return null;
++            total += Number(m[2]);
++            count++;
++        }
++        return count ? total : null;
++    }
++    function simulate(peak,capacity,limit,added,demand) {
++        if (![peak,capacity,limit,added,demand].every(Number.isFinite) || peak < 0 || capacity <= 0 ||
++            limit <= 0 || limit > 100 || !Number.isSafeInteger(added) || added < 0 || demand <= 0) return null;
++        const load = peak + added*demand, target = capacity*limit/100;
++        return {
++            load, ratio:load/capacity*100, spare:capacity-load, margin:target-load,
++            slots: Math.max(0,Math.floor((target-load+1e-9)/demand)),
++            state: load > capacity+1e-9 ? 'excess' : load > target+1e-9 ? 'margin' : 'safe'
++        };
++    }
++    const day = s => Date.parse(s+'T00:00:00Z')/86400000;
++    function forecast(days, today, target) {
++        const points = days.filter(([date,,hours]) => hours >= 18 && day(date) < day(today))
++            .map(([date,peak]) => [day(date)-day(today),peak]);
++        const n = points.length, out = {n,status:'sparse'};
++        if (n < 7 || points[n-1][0] < -2 || points[0][0] < -2*n) return out;
++        const avg = fn => points.reduce((sum,p) => sum+fn(p),0)/n;
++        const x = avg(p=>p[0]), y = avg(p=>p[1]);
++        const vx = avg(p=>(p[0]-x)**2), vy = avg(p=>(p[1]-y)**2);
++        const slope = avg(p=>(p[0]-x)*(p[1]-y))/vx;
++        const fit = vy ? slope*slope*vx/vy : 0;
++        Object.assign(out,{slope,fit});
++        if (!target) return {...out,status:'noLimit'};
++        if (points[n-1][1] >= target) return {...out,status:'reached'};
++        if (slope <= 0) return {...out,status:'stable'};
++        if (fit < 0.5) return {...out,status:'irregular'};
++        const eta = Math.max(0,Math.ceil((target-y)/slope+x));
++        return {...out,status:eta <= 90 ? 'eta' : 'far',eta};
++    }
++    const model = {prepare,reading,scene,clients,simulate,forecast};
++    if (typeof module === 'object') module.exports = model;
++    else root.MetroModel = model;
++})(globalThis);
+diff --git a/public/assets/js/metro.js b/public/assets/js/metro.js
+new file mode 100644
+index 0000000..c1230f8
+--- /dev/null
++++ b/public/assets/js/metro.js
+@@ -0,0 +1,531 @@
++(() => {
++    'use strict';
++    const root = document.getElementById('metro');
++    if (!root) return;
++    const M = window.MetroModel;
++    const $ = key => document.getElementById('mx-' + key);
++    const en = document.documentElement.lang === 'en';
++    const tr = (ar,eng) => en ? eng : ar;
++    const missing = tr('لا توجد بيانات','No data');
++    const fmt = v => v == null ? missing : Number(v).toLocaleString('en-US',{maximumFractionDigits:2});
++    const unit = (v,suffix) => v == null ? missing : fmt(v) + ' ' + suffix;
++    function element(tag, text, cls) {
++        const e = document.createElement(tag);
++        if (cls) e.className = cls;
++        if (text != null) e.textContent = text;
++        return e;
++    }
++    function metric(title,value,cls) {
++        const block = element('div',null,cls);
++        block.append(element('span',title),element('bdi',value));
++        return block;
++    }
++    function button(title,action,cls) {
++        const b = element('button',title,cls);
++        b.type = 'button';
++        b.onclick = action;
++        return b;
++    }
++    const labels = {
++        up:tr('متصل','Online'), down:tr('منقطع','Offline'), record:tr('انقطاع مسجّل','Outage logged'),
++        unknown:tr('بلا قراءة','No reading'), suspect:tr('نقطة مرجّحة','Likely origin'), branch:tr('متأثر','Affected')
++    };
++    const symbols = {up:'✓',down:'!',record:'!',unknown:'?',suspect:'!',branch:'↓'};
++    let data, selected, instant, follow, scene, formatter, clock, timer, token=0, capacity, activeLab=false, saving=false;
++    const status = n => n.role || n.state;
++    const time = t => clock.format(t*1000);
++    const stamp = t => formatter.format(t*1000);
++    const isLive = () => data?.live && follow;
++    const settings = $('settings');
++    const form = $('profile');
++    function stop() {
++        clearInterval(timer);
++        timer = null;
++        $('play').textContent = tr('تشغيل','Play');
++    }
++    function seek(t, site) {
++        token++;
++        activeLab = false;
++        $('loading').hidden = true;
++        follow = false;
++        instant = Math.max(data.start,Math.min(t,data.end));
++        if (site) selected = site;
++        render();
++    }
++    function choose(id) {
++        if (!scene.nodes[id]) return;
++        selected = id;
++        render();
++        const target = $('grid').querySelector('[data-station="'+id+'"]');
++        if (target && target.offsetParent) {
++            const view = target.closest('.mx-scroll');
++            const r = target.getBoundingClientRect(), v = view.getBoundingClientRect();
++            if (r.left<v.left || r.right>v.right) view.scrollLeft += (r.left+r.right-v.left-v.right)/2;
++            if (r.top<v.top || r.bottom>v.bottom) view.scrollTop += (r.top+r.bottom-v.top-v.bottom)/2;
++        }
++    }
++    // Rows are sized by the browser, including long names, zoom and custom fonts.
++    let prepareProfile;
++    let structure = '';
++    function drawStations(nodes) {
++        const grid = $('grid');
++        const list = Object.values(nodes);
++        const signature = JSON.stringify(list.map(n=>[n.id,n.name,n.parent,n.backup,n.profile?.source]));
++        if (signature !== structure) {
++            structure = signature;
++            grid.replaceChildren();
++            const tree = element('div',null,'mx-tree');
++            const free = element('div',null,'mx-free');
++            const seen = new Set();
++            const station = n => {
++                const b = button('',()=>choose(n.id),'mx-station');
++                b.dataset.station = n.id;
++                b.append(element('i'),element('bdi',n.name),element('small'));
++                return b;
++            };
++            const branch = n => {
++                seen.add(n.id);
++                const box = element('div',null,'mx-branch');
++                box.append(station(n));
++                const row = element('div',null,'mx-kids');
++                for (const id of n.children) if (!seen.has(id)) row.append(branch(nodes[id]));
++                if (row.childElementCount) box.append(row);
++                return box;
++            };
++            for (const n of list) {
++                if (!n.parent && (n.children.length || n.profile?.source)) tree.append(branch(n));
++            }
++            for (const n of list) if (!seen.has(n.id)) free.append(station(n));
++            const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
++            svg.setAttribute('aria-hidden','true');
++            grid.append(svg);
++            if (tree.childElementCount) grid.append(tree);
++            if (free.childElementCount) grid.append(free);
++            if (!list.length) grid.append(element('p',tr('لا توجد مواقع ضمن نطاق العرض','No sites in scope')));
++        }
++        grid.querySelectorAll('[data-station]').forEach(b=>{
++            const n = nodes[b.dataset.station], role = status(n);
++            b.className = 'mx-station '+role;
++            b.setAttribute('aria-pressed',String(n.id===selected));
++            b.children[0].textContent = symbols[role];
++            b.children[2].textContent = labels[role];
++        });
++        drawLines();
++    }
++    function drawLines() {
++        if (!scene || activeLab) return;
++        const grid = $('grid'), svg = grid.querySelector('svg');
++        if (!svg) return;
++        const outer = grid.getBoundingClientRect(), points = {};
++        if (!outer.width) return;
++        const scale = grid.offsetWidth / outer.width;
++        grid.querySelectorAll('[data-station]').forEach(b=>{
++            const r = b.getBoundingClientRect();
++            points[b.dataset.station] = {x:(r.left+r.width/2-outer.left)*scale,y:(r.top-outer.top)*scale,b:(r.bottom-outer.top)*scale};
++        });
++        const paths = [];
++        for (const n of Object.values(scene.nodes)) {
++            for (const [id,reserve] of [[n.parent,false],[n.backup,true]]) {
++                const a = points[id], b = points[n.id];
++                if (!a || !b) continue;
++                const mid = (a.b+b.y)/2;
++                const path = document.createElementNS(svg.namespaceURI,'path');
++                const step = Math.min(12,Math.abs(b.x-a.x)/2,Math.abs(mid-a.b))*Math.sign(b.x-a.x);
++                const dy = Math.abs(step)*Math.sign(mid-a.b);
++                const d = 'M'+a.x+' '+a.b+'V'+(mid-dy)+'Q'+a.x+' '+mid+' '+(a.x+step)+' '+mid+
++                    'H'+(b.x-step)+'Q'+b.x+' '+mid+' '+b.x+' '+(mid+dy)+'V'+b.y;
++                path.setAttribute('d',d);
++                path.setAttribute('class',reserve?'reserve':status(n));
++                paths.push(path);
++            }
++        }
++        svg.replaceChildren(...paths);
++    }
++    new ResizeObserver(drawLines).observe($('grid'));
++    // Print pagination can change the viewport after the final ResizeObserver call.
++    // Lay out the stations and their paths in one intrinsic coordinate system first.
++    window.addEventListener('beforeprint',()=>{
++        if (!scene || activeLab) return;
++        const grid = $('grid');
++        grid.classList.add('mx-paper');
++        grid.style.zoom = Math.min(1,650/Math.max(1,grid.offsetWidth));
++        drawLines();
++    });
++    window.addEventListener('afterprint',()=>{
++        const grid = $('grid');
++        grid.classList.remove('mx-paper');
++        grid.style.removeProperty('zoom');
++        drawLines();
++    });
++    function detail(n) {
++        const pane = $('detail');
++        if (!n) { pane.textContent = missing; return; }
++        const head = element('div',null,'mx-line');
++        head.append(element('h2',n.name),element('strong',labels[status(n)],status(n)));
++        pane.replaceChildren(head);
++        const device = data.devices[n.gateway];
++        const note = device ? device.name+' · '+(n.sample?time(n.sample[0]):missing) :
++            n.devices.length>1 ? tr('جهاز القياس غير محدد','Monitoring device not selected') : missing;
++        pane.append(element('small',note));
++        if (n.group) {
++            const g = n.group;
++            const box = element('div',null,'mx-incident');
++            box.append(element('strong',g.likely ? tr('عطل مشترك مرجّح','Likely shared incident')+' · '+scene.nodes[g.id].name
++                : tr('السبب غير محسوم','Cause unconfirmed')));
++            box.append(element('div',time(g.since)+' · '+tr('المدة بالدقائق','Minutes elapsed')+' '+Math.floor((instant-g.since)/60)));
++            if (g.subs != null) box.append(element('div',tr('اشتراكات محتمل تأثرها','Potentially affected subscriptions')+' · '+fmt(g.subs)));
++            box.append(element('small',g.likely ? tr('انقطاعات خلال خمس دقائق على مسار واحد. افحص التغذية والطاقة أولًا.','Outages within five minutes on one path. Check the feed and power first.')
++                : tr('تحقّق من الوصول إلى الجهاز ومن المسار البديل.','Verify device reachability and the alternate feed.')));
++            for (const id of g.members) {
++                const node = scene.nodes[id];
++                box.append(button(node.name+' · '+time(node.since)+(node.subs==null?'':' · '+fmt(node.subs)),()=>choose(id),'mx-member'));
++            }
++            pane.append(box);
++        }
++        if (n.profile?.uncertain || (!n.parent && !n.profile?.source)) pane.append(element('small',tr('اتجاه التغذية غير مؤكّد','Feed direction unconfirmed')));
++        if (n.parent) pane.append(element('div',tr('الرئيسي','Primary')+' · '+scene.nodes[n.parent].name));
++        if (n.backup) pane.append(element('div',tr('الاحتياطي','Alternate')+' · '+scene.nodes[n.backup].name+' · '+labels[scene.nodes[n.backup].state],'reserve'));
++        const metrics = element('div',null,'mx-metrics');
++        metrics.append(metric(tr('الجلسات','Sessions'),fmt(n.clients)),metric(tr('التنزيل','Download'),unit(n.rx,'Mbps')),
++            metric(tr('الرفع','Upload'),unit(n.tx,'Mbps')),metric(tr('السعة','Capacity'),unit(n.profile?.capacity,'Mbps')));
++        if (device?.power.length) metrics.append(metric(tr('الجهد','Voltage'),unit(n.power?.[1],'V')),metric(tr('الحرارة','Temperature'),unit(n.power?.[2],'°C')));
++        if (device?.quality.length) metrics.append(metric(tr('أعلى فقد','Max loss'),unit(n.link?.[1],'%')),metric(tr('أضعف إشارة','Weakest signal'),unit(n.link?.[2],'dBm')));
++        pane.append(metrics);
++        if (n.children.length) {
++            const children = element('div',null,'mx-line');
++            children.append(element('small',tr('الفروع','Branches')));
++            n.children.forEach(id=>children.append(button(scene.nodes[id].name,()=>choose(id),'mx-member')));
++            pane.append(children);
++        }
++        for (const o of n.outages) {
++            const a = element('a',tr('سجل الانقطاع','Outage record')+' #'+o[0]);
++            a.href = root.dataset.outage+'/'+o[0];
++            pane.append(a);
++        }
++        if (device) pane.append(button(tr('اختبار سعة هذا البرج','Simulate this tower'),()=>openLab('r'+n.gateway),'btn btn-soft'));
++        if (n.subs != null) pane.append(element('small',tr('تقدير الأثر حسب اشتراكات المواقع النشطة حاليًا.','Impact uses current active site subscriptions.')));
++    }
++    function render() {
++        scene = M.scene(data,instant);
++        const nodes = Object.values(scene.nodes);
++        const g = scene.groups[0];
++        if (!scene.nodes[selected]) selected = g?.id || nodes[0]?.id;
++        $('select').value = selected || '';
++        $('range').value = instant-data.start;
++        $('range').setAttribute('aria-valuetext', stamp(instant));
++        $('cursor').style.left = (instant-data.start)/36+'%';
++        $('mode').textContent = isLive()?tr('مباشر','Live'):tr('عرض تاريخي','Historical');
++        $('mode').className = isLive()?'up':'branch';
++        $('time').textContent = stamp(instant);
++        $('pointer').textContent = time(instant);
++        $('total').textContent = fmt(M.clients(data,instant));
++        const first = g ? scene.nodes[g.id] : null;
++        const summary = $('summary');
++        summary.replaceChildren(
++            metric(tr('المواقع المتصلة','Sites online'),nodes.filter(n=>n.state==='up').length+' / '+nodes.length,'up'),
++            metric(tr('حوادث الانقطاع','Offline incidents'),scene.groups.length,g?'down':''),
++            metric(tr('بلا قراءة','No reading'),nodes.filter(n=>!n.sample).length),
++            metric(first ? tr('أولوية الفحص','Check first') : tr('المسارات البديلة','Alternate routes'),first?.name ?? nodes.filter(n=>n.backup).length));
++        if (first) summary.lastChild.replaceWith(button(tr('أولوية الفحص','Check first')+' · '+first.name,()=>choose(first.id),'mx-priority'));
++        drawStations(scene.nodes);
++        detail(scene.nodes[selected]);
++        if (settings) {
++            settings.hidden = !isLive() || !data.manage || !scene.nodes[selected]?.devices.length;
++            if (!settings.open && !settings.hidden) prepareProfile();
++        }
++    }
++    function timeline() {
++        const values = Array.from({length:121},(_,i)=>M.clients(data,data.start+i*30));
++        const max = Math.max(1,...values);
++        let path='',prev=false;
++        values.forEach((value,i)=>{
++            if (value != null) path+=(prev?'L':'M')+(i*5)+' '+(60-value/max*54)+' ';
++            prev = value!=null;
++        });
++        const trace = document.createElementNS('http://www.w3.org/2000/svg','path');
++        trace.setAttribute('d',path);
++        $('chart').replaceChildren(trace);
++        $('start').textContent = time(data.start).slice(0,5);
++        $('end').textContent = time(data.end).slice(0,5);
++        $('zone').textContent = data.zone+' · '+tr('الفراغات تعني أن قياس الجلسات غير مكتمل.','Gaps indicate incomplete session readings.');
++        const events = [...data.events];
++        for (const d of Object.values(data.devices)) {
++            const add = (t,title) => {
++                if (t && t>=data.start && t<=data.end) events.push([t,d.site,title,d.name]);
++            };
++            for (const [id,start,end] of d.outages) {
++                add(start,tr('بدء الانقطاع','Outage started')+' #'+id);
++                add(end,tr('انتهاء الانقطاع','Outage ended')+' #'+id);
++            }
++            d.metrics.forEach(([t,online],i,rows)=>{
++                if ((!i && online) || (i && rows[i-1][1]===online) || d.outages.some(o=>o[1]===t||o[2]===t)) return;
++                add(t,online ? tr('عودة الاتصال','Back online') : tr('انقطاع الاتصال','Device offline'));
++            });
++            d.power.forEach(([t,v],i,rows)=>{
++                const prev = rows[i-1];
++                if (prev && t-prev[0]<=data.powerTtl && v!=null && prev[1]!=null && Number(prev[1])-v>=0.5)
++                    add(t,tr('انخفاض الجهد','Voltage drop')+' · '+unit(v,'V'));
++            });
++            d.quality.forEach(([t,loss],i,rows)=>{
++                if (Number(loss)>=5 && !(Number(rows[i-1]?.[1])>=5)) add(t,tr('فقد الحزم','Packet loss')+' · '+fmt(loss)+'%');
++            });
++        }
++        const panel = $('events');
++        panel.replaceChildren();
++        for (const [t,id,title,device] of events.sort((a,b)=>a[0]-b[0])) {
++            const b = button('',()=>{
++                stop();
++                seek(t,id);
++                choose(id);
++                $('grid').closest('.mx-scroll').scrollIntoView({block:'start'});
++            },'mx-event');
++            b.append(element('time',time(t)),element('span',title),element('small',data.sites[id].name+(device?' · '+device:'')));
++            panel.append(b);
++        }
++        if (!events.length) panel.textContent = tr('لا أحداث مسجّلة في هذه الساعة','No events recorded in this hour');
++        $('count').textContent = events.length;
++    }
++    async function request(path,body) {
++        const res = await fetch(root.dataset.url+path,{method:body?'POST':'GET', body, headers:{Accept:'application/json'},cache:'no-store'});
++        if (!res.ok || res.redirected) throw new Error(String(res.status));
++        return res.json();
++    }
++    function error(message, retry) {
++        $('error').hidden = false;
++        $('error').replaceChildren(element('span',message));
++        if (retry) $('error').append(button(tr('إعادة المحاولة','Retry'),retry,'btn btn-sm'));
++    }
++    async function load(at='',silent=false) {
++        const rev = ++token;
++        if (!silent) {
++            stop();
++            activeLab = false;
++            $('loading').hidden = false;
++            $('error').hidden = true;
++        }
++        try {
++            const next = await request('/window'+(at?'?at='+encodeURIComponent(at):''));
++            if (rev!==token || (silent && (settings?.open || document.hidden || document.activeElement?.matches('#mx-date,#mx-select')))) return;
++            data = M.prepare(next);
++            clock = new Intl.DateTimeFormat('en-GB',{timeZone:data.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
++            formatter = new Intl.DateTimeFormat('en-GB',{timeZone:data.zone,dateStyle:'short',timeStyle:'medium'});
++            if (!silent) {
++                if (!settings?.open) $('date').value = at || data.stamp;
++                selected = null;
++            }
++            $('error').hidden = $('capacity').hidden = true;
++            $('clock').hidden = $('live').hidden = false;
++            $('watch').setAttribute('aria-pressed','true');
++            $('lab').setAttribute('aria-pressed','false');
++            $('select').replaceChildren(...Object.values(data.sites).map(n=>new Option(n.name,n.id)));
++            follow = !at;
++            instant = at ? data.target : data.end;
++            timeline();
++            render();
++        } catch (e) {
++            if (rev!==token) return;
++            if (silent) {
++                follow = false;
++                render();
++            }
++            error(e.message==='422'?tr('وقت غير صالح أو في المستقبل','Invalid or future time'):
++                tr('تعذّر تحديث القراءات. الوقت المعروض لآخر قراءة محمّلة.','Refresh failed. The timestamp shows the last loaded reading.'),()=>load(at));
++        } finally {
++            if (rev===token) $('loading').hidden=true;
++        }
++    }
++    $('range').oninput = e=>{stop();seek(data.start+Number(e.target.value));};
++    $('select').onchange = e=>choose(Number(e.target.value));
++    $('dateform').onsubmit = e=>{e.preventDefault();load($('date').value);};
++    $('now').onclick = ()=>load();
++    $('play').onclick = ()=>{
++        if (timer) return stop();
++        if (instant===data.end) seek(data.start);
++        $('play').textContent = tr('إيقاف','Pause');
++        timer = setInterval(()=>{
++            seek(instant+15);
++            if (instant>=data.end) stop();
++        },500);
++    };
++    setInterval(()=>{
++        if (!activeLab && isLive() && !document.hidden && !settings?.open && !document.activeElement?.matches('#mx-date, #mx-range:active, #mx-select:focus')) load('',true);
++    },30000);
++    if (settings) {
++        const field = key=>form.elements.namedItem(key);
++        function updateFeed() {
++            field('primary').disabled=field('source').checked;
++            field('backup').disabled=field('source').checked || !Number(field('primary').value);
++        }
++        settings.ontoggle = ()=>{
++            if (!settings.open && !settings.hidden && !saving) prepareProfile();
++        };
++        prepareProfile = ()=>{
++            const n=scene.nodes[selected], p=n.profile;
++            $('config-name').textContent=n.name;
++            $('save').textContent='';
++            field('site').value=n.id;
++            field('revision').value=p?.revision||0;
++            field('capacity').value=p?.capacity??'';
++            field('source').checked=!!p?.source;
++            field('gateway').replaceChildren(...n.devices.map(id=>new Option(data.devices[id].name,id,false,n.gateway===id)));
++            for (const key of ['primary','backup']) {
++                const chosen=key==='primary'?n.parent:n.backup;
++                field(key).replaceChildren(new Option(tr('غير محدد','Unspecified'),0),
++                    ...Object.entries(data.links[n.id]||{}).map(([k,id])=>new Option(data.sites[id].name,k,false,id===chosen)));
++            }
++            updateFeed();
++        };
++        field('source').onchange=field('primary').onchange=updateFeed;
++        form.onsubmit=async e=>{
++            e.preventDefault();
++            if (saving) return;
++            const fd=new FormData(form);
++            for (const key of ['primary','backup']) if (!fd.has(key)) fd.set(key,'0');
++            const submit=form.querySelector('button');
++            saving=submit.disabled=true;
++            try {
++                await request('/profile',fd);
++                settings.open=false;
++                capacity=null;
++                const keep=Number(fd.get('site'));
++                await load();
++                if (isLive()) choose(keep);
++            } catch (e) {
++                $('save').textContent=e.message==='422'?tr('تعذّر الحفظ. راجع المسارات المكررة والدائرية أو تعارض التعديلات.','Cannot save. Check for duplicate feeds, cycles or conflicting edits.'):
++                    tr('تعذّر الاتصال. بقيت التعديلات في النموذج.','Connection failed. Your edits are still in the form.');
++            } finally {
++                saving=submit.disabled=false;
++            }
++        };
++    }
++    const observedPeak = row => row.days.length ? Math.max(...row.days.map(d=>d[1])) : null;
++    function simulate() {
++        const read=k=>$(k).validity.valid ? $(k).valueAsNumber : NaN;
++        const cap=read('cap'), limit=read('limit'), peak=read('peak'), added=read('added'), demand=read('demand');
++        const result=M.simulate(peak,cap,limit,added,demand);
++        const row=capacity.rows[$('target').value];
++        $('load').setAttribute('stroke-dasharray',(result ? Math.min(100,result.ratio) : 0)+' 100');
++        $('tick').setAttribute('transform','rotate('+((limit||0)*1.8-90)+' 150 150)');
++        $('ratio').textContent=result ? fmt(result.ratio)+'%' : '—';
++        $('gauge').setAttribute('class',result?.state||'unknown');
++        const verdict = {
++            excess:tr('تجاوز السعة الفعلية','Over physical capacity'),
++            margin:tr('تجاوز حد التخطيط','Over planning limit'),
++            safe:tr('ضمن حد التخطيط','Within planning limit')
++        };
++        $('verdict').textContent=result ? verdict[result.state] : tr('أكمل القيم الصالحة','Enter valid values');
++        $('result').replaceChildren();
++        if (result) {
++            $('result').append(metric(tr('الحمل المتوقع','Projected load'),unit(result.load,'Mbps')),
++                metric(tr('المتبقي الفعلي','Physical headroom'),unit(result.spare,'Mbps')),
++                metric(tr('هامش التخطيط','Planning margin'),unit(result.margin,'Mbps')),
++                metric(tr('اشتراكات إضافية ممكنة','More subscriptions to limit'),fmt(result.slots)));
++        }
++        const trend=$('forecast');
++        trend.replaceChildren();
++        if (!row) { trend.textContent=missing;return; }
++        const prediction=M.forecast(row.days,capacity.today,cap*limit/100);
++        const explanations={
++            sparse:tr('بيانات غير كافية لتقدير الموعد','Not enough data for an estimate'),
++            noLimit:tr('حد التخطيط غير محدد','Planning limit unavailable'),
++            reached:tr('بلغت آخر ذروة مكتملة حد التخطيط','Latest complete peak reached the limit'),
++            stable:tr('لا اتجاه تصاعدي واضح','No upward trend'),
++            irregular:tr('تذبذب مرتفع، لا موعد موثوق','Too variable to estimate'),
++            far:tr('خارج فترة التوقع البالغة 90 يومًا','Outside the 90-day forecast window'),
++            eta:tr('أيام تقريبية حتى حد التخطيط','Estimated days to the limit')+' · '+fmt(prediction.eta)
++        };
++        trend.append(element('strong',explanations[prediction.status]),
++            element('div',tr('أيام بقراءات كافية','Well-sampled days')+' · '+prediction.n),
++            element('small',tr('يلزم سبعة أيام حديثة على الأقل، بتغطية 18 ساعة في اليوم.','Requires at least seven recent days with 18 hours of readings per day.')));
++        if (prediction.slope!=null) trend.append(element('div',tr('اتجاه الذروة يوميًا','Daily peak trend')+' · '+unit(prediction.slope,'Mbps')));
++        if (result) {
++            const chain=[{row,sim:result}];
++            let at=row, uncertain=false;
++            const seen=new Set([at]);
++            while (at && at.site && !at.source) {
++                const upstream=capacity.rows['r'+at.upstream];
++                if (!upstream || !upstream.capacity || !upstream.days.length || seen.has(upstream)) {
++                    uncertain=true;break;
++                }
++                seen.add(upstream);
++                chain.push({row:upstream,sim:M.simulate(observedPeak(upstream),upstream.capacity,limit,added,demand)});
++                at=upstream;
++            }
++            const tight=chain.sort((a,b)=>a.sim.margin-b.sim.margin)[0];
++            const box=element('div',null,'mx-incident');
++            box.append(element('strong',tr('أقل هامش على المسار المقاس','Least headroom on measured path')),
++                element('div',tight.row.name),element('bdi',unit(tight.sim.margin,'Mbps')));
++            if (uncertain) box.append(element('small',tr('المسار غير مكتمل أو له بديل. التقدير للأجزاء المقاسة فقط.','Incomplete or redundant path. Estimate covers measured segments only.')));
++            trend.append(box);
++        }
++    }
++    function selectTarget() {
++        const row=capacity.rows[$('target').value], days=row?.days||[];
++        $('cap').value=row?.capacity??'';
++        $('peak').value=row ? observedPeak(row)??'' : '';
++        $('observed').textContent=tr('ذروة آخر 28 يومًا','Peak over 28 days')+' · '+unit(row?observedPeak(row):null,'Mbps');
++        const bars=$('bars');
++        bars.replaceChildren();
++        const base=Date.parse(capacity.today+'T00:00:00Z');
++        for (let i=27;i>=0;i--) {
++            const date=new Date(base-i*86400000).toISOString().slice(0,10);
++            const sample=days.find(d=>d[0]===date);
++            const bar=element('i');
++            bar.title=date+' · '+unit(sample?.[1],'Mbps');
++            if (sample) bar.style.height=Math.max(1,100*sample[1]/(observedPeak(row)||1))+'%';
++            bars.append(bar);
++        }
++        simulate();
++    }
++    async function openLab(key) {
++        stop();
++        const rev=++token;
++        activeLab=true;
++        $('error').hidden=true;
++        $('loading').hidden=false;
++        try {
++            const next=await request('/capacity');
++            if (rev!==token) return;
++            root.scrollIntoView({block:'start'});
++            capacity=next;
++            const options=Object.entries(next.rows).map(([k,r])=>new Option((k[0]==='l'?tr('خط','Line'):tr('برج','Tower'))+' · '+r.name,k,false,k===key));
++            $('target').replaceChildren(...options);
++            if (!options.length) $('target').add(new Option(tr('سيناريو يدوي','Manual scenario'),''));
++            $('watch').setAttribute('aria-pressed','false');
++            $('lab').setAttribute('aria-pressed','true');
++            $('live').hidden=$('clock').hidden=true;
++            $('capacity').hidden=false;
++            selectTarget();
++        } catch {
++            if (rev!==token) return;
++            activeLab=false;
++            error(tr('تعذّر تحميل سجل الذروة','Peak history unavailable'),()=>openLab(key));
++        } finally {
++            if (rev===token) $('loading').hidden=true;
++        }
++    }
++    $('target').onchange=selectTarget;
++    $('capacity').oninput=e=>{
++        if (e.target===$('slider')) $('added').value=e.target.value;
++        if (e.target===$('added')) {
++            $('slider').max=Math.max(100,Math.min(1000000,Number(e.target.value)));
++            $('slider').value=e.target.value;
++        }
++        if (e.target!==$('target')) simulate();
++    };
++    $('lab').onclick=()=>{if (!activeLab) openLab();};
++    $('watch').onclick=()=>{
++        if (!activeLab && data) return;
++        if (!data) return load();
++        activeLab=false;
++        token++;
++        $('error').hidden=$('loading').hidden=$('capacity').hidden=true;
++        $('clock').hidden=$('live').hidden=false;
++        $('watch').setAttribute('aria-pressed','true');
++        $('lab').setAttribute('aria-pressed','false');
++        if (follow && !settings?.open) load('',true);
++        else render();
++    };
++    if (location.hash==='#capacity') openLab();
++    else load();
++})();
