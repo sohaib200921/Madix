@@ -112,3 +112,9 @@ tasks.withType<Test> {
     maxHeapSize = "3g"
     systemProperty("java.awt.headless", "true")
 }
+
+// مسار مكتبات التشغيل في ملف: لتشغيل التطبيق مباشرة بـ java أثناء التطوير والتجربة
+tasks.register("printClasspath") {
+    val cp = sourceSets.main.get().runtimeClasspath
+    doLast { println(cp.files.joinToString(File.pathSeparator)) }
+}

@@ -428,7 +428,7 @@ fun SiteFormScreen(id: Long?) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val run = rememberRunner()
-    val vm: SiteFormModel = viewModel(key = "site-form:$id")
+    val vm: SiteFormModel = viewModel(key = "site-form:$id") { SiteFormModel() }
     val (state, loader) = rememberLoader("site-form:$id") {
         coroutineScope {
             val l = async { app.repo.sites() }

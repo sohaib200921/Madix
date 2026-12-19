@@ -38,7 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.Biometric
-import com.madixnexus.desktop.core.store.MenuStyle
 import com.madixnexus.desktop.core.store.ThemeMode
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Button
@@ -60,7 +59,6 @@ import com.madixnexus.desktop.ui.nav.AboutR
 import com.madixnexus.desktop.ui.nav.AccountR
 import com.madixnexus.desktop.ui.nav.NetworksR
 import com.madixnexus.desktop.ui.nav.SecurityR
-import com.madixnexus.desktop.ui.shell.tabsFor
 import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.paletteFor

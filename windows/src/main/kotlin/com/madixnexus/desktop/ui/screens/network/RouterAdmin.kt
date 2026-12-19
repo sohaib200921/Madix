@@ -163,7 +163,7 @@ fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null) {
     val nav = LocalNav.current
     val c = Theme.c
     val run = rememberRunner()
-    val vm: RouterFormModel = viewModel(key = "router-form:$id")
+    val vm: RouterFormModel = viewModel(key = "router-form:$id") { RouterFormModel() }
     val (state, loader) = rememberLoader("router-form:$id") {
         coroutineScope {
             val o = async { app.repo.routerOptions() }

@@ -112,7 +112,7 @@ fun GenerateScreen(category: Long?) {
     val s by app.session.state.collectAsState()
     val c = Theme.c
     val run = rememberRunner()
-    val vm: GenerateModel = viewModel()
+    val vm: GenerateModel = viewModel { GenerateModel() }
     val canRouters = s.can("routers.view")
     val (state, loader) = rememberLoader("generate") {
         coroutineScope {

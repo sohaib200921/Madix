@@ -73,7 +73,6 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.more.modulesFor
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 
@@ -129,7 +128,7 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} مشترك" else null,
         back = !root,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root) dockClearance() else 120.dp,
+        bottomPadding = if (root) 40.dp else 120.dp,
         actions = {
             // تصدير المشتركين بالفلاتر الحالية، كقائمة «تصدير» في الموقع
             if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)

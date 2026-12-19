@@ -107,7 +107,7 @@ fun SubscriberFormScreen(id: Long?) {
     val c = Theme.c
     val run = rememberRunner()
     val currency = s.network?.currency ?: "₪"
-    val vm: SubscriberFormModel = viewModel(key = "sub-form:$id")
+    val vm: SubscriberFormModel = viewModel(key = "sub-form:$id") { SubscriberFormModel() }
     val (state, loader) = rememberLoader("sub-form:$id") {
         coroutineScope {
             val o = async { app.repo.subscriberOptions() }

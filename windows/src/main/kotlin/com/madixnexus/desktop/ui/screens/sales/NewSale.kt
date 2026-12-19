@@ -110,7 +110,7 @@ fun NewSaleScreen(distributor: Long?, category: Long? = null, ids: String? = nul
     }
     val selling = selection != null
     val key = "$distributor:$category:${ids?.hashCode()}:${filter?.hashCode()}"
-    val vm: NewSaleModel = viewModel(key = "new-sale:$key")
+    val vm: NewSaleModel = viewModel(key = "new-sale:$key") { NewSaleModel() }
     val (state, loader) = rememberLoader("sale-options:$key") { SaleSetup(app.repo.saleOptions(), selection?.let { app.repo.saleSelection(it) }) }
     val load by state
 

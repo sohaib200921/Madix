@@ -160,7 +160,7 @@ fun ImportScreen() {
     val context = LocalContext.current
     val c = Theme.c
     val run = rememberRunner()
-    val vm: ImportModel = viewModel(key = "cards-import")
+    val vm: ImportModel = viewModel(key = "cards-import") { ImportModel() }
     val p = vm.preview
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

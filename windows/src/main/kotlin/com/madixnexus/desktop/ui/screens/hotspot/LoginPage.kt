@@ -357,8 +357,8 @@ fun LoginPageScreen(tab: String? = null) {
     val c = Theme.c
     val context = LocalContext.current
     val run = rememberRunner()
-    val vm: ReadyPageModel = viewModel(key = "login-page:ready")
-    val mine: CustomPageModel = viewModel(key = "login-page:custom")
+    val vm: ReadyPageModel = viewModel(key = "login-page:ready") { ReadyPageModel() }
+    val mine: CustomPageModel = viewModel(key = "login-page:custom") { CustomPageModel() }
     val (state, loader) = rememberLoader("login-page") { app.repo.loginPage() }
     val load by state
     val session by app.session.state.collectAsState()

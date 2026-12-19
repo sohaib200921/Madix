@@ -170,7 +170,7 @@ fun SecurityScreen() {
                 item(key = "s${d.id}") {
                     ListRow(
                         d.name.ifBlank { "جهاز" }, subtitle = listOfNotNull(Fmt.ago(d.lastUsedAt ?: d.createdAt), d.lastIp).joinToString(" · "),
-                        icon = if (d.platform == "android") Lucide.Smartphone else Lucide.Monitor, tint = if (d.current) c.success else c.primary,
+                        icon = if (d.platform == "android" || d.platform == "ios") Lucide.Smartphone else Lucide.Monitor, tint = if (d.current) c.success else c.primary,
                         meta = { if (d.current) Tag("هذا الجهاز", c.success) },
                         trailing = { if (!d.current) RevokeButton { revoke = "session" to d } },
                     )

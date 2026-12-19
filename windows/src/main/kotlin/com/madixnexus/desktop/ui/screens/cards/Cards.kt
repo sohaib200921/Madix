@@ -71,8 +71,6 @@ import com.madixnexus.desktop.ui.nav.PrintR
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.more.modulesFor
-import com.madixnexus.desktop.ui.shell.HideDock
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Theme
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
@@ -127,7 +125,6 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     val activeFilters = ExtraFilters.count { f.s(it).isNotBlank() }
     val busy = run.busy != null
 
-    HideDock(selecting)
     fun clear() { selected = emptySet(); allMatching = false }
     BackHandler(selecting) { clear() }
 
@@ -188,7 +185,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         back = !root || selecting,
         onBack = if (selecting) ({ clear() }) else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
+        bottomPadding = if (root && !selecting) 40.dp else 120.dp,
         actions = {
             if (selecting) {
                 RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } })

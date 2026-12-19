@@ -110,7 +110,7 @@ fun JobScreen(id: Long) {
     val nav = LocalNav.current
     val c = Theme.c
     val run = rememberRunner()
-    val vm: JobModel = viewModel(key = "job:$id")
+    val vm: JobModel = viewModel(key = "job:$id") { JobModel() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val job = vm.state
     var cancel by rememberSaveable { mutableStateOf(false) }

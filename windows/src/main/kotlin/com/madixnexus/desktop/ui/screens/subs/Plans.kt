@@ -245,7 +245,7 @@ fun PlanFormScreen(id: Long?) {
     val c = Theme.c
     val run = rememberRunner()
     val currency = s.network?.currency ?: "₪"
-    val vm: PlanFormModel = viewModel(key = "plan-form:$id")
+    val vm: PlanFormModel = viewModel(key = "plan-form:$id") { PlanFormModel() }
     val (state, loader) = rememberLoader("plan-form:$id") { Found(if (id == null) null else app.repo.plans().items.firstOrNull { it.id == id }) }
     val load by state
     var delete by rememberSaveable { mutableStateOf(false) }

@@ -462,7 +462,7 @@ fun DistributorFormScreen(id: Long?) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val run = rememberRunner()
-    val vm: DistributorFormModel = viewModel(key = "dist-form:$id")
+    val vm: DistributorFormModel = viewModel(key = "dist-form:$id") { DistributorFormModel() }
     val (state, loader) = rememberLoader("dist-form:$id") {
         if (id == null) DistForm(null, app.repo.distributors().areas) else app.repo.distributor(id).let { DistForm(it.distributor, it.areas) }
     }

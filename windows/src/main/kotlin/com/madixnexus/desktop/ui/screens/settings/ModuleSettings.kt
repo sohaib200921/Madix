@@ -81,7 +81,7 @@ fun OutageSettingsScreen() {
 private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend () -> ModuleSettings, save: suspend (Map<String, Any?>) -> ActionResult) {
     val c = Theme.c
     val run = rememberRunner()
-    val vm: SettingsFormModel = viewModel(key = key)
+    val vm: SettingsFormModel = viewModel(key = key) { SettingsFormModel() }
     val (state, loader) = rememberLoader(key) { load() }
     val loadState by state
     val data = loadState.data

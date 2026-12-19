@@ -488,7 +488,7 @@ fun LookupScreen(q: String?) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val run = rememberRunner()
-    val vm: LookupModel = viewModel()
+    val vm: LookupModel = viewModel { LookupModel() }
     var query by rememberSaveable { mutableStateOf(q.orEmpty()) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current

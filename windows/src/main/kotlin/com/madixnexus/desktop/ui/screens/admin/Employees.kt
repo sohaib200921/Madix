@@ -181,7 +181,7 @@ fun EmployeeFormScreen(id: Long?) {
     val nav = LocalNav.current
     val c = Theme.c
     val run = rememberRunner()
-    val vm: EmployeeFormModel = viewModel(key = "employee-form:$id")
+    val vm: EmployeeFormModel = viewModel(key = "employee-form:$id") { EmployeeFormModel() }
     val (state, loader) = rememberLoader("employee-form:$id") {
         coroutineScope {
             val o = async { app.repo.employeeOptions() }

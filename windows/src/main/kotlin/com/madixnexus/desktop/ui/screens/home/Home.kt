@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,6 +56,8 @@ import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalMenu
+import com.madixnexus.desktop.ui.components.pageGutter
+import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.MenuButton
 import com.madixnexus.desktop.ui.components.Meter
@@ -79,7 +83,6 @@ import com.madixnexus.desktop.ui.nav.SubscribersR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
 import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -94,8 +97,10 @@ fun HomeScreen() {
     val load by state
     val c = Theme.c
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val clearance = dockClearance()
+    val clearance = 40.dp
     val menu = LocalMenu.current
+    // في النافذة العريضة تتوزع البطاقات على أعمدة كلوحة تحكم الموقع
+    val wide = LocalPageWidth.current.let { it != androidx.compose.ui.unit.Dp.Unspecified && it >= 980.dp }
 
     val platform by app.platform.status.collectAsState()
     val dismissed by app.platform.dismissed.collectAsState()
@@ -122,7 +127,7 @@ fun HomeScreen() {
         ) {
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = top + 10.dp, bottom = clearance),
+                contentPadding = PaddingValues(start = pageGutter(HomeMaxWidth), end = pageGutter(HomeMaxWidth), top = top + 10.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 item(key = "header") {
@@ -136,6 +141,7 @@ fun HomeScreen() {
                 if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
                 when {
+                    d != null && wide -> dashboardWide(d, s.network?.currency ?: "₪", s.can("reports.view")) { r -> nav.navigate(r) }
                     d != null -> dashboard(d, s.network?.currency ?: "₪", s.can("reports.view")) { r -> nav.navigate(r) }
                     load.error != null -> item(key = "error") { ErrorState(load.error ?: "", { loader.refresh() }) }
                     else -> {
@@ -225,16 +231,85 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
     }
 }
 
+/** أقصى عرض للوحة التحكم في النافذة العريضة */
+private val HomeMaxWidth = 1320.dp
+
+/** لوحة التحكم على الشاشة العريضة: صفوف من بطاقتين أو أكثر بدل عمود واحد طويل */
+private fun androidx.compose.foundation.lazy.LazyListScope.dashboardWide(d: Dashboard, currency: String, reports: Boolean, go: (Any) -> Unit) {
+    val k = d.kpi
+    val gap = 14.dp
+    item(key = "w-top") {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            Pulse(d, Modifier.weight(1.45f).fillMaxHeight(), chartHeight = 120.dp) { go(SessionsR()) }
+            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                Health(d, Modifier.fillMaxWidth()) { go(RoutersR()) }
+                val c = Theme.c
+                Grid(
+                    listOf(
+                        Triple(Lucide.Ticket, "متاحة للبيع" to Fmt.int(k.cardsAvailable), c.info) to CardsR(status = "new", title = "الكروت المتاحة"),
+                        Triple(Lucide.Activity, "نشطة" to Fmt.int(k.cardsActive), c.success) to CardsR(status = "active", title = "الكروت النشطة"),
+                        Triple(Lucide.ShoppingCart, "مباعة" to Fmt.int(k.cardsSold), c.violet) to CardsR(status = "sold", title = "الكروت المباعة"),
+                        Triple(Lucide.Zap, "فُعّلت اليوم" to Fmt.int(k.activatedToday), c.warning) to null,
+                    ),
+                ) { (t, route), m ->
+                    StatTile(t.first, t.second.first, t.second.second, t.third, m, onClick = route?.let { r -> { go(r) } })
+                }
+            }
+        }
+    }
+    val second = buildList<@Composable (Modifier) -> Unit> {
+        if (k.subsTotal > 0) add { m -> Column(m) { SectionTitle("المشتركون"); Spacer(Modifier.height(10.dp)); Subscribers(d, Modifier.fillMaxWidth().weight(1f)) { go(SubscribersR(it)) } } }
+        if (k.financial) add { m ->
+            Column(m) {
+                SectionTitle("المالية") {
+                    if (reports) Text("التقارير", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(ReportsR) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Money(d, currency, Modifier.fillMaxWidth().weight(1f)) { go(SalesR()) }
+            }
+        }
+    }
+    if (second.isNotEmpty()) item(key = "w-second") { WideRow(second, gap) }
+    val third = buildList<@Composable (Modifier) -> Unit> {
+        if (d.routers.isNotEmpty()) add { m ->
+            Column(m) {
+                SectionTitle("أجهزة MikroTik") {
+                    Text("الكل", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(RoutersR()) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Routers(d.routers.take(6), Modifier.fillMaxWidth().weight(1f)) { go(RouterR(it)) }
+            }
+        }
+        if (d.alerts.isNotEmpty()) add { m ->
+            Column(m) {
+                SectionTitle("آخر التنبيهات") {
+                    Text("الكل", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(AlertsR) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Alerts(d.alerts.take(5)) { go(AlertsR) }
+            }
+        }
+    }
+    if (third.isNotEmpty()) item(key = "w-third") { WideRow(third, gap) }
+}
+
+/** صف بطاقات بارتفاع واحد؛ بطاقة وحيدة تأخذ العرض كله */
+@Composable
+private fun WideRow(cells: List<@Composable (Modifier) -> Unit>, gap: androidx.compose.ui.unit.Dp) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+        cells.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+    }
+}
+
 /** بطاقة النبض: المتصلون الآن مع مخطط آخر 24 ساعة فوق كوكبة خافتة */
 @Composable
-private fun Pulse(d: Dashboard, onClick: () -> Unit) {
+private fun Pulse(d: Dashboard, modifier: Modifier = Modifier.fillMaxWidth(), chartHeight: androidx.compose.ui.unit.Dp = 86.dp, onClick: () -> Unit) {
     val c = Theme.c
     val k = d.kpi
     val online by animateIntAsState(k.online, tween(1100), label = "online")
     val shape = RoundedCornerShape(28.dp)
     Box(
-        Modifier
-            .fillMaxWidth()
+        modifier
             .clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFF1B3FB8), Color(0xFF2563EB), Color(0xFF0B8FB0))))
             .border(1.dp, Color.White.copy(alpha = 0.18f), shape)
@@ -259,7 +334,7 @@ private fun Pulse(d: Dashboard, onClick: () -> Unit) {
             if (d.online24.size > 1) {
                 Spacer(Modifier.height(12.dp))
                 AreaChart(
-                    d.online24.map { it.value }, color = Color.White, height = 86.dp,
+                    d.online24.map { it.value }, color = Color.White, height = chartHeight,
                     labels = d.online24.map { it.hour }, format = { Fmt.int(it) },
                 )
             }
@@ -283,7 +358,7 @@ private fun Mini(label: String, value: String, icon: androidx.compose.ui.graphic
 
 /** صحة الشبكة: حلقة الأجهزة المتصلة وأرقام المشتركين */
 @Composable
-private fun Health(d: Dashboard, onRouters: () -> Unit) {
+private fun Health(d: Dashboard, modifier: Modifier = Modifier.fillMaxWidth(), onRouters: () -> Unit) {
     val c = Theme.c
     val k = d.kpi
     val frac = if (k.routersTotal > 0) k.routersOnline.toFloat() / k.routersTotal else 0f
@@ -293,7 +368,7 @@ private fun Health(d: Dashboard, onRouters: () -> Unit) {
         frac >= 0.6f -> c.warning
         else -> c.danger
     }
-    Glass(Modifier.fillMaxWidth(), onClick = onRouters, padding = PaddingValues(16.dp)) {
+    Glass(modifier, onClick = onRouters, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RingGauge(frac, size = 92.dp, thickness = 9.dp, color = color) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -318,10 +393,10 @@ private fun Health(d: Dashboard, onRouters: () -> Unit) {
 }
 
 @Composable
-private fun Subscribers(d: Dashboard, onState: (String?) -> Unit) {
+private fun Subscribers(d: Dashboard, modifier: Modifier = Modifier.fillMaxWidth(), onState: (String?) -> Unit) {
     val c = Theme.c
     val k = d.kpi
-    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+    Glass(modifier, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).pressable { onState(null) }) {
                 Text(Fmt.int(k.subsTotal), style = Theme.t.display, color = c.text)
@@ -357,10 +432,10 @@ private fun SubStat(label: String, value: Int, color: Color, modifier: Modifier,
 }
 
 @Composable
-private fun Money(d: Dashboard, currency: String, onSales: () -> Unit) {
+private fun Money(d: Dashboard, currency: String, modifier: Modifier = Modifier.fillMaxWidth(), onSales: () -> Unit) {
     val c = Theme.c
     val k = d.kpi
-    Glass(Modifier.fillMaxWidth(), onClick = onSales, padding = PaddingValues(16.dp)) {
+    Glass(modifier, onClick = onSales, padding = PaddingValues(16.dp)) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text("مبيعات اليوم", style = Theme.t.caption, color = c.textDim)
@@ -397,9 +472,9 @@ private fun Money(d: Dashboard, currency: String, onSales: () -> Unit) {
 }
 
 @Composable
-private fun Routers(list: List<RouterRow>, onClick: (Long) -> Unit) {
+private fun Routers(list: List<RouterRow>, modifier: Modifier = Modifier.fillMaxWidth(), onClick: (Long) -> Unit) {
     val c = Theme.c
-    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), shape = CardShape) {
+    Glass(modifier, padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), shape = CardShape) {
         list.forEachIndexed { i, r ->
             val st = Status.router(c, r.status)
             Row(
@@ -425,9 +500,9 @@ private fun Routers(list: List<RouterRow>, onClick: (Long) -> Unit) {
 }
 
 @Composable
-private fun Alerts(list: List<AlertRow>, onClick: () -> Unit) {
+private fun Alerts(list: List<AlertRow>, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         list.forEach { a ->
             val tint = Status.level(c, a.level)
             Row(

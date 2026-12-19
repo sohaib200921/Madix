@@ -43,7 +43,7 @@ class Repo(private val api: ApiClient) {
     suspend fun login(endpoint: Endpoint, body: Map<String, Any?>): JsonObject = api.post("login", body, root = true, override = endpoint)
     suspend fun biometricLogin(endpoint: Endpoint, body: Map<String, Any?>): LoginResult =
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("login/biometric", body, override = endpoint))
-    suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "android"))
+    suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "windows"))
     suspend fun biometricRevoke(deviceId: Long) = act("biometric/revoke", mapOf("device_id" to deviceId))
     suspend fun logout() = runCatching { api.post("logout") }
     suspend fun me(): Me = get("me")

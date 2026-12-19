@@ -80,7 +80,6 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.*
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.more.modulesFor
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Theme
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
@@ -99,7 +98,7 @@ fun NetworkScreen() {
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
-        "الشبكة", back = false, refreshing = load.refreshing, onRefresh = { loader.refresh() }, bottomPadding = dockClearance(),
+        "الشبكة", back = false, refreshing = load.refreshing, onRefresh = { loader.refresh() }, bottomPadding = 40.dp,
         actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
     ) {
         if (links.isNotEmpty()) item(key = "links") {

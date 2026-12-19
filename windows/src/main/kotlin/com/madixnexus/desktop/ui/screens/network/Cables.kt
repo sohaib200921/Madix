@@ -687,7 +687,7 @@ fun CableTestScreen(router: Long, port: String, name: String? = null) {
     val nav = LocalNav.current
     val s by app.session.state.collectAsState()
     val c = Theme.c
-    val vm: CableTestModel = viewModel(key = "cable-test:$router:$port")
+    val vm: CableTestModel = viewModel(key = "cable-test:$router:$port") { CableTestModel() }
     var ask by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.start(app.repo, router, port) }
     val r = vm.result

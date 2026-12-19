@@ -107,7 +107,7 @@ fun ShortenerScreen(batch: Long? = null) {
     val c = Theme.c
     val run = rememberRunner()
     val copy = rememberCopy()
-    val vm: ShortenerModel = viewModel(key = "shortener:$batch")
+    val vm: ShortenerModel = viewModel(key = "shortener:$batch") { ShortenerModel() }
     val (state, loader) = rememberLoader("shortener") { app.repo.shortener(null) }
     val load by state
     var query by rememberSaveable { mutableStateOf("") }

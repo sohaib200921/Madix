@@ -96,7 +96,7 @@ fun TelegramScreen() {
     val c = Theme.c
     val nav = LocalNav.current
     val run = rememberRunner()
-    val vm: TelegramModel = viewModel(key = "telegram")
+    val vm: TelegramModel = viewModel(key = "telegram") { TelegramModel() }
     val (state, loader) = rememberLoader("telegram") { app.repo.telegram() }
     val load by state
     val data = load.data

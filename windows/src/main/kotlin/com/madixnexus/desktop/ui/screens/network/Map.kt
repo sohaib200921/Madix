@@ -123,6 +123,7 @@ import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.isRootPage
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
@@ -564,8 +565,10 @@ fun MapScreen(focus: String? = null) {
                 .padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RoundIcon(Lucide.ChevronRight, { nav.popBackStack() })
-                Spacer(Modifier.width(10.dp))
+                if (!isRootPage()) {
+                    RoundIcon(Lucide.ChevronRight, { nav.popBackStack() }, label = "رجوع")
+                    Spacer(Modifier.width(10.dp))
+                }
                 Text("الخريطة", style = Theme.t.title, color = c.text, modifier = Modifier.weight(1f))
                 if (placed != null) {
                     RoundIcon(

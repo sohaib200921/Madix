@@ -362,7 +362,7 @@ fun AdFormScreen(id: Long?) {
     val c = Theme.c
     val context = LocalContext.current
     val run = rememberRunner()
-    val vm: AdFormModel = viewModel(key = "ad-form:$id")
+    val vm: AdFormModel = viewModel(key = "ad-form:$id") { AdFormModel() }
     val (state, loader) = rememberLoader("ad-form:$id") { app.repo.adForm(id) }
     val load by state
 

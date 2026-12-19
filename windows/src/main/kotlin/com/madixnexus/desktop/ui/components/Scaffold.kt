@@ -1,5 +1,9 @@
 package com.madixnexus.desktop.ui.components
 
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -19,6 +23,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -109,6 +114,9 @@ fun Screen(
     val c = Theme.c
     val nav = LocalNav.current
     val goBack = onBack ?: { nav.popBackStack(); Unit }
+    // صفحة فُتحت من القائمة الجانبية لا رجوع منها (إلا إن أعطت الشاشة رجوعاً خاصاً بها)
+    val root = isRootPage()
+    val showBack = back && (onBack != null || !root)
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val collapsed by remember(state, largeTitle) {
         derivedStateOf { !largeTitle || state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 }
@@ -116,11 +124,12 @@ fun Screen(
     val barAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "bar")
 
     Backdrop(modifier) {
+        val side = pageGutter()
         val list: @Composable () -> Unit = {
             LazyColumn(
                 state = state,
                 modifier = Modifier.fillMaxSize().imePadding(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = top + 66.dp, bottom = bottomPadding),
+                contentPadding = PaddingValues(start = side, end = side, top = top + 66.dp, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing),
             ) {
                 if (largeTitle) {
@@ -158,12 +167,12 @@ fun Screen(
                 .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.96f * barAlpha), c.bg.copy(alpha = 0.80f * barAlpha))))
                 .statusBarsPadding()
                 .height(62.dp)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = (side - 4.dp).coerceAtLeast(14.dp)),
         ) {
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 val menu = LocalMenu.current
-                if (back) {
-                    RoundIcon(Lucide.ChevronRight, goBack, size = 42.dp)
+                if (showBack) {
+                    RoundIcon(Lucide.ChevronRight, goBack, size = 42.dp, label = "رجوع")
                     Spacer(Modifier.width(10.dp))
                 } else if (menu != null) {
                     MenuButton(menu)
@@ -183,6 +192,28 @@ fun Screen(
     }
 }
 
+/** أقصى عرض لمحتوى الصفحة: في النافذة العريضة يتوسط المحتوى بدل أن يمتد على الشاشة كلها */
+val PageMaxWidth = 1080.dp
+
+/** الهامش الجانبي للصفحة حسب عرض المساحة المتاحة لها */
+val LocalPageWidth = compositionLocalOf { Dp.Unspecified }
+
+@Composable
+fun pageGutter(max: Dp = PageMaxWidth): Dp {
+    val w = LocalPageWidth.current
+    if (w == Dp.Unspecified) return 24.dp
+    return ((w - max) / 2).coerceAtLeast(24.dp)
+}
+
+/** هل هذه الصفحة أول صفحة في سجل الرجوع (فُتحت من القائمة الجانبية)؟ */
+@Composable
+fun isRootPage(): Boolean {
+    val nav = LocalNav.current
+    val entry = LocalViewModelStoreOwner.current as? NavBackStackEntry ?: return false
+    val stack by nav.currentBackStack.collectAsState()
+    return stack.firstOrNull { it.destination !is NavGraph }?.id == entry.id
+}
+
 /** شريط سفلي ثابت لأزرار الحفظ في النماذج */
 @Composable
 fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
@@ -192,11 +223,18 @@ fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
             .fillMaxWidth()
             .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg)))
             .navigationBarsPadding()
-            .padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = pageGutter(), end = pageGutter(), top = 22.dp, bottom = 14.dp),
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ) {
+        // أزرار الحفظ بعرض معقول على الشاشة العريضة، في بداية السطر كأزرار نماذج الموقع
+        Row(
+            Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content,
+        )
+    }
 }
 
 /** محتوى قابل للتحميل: هيكل أثناء التحميل، خطأ مع إعادة، أو البيانات */

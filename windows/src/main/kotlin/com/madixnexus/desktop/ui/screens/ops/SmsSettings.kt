@@ -163,7 +163,7 @@ fun SmsSettingsScreen() {
     val notice = LocalNotice.current
     val run = rememberRunner()
     val scope = rememberCoroutineScope()
-    val vm: SmsSettingsModel = viewModel(key = "sms-settings-form")
+    val vm: SmsSettingsModel = viewModel(key = "sms-settings-form") { SmsSettingsModel() }
     val (state, loader) = rememberLoader("sms-settings") { app.repo.smsSettings() }
     val load by state
     var link by remember { mutableStateOf<SmsLink?>(null) }

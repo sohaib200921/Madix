@@ -100,7 +100,6 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.CardItem
 import com.madixnexus.desktop.ui.screens.more.modulesFor
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
@@ -150,7 +149,7 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null,
         back = !root,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        bottomPadding = if (root) dockClearance() else 120.dp,
+        bottomPadding = if (root) 40.dp else 120.dp,
         actions = {
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { k -> f.s(k).isNotBlank() && !(k == "distributor" && distributor != null) })
             if (canSell) RoundIcon(Lucide.Plus, { nav.navigate(NewSaleR(distributor)) }, tint = c.primary)

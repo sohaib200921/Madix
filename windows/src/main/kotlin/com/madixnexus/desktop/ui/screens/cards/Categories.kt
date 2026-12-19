@@ -451,7 +451,7 @@ fun CategoryFormScreen(id: Long?) {
     val c = Theme.c
     val run = rememberRunner()
     val currency = s.network?.currency ?: "₪"
-    val vm: CategoryFormModel = viewModel(key = "category-form:$id")
+    val vm: CategoryFormModel = viewModel(key = "category-form:$id") { CategoryFormModel() }
     val (state, loader) = rememberLoader("category-form:$id") { app.repo.categoryForm(id) }
     val load by state
     var delete by rememberSaveable { mutableStateOf(false) }

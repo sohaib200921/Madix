@@ -196,7 +196,7 @@ private fun SystemSection(key: String) {
     val app = LocalApp.current
     val context = LocalContext.current
     val run = rememberRunner()
-    val vm: SettingsFormModel = viewModel(key = "system:$key")
+    val vm: SettingsFormModel = viewModel(key = "system:$key") { SettingsFormModel() }
     val (state, loader) = rememberLoader("system-settings:$key") { app.repo.systemSettings() }
     val load by state
     val section = load.data?.sections?.firstOrNull { it.key == key }

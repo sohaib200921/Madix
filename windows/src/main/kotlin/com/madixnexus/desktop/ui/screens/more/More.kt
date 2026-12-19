@@ -47,8 +47,6 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.*
 import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
 import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
-import com.madixnexus.desktop.ui.shell.Tab
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
@@ -58,10 +56,10 @@ data class Module(val label: String, val icon: ImageVector, val tint: Color, val
 data class ModuleGroup(val title: String, val items: List<Module>)
 
 /** أقسام التطبيق المتاحة للموظف حسب صلاحياته وما يدعمه الخادم */
-fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<ModuleGroup> {
+fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
     fun f(feature: String) = s.has(feature)
     val network = buildList {
-        if (s.can("routers.view") && Tab.Network !in tabs) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR()))
+        if (s.can("routers.view")) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR()))
         if (s.can("sessions.view")) add(Module("المتصلون", Lucide.Activity, c.success, SessionsR()))
         if (s.can("sessions.view") && f("history")) add(Module("سجل الجلسات", Lucide.History, c.info, HistoryR()))
         if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR()))
@@ -74,7 +72,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("devices.view") && f("net_devices")) add(Module("الأجهزة", Lucide.MonitorSmartphone, c.info, NetDevicesR))
     }
     val cards = buildList {
-        if (s.can("cards.view") && Tab.Cards !in tabs) add(Module("الكروت", Lucide.Ticket, c.primary, CardsR()))
+        if (s.can("cards.view")) add(Module("الكروت", Lucide.Ticket, c.primary, CardsR()))
         if (s.can("check.use", "cards.view")) add(Module("فحص كرت", Lucide.ScanLine, c.accent, LookupR()))
         if (s.can("cards.generate")) add(Module("توليد كروت", Lucide.WandSparkles, c.violet, GenerateR()))
         if (s.can("cards.monitor") && f("monitor")) add(Module("مراقبة الكروت", Lucide.Eye, c.success, MonitorR))
@@ -98,14 +96,14 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         }
     }
     val subs = buildList {
-        if (s.can("subscribers.view") && Tab.Subscribers !in tabs) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
+        if (s.can("subscribers.view")) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
         if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("الباقات", Lucide.Package, c.violet, PlansR))
         if (s.can("subscribers.messages") && f("inbox")) add(Module("رسائل المشتركين", Lucide.Inbox, c.success, InboxR(), badge = "inbox"))
         if (s.can("subscribers.view", "areas.manage") && f("areas")) add(Module("المناطق", Lucide.MapPin, c.accent, AreasR))
         if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات المشتركين", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("subscribers")))
     }
     val money = buildList {
-        if (s.can("sales.view") && Tab.Sales !in tabs) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))
+        if (s.can("sales.view")) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))
         if (s.can("distributors.view")) add(Module("الموزعون", Lucide.Store, c.primary, DistributorsR))
         if (s.can("reports.view", "reports.financial", "inventory.view")) add(Module("التقارير", Lucide.ChartColumn, c.accent, ReportsR))
         if (s.can("expenses.view") && f("expenses")) add(Module("المصروفات", Lucide.Wallet, c.danger, ExpensesR))
@@ -138,97 +136,4 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         ModuleGroup("الشبكة", network), ModuleGroup("الكروت", cards), ModuleGroup("Hot Spot", hotspot), ModuleGroup("المشتركون", subs),
         ModuleGroup("المالية", money), ModuleGroup("التشغيل", ops), ModuleGroup("الإدارة", admin), ModuleGroup("المنصة", platform),
     ).filter { it.items.isNotEmpty() }
-}
-
-@Composable
-fun MoreScreen(tabs: List<Tab>) {
-    val app = LocalApp.current
-    val nav = LocalNav.current
-    val s by app.session.state.collectAsState()
-    val c = Theme.c
-    val groups = remember(s.user, s.features, c) { modulesFor(s, c, tabs) }
-    val status by app.platform.status.collectAsState()
-    val dismissed by app.platform.dismissed.collectAsState()
-    fun count(m: Module): Int = when (m.badge) {
-        "inbox" -> status?.inboxWaiting ?: 0
-        "support" -> status?.supportUnread ?: 0
-        else -> 0
-    }
-
-    RefreshOnReturn { app.platform.refresh() }
-
-    Screen("المزيد", back = false, bottomPadding = dockClearance()) {
-        item(key = "profile") { ProfileCard(s) { nav.navigate(SettingsR) } }
-        if (platformBannerCount(status, dismissed) > 0) item(key = "platform") { PlatformBanners() }
-        groups.forEach { g ->
-            item(key = "g-${g.title}") {
-                Column {
-                    Text(g.title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp))
-                    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, count(m), mod) { nav.navigate(m.route) } }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** بطاقة الموظف: اسمه وشبكته ودوره، وتفتح الإعدادات */
-@Composable
-internal fun ProfileCard(s: Session, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF14286E), Color(0xFF1D4ED8), Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
-            .pressable(onClick = onClick),
-    ) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 12, seed = 11, intensity = 0.45f)
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Text((s.user?.name ?: "M").take(1).uppercase(), style = Theme.t.display, color = Color.White)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(s.user?.name ?: "", style = Theme.t.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.network?.name ?: "", style = Theme.t.body, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
-                Tag(if (s.user?.isOwner == true) "المالك" else "موظف", Color.White, icon = if (s.user?.isOwner == true) Lucide.Crown else Lucide.User, onHero = true)
-            }
-            Icon(Lucide.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun ModuleTile(m: Module, badge: Int, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            Box(
-                Modifier
-                    .size(50.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(Brush.linearGradient(listOf(m.tint.copy(alpha = 0.26f), m.tint.copy(alpha = 0.07f))))
-                    .border(1.dp, m.tint.copy(alpha = 0.25f), RoundedCornerShape(17.dp)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(m.icon, null, tint = m.tint, modifier = Modifier.size(23.dp)) }
-            if (badge > 0) {
-                Text(
-                    if (badge > 99) "99+" else Fmt.int(badge), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = Color.White,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp).defaultMinSize(minWidth = 20.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(c.danger).border(2.dp, c.bg, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(m.label, style = Theme.t.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
 }

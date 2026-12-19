@@ -386,7 +386,7 @@ fun AccountFormScreen(id: Long?) {
     val c = Theme.c
     val run = rememberRunner()
     val copy = rememberCopy()
-    val vm: AccountFormModel = viewModel(key = "account-form:$id")
+    val vm: AccountFormModel = viewModel(key = "account-form:$id") { AccountFormModel() }
     val (state, loader) = rememberLoader("account-form:$id") { app.repo.accountForm(id) }
     val load by state
     var delete by rememberSaveable { mutableStateOf(false) }

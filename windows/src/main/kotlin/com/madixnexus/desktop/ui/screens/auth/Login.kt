@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -243,6 +244,7 @@ fun LoginScreen() {
 
             Column(
                 Modifier
+                    .widthIn(max = 440.dp)
                     .fillMaxWidth()
                     .graphicsLayer { translationX = shake.value * density }
                     .then(if (dark) Modifier else Modifier.softShadow(cardShape, elevation = 22.dp))
