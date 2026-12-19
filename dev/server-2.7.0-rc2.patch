@@ -1,0 +1,2298 @@
+diff --git a/RELEASE b/RELEASE
+index f67fd02..7ea140a 100644
+--- a/RELEASE
++++ b/RELEASE
+@@ -1 +1 @@
+-2.7.0-rc1
++2.7.0-rc2
+diff --git a/app/Controllers/FieldController.php b/app/Controllers/FieldController.php
+new file mode 100644
+index 0000000..11e5a38
+--- /dev/null
++++ b/app/Controllers/FieldController.php
+@@ -0,0 +1,108 @@
++<?php
++declare(strict_types=1);
++namespace App\Controllers;
++
++use App\Core\{Auth,Csrf,DB,I18n,Request,Response,Tenant};
++use App\Services\{Fleet,Maintenance};
++use DomainException;
++use RuntimeException;
++
++final class FieldController extends Controller
++{
++    private function actor(): string
++    {
++        return (Tenant::id()??0).'-'.Auth::id();
++    }
++
++    private function task(int $id): array
++    {
++        if (!Fleet::enabled()) abort(403);
++        $t=Maintenance::find($id);
++        if (!$t || !Maintenance::canWork($t) || ($t['router_id'] && !Auth::canRouter((int)$t['router_id']))) abort(403);
++        return $t;
++    }
++
++    public function shell(Request $request): Response
++    {
++        if (!Fleet::enabled()) abort(403);
++        return view('ops/field',[],'');
++    }
++
++    public function worker(Request $request): Response
++    {
++        if (!Fleet::enabled()) abort(403);
++        return new Response((string)file_get_contents(APP_PATH.'/Views/ops/worker.js'),200,
++            ['Content-Type'=>'application/javascript; charset=utf-8','Cache-Control'=>'no-store']);
++    }
++
++    public function context(Request $request,int $id): Response
++    {
++        $t=$this->task($id);
++        $items=DB::rows('SELECT id,name,unit,quantity FROM inventory_items WHERE is_active=1 AND track_serial=0 ORDER BY name');
++        foreach ($items as &$item) $item['name']=I18n::keep($item['name']);
++        unset($item);
++        $task=['id'=>$id,'title'=>I18n::keep($t['title']),'status'=>$t['status'],'where'=>I18n::keep(Maintenance::where($t)),'map'=>Maintenance::mapUrl($t),
++            'description'=>I18n::keep($t['description']),'due'=>$t['due_on'],'items'=>$items];
++        return Response::json(['actor'=>$this->actor(),'task'=>$task,'csrf'=>Csrf::token()],200,['Cache-Control'=>'no-store']);
++    }
++
++    private static function photo(?array $file): ?string
++    {
++        if (!$file) return null;
++        $info=@getimagesize($file['tmp_name']);
++        if (!$info || $file['size']>1100000 || $info[0]>1600 || $info[1]>1600 ||
++            !in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true)) throw new DomainException();
++        $image=@imagecreatefromstring(file_get_contents($file['tmp_name']));
++        if (!$image) throw new DomainException();
++        ob_start();
++        imagejpeg($image,null,78);
++        $body=ob_get_clean();
++        if (!$body || strlen($body)>1000000) throw new DomainException();
++        return base64_encode($body);
++    }
++
++    public function save(Request $request,int $id): Response
++    {
++        if (!Fleet::enabled() || $request->str('actor')!==$this->actor()) abort(403);
++        $receipt=$request->str('receipt');
++        $note=trim($request->str('note'));
++        $item=$request->int('item');
++        $qty=$request->str('qty');
++        if (!preg_match('/^[a-f0-9]{32}$/D',$receipt) || mb_strlen($note)>2400 || $request->uploadError('photo')
++            || ($item && (!preg_match('/^\d{1,7}(\.\d{1,2})?$/D',$qty) || (float)$qty<=0))) return Response::json(['ok'=>false],422);
++        try {
++            $this->task($id);
++            $photo=self::photo($request->file('photo'));
++            if (!$photo && !$item && $note==='') throw new DomainException();
++            $digest=hash('sha256',serialize([$id,$note,$item,$qty,$photo]));
++            $saved=DB::transaction(function() use($id,$receipt,$note,$item,$qty,$photo,$digest) {
++                if (!DB::value('SELECT id FROM maintenance_tasks WHERE id=? FOR UPDATE',[$id])) throw new DomainException();
++                $task=$this->task($id);
++                $old=DB::row('SELECT id,payload_digest FROM field_reports WHERE employee_id=? AND receipt=? FOR UPDATE',[Auth::id(),$receipt]);
++                if ($old) {
++                    if ($old['payload_digest']!==$digest) throw new DomainException();
++                    return (int)$old['id'];
++                }
++                if (!in_array($task['status'],['new','in_progress'],true)) throw new DomainException();
++                if ($item) Maintenance::addPart($task,$item,(float)$qty);
++                return DB::insert('field_reports',['task_id'=>$id,'employee_id'=>Auth::id(),'receipt'=>$receipt,
++                    'payload_digest'=>$digest,'note'=>$note,'item_id'=>$item?:null,'qty'=>$item?$qty:null,'photo'=>$photo,'synced_at'=>now()]);
++            });
++            return Response::json(['ok'=>true,'id'=>$saved,'receipt'=>$receipt]);
++        } catch (\App\Core\HttpException|\PDOException $e) {
++            throw $e;
++        } catch (DomainException|RuntimeException) {
++            return Response::json(['ok'=>false],409);
++        }
++    }
++
++    public function image(Request $request,int $id,int $reportId): Response
++    {
++        if (!Fleet::enabled()) abort(403);
++        $task=Maintenance::find($id);
++        if (!$task || !Maintenance::canSee($task) || ($task['router_id'] && !Auth::canRouter((int)$task['router_id']))) abort(403);
++        $photo=DB::value('SELECT photo FROM field_reports WHERE task_id=? AND id=?',[$id,$reportId]);
++        if (!$photo) abort(404);
++        return new Response(base64_decode($photo),200,['Content-Type'=>'image/jpeg','Cache-Control'=>'private, no-store']);
++    }
++}
+diff --git a/app/Controllers/FleetController.php b/app/Controllers/FleetController.php
+new file mode 100644
+index 0000000..79744bd
+--- /dev/null
++++ b/app/Controllers/FleetController.php
+@@ -0,0 +1,26 @@
++<?php
++declare(strict_types=1);
++namespace App\Controllers;
++
++use App\Core\{AdminAuth,Request,Response};
++use App\Services\Fleet;
++
++final class FleetController extends Controller
++{
++    public function index(Request $request): Response
++    {
++        if (!AdminAuth::isOwner()) abort(403);
++        return view('ops/fleet',Fleet::report($request->int('page',1)),'admin');
++    }
++
++    public function change(Request $request): Response
++    {
++        if (!AdminAuth::isOwner()) abort(403);
++        try {
++            Fleet::change($request->str('stage'),$request->ids('networks'),$request->int('revision'));
++        } catch (\Throwable) {
++            return $this->backWithErrors($request,['stage'=>'تعذّر تغيير المرحلة. راجع توافق الشبكات وترتيب المراحل وحدّث الصفحة.'],'/admin/fleet');
++        }
++        return $this->ok('تم حفظ نطاق التفعيل.','/admin/fleet');
++    }
++}
+diff --git a/app/Controllers/MetroController.php b/app/Controllers/MetroController.php
+index 818a956..50f2ecd 100644
+--- a/app/Controllers/MetroController.php
++++ b/app/Controllers/MetroController.php
+@@ -11,7 +11,7 @@ final class MetroController extends Controller
+ {
+     public function index(Request $request): Response
+     {
+-        return view('metro/index', ['editable'=>Metro::editable()]);
++        return view('metro/index', ['editable'=>Metro::editable(),'towerMode'=>\App\Services\Fleet::enabled()]);
+     }
+
+     public function window(Request $request): Response
+diff --git a/app/Controllers/OperationsController.php b/app/Controllers/OperationsController.php
+new file mode 100644
+index 0000000..3651346
+--- /dev/null
++++ b/app/Controllers/OperationsController.php
+@@ -0,0 +1,127 @@
++<?php
++declare(strict_types=1);
++namespace App\Controllers;
++
++use App\Core\{Auth,DB,Request,Response,Settings,Theme};
++use App\Services\{Fleet,NetworkReview,RestoreCheck,Prefs};
++use DomainException;
++
++final class OperationsController extends Controller
++{
++    public static function tabs(): array
++    {
++        if (!Fleet::enabled() || Auth::routerIds()!==null) return [];
++        $tabs=[];
++        if (can('subscribers.view') && can('outages.view')) {
++            if (can('maintenance.manage')) $tabs['incidents']='الانقطاعات والبلاغات';
++            $tabs['renewals']='متابعة التجديد';
++            if (can('reports.financial') && can('map.view') && can('maintenance.view') && can('sessions.view')) $tabs['compare']='مقارنة الأبراج';
++        }
++        if (can('backup.manage')) $tabs['restore']='اختبار الاستعادة';
++        if (can('settings.manage')) $tabs['identity']='هوية الشبكة';
++        return $tabs;
++    }
++
++    private function tab(Request $request): string
++    {
++        $tabs=self::tabs();
++        $tab=$request->str('tab',array_key_first($tabs)??'');
++        if (!isset($tabs[$tab])) abort(403);
++        return $tab;
++    }
++
++    public function index(Request $request): Response
++    {
++        $tab=$this->tab($request);
++        $tabs=self::tabs();
++        $from=$request->str('from',date('Y-m-d',strtotime('-29 days')));
++        $to=$request->str('to',date('Y-m-d'));
++        try {
++            $data=match ($tab) {
++                'incidents'=>NetworkReview::incidents($from,$to),
++                'renewals'=>['follow'=>NetworkReview::followUp()],
++                'compare'=>NetworkReview::compare($from,$to,$request->ids('sites')),
++                'restore'=>['checks'=>DB::rows('SELECT * FROM restore_checks ORDER BY id DESC LIMIT 25'),
++                    'last'=>DB::value("SELECT MAX(finished_at) FROM restore_checks WHERE stage='ok'")],
++                'identity'=>['style'=>Theme::current(),'custom'=>Settings::get('identity.design','')!==''],
++            };
++        } catch (DomainException) {
++            flash('error','راجع الفترة المختارة وعدد الأبراج.');
++            return redirect('/operations',compact('tab'));
++        }
++        return view('ops/index',$data+compact('tabs','tab','from','to'));
++    }
++
++    public function save(Request $request): Response
++    {
++        $tab=$this->tab($request);
++        $action=$request->str('action');
++        $back=compact('tab');
++        $message='تم حفظ التغييرات.';
++        try {
++            if ($tab==='incidents') {
++                $outage=$request->int('outage');
++                if ($action==='report') {
++                    $at=$request->str('at');
++                    $when=$at===''?now():str_replace('T',' ',$at).(strlen($at)===16?':00':'');
++                    $outage=NetworkReview::report($request->int('subscriber'),$when,trim($request->str('body')),$request->str('receipt'),$outage);
++                } elseif ($action==='close') {
++                    DB::query('UPDATE service_complaints SET closed_at=? WHERE id=? AND outage_id=? AND closed_at IS NULL',[now(),$request->int('report'),$outage]);
++                } elseif ($action==='cost' && can('reports.financial')) {
++                    $amount=latin_digits($request->str('amount'));
++                    if (!preg_match('/^\d{1,10}(\.\d{1,2})?$/D',$amount) || !DB::value('SELECT id FROM outages WHERE id=?',[$outage])) throw new DomainException();
++                    DB::query('INSERT INTO incident_jobs(outage_id,labour_cost) VALUES(?,?) ON DUPLICATE KEY UPDATE labour_cost=VALUES(labour_cost)',[$outage,$amount]);
++                } else abort(403);
++                $back+=['from'=>$request->str('from',date('Y-m-d',strtotime('-29 days'))),'to'=>$request->str('to',date('Y-m-d')),'show'=>$outage];
++            } elseif ($tab==='restore' && $action==='verify') {
++                if (!RestoreCheck::verify()) {
++                    flash('error','لم تكتمل الاستعادة. راجع المرحلة في السجل.');
++                    return redirect('/operations',$back);
++                }
++                $message='تم التحقق من الاستعادة في قاعدة منفصلة.';
++            } elseif ($tab==='identity' && $action==='brand') {
++                $settings=[];
++                if ($request->bool('reset')) {
++                    $settings['identity.design']='';
++                } else {
++                    $fields=$request->only(['palette','font','skin','radius','density']);
++                    $sanitized=Theme::sanitize($fields);
++                    if (count($fields)!==5 || array_diff_assoc($fields,$sanitized)) throw new DomainException();
++                    $settings['identity.design']=json_encode($fields);
++                }
++                if ($request->uploadError('logo')) throw new DomainException();
++                if ($logo=$request->file('logo')) {
++                    $path=SettingsController::saveImage($logo,'logo');
++                    if (!$path) throw new DomainException();
++                    $settings['general.logo']=$path;
++                } elseif ($request->bool('remove_logo')) {
++                    $settings['general.logo']='';
++                }
++                Settings::setMany($settings);
++                Theme::flush();
++            } else abort(403);
++        } catch (DomainException) {
++            return $this->backWithErrors($request,['action'=>$tab==='incidents'?'راجع بيانات البلاغ ومطابقة وقت الانقطاع وجهاز المشترك أو منطقته.':'راجع الحقول وحجم الصورة.'],'/operations?tab='.$tab);
++        }
++        return $this->ok($message,'/operations',$back);
++    }
++
++    public static function shortcuts(): array
++    {
++        $links=['/'=>['لوحة التحكم','layout-dashboard','dashboard.view'],'/metro'=>['مسارات الشبكة','waypoints','map.view'],
++            '/operations'=>['مركز المتابعة','activity',null],'/maintenance'=>['مهام الصيانة','wrench','maintenance.work'],
++            '/sessions'=>['المتصلون الآن','activity','sessions.view'],'/subscribers'=>['المشتركون','users','subscribers.view'],
++            '/sales'=>['المبيعات','wallet','sales.view'],'/cards'=>['الكروت','ticket','cards.view'],
++            '/alerts'=>['التنبيهات','bell','alerts.view'],'/inventory'=>['المخزون','package','inventory.view']];
++        return array_filter($links,static fn($v)=>$v[2]===null?(bool)self::tabs():can($v[2]));
++    }
++
++    public function pin(Request $request): Response
++    {
++        if (!Fleet::enabled()) abort(403);
++        $selection=array_values(array_intersect(array_keys(self::shortcuts()),$request->arr('links')));
++        if (count($selection)>4) return $this->backWithErrors($request,['links'=>'اختر أربعة اختصارات على الأكثر.'],'/');
++        Prefs::set((int)Auth::id(),'fan',['links'=>$selection,'left'=>$request->bool('left')]);
++        return back('/');
++    }
++}
+diff --git a/app/Core/Kernel.php b/app/Core/Kernel.php
+index 2b9621b..fbfa697 100644
+--- a/app/Core/Kernel.php
++++ b/app/Core/Kernel.php
+@@ -178,6 +178,11 @@ final class Kernel
+         } catch (Throwable $e) {
+             $response = ErrorHandler::render($e, $request);
+         }
++        if (Tenant::id()) {
++            $category = ($e ?? null) instanceof \PDOException ? 'database' : (isset($e) ? 'runtime' : 'application');
++            \App\Services\Fleet::record((int)Tenant::id(), $request->method.' '.$request->routeTemplate,
++                $response->status, microtime(true) - ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)), $category);
++        }
+         self::finish($response, $request);
+     }
+
+diff --git a/app/Core/Migrator.php b/app/Core/Migrator.php
+index 3d04217..4f168ac 100644
+--- a/app/Core/Migrator.php
++++ b/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 38;
++    public const VERSION = 39;
+
+     private static bool $checked = false;
+
+@@ -269,6 +269,9 @@ final class Migrator
+                 // فلترة المحتوى (الشبكة الآمنة): مطفأة على كل جهاز حتى يشغّلها صاحب الشبكة
+                 self::createTables(['router_filters']);
+                 break;
++            case 39:
++                self::createTables(["incident_jobs", "service_complaints", "field_reports", "restore_checks"]);
++                break;
+             case 38:
+                 self::createTables(['metro_profiles']);
+                 break;
+diff --git a/app/Core/Platform.php b/app/Core/Platform.php
+index 9963cda..a9fc90e 100644
+--- a/app/Core/Platform.php
++++ b/app/Core/Platform.php
+@@ -339,7 +339,7 @@ final class Platform
+     }
+
+     /** إصدار جداول المنصة — يُرفع عند إضافة جداول جديدة إلى platform.sql */
+-    public const SCHEMA = 11;
++    public const SCHEMA = 12;
+
+     /** أعمدة تُضاف إلى الجداول القائمة عند الترقية */
+     private const COLUMNS = [
+diff --git a/app/Core/Request.php b/app/Core/Request.php
+index 830f5fa..5351348 100644
+--- a/app/Core/Request.php
++++ b/app/Core/Request.php
+@@ -8,6 +8,7 @@ final class Request
+     private static ?Request $current = null;
+
+     public string $method;
++    public string $routeTemplate = '[unmatched]';
+     public string $path;
+     public array $query;
+     public array $post;
+diff --git a/app/Core/Router.php b/app/Core/Router.php
+index a0af96c..e7ae607 100644
+--- a/app/Core/Router.php
++++ b/app/Core/Router.php
+@@ -40,6 +40,7 @@ final class Router
+         }, rtrim($path, '/') ?: '/');
+         $this->routes[] = [
+             'method'  => $method,
++            'template' => $path,
+             'regex'   => '#^' . $regex . '$#u',
+             'handler' => $handler,
+             'options' => $options + ['auth' => true, 'csrf' => true, 'perm' => null, 'guest' => false, 'cors' => false],
+@@ -73,6 +74,7 @@ final class Router
+                     $params[] = ($k === 'id' || str_ends_with($k, 'Id')) ? (int) $v : $v;
+                 }
+             }
++            $request->routeTemplate = $route['template'];
+             $response = $this->run($route, $request, $params);
+             return $route['options']['cors'] ? self::cors($response) : $response;
+         }
+diff --git a/app/Core/Tenant.php b/app/Core/Tenant.php
+index b93ccc5..8f282b3 100644
+--- a/app/Core/Tenant.php
++++ b/app/Core/Tenant.php
+@@ -92,6 +92,7 @@ final class Tenant
+         DB::reconnect();
+         Settings::flush();
+         Auth::reset();
++        Theme::flush();
+         Migrator::reset();
+         base_path(true);
+     }
+diff --git a/app/Core/Theme.php b/app/Core/Theme.php
+index 8304507..f6091ee 100644
+--- a/app/Core/Theme.php
++++ b/app/Core/Theme.php
+@@ -235,6 +235,12 @@ final class Theme
+             $out['sidebar_head'] = 'stats';
+             $out['nav_layout'] = 'sections';
+         }
++        if (Config::installed() && !Brand::onPlatform() && \App\Services\Fleet::enabled()) {
++            $custom = json_decode((string) Settings::get('identity.design',''), true);
++            if (is_array($custom)) {
++                $out = array_intersect_key($custom, array_flip(['palette','font','skin','density','radius'])) + $out;
++            }
++        }
+         return self::$cache = self::sanitize($out);
+     }
+
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index ff119c2..27c51a5 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -2,6 +2,138 @@
+ // Arabic → English dictionary for the interface (written by hand; no machine translation).
+ // Keys are the Arabic texts as written in the code; {0} {1} mark numbers in templates.
+ return [
++    'الشبكات' => 'Networks',
++    'الصيانة' => 'Maintenance',
++    'المؤشر' => 'Metric',
++    'الاشتراكات النشطة' => 'Active subscriptions',
++    'صحة الشبكات والإصدارات' => 'Network health and releases',
++    'مركز المنصة' => 'Platform overview',
++    'آخر سبعة أيام حسب التوقيت العالمي' => 'Last seven days in UTC',
++    'مرحلة التفعيل' => 'Rollout stage',
++    'شبكات مفعّلة' => 'Enabled networks',
++    'مجموعات الأخطاء المعروضة' => 'Error groups shown',
++    'صحة الشبكات واستهلاك الموارد' => 'Network health and resource usage',
++    'المخطط' => 'Schema',
++    'أجهزة منقطعة / الكل' => 'Offline devices / total',
++    'مهام جارية' => 'Pending and running jobs',
++    'مهام فاشلة' => 'Failed jobs',
++    'آخر جدولة' => 'Last scheduled run',
++    'الطلبات' => 'Requests',
++    'متوسط الزمن' => 'Average duration',
++    'تعذّر الاتصال بهذه الشبكة' => 'Could not reach this network',
++    'التفعيل التدريجي' => 'Gradual rollout',
++    'المرحلة التالية' => 'Next stage',
++    'اختر المرحلة' => 'Select stage',
++    'شبكات التجربة والمجموعة' => 'Pilot and group networks',
++    'تطبيق المرحلة' => 'Apply stage',
++    'سجل الإصدارات والرجوع' => 'Release history and rollback',
++    'إيقاف الميزات الجديدة لكل الشبكات؟' => 'Turn off new features for all networks?',
++    'إيقاف الميزات مع حفظ البيانات' => 'Disable features and retain data',
++    'تغيير نطاق التفعيل' => 'Change rollout scope',
++    'تجميع الأخطاء' => 'Grouped errors',
++    'لا توجد أخطاء مسجّلة خلال الفترة' => 'No errors recorded in this period',
++    'شبكات متأثرة' => 'Affected networks',
++    'سجل التفعيل' => 'Rollout history',
++    'متوقّف' => 'Off',
++    'تجربة شبكة واحدة' => 'Single network pilot',
++    'مجموعة محدودة' => 'Limited group',
++    'كل الشبكات' => 'All networks',
++    'التوسعة معلّقة' => 'Expansion paused',
++    'تم حفظ نطاق التفعيل.' => 'Rollout scope saved.',
++    'تعذّر تغيير المرحلة. راجع توافق الشبكات وترتيب المراحل وحدّث الصفحة.' => 'Unable to change the stage. Check network compatibility and stage order, then refresh.',
++    'مركز المتابعة' => 'Operations',
++    'الانقطاعات والبلاغات' => 'Outages and complaints',
++    'متابعة التجديد' => 'Renewal follow-up',
++    'مقارنة الأبراج' => 'Compare towers',
++    'اختبار الاستعادة' => 'Restore test',
++    'هوية الشبكة' => 'Network branding',
++    'راجع الفترة المختارة وعدد الأبراج.' => 'Check the selected period and number of towers.',
++    'لم تكتمل الاستعادة. راجع المرحلة في السجل.' => 'Restore incomplete. Check the stage in the log.',
++    'تم التحقق من الاستعادة في قاعدة منفصلة.' => 'Restore verified in a separate database.',
++    'تم حفظ التغييرات.' => 'Changes saved.',
++    'راجع بيانات البلاغ ومطابقة وقت الانقطاع وجهاز المشترك أو منطقته.' => 'Check that the report matches the outage time and subscriber device or area.',
++    'راجع الحقول وحجم الصورة.' => 'Check the fields and image size.',
++    'الأبراج المختارة' => 'Selected towers',
++    'عرض النتائج' => 'Show results',
++    'أثر الانقطاعات' => 'Outage impact',
++    'اشتراكات فريدة' => 'Unique subscriptions',
++    'دقائق الانقطاع' => 'Outage minutes',
++    'أيام تعويض فعلية' => 'Days credited',
++    'تكلفة الصيانة' => 'Maintenance cost',
++    'إيراد معرّض للخسارة' => 'Revenue at risk',
++    'ربط بلاغ بمهمة صيانة' => 'Link a complaint to a maintenance task',
++    'رقم المشترك' => 'Subscriber ID',
++    'وقت البلاغ' => 'Reported at',
++    'مطابقة تلقائية' => 'Automatic match',
++    'نص البلاغ' => 'Complaint',
++    'تسجيل البلاغ' => 'Record complaint',
++    'لا انقطاعات في الفترة' => 'No outages in this period',
++    'انقطاع مفتوح' => 'Ongoing outage',
++    'أيام التعويض' => 'Days credited',
++    'الإيراد المعرّض' => 'Revenue at risk',
++    'بلاغات باقية بعد العودة' => 'Unresolved after recovery',
++    'بلاغات مفتوحة' => 'Open complaints',
++    'إغلاق البلاغ' => 'Close complaint',
++    'أجرة العمل الفعلية' => 'Actual labour cost',
++    'حفظ التكلفة' => 'Save cost',
++    'متابعة قبل التجديد' => 'Follow up before renewal',
++    'لا توجد اشتراكات مطابقة' => 'No matching subscriptions',
++    'انقطاعات منفصلة' => 'Distinct outages',
++    'آخر تجديد خلال الفترة' => 'Last renewal in period',
++    'الإجراء المقترح' => 'Suggested action',
++    'متابعة البلاغ' => 'Follow up on complaint',
++    'التحقق من استقرار الخدمة' => 'Check service stability',
++    'مقارنة في الفترة نفسها' => 'Comparison for the same period',
++    'اختر برجين على الأقل' => 'Select at least two towers',
++    'القراءات المتصلة' => 'Online samples',
++    'استهلاك الجلسات' => 'Session traffic',
++    'تكلفة القطع' => 'Parts cost',
++    'لكل اشتراك' => 'Per subscription',
++    'آخر استعادة ناجحة' => 'Last successful restore',
++    'اختبار نسخة جديدة' => 'Test a fresh backup',
++    'وقت الفحص' => 'Test time',
++    'الجداول' => 'Tables',
++    'النتيجة والمرحلة' => 'Result and stage',
++    'لم يكتمل' => 'Incomplete',
++    'إنشاء النسخة' => 'Backup creation',
++    'ملف النسخة' => 'Backup file',
++    'قاعدة الاختبار' => 'Test database',
++    'مطابقة الجداول' => 'Table comparison',
++    'الحسابات والأرصدة والإعدادات' => 'Accounts, balances and settings',
++    'الملفات المرفوعة' => 'Uploaded files',
++    'إزالة قاعدة الاختبار' => 'Test database cleanup',
++    'استعادة ناجحة' => 'Successful restore',
++    'تصميم الشبكة' => 'Custom network design',
++    'التصميم الافتراضي' => 'Default design',
++    'الألوان' => 'Colours',
++    'نمط التصميم' => 'Design style',
++    'الكثافة' => 'Density',
++    'استعادة التصميم الافتراضي' => 'Restore default design',
++    'إزالة شعار الشبكة' => 'Remove network logo',
++    'حفظ هوية الشبكة' => 'Save network branding',
++    'اختصاراتي' => 'My shortcuts',
++    'تخصيص الاختصارات' => 'Customize shortcuts',
++    'اختر أربعة اختصارات على الأكثر.' => 'Choose up to four shortcuts.',
++    'وضع الزر على اليسار' => 'Place button on the left',
++    'حفظ الاختصارات' => 'Save shortcuts',
++    'الفني الميداني' => 'Field technician',
++    'عرض الموقع' => 'View location',
++    'جارٍ تجهيز المهمة' => 'Preparing task',
++    'ملاحظات الزيارة' => 'Visit notes',
++    'صورة من الموقع' => 'Site photo',
++    'قطعة مستخدمة' => 'Part used',
++    'حفظ الزيارة' => 'Save visit',
++    'بانتظار المزامنة' => 'Pending sync',
++    'إزالة بيانات المهمة من الجهاز' => 'Remove task data from this device',
++    'أبراج ثلاثية الأبعاد' => '3D towers',
++    'اختر برجًا باللمس أو حرّك المشهد بالأسهم' => 'Tap a tower or move with the arrow keys',
++    'تدوير' => 'Rotate',
++    'حركة البيانات' => 'Traffic animation',
++    'إعادة الضبط' => 'Reset view',
++    'فتح الصفحة' => 'Open page',
++    'طي التفاصيل' => 'Collapse details',
++    'اشتراكات تقترب من الانتهاء' => 'Expiring subscriptions',
++    'التكلفة والبلاغات' => 'Cost and complaints',
+     'اشتراكات مرتبطة بالأجهزة المنقطعة' => 'Subscriptions linked to offline devices',
+     'مسارات الشبكة' => 'Network paths',
+     'الخريطة الجغرافية' => 'Geographic map',
+diff --git a/app/Services/BackupService.php b/app/Services/BackupService.php
+index 3943a0b..10fb872 100644
+--- a/app/Services/BackupService.php
++++ b/app/Services/BackupService.php
+@@ -50,6 +50,7 @@ final class BackupService
+             }
+             $stmt = $pdo->query('SELECT * FROM `' . $table . '`', PDO::FETCH_ASSOC);
+             $batch = [];
++            $bytes = 0;
+             $cols = null;
+             while ($row = $stmt->fetch()) {
+                 if ($cols === null) {
+@@ -60,7 +61,10 @@ final class BackupService
+                     $vals[] = $v === null ? 'NULL' : $pdo->quote((string) $v);
+                 }
+                 $batch[] = '(' . implode(', ', $vals) . ')';
+-                if (count($batch) >= 200) {
++                // Field photos can make a row much larger than a normal maintenance record.
++                $bytes += strlen(end($batch));
++                if (count($batch) >= 200 || $bytes >= 1048576) {
++                    $bytes = 0;
+                     gzwrite($gz, "INSERT INTO `$table` $cols VALUES\n" . implode(",\n", $batch) . ";\n");
+                     $batch = [];
+                 }
+@@ -105,7 +109,7 @@ final class BackupService
+     }
+
+     /** استعادة من ملف SQL (مضغوط أو عادي) */
+-    public static function restore(string $file): int
++    public static function restore(string $file, ?PDO $destination = null): int
+     {
+         @set_time_limit(600);
+         $raw = (string) file_get_contents($file);
+@@ -123,7 +127,7 @@ final class BackupService
+                 throw new RuntimeException('الملف ليس نسخة احتياطية أنشأها هذا النظام.');
+             }
+         }
+-        $pdo = DB::pdo();
++        $pdo = $destination ?? DB::pdo();
+         $count = 0;
+         foreach ($statements as $statement) {
+             $pdo->exec($statement);
+diff --git a/app/Services/Fleet.php b/app/Services/Fleet.php
+new file mode 100644
+index 0000000..ba96e94
+--- /dev/null
++++ b/app/Services/Fleet.php
+@@ -0,0 +1,140 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\{AdminAuth,DB,Platform,Tenant};
++use DomainException;
++use Throwable;
++
++/** Central totals only. Never persist request parameters, tenant data or exception messages. */
++final class Fleet
++{
++    public const STAGES = ['off'=>'متوقّف','pilot'=>'تجربة شبكة واحدة','group'=>'مجموعة محدودة','all'=>'كل الشبكات','hold'=>'التوسعة معلّقة'];
++    private static ?array $snapshot = null;
++
++    public static function state(): array
++    {
++        return self::$snapshot ??= (Platform::row('SELECT * FROM release_events WHERE version=? ORDER BY id DESC LIMIT 1',[APP_VERSION])
++            ?: ['id'=>0,'stage'=>'off','networks'=>'[]']);
++    }
++
++    public static function includes(array $state, int $tenant): bool
++    {
++        return $state['stage']==='all' || in_array($tenant,json_decode($state['networks'],true) ?: [],true);
++    }
++
++    public static function enabled(): bool
++    {
++        if (!Platform::enabled()) return true;
++        if (!Tenant::id()) return false;
++        try {
++            return self::includes(self::state(), (int)Tenant::id());
++        } catch (Throwable) {
++            return false;
++        }
++    }
++
++    public static function change(string $stage, array $ids, int $revision, bool $automatic=false): void
++    {
++        // Only used in platform context, except the independent automatic pause.
++        $db = Platform::pdo();
++        $db->beginTransaction();
++        try {
++            $db->query("SELECT id FROM platform_admins ORDER BY id LIMIT 1 FOR UPDATE")->fetchColumn();
++            self::$snapshot=null;
++            $old=self::state();
++            if (($automatic && $stage!=='hold') || (int)$old['id']!==$revision || !isset(self::STAGES[$stage])) throw new DomainException();
++            $previous=json_decode($old['networks'],true);
++            $ids=array_values(array_unique(array_map('intval',$ids)));
++            $known=array_map('intval',array_column(Platform::rows('SELECT id FROM tenants'),'id'));
++            if (array_diff($ids,$known)) throw new DomainException();
++            $last=$old['stage'];
++            $valid=match ($stage) {
++                'pilot'=>count($ids)===1 && in_array($last,['off','hold','group','all','pilot'],true),
++                'group'=>in_array($last,['pilot','group'],true) && count($ids)>=2 && count($ids)<=25 && !array_diff($previous,$ids),
++                'all'=>$last==='group' || ($last==='pilot' && count($known)<3),
++                'hold'=>in_array($last,['pilot','group','all'],true),
++                'off'=>true,
++            };
++            if (!$valid) throw new DomainException();
++            $ids=match($stage) {
++                'all','off'=>[],
++                'hold'=>$last==='all'?$known:$previous,
++                default=>$ids,
++            };
++            // Revalidate existing members too. Their database may have been restored since the pilot.
++            $check=match($stage) { 'all'=>$known,'group','pilot'=>$ids,default=>[] };
++            foreach ($check as $id) {
++                $t=Platform::row('SELECT db_name FROM tenants WHERE id=?',[$id]);
++                $pdo=Tenant::pdo($t);
++                if ((int)$pdo->query("SELECT \x60value\x60 FROM settings WHERE \x60key\x60='app.schema_version'")->fetchColumn()<39) throw new DomainException();
++            }
++            Platform::insert('release_events',['stage'=>$stage,'networks'=>json_encode($ids),'version'=>APP_VERSION,
++                'actor'=>$automatic?null:AdminAuth::id(),'reason'=>$automatic?'HTTP 5xx':($stage==='off'?'إيقاف الميزات مع حفظ البيانات':'تغيير نطاق التفعيل'),'created_at'=>gmdate('Y-m-d H:i:s')]);
++            $db->commit();
++        } catch (Throwable $e) {
++            if ($db->inTransaction()) $db->rollBack();
++            throw $e;
++        } finally {
++            self::$snapshot=null;
++        }
++    }
++
++    public static function record(int $network,string $page,int $code,float $seconds,string $category=''): void
++    {
++        if (!Platform::enabled() || $network<1) return;
++        // Only matched, static route templates are used. No raw URLs or posted values.
++        try {
++            $failure=$code>=500;
++            $category=$failure ? (in_array($category,['database','runtime','application'],true) ? $category : 'application') : '';
++            Platform::exec('INSERT INTO network_observations (tenant_id,day,version,page,code,category,total,elapsed_ms,last_at)
++                VALUES (?,?,?,?,?,?,1,?,?) ON DUPLICATE KEY UPDATE total=total+1,elapsed_ms=elapsed_ms+VALUES(elapsed_ms),last_at=VALUES(last_at)',
++                [$network,gmdate('Y-m-d'),APP_VERSION,mb_substr($page,0,120),$code,$category,max(0,(int)round($seconds*1000)),gmdate('Y-m-d H:i:s')]);
++            if ($failure) {
++                $s=self::state();
++                if (in_array($s['stage'],['pilot','group'],true) && self::includes($s,$network)) {
++                    self::change('hold',[],(int)$s['id'],true);
++                }
++            }
++        } catch (Throwable) {
++            // Observability must not turn a valid tenant response into an error.
++        }
++    }
++
++    public static function report(int $page): array
++    {
++        $state=self::state();
++        Platform::exec('DELETE FROM network_observations WHERE day<? LIMIT 1000',[gmdate('Y-m-d',time()-90*86400)]);
++        $total=(int)Platform::value('SELECT COUNT(*) FROM tenants');
++        $pages=max(1,(int)ceil($total/20));
++        $page=min($pages,max(1,$page));
++        $offset=($page-1)*20;
++        $date=gmdate('Y-m-d',time()-6*86400);
++        $rows=Platform::rows("SELECT t.id,t.name,t.status,t.db_name,t.last_cron_at, o.hits,o.ms,o.errors
++            FROM tenants t LEFT JOIN (SELECT tenant_id,SUM(total) hits,SUM(elapsed_ms)/SUM(total) ms,
++            SUM(IF(code>=500,total,0)) errors FROM network_observations WHERE day>=? GROUP BY tenant_id) o ON t.id=o.tenant_id
++            ORDER BY t.id LIMIT 20 OFFSET $offset",[$date]);
++        foreach ($rows as &$row) {
++            try {
++                $pdo=Tenant::pdo($row);
++                $row['health']=$pdo->query("SELECT
++                    (SELECT COUNT(*) FROM routers WHERE is_active=1) devices,
++                    (SELECT COUNT(*) FROM routers WHERE is_active=1 AND status='offline') offline,
++                    (SELECT COUNT(*) FROM jobs WHERE status IN ('pending','running')) jobs,
++                    (SELECT COUNT(*) FROM jobs WHERE status='failed') failed,
++                    (SELECT SUM(data_length+index_length) FROM information_schema.tables WHERE table_schema=DATABASE()) bytes,
++                    (SELECT \x60value\x60 FROM settings WHERE \x60key\x60='app.schema_version') revision")->fetch();
++            } catch (Throwable) {
++                $row['health']=null;
++            }
++            unset($row['db_name']);
++        }
++        unset($row);
++        $errors=Platform::rows("SELECT version,page,category,code,SUM(total) occurrences,COUNT(DISTINCT tenant_id) affected,MAX(last_at) latest
++            FROM network_observations WHERE day>=? AND code>=500 GROUP BY version,page,category,code ORDER BY occurrences DESC,latest DESC LIMIT 60",[$date]);
++        $history=Platform::rows('SELECT * FROM release_events ORDER BY id DESC LIMIT 30');
++        $choices=Platform::rows('SELECT id,name FROM tenants ORDER BY name');
++        return compact('state','rows','history','errors','total','page','pages','choices');
++    }
++}
+diff --git a/app/Services/NetworkReview.php b/app/Services/NetworkReview.php
+new file mode 100644
+index 0000000..db18177
+--- /dev/null
++++ b/app/Services/NetworkReview.php
+@@ -0,0 +1,202 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\{Auth,DB,Lang};
++use DomainException;
++
++final class NetworkReview
++{
++    /** Earliest first, half-open time intervals. */
++    public static function merge(array $windows): array
++    {
++        sort($windows);
++        $out=[];
++        foreach ($windows as [$from,$to]) {
++            if ($to <= $from) continue;
++            $end=count($out)-1;
++            if ($end>=0 && $from <= $out[$end][1]) {
++                $out[$end][1]=max($to,$out[$end][1]);
++            } else {
++                $out[]=[$from,$to];
++            }
++        }
++        return $out;
++    }
++
++    public static function duration(array $windows): int
++    {
++        return array_sum(array_map(fn($p)=>$p[1]-$p[0],self::merge($windows)));
++    }
++
++    public static function period(string $from,string $to): array
++    {
++        $a=\DateTimeImmutable::createFromFormat('!Y-m-d',$from);
++        $b=\DateTimeImmutable::createFromFormat('!Y-m-d',$to);
++        if (!$a || !$b || $a->format('Y-m-d')!==$from || $b->format('Y-m-d')!==$to ||
++            $b<$a || $b>new \DateTimeImmutable('today') || $b->diff($a)->days>365) throw new DomainException();
++        return [$from.' 00:00:00',$b->modify('+1 day')->format('Y-m-d H:i:s')];
++    }
++
++    public static function incidents(string $from,string $to): array
++    {
++        [$a,$b]=self::period($from,$to);
++        $b=min(now(),$b);
++        $outages=DB::rows("SELECT o.*,j.task_id,j.labour_cost,t.status AS task_status,e.name AS tech,
++            COALESCE(parts.cost,0) AS parts,COALESCE(c.days,0) AS credited,r.site_id
++            FROM outages o LEFT JOIN routers r ON r.id=o.router_id
++            LEFT JOIN incident_jobs j ON j.outage_id=o.id LEFT JOIN maintenance_tasks t ON t.id=j.task_id
++            LEFT JOIN employees e ON e.id=t.assignee_id
++            LEFT JOIN (SELECT task_id,SUM(unit_cost*qty) cost FROM maintenance_parts GROUP BY task_id) parts ON parts.task_id=t.id
++            LEFT JOIN (SELECT outage_id,SUM(days) days FROM outage_compensations GROUP BY outage_id) c ON c.outage_id=o.id
++            WHERE o.started_at<? AND (o.ended_at IS NULL OR o.ended_at>?) ORDER BY o.started_at DESC,o.id DESC",[$b,$a]);
++        $windows=$all=$byRouter=$byArea=$people=$allTimes=[];
++        $total=['days'=>0,'cost'=>0,'exposure'=>0,'people'=>0];
++        if ($outages) {
++            foreach (DB::rows("SELECT s.id,s.router_id,s.area_id,s.created_at,s.expires_at,p.price,p.duration_days
++                FROM subscribers s JOIN plans p ON p.id=s.plan_id WHERE s.created_at<=? AND s.expires_at>? AND s.status='active'",[$b,$a]) as $s) {
++                $people[$s['id']]=$s;
++                $byRouter[$s['router_id']][]=$s['id'];
++                $byArea[$s['area_id']][]=$s['id'];
++                $all[]=$s['id'];
++            }
++        }
++        foreach ($outages as &$o) {
++            $start=max($a,$o['started_at']);
++            $end=min($b,$o['ended_at']??$b);
++            $allTimes[]=[strtotime($start),strtotime($end)];
++            $o['seconds']=max(0,strtotime($end)-strtotime($start));
++            $o['exposure']=0;
++            $o['people']=0;
++            $ids=$o['router_id'] ? ($byRouter[$o['router_id']]??[]) : ($o['area_id'] ? ($byArea[$o['area_id']]??[]) : $all);
++            foreach ($ids as $id) {
++                $s=$people[$id];
++                $left=strtotime(max($start,$s['created_at']));
++                $right=strtotime(min($end,$s['expires_at']));
++                if ($left>=$right) continue;
++                $windows[$id][]=[$left,$right];
++                $o['people']++;
++                $o['exposure']+=($right-$left)*$s['price']/(86400*max(1,$s['duration_days']));
++            }
++            $o['cost']=(float)$o['parts']+(float)$o['labour_cost'];
++            $total['days']+=(int)$o['credited'];
++            $total['cost']+=$o['cost'];
++        }
++        unset($o);
++        foreach ($windows as $id=>$intervals) {
++            $s=$people[$id];
++            $total['exposure']+=self::duration($intervals)*$s['price']/(86400*max(1,$s['duration_days']));
++        }
++        $total['people']=count($windows);
++        $total['seconds']=self::duration($allTimes);
++        $complaints=[];
++        foreach (DB::rows('SELECT c.id,c.outage_id,c.reported_at,c.body,c.closed_at,s.full_name FROM service_complaints c
++            JOIN outages o ON o.id=c.outage_id LEFT JOIN subscribers s ON s.id=c.subscriber_id
++            WHERE o.started_at<? AND (o.ended_at IS NULL OR o.ended_at>?) ORDER BY c.id DESC',[$b,$a]) as $row) {
++            $complaints[$row['outage_id']][]=$row;
++        }
++        return compact('outages','total','complaints');
++    }
++
++    /** Use the most specific matching open interval, preferring a device over an area. */
++    public static function report(int $subscriber,string $at,string $body,string $receipt,?int $preferred=null): int
++    {
++        if (trim($body)==='' || mb_strlen($body)>800 || !preg_match('/^[a-f0-9]{32}$/D',$receipt) ||
++            strtotime($at)===false || date('Y-m-d H:i:s',strtotime($at))!==$at || $at>now()) throw new DomainException();
++        return DB::transaction(static function() use($subscriber,$at,$body,$receipt,$preferred) {
++            $s=DB::row('SELECT id,router_id,area_id FROM subscribers WHERE id=? FOR UPDATE',[$subscriber]);
++            if (!$s || !Auth::canRouter($s['router_id'])) throw new DomainException();
++            $existing=DB::row('SELECT * FROM service_complaints WHERE receipt=?',[$receipt]);
++            if ($existing) {
++                if ($existing['author_id']!=Auth::id() || $existing['subscriber_id']!=$subscriber || $existing['body']!==$body ||
++                    ($preferred && $existing['outage_id']!=$preferred)) throw new DomainException();
++                return (int)$existing['outage_id'];
++            }
++            $match=DB::row('SELECT * FROM outages WHERE started_at<=? AND (ended_at IS NULL OR ended_at>?)
++                AND (router_id=? OR (router_id IS NULL AND (area_id IS NULL OR area_id=?)))
++                AND (?=0 OR id=?) ORDER BY router_id IS NOT NULL DESC,area_id IS NOT NULL DESC,started_at DESC,id DESC LIMIT 1 FOR UPDATE',
++                [$at,$at,$s['router_id'],$s['area_id'],(int)$preferred,(int)$preferred]);
++            if (!$match) throw new DomainException();
++            $oid=(int)$match['id'];
++            $job=DB::row('SELECT * FROM incident_jobs WHERE outage_id=? FOR UPDATE',[$oid]);
++            if (empty($job['task_id'])) {
++                $task=Maintenance::save(null,['title'=>mb_substr('بلاغات · '.$match['title'],0,160),'type'=>'repair','priority'=>'high',
++                    'assignee_id'=>null,'router_id'=>$match['router_id'],'site_id'=>null,'subscriber_id'=>null,'location'=>'',
++                    'description'=>'#'.$oid.' · '.$match['title'],'due_on'=>null]);
++                DB::query('INSERT INTO incident_jobs(outage_id,task_id) VALUES(?,?) ON DUPLICATE KEY UPDATE task_id=VALUES(task_id)',[$oid,$task]);
++            }
++            DB::insert('service_complaints',['receipt'=>$receipt,'subscriber_id'=>$subscriber,'outage_id'=>$oid,'body'=>$body,
++                'area_id'=>$s['area_id'],'reported_at'=>$at,'author_id'=>Auth::id()]);
++            return $oid;
++        });
++    }
++
++    public static function followUp(): array
++    {
++        $start=date('Y-m-d H:i:s',strtotime('-60 days'));
++        $today=now();
++        $history=DB::rows("SELECT subscriber_id,COUNT(*) renewals,MAX(created_at) recent FROM subscriber_transactions
++            WHERE type='renewal' AND created_at BETWEEN ? AND ? GROUP BY subscriber_id",[$start,$today]);
++        $renew=array_column($history,null,'subscriber_id');
++        $counts=DB::pairs('SELECT subscriber_id,COUNT(*) FROM service_complaints WHERE reported_at>=? AND closed_at IS NULL GROUP BY subscriber_id',[$start]);
++        $times=[];
++        foreach (DB::rows('SELECT router_id,area_id,started_at,ended_at FROM outages WHERE started_at<=? AND (ended_at IS NULL OR ended_at>?)',[$today,$start]) as $o) {
++            $key=$o['router_id']?'r'.$o['router_id']:($o['area_id']?'a'.$o['area_id']:'all');
++            $times[$key][]=[strtotime(max($o['started_at'],$start)),strtotime(min($o['ended_at']??$today,$today))];
++        }
++        $result=[];
++        foreach (DB::rows("SELECT id,full_name,expires_at,router_id,area_id,created_at FROM subscribers
++              WHERE status='active' AND expires_at BETWEEN ? AND ?",[$today,date('Y-m-d H:i:s',strtotime('+30 days'))]) as $s) {
++            $windows=array_merge($times['all']??[],$times['r'.$s['router_id']]??[],$times['a'.$s['area_id']]??[]);
++            $created=strtotime($s['created_at']);
++            $events=count(self::merge(array_map(fn($w)=>[max($w[0],$created),$w[1]],$windows)));
++            $unresolved=(int)($counts[$s['id']]??0);
++            $days=(int)ceil((strtotime($s['expires_at'])-time())/86400);
++            $history=$renew[$s['id']]??null;
++            if ($events<2 && !$unresolved) continue;
++            $score=min(4,$events)+min(3,$unresolved)*2+($days<=7?3:0)+(!$history && $s['created_at']<$start?1:0);
++            $result[]=$s+compact('events','unresolved','days','history','score');
++        }
++        usort($result,fn($a,$b)=>[$b['score'],$a['days']]<=>[$a['score'],$b['days']]);
++        return $result;
++    }
++
++    public static function compare(string $from,string $to,array $ids): array
++    {
++        [$a,$b]=self::period($from,$to);
++        $sites=DB::pairs('SELECT id,name FROM sites ORDER BY name');
++        if (!$ids) $ids=array_slice(array_keys($sites),0,2);
++        if (count($ids)>8 || array_diff($ids,array_keys($sites))) throw new DomainException();
++        $rows=[];
++        foreach (TowerProfit::compute($from,$to)['rows'] as $s) {
++            if (in_array($s['id'],$ids,true)) $rows[$s['id']]=$s+['stability'=>null,'bytes'=>null,'jobs'=>0,'parts'=>0,'episodes'=>0,'seconds'=>0];
++        }
++        if ($rows) {
++            $in=DB::in($ids);
++            $queries=[
++                "SELECT r.site_id sid,ROUND(100*AVG(m.online),2) stability FROM router_metrics m JOIN routers r ON r.id=m.router_id
++                    WHERE m.created_at>=? AND m.created_at<? AND r.site_id IN ($in) GROUP BY sid",
++                "SELECT r.site_id sid,SUM(s.bytes_in+s.bytes_out) bytes FROM sessions s JOIN routers r ON r.id=s.router_id
++                    WHERE s.started_at>=? AND s.started_at<? AND r.site_id IN ($in) GROUP BY sid",
++                "SELECT COALESCE(t.site_id,r.site_id) sid,COUNT(DISTINCT t.id) jobs,COALESCE(SUM(p.qty*p.unit_cost),0) parts
++                    FROM maintenance_tasks t LEFT JOIN routers r ON r.id=t.router_id LEFT JOIN maintenance_parts p ON t.id=p.task_id
++                    WHERE t.created_at>=? AND t.created_at<? AND COALESCE(t.site_id,r.site_id) IN ($in) GROUP BY sid",
++            ];
++            foreach ($queries as $sql) {
++                foreach (DB::rows($sql,[$a,$b,...$ids]) as $x) $rows[$x['sid']]=$x+$rows[$x['sid']];
++            }
++            $ranges=[];
++            foreach (DB::rows("SELECT DISTINCT s.id sid,o.started_at,o.ended_at FROM sites s LEFT JOIN routers r ON s.id=r.site_id
++                JOIN outages o ON o.router_id=r.id OR (o.router_id IS NULL AND (o.area_id=s.area_id OR o.area_id IS NULL))
++                WHERE o.started_at<? AND (o.ended_at IS NULL OR o.ended_at>?) AND s.id IN ($in)",[$b,$a,...$ids]) as $o) {
++                $ranges[$o['sid']][]=[strtotime(max($o['started_at'],$a)),strtotime(min($b,$o['ended_at']??now()))];
++            }
++            foreach ($ranges as $id=>$list) {
++                $rows[$id]['episodes']=count(self::merge($list));
++                $rows[$id]['seconds']=self::duration($list);
++            }
++        }
++        return compact('sites','rows','ids');
++    }
++}
+diff --git a/app/Services/RestoreCheck.php b/app/Services/RestoreCheck.php
+new file mode 100644
+index 0000000..c03c44e
+--- /dev/null
++++ b/app/Services/RestoreCheck.php
+@@ -0,0 +1,112 @@
++<?php
++declare(strict_types=1);
++namespace App\Services;
++
++use App\Core\{Auth,Config,DB};
++use PDO;
++use RuntimeException;
++use Throwable;
++
++final class RestoreCheck
++{
++    public const STEPS=['creating'=>'إنشاء النسخة','archive'=>'ملف النسخة','isolation'=>'قاعدة الاختبار','restore'=>'الاستعادة',
++        'tables'=>'مطابقة الجداول','settings'=>'الحسابات والأرصدة والإعدادات','files'=>'الملفات المرفوعة','cleanup'=>'إزالة قاعدة الاختبار','ok'=>'استعادة ناجحة'];
++
++    private static function snapshot(PDO $pdo): string
++    {
++        $ctx=hash_init('sha256');
++        foreach (['SELECT id,username,status,is_owner,router_scope FROM employees ORDER BY id',
++                  'SELECT * FROM employee_permissions ORDER BY 1,2',
++                  'SELECT id,balance,plan_id,expires_at FROM subscribers ORDER BY id',
++                  'SELECT id,task_id,payload_digest,SHA2(photo,256) FROM field_reports ORDER BY id',
++                  "SELECT * FROM settings WHERE `key` NOT LIKE 'cron.%' ORDER BY 1"] as $q) {
++            $stmt=$pdo->query($q);
++            while ($row=$stmt->fetch(PDO::FETCH_NUM)) hash_update($ctx,serialize($row));
++        }
++        return hash_final($ctx);
++    }
++
++    /** Rehearse individual file restores without deploying files or following symlinks. */
++    private static function verifyUploads(string $logo): void
++    {
++        [$dir]=upload_dir();
++        $root=realpath($dir);
++        if ($logo!=='') {
++            $path=realpath(PUBLIC_PATH.'/'.$logo);
++            if (!$root || !$path || !str_starts_with($path,$root.'/') || !@getimagesize($path)) throw new RuntimeException();
++        }
++        if (!$root) return;
++        if (is_link($dir)) throw new RuntimeException();
++        $archive=temp_file('mx-gzip-');
++        try {
++            $copy=temp_file('mx-file-');
++            $iterator=new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root,\FilesystemIterator::SKIP_DOTS));
++            foreach ($iterator as $file) {
++                if ($file->isLink()) throw new RuntimeException();
++                $path=$file->getRealPath();
++                if (!$path || !$file->isFile() || !str_starts_with($path,$root.'/')) continue;
++                // A standalone installation must never inspect a platform's per-tenant folder.
++                if (str_starts_with($path,$root.'/t/')) continue;
++                $hash=hash_file('sha256',$path);
++                if (!$hash || !copy($path,'compress.zlib://'.$archive) || !copy('compress.zlib://'.$archive,$copy)
++                    || hash_file('sha256',$copy)!==$hash) throw new RuntimeException();
++            }
++        } finally {
++            if (isset($copy) && is_file($copy)) unlink($copy);
++            if (is_file($archive)) unlink($archive);
++        }
++    }
++
++    /** A fresh application-generated archive, never arbitrary SQL or caller-selected database names. */
++    public static function verify(): bool
++    {
++        $lock='mx-rehearse-'.substr(hash('sha256',Config::get('db.name')),0,24);
++        if ((int)DB::value('SELECT GET_LOCK(?,0)',[$lock])!==1) return false;
++        $start=microtime(true);
++        $id=DB::insert('restore_checks',['started_at'=>now(),'archive'=>'','stage'=>'creating','employee_id'=>Auth::id()]);
++        $name='mnx_verify_'.bin2hex(random_bytes(12));
++        $created=false;
++        $tables=0;
++        $stage='creating';
++        try {
++            $before=self::snapshot(DB::pdo());
++            $archive=BackupService::create(true);
++            $stage='archive';
++            $file=BackupService::path($archive);
++            if (!$file || !filesize($file)) throw new RuntimeException();
++            DB::update('restore_checks',['archive'=>$archive,'checksum'=>hash_file('sha256',$file)],'id=?',[$id]);
++            $stage='isolation';
++            $c=Config::get('db');
++            $test=new PDO(sprintf('mysql:host=%s;port=%d;charset=utf8mb4',$c['host'],$c['port']),$c['user'],$c['pass'],[
++                PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false,PDO::MYSQL_ATTR_MULTI_STATEMENTS=>false]);
++            $test->exec("CREATE DATABASE $name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
++            $created=true;
++            $test->exec("USE $name");
++            if ($test->query('SELECT DATABASE()')->fetchColumn()!==$name || DB::value('SELECT DATABASE()')===$name) throw new RuntimeException();
++            $stage='restore';
++            if (BackupService::restore($file,$test)<1) throw new RuntimeException();
++            $stage='tables';
++            $query="SELECT table_name FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' ORDER BY table_name";
++            $list=$test->query($query)->fetchAll(PDO::FETCH_COLUMN);
++            if (!$list || $list!==DB::column($query)) throw new RuntimeException();
++            $tables=count($list);
++            $stage='settings';
++            if ($before!==self::snapshot($test)) throw new RuntimeException();
++            $stage='files';
++            $logo=$test->query("SELECT \x60value\x60 FROM settings WHERE \x60key\x60='general.logo'")->fetchColumn();
++            self::verifyUploads((string)$logo);
++            $stage='ok';
++        } catch (Throwable) {
++            // Store the failed phase only. SQL and paths are private.
++        } finally {
++            if ($created) {
++                try { $test->exec("DROP DATABASE $name"); }
++                catch (Throwable) { $stage='cleanup'; }
++            }
++            DB::update('restore_checks',['stage'=>$stage,'tables_checked'=>$tables,'finished_at'=>now(),
++                'duration_ms'=>(int)round((microtime(true)-$start)*1000)],'id=?',[$id]);
++            DB::value('SELECT RELEASE_LOCK(?)',[$lock]);
++        }
++        return $stage==='ok';
++    }
++}
+diff --git a/app/Views/dashboard/index.php b/app/Views/dashboard/index.php
+index b31adcd..99726f8 100644
+--- a/app/Views/dashboard/index.php
++++ b/app/Views/dashboard/index.php
+@@ -192,6 +192,7 @@ $rPct = $rTotal > 0 ? (int) round($rOn * 100 / $rTotal) : 0;
+ <?php else: ?>
+ <div class="stats" data-dash-group="stats"><?= \App\Services\DashLayout::render($L, 'stats', $S) ?></div>
+ <?php endif; ?>
++<?php if (\App\Services\Fleet::enabled()) require __DIR__.'/../ops/expand.php'; ?>
+
+ <?php ob_start(); ?>
+   <div class="panel<?= $sz('panels', 'chart') ?>" data-dash="chart">
+diff --git a/app/Views/layouts/admin.php b/app/Views/layouts/admin.php
+index b4de7d0..5bd2be3 100644
+--- a/app/Views/layouts/admin.php
++++ b/app/Views/layouts/admin.php
+@@ -24,6 +24,7 @@ $nav = [
+     ['المنصة', [
+         ['الرئيسية', '/admin', 'layout-dashboard', 0, null],
+         ['الحسابات', '/admin/tenants', 'building', 0, $tv],
++        ['صحة الشبكات والإصدارات', '/admin/fleet', 'activity', 0, 'owner'],
+         ['المستخدمون', '/admin/users', 'users', 0, $tv],
+         ['التحليلات', '/admin/insights', 'chart-line', 0, 'ai.manage'],
+         ['النشاط', '/admin/activity', 'activity', 0, $tv],
+diff --git a/app/Views/layouts/app.php b/app/Views/layouts/app.php
+index 93d46fa..959a6f7 100644
+--- a/app/Views/layouts/app.php
++++ b/app/Views/layouts/app.php
+@@ -8,6 +8,11 @@ use App\Core\Settings;
+ use App\Permissions;
+
+ $user = Auth::user();
++$extras = \App\Services\Fleet::enabled();
++if ($extras) {
++    $v->style('css/pages/shortcuts.css');
++    $v->script('js/shortcuts.js');
++}
+ // الوضع فاتح دائماً ما لم يختر المستخدم الداكن بنفسه (لا يتبع إعداد الجهاز)
+ $themePref = \App\Core\Theme::pref($user['theme'] ?? null);
+ $networkName = Settings::networkName();
+@@ -199,6 +204,7 @@ $presetLabel = $user['is_owner'] ? 'المالك' : (Permissions::PRESETS[$user[
+   </div>
+ </dialog>
+ <div class="toasts" aria-live="polite"></div>
++<?php if ($extras) require __DIR__.'/../ops/shortcuts.php'; ?>
+ <?php if ($flash): ?>
+ <script type="application/json" id="flash-data"><?= json_encode($flash, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+ <?php endif; ?>
+diff --git a/app/Views/maintenance/show.php b/app/Views/maintenance/show.php
+index 257105a..f5ef9dd 100644
+--- a/app/Views/maintenance/show.php
++++ b/app/Views/maintenance/show.php
+@@ -13,6 +13,10 @@ $actions = '';
+ if ($manage) {
+     $actions .= '<a class="btn" href="' . e(url('/maintenance/' . $t['id'] . '/edit')) . '">' . icon('pencil') . 'تعديل</a>';
+ }
++$fieldMode=\App\Services\Fleet::enabled() && (!$t['router_id'] || \App\Core\Auth::canRouter((int)$t['router_id']));
++if ($fieldMode && $work && $open) {
++    $actions.='<a class="btn btn-primary" href="'.e(url('/field/work',['task'=>$t['id']])).'">'.icon('smartphone').'الفني الميداني</a>';
++}
+ $v->actions = $actions;
+ $map = Maintenance::mapUrl($t);
+ $late = $open && $t['due_on'] !== null && $t['due_on'] < date('Y-m-d');
+@@ -20,6 +24,16 @@ $cost = array_sum(array_map(static fn ($p) => (float) $p['qty'] * (float) $p['un
+ ?>
+ <div class="grid grid-main-side">
+   <div class="stack">
++    <?php if ($fieldMode): ?>
++    <?php foreach (\App\Core\DB::rows('SELECT f.id,f.note,f.synced_at,f.photo IS NOT NULL has_photo,e.name,i.name item,f.qty FROM field_reports f LEFT JOIN employees e ON e.id=f.employee_id LEFT JOIN inventory_items i ON i.id=f.item_id WHERE f.task_id=? ORDER BY f.id DESC',[$t['id']]) as $entry): ?>
++    <div class="panel panel-body" style="overflow-wrap:anywhere">
++      <strong><?= e($entry['name']) ?> · <bdi><?= e($entry['synced_at']) ?></bdi></strong>
++      <p translate="no"><?= nl2br(e($entry['note'])) ?></p>
++      <?php if ($entry['item']): ?><div><?= e($entry['item']) ?> × <?= (float)$entry['qty'] ?></div><?php endif; ?>
++      <?php if ($entry['has_photo']): ?><a href="<?= e(url('/field/photo/'.$t['id'].'/'.$entry['id'])) ?>"><img loading="lazy" alt="صورة من الموقع" style="width:min(100%,270px)" src="<?= e(url('/field/photo/'.$t['id'].'/'.$entry['id'])) ?>"></a><?php endif; ?>
++    </div>
++    <?php endforeach; ?>
++    <?php endif; ?>
+     <div class="panel">
+       <div class="panel-head"><h3><?= icon($typeIcon) ?><?= e($typeLabel) ?></h3>
+         <div class="panel-tools"><span class="badge <?= Maintenance::STATUSES[$t['status']][1] ?>"><?= e(Maintenance::STATUSES[$t['status']][0]) ?></span><?php if ($t['priority'] !== 'normal'): ?><span class="badge <?= Maintenance::PRIORITIES[$t['priority']][1] ?>"><?= e(Maintenance::PRIORITIES[$t['priority']][0]) ?></span><?php endif; ?></div></div>
+diff --git a/app/Views/metro/index.php b/app/Views/metro/index.php
+index 28965c1..e796f5d 100644
+--- a/app/Views/metro/index.php
++++ b/app/Views/metro/index.php
+@@ -4,6 +4,7 @@ $v->title = 'مسارات الشبكة';
+ $v->bodyClass = 'metro-page';
+ $v->style('css/pages/metro.css');
+ $v->script('js/metro-model.js');
++if (!empty($towerMode)) $v->script('js/towers.js');
+ $v->script('js/metro.js');
+ $v->actions = '<a class="btn" href="'.e(url('/map')).'">'.icon('map').'الخريطة الجغرافية</a>';
+ if (can('alerts.view')) {
+@@ -26,8 +27,20 @@ if (can('alerts.view')) {
+       <div class="mx-stack"><div class="panel mx-main">
+         <div class="mx-line">
+           <h2>اتجاه التغذية</h2>
++          <?php if (!empty($towerMode)): ?><button type="button" class="btn btn-soft" id="mx-depth" aria-pressed="false">أبراج ثلاثية الأبعاد</button><?php endif; ?>
+           <select id="mx-select" class="input" aria-label="اختيار موقع"></select>
+         </div>
++        <?php if (!empty($towerMode)): ?>
++        <div id="mx-stage" hidden>
++          <canvas tabindex="0" id="mx-canvas" aria-label="اختر برجًا باللمس أو حرّك المشهد بالأسهم"></canvas>
++          <div class="mx-line">
++            <button type="button" class="btn" id="mx-turn">تدوير</button>
++            <button type="button" class="btn" id="mx-motion">حركة البيانات</button>
++            <button type="button" class="btn" id="mx-home">إعادة الضبط</button>
++          </div>
++          <small id="mx-telemetry"></small>
++        </div>
++        <?php endif; ?>
+         <div class="mx-scroll" tabindex="0" aria-label="خريطة المسارات">
+           <div id="mx-grid"></div>
+         </div>
+diff --git a/app/Views/ops/expand.php b/app/Views/ops/expand.php
+new file mode 100644
+index 0000000..8ff0401
+--- /dev/null
++++ b/app/Views/ops/expand.php
+@@ -0,0 +1,31 @@
++<?php
++use App\Core\Lang;
++$cards=['online'=>['المتصلون الآن','/sessions','sessions.view'],'traffic'=>['حركة الإنترنت','/control','dashboard.view'],
++    'routers'=>['أجهزة MikroTik','/routers','routers.view'],'subs'=>['المشتركون','/subscribers','subscribers.view']];
++foreach ($cards as $key=>[$label,$href,$perm]):
++if (!can($perm)) continue;
++if ($key==='subs' && \App\Core\Auth::routerIds()!==null) continue;
++?>
++<template id="expand-<?= $key ?>">
++ <section class="panel panel-body op-expand" tabindex="-1">
++  <div class="op-expand-row"><strong><?= e($label) ?></strong><a href="<?= e(url($href)) ?>" class="btn btn-soft btn-sm">فتح الصفحة</a><button type="button" class="btn btn-sm" data-fold>طي التفاصيل</button></div>
++  <?php if ($key==='online'||$key==='traffic'):
++     $series=$key==='online'?$hourUsers:array_column($live1h,2);
++     $ticks=$key==='online'?$hourLabels:array_map(fn($row)=>date('H:i',$row[0]),$live1h);
++     $peak=$series?max(1,max($series)):1; ?>
++    <small><?= $key==='online'?Lang::pick('الجلسات في آخر 24 ساعة','Sessions over the last 24 hours'):Lang::pick('التنزيل خلال آخر ساعة (Kbps)','Download in the past hour (Kbps)') ?></small>
++    <?php if ($series): ?>
++    <div class="op-bars"><?php foreach ($series as $j=>$value): ?><span style="height:<?= max(1,round(100*$value/$peak)) ?>%" title="<?= e($ticks[$j].' · '.$value) ?>"></span><?php endforeach; ?></div>
++    <div class="op-expand-row"><bdi><?= e($ticks[0]) ?></bdi><strong>الذروة · <?= num(max($series)) ?></strong><bdi><?= e(end($ticks)) ?></bdi></div>
++    <?php else: ?>لا توجد بيانات<?php endif; ?>
++  <?php elseif ($key==='routers'): ?>
++   <?php foreach ($routers as $r): ?><div class="op-expand-row"><span translate="no"><?= e($r['name']) ?></span><bdi><?= e($r['status']) ?></bdi><span><?= e($r['last_seen_at']??'—') ?></span></div><?php endforeach; ?>
++   <?php if (!$routers): ?>لا توجد بيانات<?php endif; ?>
++  <?php else: ?>
++    <strong>اشتراكات تقترب من الانتهاء</strong>
++    <?php foreach($expiring as $sub): ?><div class="op-expand-row"><a translate="no" href="<?= e(url('/subscribers/'.$sub['id'])) ?>"><?= e($sub['full_name']) ?></a><bdi><?= e($sub['expires_at']) ?></bdi></div><?php endforeach; ?>
++    <?php if (!$expiring): ?>لا توجد بيانات<?php endif; ?>
++  <?php endif; ?>
++ </section>
++</template>
++<?php endforeach; ?>
+diff --git a/app/Views/ops/field.php b/app/Views/ops/field.php
+new file mode 100644
+index 0000000..70eb7c1
+--- /dev/null
++++ b/app/Views/ops/field.php
+@@ -0,0 +1,22 @@
++<?php use App\Core\Lang; ?>
++<!doctype html><html <?= Lang::htmlAttrs() ?>><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>الفني الميداني</title>
++<style>
++*{box-sizing:border-box;min-width:0}body{margin:0;background:#ecf2f9;color:#132444;font:16px/1.65 system-ui,sans-serif}main{width:min(100%,700px);padding:14px;margin:auto;display:grid;gap:14px;overflow-wrap:anywhere}
++header,form,section{background:white;padding:clamp(14px,4vw,22px);border-radius:18px;display:grid;gap:12px}header{background:linear-gradient(125deg,#102245,#134cb8);color:white}header a{color:inherit}
++h1,h2,p{margin:0}h1{font-size:22px}h2{font-size:18px}label{display:grid;gap:6px;font-weight:600}textarea,input,select,button{font:inherit;width:100%;padding:10px;border:1px solid #c5d1df;background:white;color:inherit;border-radius:10px}
++button{cursor:pointer;background:#164ec8;border:0;color:white;font-weight:600}button:disabled{opacity:.6}small{opacity:.86}#state{background:#e0f3ee;color:#105742;padding:9px;border-radius:9px}#state.warn{background:#fff0d7;color:#794300}#queue>div{border-bottom:1px solid #c6d1df;padding-block:8px}#queue button{width:auto;background:#822c27;padding:6px;font-size:14px;margin:6px}a{overflow-wrap:anywhere}#where{white-space:pre-line}
++[hidden]{display:none!important}textarea{resize:vertical}button,input,textarea{scroll-margin-block:40px}
++@media(prefers-color-scheme:dark){body{background:#0c1629;color:#e6edf6}section,form,textarea,input,select{background:#172844;border-color:#435771}}
++</style></head><body><main id="field-shell">
++<header><a id="back" href="../maintenance">مهام الصيانة</a><h1 id="title">الفني الميداني</h1><p id="where"></p><a id="location" hidden>عرض الموقع</a><small id="ready"></small></header>
++<div id="state" role="status" aria-live="polite">جارٍ تجهيز المهمة</div>
++<form hidden id="entry">
++ <label>ملاحظات الزيارة<textarea id="note" rows="4" maxlength="2400"></textarea></label>
++ <label>صورة من الموقع<input type="file" accept="image/*" id="photo"></label>
++ <label>قطعة مستخدمة<select id="item"></select></label>
++ <label id="quantity" hidden>الكمية<input type="number" id="qty" value="1" min=".01" step=".01" max="9999999" inputmode="decimal"></label>
++ <button id="save">حفظ الزيارة</button>
++ <small><?= Lang::pick('استخدم جهازًا شخصيًا. تبقى التقارير المعلّقة على هذا الجهاز حتى المزامنة أو حذفها. افتح المهمة مرة واحدة قبل مغادرة التغطية.','Use a private device. Pending reports stay on this device until synced or deleted. Open the task once before going offline.') ?></small>
++</form>
++<section><h2>بانتظار المزامنة</h2><div id="queue"></div><button id="sync">مزامنة الآن</button><button id="forget" hidden>إزالة بيانات المهمة من الجهاز</button></section>
++</main><script translate="no"><?= file_get_contents(PUBLIC_PATH.'/assets/js/field.js') ?></script></body></html>
+diff --git a/app/Views/ops/fleet.php b/app/Views/ops/fleet.php
+new file mode 100644
+index 0000000..fde2a01
+--- /dev/null
++++ b/app/Views/ops/fleet.php
+@@ -0,0 +1,61 @@
++<?php
++use App\Services\Fleet;
++use App\Core\Lang;
++$v->title='صحة الشبكات والإصدارات';
++$v->style('css/pages/ops.css');
++$selected=json_decode($state['networks'],true);
++$names=array_column($choices,'name','id');
++?>
++<div class="ops">
++ <div class="op-banner"><div><h2>مركز المنصة</h2><span>آخر سبعة أيام حسب التوقيت العالمي</span></div><bdi><?= e(APP_VERSION) ?></bdi></div>
++ <div class="op-kpis">
++  <div>الشبكات<strong><?= num($total) ?></strong></div>
++  <div>مرحلة التفعيل<strong><?= e(Fleet::STAGES[$state['stage']]) ?></strong></div>
++  <div>شبكات مفعّلة<strong><?= $state['stage']==='all'?$total:count($selected) ?></strong></div>
++  <div>مجموعات الأخطاء المعروضة<strong><?= count($errors) ?></strong></div>
++ </div>
++ <div class="panel op-section">
++  <div class="op-row"><h2>صحة الشبكات واستهلاك الموارد</h2><span class="badge"><?= $page ?> / <?= $pages ?></span></div>
++  <div class="op-table" tabindex="0"><table><thead><tr>
++   <th>الشبكة</th><th>التفعيل</th><th>المخطط</th><th>أجهزة منقطعة / الكل</th><th>مهام جارية</th><th>مهام فاشلة</th><th>آخر جدولة</th><th>قاعدة البيانات (MB)</th><th>الطلبات</th><th>متوسط الزمن (ms)</th><th>HTTP 5xx</th>
++  </tr></thead><tbody>
++  <?php foreach ($rows as $r): $h=$r['health']; ?>
++   <tr><td><a translate="no" href="<?= e(url('/admin/tenants/'.$r['id'])) ?>"><?= e($r['name']) ?></a><br><small><?= e($r['status']) ?></small></td>
++    <td><?= Fleet::includes($state,(int)$r['id'])?'✓':'—' ?></td>
++    <?php if (!$h): ?><td colspan="6" class="op-warn">تعذّر الاتصال بهذه الشبكة</td><?php else: ?>
++    <td><?= e($h['revision']) ?></td><td class="<?= $h['offline']?'op-warn':'op-good' ?>"><bdi><?= $h['offline'] ?> / <?= $h['devices'] ?></bdi></td><td><?= $h['jobs'] ?></td><td><?= $h['failed'] ?></td><td><bdi><?= e($r['last_cron_at']??'—') ?></bdi></td><td><?= round($h['bytes']/1e6,2) ?></td>
++    <?php endif; ?>
++    <td><?= $r['hits']??'—' ?></td><td><?= $r['ms']!==null?round((float)$r['ms'],1):'—' ?></td><td><?= $r['errors']??'—' ?></td>
++   </tr>
++  <?php endforeach; ?>
++  </tbody></table></div>
++  <small><?= Lang::pick('حجم الجداول والفهارس تقديري. الطلبات المسجّلة وزمن تنفيذ التطبيق لا تشمل الملفات الثابتة، ولا تقيس ذاكرة أو معالج الخادم. الشرطة تعني غياب القياس.','Table and index sizes are estimates. Recorded application requests and times exclude static files and do not measure CPU or memory. A dash means no observation.') ?></small>
++  <div class="op-row"><?php foreach ([$page-1=>'السابق',$page+1=>'التالي'] as $i=>$label): if ($i>=1&&$i<=$pages): ?><a class="btn" href="<?= e(url('/admin/fleet',['page'=>$i])) ?>"><?= e($label) ?></a><?php endif; endforeach; ?></div>
++ </div>
++ <div class="op-grid">
++  <form method="post" action="<?= e(url('/admin/fleet')) ?>" class="panel op-section">
++   <?= csrf_field() ?><input type="hidden" name="revision" value="<?= (int)$state['id'] ?>">
++   <h2>التفعيل التدريجي</h2>
++   <p><?= Lang::pick('ابدأ بشبكة واحدة ثم مجموعة تشمل الأولى، ثم جميع الشبكات. يعلّق أول خطأ 5xx في شبكة مشاركة التوسّع تلقائيًا. العودة لمرحلة التجربة تعيد الاختبار.','Start with one network, then a group that includes it, then all networks. The first 5xx from a participating network pauses expansion. Return to pilot to resume testing.') ?></p>
++   <label>المرحلة التالية<select class="input" name="stage" required><option value="">اختر المرحلة</option><?php foreach (Fleet::STAGES as $key=>$label): ?><option value="<?= $key ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
++   <label>شبكات التجربة والمجموعة<select multiple class="input" name="networks[]"><?php foreach ($choices as $n): ?><option translate="no" value="<?= $n['id'] ?>" <?= in_array($n['id'],$selected)?'selected':'' ?>><?= e($n['name']) ?></option><?php endforeach; ?></select></label>
++   <button class="btn btn-primary">تطبيق المرحلة</button>
++  </form>
++  <div class="panel op-section">
++   <h2>سجل الإصدارات والرجوع</h2>
++   <strong><bdi>2.7.0-rc2</bdi> · <?= Lang::pick('متابعة الشبكة والفني والهوية ومراكز المنصة','Network operations, field work, branding and platform health') ?></strong>
++   <small><?= Lang::pick('مخطط الشبكة 39 والمنصة 12. التراجع الفوري يعطّل الميزات الجديدة للشبكات ويبقي السجلات. الرجوع إلى ملفات أقدم يتطلب نسخة متوافقة من الملفات والإعدادات وقواعد البيانات، واختبار استعادتها أولًا.','Network schema 39 and platform 12. Feature rollback retains data. Restoring earlier files requires a tested, matching snapshot of files, configuration and databases.') ?></small>
++   <strong><bdi>2.7.0-rc1</bdi> · مسارات الشبكة</strong>
++   <small><?= Lang::pick('مخطط الشبكة 38 والمنصة 11. خريطة المسارات وإعادة الزمن ومختبر السعة.','Network schema 38, platform 11. Paths, replay and capacity lab.') ?></small>
++   <form method="post" action="<?= e(url('/admin/fleet')) ?>"><?= csrf_field() ?><input type="hidden" name="revision" value="<?= (int)$state['id'] ?>"><input type="hidden" name="stage" value="off"><button class="btn btn-danger" data-confirm="إيقاف الميزات الجديدة لكل الشبكات؟">إيقاف الميزات مع حفظ البيانات</button></form>
++  </div>
++ </div>
++ <div class="panel op-section"><h2>تجميع الأخطاء</h2>
++ <?php if (!$errors): ?><p>لا توجد أخطاء مسجّلة خلال الفترة</p><?php else: ?>
++ <div class="op-table"><table><thead><tr><th>الإصدار</th><th>الصفحة</th><th>الفئة</th><th>التكرار</th><th>شبكات متأثرة</th><th>آخر ظهور</th></tr></thead><tbody>
++ <?php foreach ($errors as $x): ?><tr><td><?= e($x['version']) ?></td><td><bdi><?= e($x['page']) ?></bdi></td><td><?= e($x['category']) ?> · <?= $x['code'] ?></td><td><?= $x['occurrences'] ?></td><td><?= $x['affected'] ?></td><td><bdi><?= e($x['latest']) ?></bdi></td></tr><?php endforeach; ?>
++ </tbody></table></div><?php endif; ?></div>
++ <div class="panel op-section"><h2>سجل التفعيل</h2>
++ <?php foreach ($history as $x): ?><div class="op-row op-sep"><bdi><?= e($x['created_at']) ?></bdi><bdi><?= e($x['version']) ?></bdi><strong><?= e(Fleet::STAGES[$x['stage']]) ?></strong><span><?= e($x['reason']) ?></span><small translate="no"><?= e(implode('، ',array_map(fn($id)=>$names[$id]??('#'.$id),json_decode($x['networks'],true)))) ?></small><bdi><?= $x['actor']?'#'.(int)$x['actor']:'Auto' ?></bdi></div><?php endforeach; ?>
++ </div>
++</div>
+diff --git a/app/Views/ops/index.php b/app/Views/ops/index.php
+new file mode 100644
+index 0000000..368f8ac
+--- /dev/null
++++ b/app/Views/ops/index.php
+@@ -0,0 +1,119 @@
++<?php
++use App\Core\{Brand,Theme,Lang,Request};
++use App\Services\{Maintenance,RestoreCheck};
++$v->title='مركز المتابعة';
++$v->style('css/pages/ops.css');
++$path=e(url('/operations'));
++$selected=Request::current()->int('show');
++$range=static fn()=>'<input type="hidden" name="from" value="'.e($from).'"><input type="hidden" name="to" value="'.e($to).'">';
++?>
++<div class="ops">
++ <nav class="op-row">
++  <?php foreach ($tabs as $key=>$label): ?><a class="btn <?= $tab===$key?'btn-primary':'' ?>" <?= $tab===$key?'aria-current="page"':'' ?> href="<?= e(url('/operations',['tab'=>$key])) ?>"><?= e($label) ?></a><?php endforeach; ?>
++ </nav>
++ <?php if (in_array($tab,['incidents','compare'],true)): ?>
++ <form class="op-row" action="<?= $path ?>" method="get">
++  <input type="hidden" name="tab" value="<?= e($tab) ?>">
++  <label>من تاريخ<input class="input" type="date" name="from" value="<?= e($from) ?>" max="<?= date('Y-m-d') ?>" required></label>
++  <label>إلى تاريخ<input class="input" type="date" name="to" value="<?= e($to) ?>" max="<?= date('Y-m-d') ?>" required></label>
++  <?php if ($tab==='compare'): ?><label>الأبراج المختارة (2–8)<select multiple class="input" name="sites[]" required><?php foreach ($sites as $id=>$name): ?><option translate="no" value="<?= $id ?>" <?= in_array($id,$ids)?'selected':'' ?>><?= e($name) ?></option><?php endforeach; ?></select></label><?php endif; ?>
++  <button class="btn btn-primary">عرض النتائج</button>
++ </form>
++ <?php endif; ?>
++ <?php if ($tab==='incidents'): ?>
++ <div class="op-banner"><h2>أثر الانقطاعات</h2><span><?= Lang::pick('تُحتسب الدقائق المتداخلة مرة واحدة لكل اشتراك.','Overlapping minutes count once per subscription.') ?></span></div>
++ <div class="op-kpis">
++  <div>اشتراكات فريدة<strong><?= num($total['people']) ?></strong></div>
++  <div>دقائق الانقطاع<strong><?= num(round($total['seconds']/60,1)) ?></strong></div>
++  <div>أيام تعويض فعلية<strong><?= num($total['days']) ?></strong></div>
++  <?php if (can('reports.financial')): ?>
++   <div>تكلفة الصيانة<strong><?= money($total['cost']) ?></strong></div>
++   <div>إيراد معرّض للخسارة<strong><?= money($total['exposure']) ?></strong></div>
++  <?php endif; ?>
++ </div>
++ <p><?= Lang::pick('الأثر تقدير من الباقة الحالية ومدّة التداخل مع صلاحية الاشتراك وربطه الحالي. التعويضات والعمل والقطع مبالغ أو أيام مسجّلة للانقطاعات التي تتقاطع مع الفترة. لا تجمع تقديرات الصفوف لأن الفترات قد تتداخل.','Impact uses current plan, assignment and subscription validity. Credits, labour and parts are recorded against incidents intersecting the period. Individual estimates may overlap.') ?></p>
++ <form class="panel op-section" method="post" action="<?= $path ?>">
++  <?= csrf_field() ?><?= $range() ?><input type="hidden" name="tab" value="incidents"><input type="hidden" name="action" value="report"><input type="hidden" name="receipt" value="<?= bin2hex(random_bytes(16)) ?>">
++  <h3>ربط بلاغ بمهمة صيانة</h3>
++  <div class="op-row">
++   <label>رقم المشترك<input type="number" min="1" name="subscriber" class="input" required value="<?= e(old('subscriber','')) ?>"></label>
++   <label>وقت البلاغ<input class="input" type="datetime-local" step="1" name="at" value="<?= e(old('at','')) ?>"></label>
++   <label class="op-fault">الانقطاع<select class="input" name="outage"><option value="0">مطابقة تلقائية</option>
++   <?php foreach ($outages as $o): ?><option translate="no" value="<?= $o['id'] ?>" <?= $selected===$o['id']?'selected':'' ?>>#<?= $o['id'] ?> · <?= e($o['title']) ?></option><?php endforeach; ?></select></label>
++  </div>
++  <label>نص البلاغ<textarea class="input" rows="2" required maxlength="800" name="body"><?= e(old('body','')) ?></textarea></label>
++  <small><?= Lang::pick('المطابقة حسب الجهاز والمنطقة ووقت البلاغ. اترك الوقت فارغًا لاستخدام الآن. البلاغ الأول يُنشئ مهمة واحدة، ثم تتجمّع بلاغات نفس الانقطاع عليها.','Match by device, area and time. Leave the time blank to use the current time. The first report creates one task. Later reports for this outage share it.') ?></small>
++  <div><button class="btn btn-primary">تسجيل البلاغ</button></div>
++ </form>
++ <?php if (!$outages): ?><div class="panel op-section">لا انقطاعات في الفترة</div><?php endif; ?>
++ <?php foreach ($outages as $o): $id=(int)$o['id']; $messages=$complaints[$id]??[]; $pending=count(array_filter($messages,fn($m)=>!$m['closed_at'])); ?>
++ <div class="panel op-section">
++  <div class="op-row"><a translate="no" href="<?= e(url('/outages/'.$id)) ?>">#<?= $id ?> · <?= e($o['title']) ?></a><bdi><?= e($o['started_at']) ?></bdi>
++   <span class="<?= $o['ended_at']?'op-good':'op-warn' ?>"><?= $o['ended_at']?'عاد الاتصال':'انقطاع مفتوح' ?></span>
++   <?php if ($o['task_id']): ?><a class="btn btn-soft" href="<?= e(url('/maintenance/'.$o['task_id'])) ?>">#<?= $o['task_id'] ?> · <?= e($o['tech']??'غير مسندة') ?> · <?= e(Maintenance::STATUSES[$o['task_status']][0]) ?></a><?php endif; ?>
++  </div>
++  <div class="op-row"><span><?= e(fmt_duration($o['seconds'],true)) ?></span><span>الاشتراكات · <?= $o['people'] ?></span><span>أيام التعويض · <?= $o['credited'] ?></span>
++   <?php if (can('reports.financial')): ?><span>الصيانة · <?= money($o['cost']) ?></span><span>الإيراد المعرّض · <?= money($o['exposure']) ?></span><?php endif; ?>
++  </div>
++  <details <?= $selected===$id||($pending && $o['ended_at'])?'open':'' ?>><summary><?= $o['ended_at']?'بلاغات باقية بعد العودة':'بلاغات مفتوحة' ?> · <?= $pending ?> / <?= count($messages) ?></summary>
++   <?php foreach ($messages as $m): ?>
++   <form method="post" class="op-row op-sep" action="<?= $path ?>">
++    <?= csrf_field() ?><?= $range() ?><input type="hidden" name="tab" value="incidents"><input type="hidden" name="action" value="close"><input type="hidden" name="outage" value="<?= $id ?>"><input type="hidden" name="report" value="<?= $m['id'] ?>">
++    <strong translate="no"><?= e($m['full_name']??'—') ?></strong><bdi><?= e($m['reported_at']) ?></bdi><span translate="no"><?= e($m['body']) ?></span>
++    <?php if (!$m['closed_at']): ?><button class="btn btn-sm">إغلاق البلاغ</button><?php else: ?><span class="op-good">✓ <?= e($m['closed_at']) ?></span><?php endif; ?>
++   </form>
++   <?php endforeach; ?>
++   <?php if (can('reports.financial')): ?>
++   <form method="post" class="op-row op-sep" action="<?= $path ?>"><?= csrf_field() ?><?= $range() ?><input type="hidden" name="tab" value="incidents"><input type="hidden" name="action" value="cost"><input type="hidden" name="outage" value="<?= $id ?>">
++   <span>القطع · <?= money($o['parts']) ?></span><label>أجرة العمل الفعلية<input name="amount" type="number" min="0" max="9999999999.99" step=".01" class="input" required value="<?= e($o['labour_cost']??'0') ?>"></label><button class="btn">حفظ التكلفة</button>
++   </form><?php endif; ?>
++  </details>
++ </div>
++ <?php endforeach; ?>
++ <?php elseif ($tab==='renewals'): ?>
++ <div class="op-banner"><h2>متابعة قبل التجديد</h2><span><?= count($follow) ?> · <?= Lang::pick('خلال 30 يومًا','Within 30 days') ?></span></div>
++ <div class="panel op-section">
++  <p><?= Lang::pick('هذه أولوية للمتابعة وليست حكمًا على قرار المشترك. نعرض من واجه انقطاعين أو أكثر أو لديه بلاغ مفتوح في آخر 60 يومًا. يرفع تكرار المشاكل واقتراب الانتهاء وغياب تجديد حديث للحسابات الأقدم أولوية التواصل.','This is a follow-up priority, not a prediction of a customer decision. At least two outages or an open complaint in 60 days qualifies. Repeat issues, imminent expiry and no recent renewal on older accounts raise priority.') ?></p>
++  <?php if (!$follow): ?><p>لا توجد اشتراكات مطابقة</p><?php else: ?>
++  <div class="op-table" tabindex="0"><table><thead><tr><th>المشترك</th><th>الانتهاء</th><th>انقطاعات منفصلة</th><th>بلاغات مفتوحة</th><th>التجديدات</th><th>آخر تجديد خلال الفترة</th><th>الإجراء المقترح</th></tr></thead><tbody>
++   <?php foreach ($follow as $s): ?><tr><td><a translate="no" href="<?= e(url('/subscribers/'.$s['id'])) ?>"><?= e($s['full_name']) ?></a></td><td><bdi><?= e($s['expires_at']) ?></bdi></td><td><?= $s['events'] ?></td><td><?= $s['unresolved'] ?></td><td><?= $s['history']['renewals']??0 ?></td><td><?= e($s['history']['recent']??'—') ?></td><td><?= $s['unresolved']?'متابعة البلاغ':'التحقق من استقرار الخدمة' ?></td></tr><?php endforeach; ?>
++  </tbody></table></div><?php endif; ?>
++ </div>
++ <?php elseif ($tab==='compare'): ?>
++ <div class="panel op-section">
++  <h2>مقارنة في الفترة نفسها</h2>
++  <?php if (count($rows)<2): ?><p>اختر برجين على الأقل</p><?php else: ?>
++  <div class="op-table" tabindex="0"><table><thead><tr><th>المؤشر</th><?php foreach ($rows as $s): ?><th translate="no"><?= e($s['name']) ?></th><?php endforeach; ?></tr></thead><tbody>
++  <?php foreach (['subs'=>'الاشتراكات النشطة','profit'=>'الربح','stability'=>'القراءات المتصلة (%)','episodes'=>'الانقطاعات','seconds'=>'دقائق الانقطاع','bytes'=>'استهلاك الجلسات (GB)','jobs'=>'مهام الصيانة','parts'=>'تكلفة القطع'] as $field=>$title): ?>
++  <tr><th><?= $title ?></th>
++  <?php foreach ($rows as $s): $val=$s[$field]; if ($val!==null) $val/=match($field){'bytes'=>1e9,'seconds'=>60,default=>1}; ?>
++   <td><strong><?= $val===null?'—':number_format($val,2) ?></strong>
++   <?php if (!in_array($field,['subs','stability'])): ?><br><small><?= $val!==null&&$s['subs']?number_format($val/$s['subs'],3):'—' ?> · لكل اشتراك</small><?php endif; ?></td>
++  <?php endforeach; ?></tr><?php endforeach; ?>
++  </tbody></table></div>
++  <small><?= Lang::pick('الربح من تقرير الأبراج. المقام عدد الاشتراكات النشطة حاليًا. الاستقرار نسبة عينات الأجهزة المتصلة، والاستهلاك إجمالي الجلسات التي بدأت خلال الفترة. الشرطة تعني عدم توفر بيانات.','Profit uses the tower report. Per-subscription figures use currently active subscriptions. Stability is the online share of samples. Usage covers sessions started in the period. A dash indicates no data.') ?></small>
++  <?php endif; ?>
++ </div>
++ <?php elseif ($tab==='restore'): ?>
++ <div class="op-banner"><h2>آخر استعادة ناجحة</h2><bdi><?= e($last??'—') ?></bdi></div>
++ <div class="panel op-section">
++  <p><?= Lang::pick('ينشئ الفحص نسخة جديدة، ويستعيدها بقاعدة مؤقتة، ويفحص الجداول والحسابات والإعدادات والأرصدة وصور الزيارات. يضغط ملفات الشبكة المرفوعة ويفكّها مؤقتًا ويتحقق من تطابقها. يتطلب مساحة كافية وصلاحية إنشاء قاعدة مؤقتة. ملفات الرفع منفصلة عن نسخة SQL.','Creates a backup, restores it into a temporary database, checks tables, accounts, settings, balances and field photos. Uploaded files are compressed, restored and compared separately in temporary storage. Requires storage and database creation privileges. Uploads are separate from the SQL backup.') ?></p>
++  <form action="<?= $path ?>" method="post"><?= csrf_field() ?><input type="hidden" name="tab" value="restore"><input type="hidden" name="action" value="verify"><button class="btn btn-primary">اختبار نسخة جديدة</button></form>
++  <div class="op-table"><table><thead><tr><th>وقت الفحص</th><th>النسخة</th><th>الجداول</th><th>المدة (ms)</th><th>النتيجة والمرحلة</th></tr></thead><tbody>
++   <?php foreach ($checks as $c): ?><tr><td><bdi><?= e($c['started_at']) ?></bdi></td><td><bdi><?= e($c['archive']?:'—') ?></bdi></td><td><?= $c['tables_checked'] ?></td><td><?= $c['duration_ms']??'—' ?></td><td class="<?= $c['stage']==='ok'?'op-good':'op-warn' ?>"><?= !$c['finished_at']?'لم يكتمل':($c['stage']==='ok'?'✓':'تعذّر · ') ?> <?= e(RestoreCheck::STEPS[$c['stage']]) ?></td></tr><?php endforeach; ?>
++  </tbody></table></div>
++ </div>
++ <?php elseif ($tab==='identity'): ?>
++ <form class="panel op-section" action="<?= $path ?>" method="post" enctype="multipart/form-data">
++  <?= csrf_field() ?><input type="hidden" name="tab" value="identity"><input type="hidden" name="action" value="brand">
++  <div class="op-row"><?= Brand::networkMark() ?><h2 translate="no"><?= e(Brand::networkName()) ?></h2><span><?= $custom?'تصميم الشبكة':'التصميم الافتراضي' ?></span></div>
++  <div class="op-grid">
++   <?php foreach (['palette'=>'الألوان','font'=>'الخط','skin'=>'نمط التصميم','radius'=>'الزوايا','density'=>'الكثافة'] as $k=>$label): ?>
++    <label><?= e($label) ?><select class="input" name="<?= $k ?>"><?php foreach (Theme::CHOICES[$k] as $key=>$item): ?><option value="<?= e($key) ?>" <?= $style[$k]===$key?'selected':'' ?>><?= e(is_array($item)?$item[0]:$item) ?></option><?php endforeach; ?></select></label>
++   <?php endforeach; ?>
++   <label>شعار الشبكة (PNG, JPG, WebP · 1 MB)<input type="file" class="input" name="logo" accept="image/jpeg,image/png,image/webp"></label>
++  </div>
++  <div class="op-row"><label class="op-check"><input type="checkbox" name="reset" value="1">استعادة التصميم الافتراضي</label><label class="op-check"><input type="checkbox" name="remove_logo" value="1">إزالة شعار الشبكة</label><button class="btn btn-primary">حفظ هوية الشبكة</button></div>
++ </form>
++ <?php endif; ?>
++</div>
+diff --git a/app/Views/ops/shortcuts.php b/app/Views/ops/shortcuts.php
+new file mode 100644
+index 0000000..97d2b9a
+--- /dev/null
++++ b/app/Views/ops/shortcuts.php
+@@ -0,0 +1,32 @@
++<?php
++use App\Controllers\OperationsController;
++use App\Services\Prefs;
++$options=OperationsController::shortcuts();
++$pin=Prefs::get('fan',['links'=>array_slice(array_keys($options),0,4),'left'=>false]);
++$chosen=array_intersect_key($options,array_flip($pin['links']));
++?>
++<button type="button" id="op-fan-button" class="<?= $pin['left']?'fan-left':'fan-right' ?>" aria-haspopup="dialog" aria-controls="op-fan" aria-label="اختصاراتي"><?= icon('layout-dashboard') ?></button>
++<dialog id="op-fan" aria-labelledby="fan-label">
++ <div class="fan-inner">
++  <h3 id="fan-label">اختصاراتي</h3>
++  <div class="fan-wheel" <?= !$chosen?'hidden':'' ?>>
++   <?php $i=0; foreach($chosen as $href=>[$name,$icon]):
++       $theta=count($chosen)===1?M_PI/2:(M_PI*$i++/(count($chosen)-1)); ?>
++    <a href="<?= e(url($href)) ?>" style="--x:<?= round(50+35*cos($theta),2) ?>%;--y:<?= round(78-52*sin($theta),2) ?>%"><?= icon($icon) ?><span><?= e($name) ?></span></a>
++   <?php endforeach; ?>
++   <button type="button" aria-label="إغلاق" data-fan-close>×</button>
++  </div>
++  <details <?= !$chosen?'open':'' ?>><summary>تخصيص الاختصارات</summary>
++   <form method="post" action="<?= e(url('/shortcuts')) ?>">
++    <?= csrf_field() ?>
++    <p>اختر أربعة اختصارات على الأكثر.</p>
++    <div class="fan-options"><?php foreach($options as $href=>[$name,$icon]): ?>
++     <label><input type="checkbox" name="links[]" value="<?= e($href) ?>" <?= isset($chosen[$href])?'checked':'' ?>><?= e($name) ?></label>
++    <?php endforeach; ?></div>
++    <label><input type="checkbox" name="left" value="1" <?= $pin['left']?'checked':'' ?>>وضع الزر على اليسار</label>
++    <button class="btn btn-primary">حفظ الاختصارات</button>
++   </form>
++  </details>
++  <button type="button" class="btn btn-ghost" data-fan-close>إغلاق</button>
++ </div>
++</dialog>
+diff --git a/app/Views/ops/worker.js b/app/Views/ops/worker.js
+new file mode 100644
+index 0000000..5d94f48
+--- /dev/null
++++ b/app/Views/ops/worker.js
+@@ -0,0 +1,17 @@
++// Only a generic, credential-free shell is cached. Never cache a task, API response or login.
++const root=self.registration.scope;
++const shell=new URL('work',root).href;
++const key='mnx-field:'+root;
++self.addEventListener('install',event=>event.waitUntil((async()=>{
++    const page=await fetch(shell,{cache:'no-store',credentials:'same-origin'});
++    if(!page.ok || page.redirected || !(await page.clone().text()).includes('id="field-shell"')) throw Error('shell');
++    await (await caches.open(key)).put(shell,page);
++    await self.skipWaiting();
++})()));
++self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
++self.addEventListener('fetch',event=>{
++    const url=new URL(event.request.url);
++    if(event.request.mode==='navigate' && url.origin+url.pathname===shell) {
++        event.respondWith(fetch(event.request).catch(async()=> (await caches.open(key)).match(shell)));
++    }
++});
+diff --git a/app/Views/outages/show.php b/app/Views/outages/show.php
+index 81635f8..da56ac5 100644
+--- a/app/Views/outages/show.php
++++ b/app/Views/outages/show.php
+@@ -5,6 +5,9 @@
+ use App\Services\OutageService;
+
+ $v->title = $o['title'];
++if (isset(\App\Controllers\OperationsController::tabs()['incidents'])) {
++    $v->actions='<a class="btn" href="'.e(url('/operations',['tab'=>'incidents','from'=>substr($o['started_at'],0,10),'to'=>substr($o['ended_at']??now(),0,10),'show'=>$o['id']])).'">التكلفة والبلاغات</a>';
++}
+ $v->breadcrumbs = [['سجل الانقطاعات', '/outages'], ['#' . $o['id']]];
+ $open = $o['ended_at'] === null;
+ $manage = can('outages.manage');
+diff --git a/app/Views/partials/sidebar.php b/app/Views/partials/sidebar.php
+index d535dcc..374bd04 100644
+--- a/app/Views/partials/sidebar.php
++++ b/app/Views/partials/sidebar.php
+@@ -21,6 +21,7 @@ $nav = [
+         ['الأجهزة', '/devices', 'smartphone', 'devices.view'],
+         ['خريطة الشبكة', '/map', 'map', 'map.view'],
+         ['مسارات الشبكة', '/metro', 'waypoints', 'map.view'],
++        ...(\App\Controllers\OperationsController::tabs() ? [['مركز المتابعة','/operations','activity',['subscribers.view','backup.manage','settings.manage']]] : []),
+         ['الأبراج والمواقع', '/sites', 'radio-tower', 'map.view'],
+         ['خطوط الإنترنت', '/lines', 'globe', 'lines.view'],
+         ['الشبكة الآمنة', '/filter', 'shield-ban', 'filter.manage'],
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index f771891..4655492 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.7.0-rc1');
++define('APP_VERSION', '2.7.0-rc2');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
+diff --git a/app/routes.php b/app/routes.php
+index 41e268c..4abbd10 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -570,6 +570,10 @@ return static function (Router $r): void {
+
+     // خريطة الشبكة والمواقع
+     $metro = \App\Controllers\MetroController::class;
++    $ops = \App\Controllers\OperationsController::class;
++    $r->get('/operations', [$ops, 'index']);
++    $r->post('/operations', [$ops, 'save']);
++    $r->post('/shortcuts', [$ops, 'pin']);
+     $r->get('/metro', [$metro, 'index'], ['perm' => 'map.view']);
+     $r->get('/metro/window', [$metro, 'window'], ['perm' => 'map.view']);
+     $r->get('/metro/capacity', [$metro, 'capacity'], ['perm' => 'map.view']);
+@@ -832,6 +836,12 @@ return static function (Router $r): void {
+     // ------------------------------------------------------------------
+     $mt = \App\Controllers\MaintenanceController::class;
+     $mtAny = ['perm' => ['maintenance.view', 'maintenance.manage', 'maintenance.work']];
++    $field=\App\Controllers\FieldController::class;
++    $r->get('/field/work', [$field,'shell'], $mtAny);
++    $r->get('/field/worker.js', [$field,'worker'], $mtAny);
++    $r->get('/field/context/{id}', [$field,'context'], $mtAny);
++    $r->post('/field/sync/{id}', [$field,'save'], $mtAny);
++    $r->get('/field/photo/{id}/{reportId}', [$field,'image'], $mtAny);
+     $r->get('/maintenance', [$mt, 'index'], $mtAny);
+     $r->get('/maintenance/create', [$mt, 'create'], ['perm' => 'maintenance.manage']);
+     $r->post('/maintenance', [$mt, 'store'], ['perm' => 'maintenance.manage']);
+diff --git a/app/routes_platform.php b/app/routes_platform.php
+index 44a2149..d206c94 100644
+--- a/app/routes_platform.php
++++ b/app/routes_platform.php
+@@ -66,6 +66,8 @@ return static function (Router $r): void {
+     $r->post('/admin/login', [AdminController::class, 'login'], ['auth' => false, 'adminGuest' => true]);
+     $r->post('/admin/logout', [AdminController::class, 'logout'], $a);
+     $r->get('/admin', [AdminController::class, 'dashboard'], $a);
++    $r->get('/admin/fleet', [\App\Controllers\FleetController::class, 'index'], $a);
++    $r->post('/admin/fleet', [\App\Controllers\FleetController::class, 'change'], $a);
+     $r->post('/admin/layout', [AdminController::class, 'layout'], $a);
+     $r->post('/admin/layout/reset', [AdminController::class, 'layoutReset'], $a);
+     $r->post('/admin/design/dashboard', [DesignController::class, 'dashboard'], $a + ['aperm' => 'design.manage']);
+diff --git a/database/platform.sql b/database/platform.sql
+index 7d1bd04..235d509 100644
+--- a/database/platform.sql
++++ b/database/platform.sql
+@@ -410,3 +410,28 @@ CREATE TABLE IF NOT EXISTS demo_pageviews (
+   KEY idx_demo_pv_visit (visit_id, created_at),
+   CONSTRAINT fk_demo_pv_visit FOREIGN KEY (visit_id) REFERENCES demo_visits (id) ON DELETE CASCADE
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS release_events (
++  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  version VARCHAR(32) NOT NULL,
++  stage VARCHAR(24) NOT NULL,
++  networks MEDIUMTEXT NOT NULL,
++  actor INT UNSIGNED NULL,
++  reason VARCHAR(160) NOT NULL,
++  created_at DATETIME NOT NULL,
++  INDEX by_version(version,id)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS network_observations (
++  tenant_id INT UNSIGNED NOT NULL,
++  day DATE NOT NULL,
++  version VARCHAR(32) NOT NULL,
++  page VARCHAR(120) NOT NULL,
++  code SMALLINT UNSIGNED NOT NULL,
++  category VARCHAR(60) NOT NULL,
++  total BIGINT UNSIGNED NOT NULL,
++  elapsed_ms BIGINT UNSIGNED NOT NULL,
++  last_at DATETIME NOT NULL,
++  PRIMARY KEY (day,version,tenant_id,page,code,category),
++  INDEX recent_error(code,last_at)
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/database/schema.sql b/database/schema.sql
+index e52e465..13ca0df 100644
+--- a/database/schema.sql
++++ b/database/schema.sql
+@@ -1563,3 +1563,54 @@ CREATE TABLE IF NOT EXISTS metro_profiles (
+   KEY idx_metro_time (site_id, recorded_at, id),
+   CONSTRAINT fk_metro_site FOREIGN KEY (site_id) REFERENCES sites (id) ON DELETE CASCADE
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS incident_jobs (
++  outage_id INT UNSIGNED NOT NULL PRIMARY KEY,
++  task_id INT UNSIGNED NULL UNIQUE,
++  labour_cost DECIMAL(12,2) NOT NULL DEFAULT 0,
++  CONSTRAINT fk_ij_outage FOREIGN KEY (outage_id) REFERENCES outages(id) ON DELETE CASCADE,
++  CONSTRAINT fk_ij_task FOREIGN KEY (task_id) REFERENCES maintenance_tasks(id) ON DELETE SET NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS service_complaints (
++  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  subscriber_id INT UNSIGNED NULL,
++  outage_id INT UNSIGNED NULL,
++  area_id INT UNSIGNED NULL,
++  body VARCHAR(800) NOT NULL,
++  reported_at DATETIME NOT NULL,
++  closed_at DATETIME NULL,
++  author_id INT UNSIGNED NOT NULL,
++  receipt CHAR(32) NOT NULL UNIQUE,
++  INDEX by_fault(outage_id,closed_at),
++  INDEX by_report(area_id,reported_at),
++  CONSTRAINT fk_sc_sub FOREIGN KEY (subscriber_id) REFERENCES subscribers(id) ON DELETE SET NULL,
++  CONSTRAINT fk_sc_out FOREIGN KEY (outage_id) REFERENCES outages(id) ON DELETE SET NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS field_reports (
++  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  task_id INT UNSIGNED NOT NULL,
++  employee_id INT UNSIGNED NOT NULL,
++  receipt CHAR(32) NOT NULL,
++  payload_digest CHAR(64) NOT NULL,
++  note TEXT NOT NULL,
++  photo MEDIUMTEXT NULL,
++  item_id INT UNSIGNED NULL,
++  qty DECIMAL(12,3) NULL,
++  synced_at DATETIME NOT NULL,
++  UNIQUE KEY once_per_employee(employee_id,receipt),
++  CONSTRAINT fk_field_task FOREIGN KEY (task_id) REFERENCES maintenance_tasks(id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
++CREATE TABLE IF NOT EXISTS restore_checks (
++  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
++  archive VARCHAR(128) NOT NULL,
++  checksum CHAR(64) NULL,
++  started_at DATETIME NOT NULL,
++  finished_at DATETIME NULL,
++  duration_ms INT UNSIGNED NULL,
++  stage VARCHAR(32) NOT NULL,
++  tables_checked INT UNSIGNED NOT NULL DEFAULT 0,
++  employee_id INT UNSIGNED NULL
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+diff --git a/public/assets/css/pages/metro.css b/public/assets/css/pages/metro.css
+index 02a9bc6..6ad48f0 100644
+--- a/public/assets/css/pages/metro.css
++++ b/public/assets/css/pages/metro.css
+@@ -131,6 +131,11 @@
+ }
+ #metro .mx-scroll{overscroll-behavior-inline:contain}
+ #metro #mx-profile input,#metro #mx-profile select{scroll-margin-block:calc(var(--topbar-h) + 18px)}
++#mx-canvas{display:block;touch-action:pan-y;width:100%;height:clamp(328px,48vh,570px);cursor:grab;background:#081832}
++#mx-stage .mx-line,#mx-telemetry{display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap}
++#mx-stage .mx-line .btn{flex:auto}
++#mx-canvas:focus-visible{outline:3px solid var(--primary);outline-offset:-4px}
++@media print{#metro #mx-stage,#metro #mx-depth{display:none}#metro .mx-main .mx-scroll[hidden]{display:block!important}}
+ #metro #mx-grid.mx-paper{min-width:0;width:max-content;margin-inline:auto;padding:18px 12px;font-size:14px;line-height:1.5}
+ #mx-grid.mx-paper .mx-tree,#mx-grid.mx-paper .mx-kids{gap:16px}
+ #mx-grid.mx-paper .mx-branch{gap:34px}
+diff --git a/public/assets/css/pages/ops.css b/public/assets/css/pages/ops.css
+new file mode 100644
+index 0000000..53d70df
+--- /dev/null
++++ b/public/assets/css/pages/ops.css
+@@ -0,0 +1,34 @@
++.ops{display:grid;gap:18px;min-width:0;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
++.ops *{min-width:0}
++.ops .op-section,.op-section{display:grid;gap:15px;padding:clamp(14px,2vw,24px);align-content:start;grid-template-columns:minmax(0,1fr)}
++.ops h2,.ops h3,.op-section h3{margin:0;line-height:1.45;font-size:1.1rem}
++.ops p,.op-section p{margin:0;line-height:1.75;color:var(--text-2)}
++.ops .op-sub,.op-section small{color:var(--muted);line-height:1.7}
++.op-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
++.op-row>label,.ops label,.op-section label{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-width:100%;min-width:0;font-weight:500;flex:1 1 220px}
++.ops .op-row>.op-fault{flex-basis:100%}
++.ops .input{width:100%;min-width:0;max-width:100%}
++.op-row>.btn,.ops .btn,.op-section .btn{white-space:normal;height:auto;min-height:40px;max-width:100%;justify-content:center}
++.op-grid,.op-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr));gap:14px;align-items:start}
++.op-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));align-items:stretch}
++.op-kpis>div{display:grid;gap:6px;border:1px solid var(--border);background:var(--surface-2);padding:14px;border-radius:var(--radius)}
++.op-kpis strong{font-size:1.37rem;font-weight:700;font-variant-numeric:tabular-nums}
++.op-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 22px;background:linear-gradient(120deg,#12284b,#1548a3 72%,#086880);color:white;border-radius:var(--radius-lg)}
++.op-banner h2,.op-banner h3,.op-banner b,.op-banner span{color:white}
++.op-banner span{opacity:.9}
++.op-table{overflow:auto;max-width:100%;border:1px solid var(--border);border-radius:var(--radius);max-height:55vh}
++.op-table table{width:100%;border-collapse:collapse;text-align:start;font-variant-numeric:tabular-nums}
++.op-table th,.op-table td{text-align:start;padding:12px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
++.op-table th{position:sticky;top:0;z-index:1;background:var(--surface-2);color:var(--text-2)}
++.op-table tbody tr:hover{background:var(--primary-soft)}
++.op-sep{border-block-start:1px solid var(--border);padding-block-start:12px}
++.ops :is(select,input,textarea),.op-section :is(select,input,textarea){max-width:100%;min-width:0}
++.ops select[multiple]{background-image:none;min-height:8rem}
++.ops [hidden],.op-section [hidden]{display:none!important}
++.ops details summary,.op-section summary{cursor:pointer;font-weight:600;color:var(--primary);padding-block:6px}
++.ops details[open]>summary,.op-section details[open]>summary{margin-bottom:10px}
++.op-good{color:var(--success)}.op-warn{color:var(--danger)}
++.ops .op-check{display:flex;flex:0 1 auto;align-items:center;gap:6px}
++.op-photo{display:block;width:min(100%,300px);border-radius:var(--radius)}
++@media (max-width:560px){.op-row>label{flex-basis:100%}.ops .op-row>.btn{flex:auto}.op-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.op-kpis>div{padding:10px}.op-kpis strong{font-size:1.08rem}.op-banner{padding:16px}.ops{gap:12px}}
++@media print{.op-table{max-height:none;overflow:visible}.ops form{display:none}.op-table td,.op-table th{white-space:normal;padding:4px}}
+diff --git a/public/assets/css/pages/shortcuts.css b/public/assets/css/pages/shortcuts.css
+new file mode 100644
+index 0000000..1eb7002
+--- /dev/null
++++ b/public/assets/css/pages/shortcuts.css
+@@ -0,0 +1,23 @@
++#op-fan-button,#op-fan .fan-wheel button{background:var(--primary);color:white;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--surface);box-shadow:0 5px 18px #152e6440;cursor:pointer}
++#op-fan-button{position:fixed;bottom:calc(42px + env(safe-area-inset-bottom));z-index:35;font-size:20px}
++#op-fan-button.fan-right{right:12px}#op-fan-button.fan-left{left:12px}
++#op-fan-button[hidden],#op-fan [hidden],body:has(dialog[open],.sidebar-open,.dash-editing) #op-fan-button,body.sidebar-open #op-fan-button{display:none}
++#op-fan{box-sizing:border-box;padding:0;border:1px solid var(--border);border-radius:22px;max-height:90dvh;width:min(354px,calc(100vw - 16px));max-width:100vw;color:var(--text);background:var(--surface);margin:auto auto max(14px,env(safe-area-inset-bottom));box-shadow:0 22px 85px #0004}
++#op-fan::backdrop{background:#07163088;backdrop-filter:blur(3px)}
++.fan-inner{display:grid;grid-template-columns:minmax(0,1fr);padding:14px;gap:8px;overflow-wrap:anywhere}
++.fan-inner h3{text-align:center;font-size:1.07rem;margin:0}
++.fan-wheel{position:relative;height:192px;background:radial-gradient(ellipse at bottom,var(--primary-soft),transparent 70%)}
++.fan-wheel a,.fan-wheel button{position:absolute;left:var(--x,50%);top:var(--y,78%);transform:translate(-50%,-50%)}
++.fan-wheel a{width:30%;text-align:center;font-size:.79rem;display:grid;align-content:center;justify-items:center;gap:3px;color:var(--text);line-height:1.35}
++.fan-wheel a .icon{width:44px;height:44px;box-sizing:border-box;padding:11px;border-radius:50%;background:var(--primary-soft);color:var(--primary)}
++.fan-wheel button{font-size:24px}.fan-wheel a:hover .icon{background:var(--primary);color:white}
++.fan-inner summary{cursor:pointer;color:var(--primary);font-weight:600;text-align:center;padding:8px}
++.fan-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
++.fan-inner label{display:flex;align-items:center;gap:8px;min-height:40px}
++.fan-inner form{display:grid;gap:8px}.fan-inner p{font-size:.9rem;margin:0}
++.op-expand{display:grid;gap:10px;max-height:55vh;overflow:auto;margin-block:8px 14px;overflow-wrap:anywhere;scroll-margin-top:90px}
++.op-expand-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
++.op-bars{display:flex;gap:4px;align-items:end;height:102px;border-bottom:1px solid var(--border);direction:ltr}
++.op-bars span{flex:auto;border-radius:4px 4px 0 0;background:linear-gradient(var(--primary),var(--primary-soft))}
++[data-expandable]{cursor:pointer}[data-expandable][aria-expanded=true]{outline:2px solid var(--primary)}
++@media print{#op-fan-button,#op-fan{display:none}}
+diff --git a/public/assets/js/app.js b/public/assets/js/app.js
+index e11766f..e34a316 100644
+--- a/public/assets/js/app.js
++++ b/public/assets/js/app.js
+@@ -1440,7 +1440,7 @@ if(prev){prev.innerHTML='<span class="net-mark net-mark-lg has-logo"><img alt=""
+ reader.readAsDataURL(file);
+ });
+ var live=(function(){
+-var subs={},timer=null,due=0,every=30000,busy=false,params=[];
++var subs={},timer=null,due=0,every=30000,busy=false,params=[],pending=null;
+ function keys(){return Object.keys(subs);}
+ function extra(){
+ var q='';
+@@ -1454,25 +1454,35 @@ timer=null;
+ if(!keys().length||doc.hidden||busy){return;}
+ busy=true;
+ var answered=false;
+-fetch(base+'/live?k='+encodeURIComponent(keys().join(','))+extra(),{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'})
++var request=new AbortController();
++pending=request;
++fetch(base+'/live?k='+encodeURIComponent(keys().join(','))+extra(),{signal:request.signal,headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'})
+ .then(function(r){
++if(pending!==request){return;}
+ answered=true;
+ if(net.isDown()){net.up();}
+ if(r.status===401){window.location.href=base+'/login';}
+ return r.json();
+ })
+ .then(function(d){
++if(pending!==request){return;}
+ var data=(d&&d.data)||{};
+ Object.keys(data).forEach(function(k){
+ (subs[k]||[]).forEach(function(fn){try{fn(data[k],d);}catch(e){}});
+ });
+ })
+ .catch(function(){
+-if(!answered){net.down();net.whenUp(tick);}
++if(pending===request&&!answered){net.down();net.whenUp(tick);}
+ })
+-.then(function(){busy=false;schedule(every);});
++.then(function(){if(pending===request){pending=null;busy=false;schedule(every);}});
+ }
+-doc.addEventListener('visibilitychange',function(){if(doc.hidden){clearTimeout(timer);}else{tick();}});
++function pause(){
++clearTimeout(timer);
++timer=null;
++if(pending){pending.abort();pending=null;busy=false;}
++}
++window.addEventListener('pagehide',pause);
++doc.addEventListener('visibilitychange',function(){if(doc.hidden){pause();}else{tick();}});
+ window.addEventListener('online',tick);
+ window.addEventListener('pageshow',function(e){if(e.persisted){tick();}});
+ return{
+@@ -1480,8 +1490,11 @@ on:function(key,fn,opts){
+ (subs[key]=subs[key]||[]).push(fn);
+ if(opts&&opts.query){params.push(opts.query);}
+ if(opts&&opts.every){every=Math.max(5000,Math.min(every,opts.every));}
+-var ms=opts&&opts.now?0:every;
+-if(!timer||Date.now()+ms<due){schedule(ms);}
++// Allow immediate navigation to finish before starting a background poll.
++var ms=opts&&opts.now?1000:every;
++function start(){if(!doc.hidden&&(!timer||Date.now()+ms<due)){schedule(ms);}}
++if(doc.readyState==='complete'){start();}
++else{window.addEventListener('load',start,{once:true});}
+ },
+ refresh:tick
+ };
+diff --git a/public/assets/js/field.js b/public/assets/js/field.js
+new file mode 100644
+index 0000000..5ff0747
+--- /dev/null
++++ b/public/assets/js/field.js
+@@ -0,0 +1,172 @@
++(() => {
++    'use strict';
++    const $=id=>document.getElementById(id);
++    const tr=(ar,en)=>document.documentElement.lang==='en'?en:ar;
++    const id=Number(new URL(location.href).searchParams.get('task'));
++    const base=location.pathname.replace(/work$/,'');
++    const taskKey=base+'task:'+id;
++    const state=(s,warn=false)=>{$('state').textContent=s;$('state').classList.toggle('warn',warn);};
++    const failure=()=>state(tr('لم تتم المزامنة. بقي التقرير محفوظًا. راجع الاتصال والحساب والمخزون ثم حاول مجددًا.','Not synced. Report retained. Check connection, account and inventory, then retry.'),true);
++    let db,actor,scope,context,sending=false,pending=false;
++    function access(store,method,...args) {
++        return new Promise((resolve,reject)=>{
++            const tx=db.transaction(store,method==='get'||method==='getAll'?'readonly':'readwrite');
++            const req=tx.objectStore(store)[method](...args);
++            tx.oncomplete=()=>resolve(req.result);
++            tx.onabort=tx.onerror=()=>reject(tx.error);
++        });
++    }
++    async function list() {
++        const rows=await access('reports','getAll',IDBKeyRange.bound(scope+'/',scope+'/\uffff'));
++        return rows.sort((a,b)=>a.when-b.when);
++    }
++    async function draw() {
++        const rows=await list();
++        $('queue').replaceChildren();
++        for (const row of rows) {
++            const block=document.createElement('div');
++            block.textContent=[new Date(row.when).toLocaleString(),row.note,row.label,row.photo?'📷':''].filter(Boolean).join(' · ');
++            const remove=document.createElement('button');
++            remove.textContent=tr('حذف المعلّق','Delete pending');
++            remove.onclick=async()=>{
++                if (!sending && confirm(tr('حذف هذه النسخة المحلية فقط؟','Delete only this local copy?'))) {
++                    await access('reports','delete',scope+'/'+row.receipt);
++                    await draw();
++                }
++            };
++            block.append(remove);
++            $('queue').append(block);
++        }
++        if(!rows.length) $('queue').textContent=tr('لا تقارير معلّقة','No pending reports');
++        $('forget').hidden=!!rows.length;
++        $('sync').disabled=sending || !rows.length;
++        return rows.length;
++    }
++    async function info() {
++        const r=await fetch(base+'context/'+id,{headers:{Accept:'application/json'},cache:'no-store'});
++        if (!r.ok || r.redirected) throw Error('access');
++        const data=await r.json();
++        if(!data.actor || data.task?.id!==id || !data.csrf || actor && data.actor!==actor) throw Error('scope');
++        return data;
++    }
++    async function send() {
++        if (!scope || !navigator.onLine) return;
++        if (sending) {pending=true;return;}
++        sending=true;
++        $('sync').disabled=true;
++        let done=0,failed=false;
++        try {
++            const fresh=await info();
++            const rows=await list();
++            for (const row of rows) {
++                const body=new FormData();
++                for (const k of ['receipt','note','item','qty']) body.append(k,row[k]);
++                body.append('actor',actor);
++                body.append('_token',fresh.csrf);
++                if(row.photo) body.append('photo',row.photo,'visit.jpg');
++                const r=await fetch(base+'sync/'+id,{method:'POST',headers:{Accept:'application/json'},body});
++                if(!r.ok || r.redirected) { failed=true; continue; }
++                const saved=await r.json();
++                if(saved.ok!==true || saved.receipt!==row.receipt) {failed=true; continue;}
++                await access('reports','delete',scope+'/'+row.receipt);
++                done++;
++            }
++            if(failed) failure();
++            else state(done?tr('تمت مزامنة التقارير','Reports synced')+' · '+done:tr('متصل','Online'));
++        } catch {failure();}
++        finally {
++            sending=false;
++            await draw();
++            if(pending){pending=false;await send();}
++        }
++    }
++    async function photo(file) {
++        if(!file) return null;
++        if(file.size>20000000) throw Error();
++        const bitmap=await createImageBitmap(file);
++        const factor=Math.min(1,1200/Math.max(bitmap.width,bitmap.height));
++        const canvas=document.createElement('canvas');
++        canvas.width=Math.max(1,Math.round(bitmap.width*factor));
++        canvas.height=Math.max(1,Math.round(bitmap.height*factor));
++        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
++        bitmap.close();
++        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.74));
++        if(!blob || blob.size>1100000) throw Error();
++        return blob;
++    }
++    $('item').onchange=()=>{ $('quantity').hidden=!Number($('item').value); };
++    $('entry').onsubmit=async e=>{
++        e.preventDefault();
++        if(!scope || $('save').disabled) return;
++        $('save').disabled=true;
++        try {
++            const note=$('note').value.trim(),item=Number($('item').value);
++            const file=$('photo').files[0];
++            if(!note && !item && !file) return state(tr('أضف ملاحظة أو صورة أو قطعة','Add a note, photo or part'),true);
++            const qty=item?$('qty').value:'';
++            const receipt=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
++            const row={note,item,qty,receipt,when:Date.now(),label:item?$('item').selectedOptions[0].text+' × '+qty:'',photo:await photo(file)};
++            await access('reports','add',row,scope+'/'+receipt);
++            $('entry').reset();
++            $('quantity').hidden=true;
++            state(tr('محفوظ على الجهاز بانتظار الاتصال','Saved locally, waiting for a connection'));
++            await draw();
++            await send();
++        } catch {state(tr('تعذّر الحفظ محليًا. راجع الصورة ومساحة الجهاز.','Local save failed. Check image and device space.'),true);}
++        finally {$('save').disabled=false;}
++    };
++    $('sync').onclick=send;
++    $('forget').onclick=async()=>{
++        if(scope && !(await list()).length && confirm(tr('إزالة المهمة المحفوظة محليًا؟','Remove this task from this device?'))) {
++            await access('tasks','delete',scope);
++            sessionStorage.removeItem(taskKey);
++            location.href=$('back').href;
++        }
++    };
++    async function start() {
++        if(!Number.isSafeInteger(id)||id<=0) throw Error();
++        $('back').href='../maintenance/'+id;
++        db=await new Promise((resolve,reject)=>{
++            const request=indexedDB.open('mnx-field-reports',1);
++            request.onupgradeneeded=()=>{request.result.createObjectStore('reports');request.result.createObjectStore('tasks');};
++            request.onsuccess=()=>resolve(request.result);
++            request.onerror=()=>reject(request.error);
++        });
++        try {
++            const current=await info();
++            actor=current.actor;
++            scope=taskKey+':'+actor;
++            context=current.task;
++            await access('tasks','put',context,scope);
++            sessionStorage.setItem(taskKey,actor);
++        } catch(e) {
++            if(!(e instanceof TypeError) || !sessionStorage.getItem(taskKey)) throw e;
++            actor=sessionStorage.getItem(taskKey);
++            scope=taskKey+':'+actor;
++            context=await access('tasks','get',scope);
++            if(!context) throw e;
++        }
++        $('title').textContent='#'+id+' · '+context.title;
++        $('where').textContent=[context.where,context.description,context.due].filter(Boolean).join('\n');
++        if(context.map){$('location').href=context.map;$('location').hidden=false;}
++        $('item').add(new Option(tr('بدون قطعة','No part'),'0'));
++        for(const item of context.items) $('item').add(new Option(item.name+' · '+item.quantity+' '+item.unit,item.id));
++        $('entry').hidden=!['new','in_progress'].includes(context.status);
++        await draw();
++        const offline=()=>state(tr('دون اتصال · الحفظ محلي على الجهاز','Offline · saves stay on this device'),true);
++        window.addEventListener('online',send);
++        window.addEventListener('offline',offline);
++        if(!navigator.onLine) offline();
++        else await send();
++        if('serviceWorker' in navigator && navigator.onLine) {
++            try {
++                await navigator.serviceWorker.register(base+'worker.js',{scope:base});
++                await navigator.serviceWorker.ready;
++                $('ready').textContent=tr('جاهز للعمل دون اتصال في علامة التبويب هذه','Ready for offline work in this tab');
++            } catch {
++                $('ready').textContent=tr('أبقِ الصفحة مفتوحة للعمل دون اتصال','Keep the page open for offline work');
++            }
++        }
++    }
++    start().catch(()=>state(tr('تعذّر فتح المهمة. تحقّق من الحساب والوصول والمساحة.','Cannot open task. Check account, access and device storage.'),true));
++})();
+diff --git a/public/assets/js/metro.js b/public/assets/js/metro.js
+index c1230f8..3eab43e 100644
+--- a/public/assets/js/metro.js
++++ b/public/assets/js/metro.js
+@@ -33,6 +33,7 @@
+     const symbols = {up:'✓',down:'!',record:'!',unknown:'?',suspect:'!',branch:'↓'};
+     let data, selected, instant, follow, scene, formatter, clock, timer, token=0, capacity, activeLab=false, saving=false;
+     const status = n => n.role || n.state;
++    const towers = $('depth') && window.MadixTowers?.(choose,labels);
+     const time = t => clock.format(t*1000);
+     const stamp = t => formatter.format(t*1000);
+     const isLive = () => data?.live && follow;
+@@ -229,6 +230,7 @@
+         if (first) summary.lastChild.replaceWith(button(tr('أولوية الفحص','Check first')+' · '+first.name,()=>choose(first.id),'mx-priority'));
+         drawStations(scene.nodes);
+         detail(scene.nodes[selected]);
++        towers?.update(scene.nodes,selected);
+         if (settings) {
+             settings.hidden = !isLive() || !data.manage || !scene.nodes[selected]?.devices.length;
+             if (!settings.open && !settings.hidden) prepareProfile();
+@@ -277,7 +279,7 @@
+                 stop();
+                 seek(t,id);
+                 choose(id);
+-                $('grid').closest('.mx-scroll').scrollIntoView({block:'start'});
++                ($('stage') && !$('stage').hidden ? $('stage') : $('grid').closest('.mx-scroll')).scrollIntoView({block:'start'});
+             },'mx-event');
+             b.append(element('time',time(t)),element('span',title),element('small',data.sites[id].name+(device?' · '+device:'')));
+             panel.append(b);
+diff --git a/public/assets/js/shortcuts.js b/public/assets/js/shortcuts.js
+new file mode 100644
+index 0000000..8c8afdd
+--- /dev/null
++++ b/public/assets/js/shortcuts.js
+@@ -0,0 +1,81 @@
++(() => {
++    const trigger=document.getElementById('op-fan-button'),dialog=document.getElementById('op-fan');
++    if(!trigger||!dialog)return;
++    const options=[...dialog.querySelectorAll('[name="links[]"]')];
++    const limit=()=>{
++        const full=options.filter(e=>e.checked).length>=4;
++        options.forEach(e=>e.disabled=full&&!e.checked);
++    };
++    options.forEach(e=>e.onchange=limit);
++    limit();
++    trigger.onclick=()=>{
++        dialog.showModal();
++        const wheel=dialog.querySelector('.fan-wheel');
++        if(!wheel.hidden)wheel.style.height=Math.max(192,...[...wheel.querySelectorAll('a')].map(e=>e.offsetHeight*2.7))+'px';
++    };
++    dialog.addEventListener('click',e=>{if(e.target===dialog||e.target.closest('[data-fan-close]'))dialog.close();});
++    // Move out of the way of inputs and actions without reserving an overlay on small screens.
++    let raf;
++    function adapt(){
++        cancelAnimationFrame(raf);
++        raf=requestAnimationFrame(()=>{
++            if(dialog.open)return;
++            trigger.hidden=false;
++            const left=trigger.classList.contains('fan-left');
++            const x=left?34:innerWidth-34;
++            const clickable='a,button,input,select,textarea,summary,canvas,[tabindex="0"],[role=button],[contenteditable],label';
++            trigger.style.pointerEvents='none';
++            for(const offset of [0,56,112,168]){
++                trigger.style.transform='translateY(-'+offset+'px)';
++                const y=trigger.getBoundingClientRect().top+22;
++                if(y>95 && [-17,0,17].every(dx=>[-17,0,17].every(dy=>!document.elementFromPoint(x+dx,y+dy)?.closest(clickable)))){
++                    trigger.style.pointerEvents='';
++                    return;
++                }
++            }
++            trigger.style.pointerEvents='';
++            trigger.hidden=true;
++        });
++    }
++    addEventListener('resize',adapt);
++    addEventListener('scroll',adapt,{passive:true});
++    addEventListener('pageshow',adapt);
++    dialog.addEventListener('close',adapt);
++    if(window.ResizeObserver)new ResizeObserver(adapt).observe(document.body);
++    adapt();
++    let open,card,position;
++    function fold(){
++        if(!open)return;
++        open.remove();
++        open=null;
++        card.setAttribute('aria-expanded','false');
++        card.focus({preventScroll:true});
++        window.scrollTo({top:position,behavior:'instant'});
++    }
++    for(const tile of document.querySelectorAll('[data-dash-group="tiles"] [data-dash],[data-dash-group="stats"] [data-dash]')){
++        const template=document.getElementById('expand-'+tile.dataset.dash);
++        if(!template)continue;
++        tile.dataset.expandable='';
++        tile.setAttribute('aria-expanded','false');
++        if(tile.tagName!=='A'){tile.tabIndex=0;tile.setAttribute('role','button');}
++        tile.addEventListener('keydown',e=>{
++            if(e.key===' ' || (e.key==='Enter'&&tile.tagName!=='A')){e.preventDefault();tile.click();}
++        });
++        tile.addEventListener('click',e=>{
++            if(document.querySelector('.dash-editing')||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
++            e.preventDefault();e.stopPropagation();
++            if(open&&card===tile)return fold();
++            if(open)fold();
++            position=scrollY;card=tile;
++            open=template.content.firstElementChild.cloneNode(true);
++            tile.closest('[data-dash-group]').after(open);
++            tile.setAttribute('aria-expanded','true');
++            open.querySelector('[data-fold]').onclick=fold;
++            open.focus({preventScroll:true});
++            open.scrollIntoView({block:'nearest'});
++        },true);
++    }
++    document.addEventListener('keydown',e=>{
++        if(e.key==='Escape'&&open&&!dialog.open&&!document.querySelector('dialog[open]')) fold();
++    });
++})();
+diff --git a/public/assets/js/towers.js b/public/assets/js/towers.js
+new file mode 100644
+index 0000000..2509db6
+--- /dev/null
++++ b/public/assets/js/towers.js
+@@ -0,0 +1,174 @@
++/* Optional perspective view. Positions encode feed depth, not GIS coordinates. */
++window.MadixTowers = (choose,labels) => {
++    'use strict';
++    const $=key=>document.getElementById('mx-'+key);
++    const tr=(a,b)=>document.documentElement.lang==='en'?b:a;
++    const canvas=$('canvas'), ctx=canvas.getContext('2d'), stage=$('stage'), button=$('depth');
++    const flat=document.querySelector('#metro .mx-scroll');
++    if(!ctx){button.hidden=true;return;}
++    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
++    let nodes={},active,sites=[],points=[],yaw=-.22,tilt=.53,zoom=1,drag,playing=!reduced.matches,visible=true;
++    let request,last=0,unit=1,cols=1,rows=1;
++    const paint={up:'#44e7ba',suspect:'#ff6b76',branch:'#ffb054',down:'#ff697f',record:'#ffab53',unknown:'#9aabc6'};
++    const tone=n=>paint[n.role||n.state]||paint.unknown;
++    function layout(){
++        const levels=[],seen=new Set();
++        let queue=Object.values(nodes).filter(n=>!nodes[n.parent]);
++        while(queue.length){
++            const layer=queue.filter(n=>!seen.has(n.id));
++            if(!layer.length)break;
++            levels.push(layer);
++            layer.forEach(n=>seen.add(n.id));
++            queue=layer.flatMap(n=>n.children.map(k=>nodes[k]));
++        }
++        for(const n of Object.values(nodes))if(!seen.has(n.id))levels.push([n]);
++        const width=Math.max(3,Math.ceil(Math.sqrt(Object.keys(nodes).length)));
++        const lines=[];
++        for(const level of levels)for(let i=0;i<level.length;i+=width)lines.push(level.slice(i,i+width));
++        cols=Math.max(1,...lines.map(l=>l.length));rows=lines.length;
++        sites=lines.flatMap((row,j)=>row.map((n,i)=>({n,x:(i-(row.length-1)/2)*2.4,z:(j-(rows-1)/2)*2.65})));
++    }
++    function line(a,b,color,width=1,dash=[]){
++        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash);
++        ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();ctx.setLineDash([]);
++    }
++    function dot(p,r,color){
++        ctx.fillStyle=color;ctx.beginPath();ctx.arc(p.x,p.y,r,0,Math.PI*2);ctx.fill();
++    }
++    function frame(t){
++        request=0;
++        if(stage.hidden || !visible || document.hidden || !canvas.clientWidth) return;
++        const w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
++        if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
++            canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
++        }
++        ctx.setTransform(dpr,0,0,dpr,0,0);
++        const bg=ctx.createLinearGradient(0,0,0,h);
++        bg.addColorStop(0,'#08142d');bg.addColorStop(1,'#113b58');
++        ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
++        const sn=Math.sin(yaw),cs=Math.cos(yaw),st=Math.sin(tilt),ct=Math.cos(tilt);
++        const depth=Math.max(1,rows-1)*2.65, breadth=Math.max(1,cols-1)*2.4;
++        const distance=Math.max(14,Math.hypot(depth,breadth)*2.7);
++        unit=zoom*Math.min((w-52)/(Math.abs(sn)*depth+Math.abs(cs)*breadth+1),
++            (h-72)/(st*(Math.abs(cs)*depth+Math.abs(sn)*breadth)+2.2));
++        function project(x,y,z){
++            const d=cs*z-sn*x;
++            const dz=ct*d+st*y;
++            const scale=unit*distance/(distance-dz);
++            return {x:w/2+(cs*x+sn*z)*scale,y:h*.49+(st*d-ct*(y-.68))*scale,scale,d:dz};
++        }
++        const bound=Math.max(8,depth,breadth);
++        for(let i=-10;i<=10;i++){
++            const v=i*bound/10;
++            line(project(-bound,0,v),project(bound,0,v),'#8cbbe014');
++            line(project(v,0,-bound),project(v,0,bound),'#8cbbe014');
++        }
++        points=sites.map(({n,x,z})=>({n,x,z,base:project(x,0,z),top:project(x,1.55,z)})).sort((a,b)=>a.base.d-b.base.d);
++        const lookup=new Map(points.map(p=>[p.n.id,p]));
++        let motion=false;
++        for(const {n,top} of points){
++            for(const id of [n.parent,n.backup]){
++                const src=lookup.get(id);
++                if(!src)continue;
++                const reserve=id===n.backup;
++                const color=reserve?'#b69fff':tone(n);
++                line(src.top,top,color,1.8,reserve?[2,5]:n.state==='up'?[]:[6,4]);
++                if(!reserve && n.state==='up' && src.n.state==='up' && n.rx>0){
++                    motion=true;
++                    const u=playing?(t*(.00024+Math.min(.00032,n.rx*.000002)))%1:.5;
++                    dot({x:src.top.x*(1-u)+top.x*u,y:src.top.y*(1-u)+top.y*u},3,'#fff');
++                }
++            }
++        }
++        for(const {n,x,z,base,top} of points){
++            const color=tone(n),chosen=n.id===active;
++            ctx.beginPath();ctx.ellipse(base.x,base.y,base.scale*.45,base.scale*.22,0,0,Math.PI*2);
++            ctx.fillStyle=color+'30';ctx.fill();ctx.strokeStyle=chosen?'#fff':color;ctx.lineWidth=chosen?2:1;ctx.stroke();
++            let prev;
++            for(let level=0;level<=4;level++){
++                const radius=.26-.052*level;
++                const row=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([dx,dz])=>project(x+radius*dx,level*.32,z+radius*dz));
++                row.forEach((p,i)=>{
++                    const j=(i+1)%4;
++                    line(p,row[j],color,1);
++                    if(prev){
++                        line(prev[i],p,'#d5e5f8',1.25);
++                        line(prev[j],p,color+'a6',.85);
++                    }
++                });
++                prev=row;
++            }
++            line(project(x,1.28,z),top,'#d5e5f8',2);
++            dot(top,chosen?11:8,color+'42');dot(top,chosen?5:3.4,color);
++        }
++        const occupied=[];
++        ctx.font='600 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
++        for(const {n,base} of [...points].sort((a,b)=>Number(b.n.id===active)-Number(a.n.id===active))){
++            const text=n.name,tw=Math.min(w-16,ctx.measureText(text).width+18);
++            const x=Math.min(w-tw/2-4,Math.max(tw/2+4,base.x)),y=base.y+base.scale*.25+15;
++            if(y>h-14||y<12||base.x<0||base.x>w||occupied.some(b=>Math.abs(b.x-x)<(b.w+tw)/2+4 && Math.abs(b.y-y)<26))continue;
++            occupied.push({x,y,w:tw});
++            ctx.fillStyle=n.id===active?'#1c55cd':'#06152cdf';ctx.beginPath();ctx.roundRect(x-tw/2,y-12,tw,24,7);ctx.fill();
++            ctx.fillStyle='#fff';ctx.fillText(text,x,y,tw-12);
++        }
++        if(!sites.length){ctx.fillStyle='#fff';ctx.fillText(tr('لا توجد بيانات','No data'),w/2,h/2);}
++        if(playing && motion && !drag) request=requestAnimationFrame(t2=>{
++            if(t2-last<40){request=requestAnimationFrame(frame);return;}
++            last=t2;frame(t2);
++        });
++    }
++    const draw=()=>{cancelAnimationFrame(request);request=requestAnimationFrame(frame);};
++    function refresh(){
++        const n=nodes[active];
++        $('telemetry').textContent=n?[n.name,labels[n.role||n.state],
++            tr('الجهد','Voltage')+' '+(n.power?.[1]!=null?n.power[1]+' V':'—'),
++            tr('الحرارة','Temperature')+' '+(n.power?.[2]!=null?n.power[2]+' °C':'—'),
++            tr('الإشارة','Signal')+' '+(n.link?.[2]!=null?n.link[2]+' dBm':'—'),
++            tr('تنزيل','Download')+' '+(n.rx!=null?n.rx.toFixed(2)+' Mbps':'—')].join(' · '):'';
++        $('motion').textContent=playing?tr('إيقاف الحركة','Pause motion'):tr('تشغيل الحركة','Enable motion');
++        $('motion').setAttribute('aria-pressed',String(playing));
++        draw();
++    }
++    button.onclick=()=>{
++        stage.hidden=!stage.hidden;
++        flat.hidden=!stage.hidden;
++        button.setAttribute('aria-pressed',String(!stage.hidden));
++        button.textContent=stage.hidden?tr('أبراج ثلاثية الأبعاد','3D towers'):tr('المخطط الخفيف','Simple diagram');
++        if(!stage.hidden){layout();refresh();}
++    };
++    $('home').onclick=()=>{yaw=-.22;tilt=.53;zoom=1;draw();};
++    $('turn').onclick=()=>{yaw+=Math.PI/8;draw();};
++    $('motion').onclick=()=>{playing=!playing;refresh();};
++    reduced.addEventListener('change',()=>{if(reduced.matches){playing=false;refresh();}});
++    canvas.onpointerdown=e=>{
++        drag={x:e.clientX,y:e.clientY,yaw,tilt};
++        canvas.setPointerCapture(e.pointerId);
++    };
++    canvas.onpointermove=e=>{
++        if(!drag)return;
++        yaw=drag.yaw+(e.clientX-drag.x)*.009;
++        tilt=Math.min(1.15,Math.max(.28,drag.tilt+(e.clientY-drag.y)*.004));draw();
++    };
++    canvas.onpointercancel=()=>{drag=null;draw();};
++    canvas.onpointerup=e=>{
++        if(!drag)return;
++        const moved=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);
++        drag=null;
++        if(moved<7){
++            const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
++            const item=points.map(p=>[p,Math.hypot(x-p.base.x,Math.max(0,p.top.y-y,y-p.base.y-22))]).sort((a,b)=>a[1]-b[1])[0];
++            if(item && item[1]<Math.max(28,unit*.48)) choose(item[0].n.id);
++        }
++        draw();
++    };
++    canvas.onkeydown=e=>{
++        if(e.key==='ArrowLeft'||e.key==='ArrowRight')yaw+=e.key==='ArrowLeft'?-.14:.14;
++        else if(e.key==='ArrowUp'||e.key==='ArrowDown')zoom=Math.max(.55,Math.min(2,zoom+(e.key==='ArrowUp'?.1:-.1)));
++        else return;
++        e.preventDefault();draw();
++    };
++    new ResizeObserver(draw).observe(canvas);
++    new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;draw();}).observe(canvas);
++    document.addEventListener('visibilitychange',draw);
++    return {update(map,id){nodes=map;active=id;if(!stage.hidden){layout();refresh();}}};
++};
