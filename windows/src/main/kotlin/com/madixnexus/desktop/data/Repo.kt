@@ -1,0 +1,387 @@
+package com.madixnexus.desktop.data
+
+import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.net.ApiClient
+import com.madixnexus.desktop.core.net.ApiException
+import com.madixnexus.desktop.core.net.Download
+import com.madixnexus.desktop.core.net.Endpoint
+import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.net.formFields
+import com.madixnexus.desktop.core.str
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
+
+/** نتيجة إجراء: رسالة الخادم، ورمز التراجع إن وُجد، ومسار الصفحة التالية */
+data class ActionResult(val message: String?, val undo: String?, val redirect: String?, val raw: JsonObject) {
+    /** رقم العنصر الجديد من مسار التحويل (مثل /outages/12) */
+    val newId: Long? get() = redirect?.substringAfterLast('/')?.toLongOrNull()
+    /** رقم العملية الجارية إن حوّل الخادم إليها */
+    val jobId: Long? get() = redirect?.let { Regex("/jobs/(\\d+)").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+}
+
+class Repo(private val api: ApiClient) {
+
+    private suspend fun <T> load(s: KSerializer<T>, path: String, query: Map<String, Any?> = emptyMap()): T = api.get(s, path, query)
+    private suspend inline fun <reified T> get(path: String, query: Map<String, Any?> = emptyMap()): T = load(serializer<T>(), path, query)
+
+    suspend fun act(path: String, body: Map<String, Any?> = emptyMap()): ActionResult {
+        val r = api.post(path, body)
+        return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
+    }
+
+    /** أمر بملفات مرفقة (multipart) بالحقول نفسها التي يرسلها act */
+    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>): ActionResult {
+        val r = api.upload(path, formFields(body), files)
+        return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
+    }
+
+    // الدخول والهوية -------------------------------------------------
+    suspend fun info(override: Endpoint? = null, root: Boolean = false): Info =
+        AppJson.decodeFromJsonElement(Info.serializer(), api.get("info", root = root, override = override))
+
+    suspend fun login(endpoint: Endpoint, body: Map<String, Any?>): JsonObject = api.post("login", body, root = true, override = endpoint)
+    suspend fun biometricLogin(endpoint: Endpoint, body: Map<String, Any?>): LoginResult =
+        AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("login/biometric", body, override = endpoint))
+    suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "android"))
+    suspend fun biometricRevoke(deviceId: Long) = act("biometric/revoke", mapOf("device_id" to deviceId))
+    suspend fun logout() = runCatching { api.post("logout") }
+    suspend fun me(): Me = get("me")
+    suspend fun account(): Account = get("account")
+    suspend fun accountUpdate(body: Map<String, Any?>) = act("account", body)
+    suspend fun revokeSession(id: Long) = act("account/sessions/$id/revoke")
+    suspend fun revokeTrusted(id: Long) = act("account/trusted/$id/revoke")
+    suspend fun networks(): NetworksList = get("networks")
+    suspend fun switchNetwork(id: Long, code: String? = null): LoginResult =
+        AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("networks/$id/switch", mapOf("code" to code)))
+    suspend fun undo(token: String) = act("undo/$token")
+    suspend fun search(q: String): SearchResult = get("search", mapOf("q" to q))
+    suspend fun searchActions(): SearchResult = get("search", mapOf("q" to "", "actions" to 1))
+
+    // لوحة التحكم والشبكة ---------------------------------------------
+    suspend fun dashboard(): Dashboard = get("dashboard")
+    suspend fun routers(): RoutersList = get("routers")
+    suspend fun router(id: Long): RouterDetail = get("routers/$id")
+    suspend fun routerLive(id: Long): JsonObject = api.get("routers/$id/live")
+    suspend fun routerSync(id: Long) = act("routers/$id/sync")
+    suspend fun routerReboot(id: Long) = act("routers/$id/reboot")
+    suspend fun routerPing(id: Long, address: String, count: Int = 4) = api.post("routers/$id/ping", mapOf("address" to address, "count" to count))
+
+    // إدارة أجهزة MikroTik: النموذج، الأقسام الحية، معالج الربط
+    suspend fun routersAll(): RoutersList = get("routers", mapOf("all" to 1))
+    suspend fun routerOptions(): RouterOptions = get("routers/options")
+    suspend fun routerForm(id: Long): RouterFormData = get("routers/$id/form")
+    suspend fun routerSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "routers" else "routers/$id", body)
+    suspend fun routerDelete(id: Long) = act("routers/$id/delete")
+    suspend fun routerTest(body: Map<String, Any?>): RouterTest = AppJson.decodeFromJsonElement(RouterTest.serializer(), api.post("routers/test", body))
+    suspend fun <T> routerTab(s: KSerializer<T>, id: Long, tab: String, query: Map<String, Any?> = emptyMap()): T = load(s, "routers/$id/tab/$tab", query)
+    suspend fun routerAction(id: Long, op: String, body: Map<String, Any?> = emptyMap()) = act("routers/$id/action", body + ("op" to op))
+    suspend fun routerDisconnect(id: Long, type: String, ref: String, user: String) = act("routers/$id/disconnect", mapOf("type" to type, "ref" to ref, "user" to user))
+    suspend fun routerBackup(id: Long, kind: String) = act("routers/$id/backup", mapOf("kind" to kind))
+    suspend fun routerTasks(id: Long, op: String) = act("routers/$id/tasks", mapOf("op" to op))
+    suspend fun routerKey(id: Long) = act("routers/$id/key")
+    suspend fun routerPushCards(id: Long) = act("routers/$id/push-cards")
+    suspend fun routerImport(id: Long, body: Map<String, Any?>) = act("routers/$id/import", body)
+    suspend fun routerDiagnose(id: Long): Diagnosis = AppJson.decodeFromJsonElement(Diagnosis.serializer(), api.post("routers/$id/diagnose"))
+    suspend fun connectStart(body: Map<String, Any?>) = act("routers/connect", body)
+    suspend fun connectInfo(id: Long): ConnectInfo = get("routers/connect/$id")
+    suspend fun connectStatus(id: Long): ConnectStatus = get("routers/connect/$id/status")
+    suspend fun connectToken(id: Long) = act("routers/connect/$id/token")
+    suspend fun hotspotDeploy(routerId: Long, mode: String) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to listOf(routerId)))
+    suspend fun hotspotRestore(routerId: Long) = act("hotspot/page/restore", mapOf("routers" to listOf(routerId)))
+    suspend fun hotspotFiles(routerId: Long) = download("hotspot/download/$routerId")
+
+    // الأبراج والمواقع والأنفاق الآمنة
+    suspend fun sites(): SitesList = get("sites")
+    suspend fun site(id: Long): SiteDetail = get("sites/$id")
+    suspend fun siteSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "sites" else "sites/$id", body)
+    suspend fun siteDelete(id: Long) = act("sites/$id/delete")
+    suspend fun siteLinkAdd(body: Map<String, Any?>) = act("sites/links", body)
+    suspend fun siteLinkDelete(id: Long) = act("sites/links/$id/delete")
+    suspend fun tunnels(): TunnelsList = get("tunnels")
+    suspend fun tunnelCreate(name: String) = act("tunnels", mapOf("name" to name))
+    suspend fun tunnelScript(id: Long): TunnelScript = get("tunnels/$id/script")
+    suspend fun tunnelRegenerate(id: Long) = act("tunnels/$id/regenerate")
+    suspend fun tunnelDelete(id: Long) = act("tunnels/$id/delete")
+
+    // فحص الكابلات ----------------------------------------------------
+    suspend fun cables(): CablesIndex = get("cables")
+    suspend fun cablePorts(routerId: Long): CablePorts = get("cables/ports", mapOf("router" to routerId))
+    suspend fun cableTest(routerId: Long, port: String): CableResult =
+        AppJson.decodeFromJsonElement(CableResultReply.serializer(), api.post("cables/test", mapOf("router_id" to routerId, "port" to port))).result
+    suspend fun cableDeep(routerId: Long, port: String): CableResult =
+        AppJson.decodeFromJsonElement(CableResultReply.serializer(), api.post("cables/deep", mapOf("router_id" to routerId, "port" to port, "confirm" to true))).result
+    suspend fun cableCheck(id: Long): CableResult = get<CableResultReply>("cables/checks/$id").result
+    suspend fun cableSettings(body: Map<String, Any?>) = act("cables/settings", body)
+    suspend fun sessions(page: Int, q: String = "", service: String = "", router: Long? = null): SessionsPage =
+        get("sessions", mapOf("page" to page, "q" to q, "service" to service, "router" to router))
+    suspend fun disconnect(id: Long) = act("sessions/$id/disconnect")
+    suspend fun history(page: Int, q: String = "", service: String = "", router: Long? = null): HistoryPage =
+        get("sessions/history", mapOf("page" to page, "q" to q, "service" to service, "router" to router))
+    suspend fun alerts(page: Int, unread: Boolean = false, type: String = ""): AlertsPage = get("alerts", mapOf("page" to page, "unread" to if (unread) 1 else null, "type" to type))
+    suspend fun alertsReadAll() = act("alerts/read-all")
+    suspend fun alertRead(id: Long) = act("alerts/$id/read")
+    suspend fun alertsClear() = act("alerts/clear")
+    suspend fun report(period: String): Report = get("reports", mapOf("period" to period))
+    suspend fun reportRun(type: String, preset: String, from: String, to: String): FullReport =
+        get("reports/run", mapOf("type" to type, "preset" to preset, "from" to from, "to" to to))
+    suspend fun yearReview(year: Int?): YearReview = get("reports/year", mapOf("year" to year))
+    suspend fun power(): PowerList = get("power")
+    suspend fun powerDetail(id: Long, range: String): PowerDetail = get("power/$id", mapOf("range" to range))
+    suspend fun powerUpdate(id: Long, warn: String, crit: String) = act("power/$id", mapOf("voltage_warn" to warn, "voltage_crit" to crit))
+    suspend fun map(): MapData = get("map")
+    suspend fun usage(days: Int): Usage = get("usage", mapOf("days" to days))
+    suspend fun cap(body: Map<String, Any?>) = act("usage/cap", body)
+    suspend fun uncap(kind: String, refId: Long) = act("usage/uncap", mapOf("kind" to kind, "ref_id" to refId))
+    suspend fun netDevices(page: Int, q: String = "", blocked: Boolean = false): NetDevicesPage =
+        get("net-devices", mapOf("page" to page, "q" to q, "show" to if (blocked) "blocked" else null))
+    suspend fun block(mac: String, reason: String) = act("net-devices/block", mapOf("mac" to mac, "reason" to reason))
+    suspend fun unblock(mac: String) = act("net-devices/unblock", mapOf("mac" to mac))
+
+    // الكروت -----------------------------------------------------------
+    suspend fun cards(page: Int, filters: Map<String, Any?>): CardsPage = get("cards", filters + ("page" to page))
+    suspend fun card(id: Long): CardDetail = get("cards/$id")
+    suspend fun lookup(q: String): LookupResult = get("cards/lookup", mapOf("q" to q))
+    suspend fun cardAction(id: Long, op: String, extra: Map<String, Any?> = emptyMap()) = act("cards/$id/action", extra + ("op" to op))
+    suspend fun cardsBulk(body: Map<String, Any?>) = act("cards/bulk", body)
+    suspend fun categories(): CategoriesList = get("categories")
+    suspend fun batches(page: Int, filters: Map<String, Any?> = emptyMap()): BatchesPage = get("batches", filters + ("page" to page))
+    suspend fun batch(id: Long): BatchDetail = get("batches/$id")
+    suspend fun batchSave(id: Long, name: String, notes: String) = act("batches/$id", mapOf("name" to name, "notes" to notes))
+    /** كل الأجهزة (routers فارغة) أو أجهزة محددة، مع رفع الكروت إلى الأجهزة المضافة */
+    suspend fun batchRouters(id: Long, routers: List<Long>, pushNow: Boolean) = act(
+        "batches/$id/routers",
+        if (routers.isEmpty()) mapOf("router_mode" to "all") else mapOf("router_mode" to "selected", "routers" to routers, "push_now" to pushNow),
+    )
+    suspend fun batchDelete(id: Long, force: Boolean) = act("batches/$id/delete", mapOf("force" to if (force) 1 else null))
+    suspend fun generateOptions(): GenerateOptions = get("cards/options")
+    suspend fun generate(body: Map<String, Any?>) = act("cards/generate", body)
+
+    // إدارة الكروت: الفئات، الحسابات الخاصة، الاستيراد، مختصِر الأرقام، إعدادات الأقسام
+    suspend fun categoryStats(full: Boolean): CategoryStats = get(if (full) "categories/manage" else "categories")
+    suspend fun categoryForm(id: Long?): CategoryForm = get(if (id == null) "categories/form" else "categories/$id/form")
+    suspend fun categorySave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "categories" else "categories/$id", body)
+    suspend fun categoryDelete(id: Long) = act("categories/$id/delete")
+    suspend fun categorySync(id: Long) = act("categories/$id/sync")
+    suspend fun categoriesOrder(ids: List<Long>) = act("categories/order", mapOf("ids" to ids))
+    suspend fun accounts(page: Int, filters: Map<String, Any?>): AccountsPage = get("accounts", filters + ("page" to page))
+    suspend fun accountForm(id: Long?): AccountForm = get(if (id == null) "accounts/form" else "accounts/$id/form")
+    suspend fun accountSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "accounts" else "accounts/$id", body)
+    suspend fun accountState(id: Long, enable: Boolean) = act("accounts/$id/state", mapOf("enable" to enable))
+    suspend fun accountDelete(id: Long) = act("accounts/$id/delete")
+    suspend fun importStage(paste: String?, file: Upload?): ImportPreview =
+        AppJson.decodeFromJsonElement(ImportPreview.serializer(), api.upload("cards/import", if (paste.isNullOrBlank()) emptyMap() else mapOf("paste" to paste), file))
+    suspend fun importPreview(token: String): ImportPreview = get("cards/import/$token")
+    suspend fun importCommit(token: String, body: Map<String, Any?>) = act("cards/import/$token", body)
+    suspend fun shortener(lookup: String?): ShortenerData = get("shortener", mapOf("lookup" to lookup))
+    suspend fun shortenerApply(body: Map<String, Any?>) = act("shortener", body)
+    suspend fun moduleSettings(module: String): ModuleSettings = get("settings/module/$module")
+    suspend fun moduleSettingsSave(module: String, body: Map<String, Any?>) = act("settings/module/$module", body)
+
+    // Hot Spot: الربط، سجل الدخول، الإعلانات، وصفحة الدخول
+    suspend fun hotspotHub(): HotspotHub = get("hotspot")
+    suspend fun hotspotDeploySdk(routers: List<Long>) = act("hotspot/deploy", mapOf("routers" to routers))
+    suspend fun loginLog(page: Int, filters: Map<String, Any?>): LoginLogPage = get("hotspot/log", filters + ("page" to page))
+    suspend fun ads(): AdsData = get("hotspot/ads")
+    suspend fun adForm(id: Long?): AdForm = get(if (id == null) "hotspot/ads/form" else "hotspot/ads/$id/form")
+    suspend fun adSave(id: Long?, body: Map<String, Any?>, image: Upload?) = send(if (id == null) "hotspot/ads" else "hotspot/ads/$id", body, listOfNotNull(image))
+    suspend fun adToggle(id: Long) = act("hotspot/ads/$id/toggle")
+    suspend fun adDelete(id: Long) = act("hotspot/ads/$id/delete")
+    suspend fun adsOrder(ids: List<Long>) = act("hotspot/ads/order", mapOf("ids" to ids))
+    suspend fun adsInterval(seconds: Int) = act("hotspot/ads/settings", mapOf("interval" to seconds))
+    suspend fun loginPage(): LoginPageData = get("hotspot/page")
+    suspend fun readySave(body: Map<String, Any?>, files: List<Upload>) = send("hotspot/page/ready", body, files)
+    /** رفع ملفات «صفحتي» على دفعات: الدفعة الأخيرة تعيد رسالة النتيجة */
+    /** دفعة من ملفات «صفحتي»: paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
+    suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1, paths: Map<Int, String> = emptyMap()) =
+        send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches, "paths" to paths), files)
+    suspend fun customRead(routerId: Long) = act("hotspot/page/custom/read", mapOf("router" to routerId))
+    suspend fun customSelectors(body: Map<String, Any?>) = act("hotspot/page/custom/selectors", body)
+    suspend fun customDelete() = act("hotspot/page/custom/delete")
+    suspend fun customFileDelete(id: Long) = act("hotspot/page/custom/file/$id/delete")
+    suspend fun customZip(which: String) = download("hotspot/page/custom/zip/$which")
+    suspend fun customLogin(which: String) = download("hotspot/page/custom/download/$which")
+    suspend fun customFile(id: Long) = download("hotspot/page/custom/file/$id")
+    suspend fun pageDeploy(mode: String, routers: List<Long>) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to routers))
+    suspend fun pageRestore(routers: List<Long>) = act("hotspot/page/restore", mapOf("routers" to routers))
+
+    // المنصة: شريط الاشتراك، رسائل المشتركين، الدعم، والاشتراك
+    suspend fun platformStatus(): PlatformStatus = get("platform/status")
+    suspend fun inbox(page: Int, filter: String?): InboxPage = get("inbox", mapOf("page" to page, "f" to filter))
+    suspend fun chat(id: Long): ChatDetail = get("inbox/$id")
+    suspend fun chatPoll(id: Long, after: Long): ChatPoll = get("inbox/$id/poll", mapOf("after" to after))
+    suspend fun chatReply(id: Long, body: String) = act("inbox/$id/reply", mapOf("body" to body))
+    suspend fun chatMode(id: Long, mode: String) = act("inbox/$id/mode", mapOf("mode" to mode))
+    suspend fun chatClose(id: Long) = act("inbox/$id/close")
+    suspend fun tickets(): TicketsData = get("support")
+    suspend fun ticket(id: Long): TicketDetail = get("support/$id")
+    suspend fun ticketOpen(subject: String, category: String, body: String) = act("support", mapOf("subject" to subject, "category" to category, "body" to body))
+    suspend fun ticketReply(id: Long, body: String) = act("support/$id/reply", mapOf("body" to body))
+    suspend fun ticketClose(id: Long) = act("support/$id/close")
+    suspend fun billing(): BillingData = get("billing")
+    suspend fun billingSubmit(body: Map<String, Any?>, receipt: Upload) = send("billing", body, listOf(receipt))
+    suspend fun billingEmail(email: String) = act("billing/email", mapOf("email" to email))
+    suspend fun receipt(id: Long) = download("billing/receipt/$id")
+    suspend fun invoice(id: Long): InvoiceData = get("billing/invoice/$id")
+
+    // طباعة الكروت وقوالبها
+    suspend fun print(): PrintInfo = get("print")
+
+    /** الكروت المطلوب طباعتها؛ المحددة بأرقامها تُطلب على دفعات كي لا يطول الرابط، وما حُذف منها يُتجاوز */
+    suspend fun printCards(source: PrintSource): PrintCards {
+        if (source !is PrintSource.Ids) return get("print/cards", source.query)
+        var none: ApiException? = null
+        val parts = source.ids.distinct().chunked(250).mapNotNull { chunk ->
+            try {
+                get<PrintCards>("print/cards", PrintSource.Ids(chunk).query)
+            } catch (e: ApiException) {
+                if (e.status != 422) throw e
+                none = e
+                null
+            }
+        }
+        if (parts.isEmpty()) throw none ?: ApiException(422, "لا توجد كروت ضمن التحديد.")
+        return PrintCards(parts.flatMap { it.ids }, parts.flatMap { it.cards }, parts.first().max)
+    }
+
+    suspend fun printMark(ids: List<Long>) = act("print/mark", mapOf("ids" to ids))
+    suspend fun templateSave(t: PrintTemplate) = act("print/templates", t.body())
+    suspend fun templateDelete(id: Long) = act("print/templates/$id/delete")
+    suspend fun templateDuplicate(id: Long) = act("print/templates/$id/duplicate")
+    suspend fun templateImage(file: Upload) = send("print/upload", emptyMap(), listOf(file))
+
+    /** صورة عامة من الخادم برابطها الكامل (صور تصاميم الكروت والشعار) */
+    suspend fun image(url: String): ByteArray? = api.bytes(url)
+
+    // بوت تيليجرام
+    suspend fun telegram(): TelegramData = get("telegram")
+    suspend fun telegramSave(body: Map<String, Any?>) = act("telegram", body)
+    suspend fun telegramTest(token: String, chat: String) = act("telegram/test", mapOf("token" to token, "chat" to chat))
+    suspend fun telegramDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("telegram/detect", mapOf("token" to token)))
+    suspend fun telegramCustomerTest(token: String) = act("telegram/customer-test", mapOf("token" to token))
+    suspend fun telegramConnect() = act("telegram/connect")
+    suspend fun telegramReport(type: String) = act("telegram/report", mapOf("type" to type))
+    suspend fun telegramLinks(page: Int, q: String): TgLinksPage = get("telegram/links", mapOf("page" to page, "q" to q))
+    suspend fun telegramUnlink(id: Long) = act("telegram/links/$id/delete")
+
+    // إعدادات الانقطاعات والنظام، النسخ الاحتياطي، والخادم
+    suspend fun outageSettings(): ModuleSettings = get("outages/settings")
+    suspend fun outageSettingsSave(body: Map<String, Any?>) = act("outages/settings", body)
+    suspend fun systemSettings(): SystemSettings = get("settings/system")
+    suspend fun systemSave(section: String, body: Map<String, Any?>, files: List<Upload> = emptyList()) =
+        if (files.isEmpty()) act("settings", body + ("section" to section)) else send("settings", body + ("section" to section), files)
+    suspend fun backups(): BackupsData = get("settings/backups")
+    suspend fun backupCreate() = act("settings/backup")
+    suspend fun backupDownload(name: String) = download("settings/backup/download", mapOf("file" to name))
+    suspend fun backupDelete(name: String) = act("settings/backup/delete", mapOf("file" to name))
+    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files)
+    suspend fun server(): ServerStatus = get("server")
+    suspend fun serverBackup() = act("server/backup")
+    suspend fun serverSettings(body: Map<String, Any?>) = act("server/settings", body)
+    suspend fun serverTest(token: String, chat: String) = act("server/test", mapOf("token" to token, "chat" to chat))
+    suspend fun serverDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("server/detect", mapOf("token" to token)))
+    suspend fun monitor(tab: String, page: Int, filters: Map<String, Any?>): MonitorPage = get("monitor", filters + mapOf("tab" to tab, "page" to page))
+    suspend fun monitorDelete(ids: List<Long>) = act("monitor/delete", mapOf("ids" to ids))
+    suspend fun monitorDeleteMatching(filters: Map<String, Any?>) = act("monitor/delete", filters + ("all_matching" to true))
+
+    // المشتركون --------------------------------------------------------
+    suspend fun subscribers(page: Int, filters: Map<String, Any?>): SubscribersPage = get("subscribers", filters + ("page" to page))
+    suspend fun subscriber(id: Long): SubscriberDetail = get("subscribers/$id")
+    suspend fun subscriberOptions(): SubscriberOptions = get("subscribers/options")
+    suspend fun subscriberSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "subscribers" else "subscribers/$id", body)
+    suspend fun subscriberDelete(id: Long) = act("subscribers/$id/delete")
+    suspend fun subscriberRenew(id: Long, body: Map<String, Any?>) = act("subscribers/$id/renew", body)
+    suspend fun subscriberTransaction(id: Long, body: Map<String, Any?>) = act("subscribers/$id/transaction", body)
+    suspend fun subscriberStatus(id: Long, status: String, reason: String = "") = act("subscribers/$id/status", mapOf("status" to status, "reason" to reason))
+    suspend fun subscriberAction(id: Long, action: String, extra: Map<String, Any?> = emptyMap()) = act("subscribers/$id/action", extra + ("action" to action))
+    suspend fun plans(): PlansList = get("plans")
+    suspend fun areas(): AreasList = get("areas")
+    suspend fun planSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "plans" else "plans/$id", body)
+    suspend fun planDelete(id: Long) = act("plans/$id/delete")
+    suspend fun areaSave(id: Long?, name: String, notes: String?) = act("areas", mapOf("id" to id, "name" to name, "notes" to notes))
+    suspend fun areaDelete(id: Long) = act("areas/$id/delete")
+
+    // المبيعات والموزعون ----------------------------------------------
+    suspend fun sales(page: Int, filters: Map<String, Any?>): SalesPage = get("sales", filters + ("page" to page))
+    suspend fun sale(id: Long): SaleDetail = get("sales/$id")
+    suspend fun saleOptions(): SaleOptions = get("sales/options")
+    suspend fun saleCreate(body: Map<String, Any?>) = act("sales", body)
+    /** التحديد يُرسل في جسم الطلب: أرقام الكروت (ids) أو كل نتائج فلاتر القائمة (all_matching) */
+    suspend fun saleSelection(selection: Map<String, Any?>): SaleSelection =
+        AppJson.decodeFromJsonElement(SaleSelection.serializer(), api.post("sales/selection", selection))
+    suspend fun saleCancel(id: Long) = act("sales/$id/cancel")
+    suspend fun distributors(): DistributorsList = get("distributors")
+    suspend fun distributor(id: Long): DistributorDetail = get("distributors/$id")
+    suspend fun distributorSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "distributors" else "distributors/$id", body)
+    suspend fun distributorPayment(id: Long, amount: String, method: String, notes: String) = act("distributors/$id/payment", mapOf("amount" to amount, "method" to method, "notes" to notes))
+    suspend fun distributorDelete(id: Long) = act("distributors/$id/delete")
+
+    // الرسائل والمخزون -------------------------------------------------
+    suspend fun smsInfo(): SmsInfo = get("sms")
+    suspend fun smsCount(body: Map<String, Any?>): JsonObject = api.get("sms/count", body)
+    suspend fun smsSend(body: Map<String, Any?>) = act("sms", body)
+    suspend fun smsLog(page: Int, q: String = "", kind: String = ""): SmsPage = get("sms/log", mapOf("page" to page, "q" to q, "kind" to kind))
+    suspend fun smsMessage(id: Long, status: String = ""): SmsDetail = get("sms/log/$id", mapOf("status" to status))
+    suspend fun smsRetry(id: Long) = act("sms/log/$id/retry")
+    suspend fun smsRecipients(q: String): PickList = get("sms/recipients", mapOf("q" to q))
+    suspend fun smsSettings(): SmsSettings = get("sms/settings")
+    suspend fun smsSettingsSave(body: Map<String, Any?>) = act("sms/settings", body)
+    suspend fun smsStatus(): JsonObject = api.post("sms/status")
+    suspend fun smsTest(phone: String): JsonObject = api.post("sms/test", mapOf("phone" to phone))
+    suspend fun smsTemplateSave(id: Long?, name: String, body: String) = act("sms/templates", mapOf("id" to id, "name" to name, "body" to body))
+    suspend fun smsTemplateDelete(id: Long) = act("sms/templates/$id/delete")
+    suspend fun inventory(q: String = "", category: String = "", state: String = ""): InventoryList = get("inventory", mapOf("q" to q, "category" to category, "state" to state))
+    suspend fun inventoryItem(id: Long): InventoryDetail = get("inventory/$id")
+    suspend fun inventorySave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "inventory" else "inventory/$id", body)
+    suspend fun inventoryDelete(id: Long) = act("inventory/$id/delete")
+    suspend fun inventoryMove(id: Long, body: Map<String, Any?>) = act("inventory/$id/move", body)
+    suspend fun units(page: Int, filters: Map<String, Any?>): UnitsPage = get("inventory/units", filters + ("page" to page))
+    suspend fun unit(id: Long): UnitDetail = get("inventory/units/$id")
+    suspend fun unitSave(id: Long, body: Map<String, Any?>) = act("inventory/units/$id", body)
+    suspend fun unitAction(id: Long, body: Map<String, Any?>) = act("inventory/units/$id/action", body)
+    suspend fun unitDelete(id: Long) = act("inventory/units/$id/delete")
+    suspend fun movements(page: Int, filters: Map<String, Any?>): MovesPage = get("inventory/movements", filters + ("page" to page))
+    suspend fun subscriberLookup(q: String): SubLookupList = get("subscribers/lookup", mapOf("q" to q))
+
+    // التشغيل ----------------------------------------------------------
+    suspend fun outages(page: Int, state: String = "", cause: String = ""): OutagesPage = get("outages", mapOf("page" to page, "state" to state, "cause" to cause))
+    suspend fun outage(id: Long): OutageDetail = get("outages/$id")
+    suspend fun outageSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "outages" else "outages/$id", body)
+    suspend fun outageClose(id: Long) = act("outages/$id/close")
+    suspend fun outageDelete(id: Long) = act("outages/$id/delete")
+    suspend fun outageCompensate(id: Long) = act("outages/$id/compensate")
+    suspend fun tasks(page: Int, filters: Map<String, Any?>): TasksPage = get("maintenance", filters + ("page" to page))
+    suspend fun task(id: Long): TaskDetail = get("maintenance/$id")
+    suspend fun taskOptions(): TaskOptions = get("maintenance/options")
+    suspend fun taskSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "maintenance" else "maintenance/$id", body)
+    suspend fun taskStatus(id: Long, status: String, result: String = "") = act("maintenance/$id/status", mapOf("status" to status, "result" to result))
+    suspend fun taskAddPart(id: Long, itemId: Long, qty: String) = act("maintenance/$id/parts", mapOf("item_id" to itemId, "qty" to qty))
+    suspend fun taskRemovePart(id: Long, partId: Long) = act("maintenance/$id/parts/$partId/delete")
+    suspend fun taskDelete(id: Long) = act("maintenance/$id/delete")
+    suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
+    suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = api.download(path, query, body)
+    suspend fun expenseSave(body: Map<String, Any?>) = act("expenses", body)
+    suspend fun expenseDelete(id: Long) = act("expenses/$id/delete")
+    suspend fun partnerSave(body: Map<String, Any?>) = act("expenses/partners", body)
+    suspend fun partnerDelete(id: Long) = act("expenses/partners/$id/delete")
+    suspend fun audit(page: Int, filters: Map<String, Any?>): AuditPage = get("audit", filters + ("page" to page))
+    suspend fun jobs(page: Int): JobsPage = get("jobs", mapOf("page" to page))
+    suspend fun jobStep(id: Long): JobState = AppJson.decodeFromJsonElement(JobState.serializer(), api.post("jobs/$id/step"))
+    suspend fun jobCancel(id: Long) = act("jobs/$id/cancel")
+
+    // الموظفون ---------------------------------------------------------
+    suspend fun employees(): EmployeesList = get("employees")
+    suspend fun employee(id: Long): EmployeeDetail = get("employees/$id")
+    suspend fun employeeOptions(): EmployeeOptions = get("employees/options")
+    suspend fun employeeSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "employees" else "employees/$id", body)
+    suspend fun employeeDelete(id: Long) = act("employees/$id/delete")
+    suspend fun employeeLogout(id: Long) = act("employees/$id/logout")
+    suspend fun employeeReset2fa(id: Long) = act("employees/$id/2fa/reset")
+
+    // المساعد ----------------------------------------------------------
+    suspend fun assistantInfo(): AssistantInfo = get("assistant")
+    suspend fun assistantAsk(messages: List<Map<String, String>>): AiReply =
+        AppJson.decodeFromJsonElement(AiReply.serializer(), api.post("assistant", mapOf("messages" to messages)))
+    suspend fun assistantConfirm(id: String, values: Map<String, Any?>): AiResult =
+        AppJson.decodeFromJsonElement(AiResult.serializer(), api.post("assistant/confirm", mapOf("id" to id, "values" to values)))
+}

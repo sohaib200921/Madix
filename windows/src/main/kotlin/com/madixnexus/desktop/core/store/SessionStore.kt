@@ -1,0 +1,209 @@
+package com.madixnexus.desktop.core.store
+
+import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.BuildConfig
+import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.data.NetworkInfo
+import com.madixnexus.desktop.data.UserInfo
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.serialization.Serializable
+
+enum class ThemeMode { System, Light, Dark, Black }
+
+/** شكل قائمة الأقسام: قائمة جانبية أو صفحة عناصر ("المزيد") */
+enum class MenuStyle { Drawer, Grid }
+
+/** بيانات الدخول بالبصمة على هذا الجهاز */
+@Serializable
+data class BioRecord(
+    val deviceId: Long,
+    val sealedToken: String,
+    val server: String,
+    val tenant: String? = null,
+    val username: String,
+    val name: String,
+    val network: String = "",
+)
+
+data class Session(
+    val loaded: Boolean = false,
+    val server: String = BuildConfig.SERVER_URL,
+    val tenant: String? = null,
+    val token: String? = null,
+    val user: UserInfo? = null,
+    val network: NetworkInfo? = null,
+    val features: Set<String> = emptySet(),
+    val api: Int = 0,
+    val theme: ThemeMode = ThemeMode.Light,
+    val menu: MenuStyle = MenuStyle.Drawer,
+    /** مجموعات القائمة الجانبية المطوية */
+    val menuClosed: Set<String> = emptySet(),
+    /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
+    val mapSatellite: Boolean = false,
+    val mapLabels: Boolean = true,
+    val bio: BioRecord? = null,
+    val lastUsername: String = "",
+) {
+    val signedIn: Boolean get() = token != null && user != null
+    fun can(vararg perms: String): Boolean {
+        val u = user ?: return false
+        return u.isOwner || perms.any { it in u.permissions }
+    }
+    fun has(feature: String): Boolean = feature in features
+}
+
+class SessionStore(context: Context, private val vault: Vault) {
+    private val prefs = context.prefs("madix")
+    private val _state = MutableStateFlow(Session())
+    val state: StateFlow<Session> = _state
+    val current: Session get() = _state.value
+
+    suspend fun load() {
+        moveOldServer()
+        val p = prefs.data.value
+        val token = p[K.token]?.let { vault.open(it) }
+        _state.value = Session(
+            loaded = true,
+            server = p[K.server]?.takeIf { it.isNotBlank() } ?: BuildConfig.SERVER_URL,
+            tenant = p[K.tenant]?.takeIf { it.isNotBlank() },
+            token = token,
+            user = p[K.user]?.let { runCatching { AppJson.decodeFromString(UserInfo.serializer(), it) }.getOrNull() },
+            network = p[K.network]?.let { runCatching { AppJson.decodeFromString(NetworkInfo.serializer(), it) }.getOrNull() },
+            features = p[K.features]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            api = p[K.api]?.toIntOrNull() ?: 0,
+            theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
+            menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
+            menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            mapSatellite = p[K.mapBase] == "satellite",
+            mapLabels = p[K.mapLabels] != "0",
+            bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
+            lastUsername = p[K.lastUsername] ?: "",
+        )
+    }
+
+    private fun edit(block: (MutableMap<String, String>) -> Unit) {
+        prefs.edit { block(this) }
+    }
+
+    /**
+     * الخادم المدمج في 3.0.0 صار `BuildConfig.SERVER_URL` منذ 3.0.1: الجلسة وبيانات البصمة المحفوظة عليه تنتقل إليه
+     * مرة واحدة عند أول تشغيل بعد التحديث. الخادم الذي اختير يدوياً يبقى كما هو.
+     */
+    private suspend fun moveOldServer() {
+        fun old(url: String?) = url != null && url.trimEnd('/').equals(OLD_SERVER, ignoreCase = true)
+        val p = prefs.data.value
+        val bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }
+        if (!old(p[K.server]) && !old(bio?.server)) return
+        edit {
+            if (old(it[K.server])) it[K.server] = BuildConfig.SERVER_URL
+            if (bio != null && old(bio.server)) it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), bio.copy(server = BuildConfig.SERVER_URL))
+        }
+    }
+
+    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String) {
+        edit {
+            it[K.server] = server
+            it[K.tenant] = tenant ?: ""
+            it[K.token] = vault.seal(token)
+            it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
+            it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
+            it[K.lastUsername] = username
+        }
+        _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username) }
+    }
+
+    suspend fun updateToken(token: String) {
+        edit { it[K.token] = vault.seal(token) }
+        _state.update { it.copy(token = token) }
+    }
+
+    suspend fun updateIdentity(user: UserInfo, network: NetworkInfo) {
+        edit {
+            it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
+            it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
+        }
+        _state.update { it.copy(user = user, network = network) }
+    }
+
+    suspend fun updateFeatures(api: Int, features: Set<String>) {
+        edit {
+            it[K.api] = api.toString()
+            it[K.features] = features.joinToString(",")
+        }
+        _state.update { it.copy(api = api, features = features) }
+    }
+
+    suspend fun signOut() {
+        edit {
+            it.remove(K.token)
+            it.remove(K.user)
+            it.remove(K.features)
+        }
+        _state.update { it.copy(token = null, user = null, features = emptySet()) }
+    }
+
+    suspend fun setServer(url: String) {
+        edit {
+            it[K.server] = url
+            it[K.tenant] = ""
+        }
+        _state.update { it.copy(server = url, tenant = null) }
+    }
+
+    suspend fun setTheme(mode: ThemeMode) {
+        edit { it[K.theme] = mode.name }
+        _state.update { it.copy(theme = mode) }
+    }
+
+    suspend fun setMenu(style: MenuStyle) {
+        edit { it[K.menu] = style.name }
+        _state.update { it.copy(menu = style) }
+    }
+
+    suspend fun setMenuClosed(groups: Set<String>) {
+        edit { it[K.menuClosed] = groups.joinToString("\n") }
+        _state.update { it.copy(menuClosed = groups) }
+    }
+
+    suspend fun setMapSatellite(on: Boolean) {
+        edit { it[K.mapBase] = if (on) "satellite" else "street" }
+        _state.update { it.copy(mapSatellite = on) }
+    }
+
+    suspend fun setMapLabels(on: Boolean) {
+        edit { it[K.mapLabels] = if (on) "1" else "0" }
+        _state.update { it.copy(mapLabels = on) }
+    }
+
+    suspend fun setBio(record: BioRecord?) {
+        edit {
+            if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
+        }
+        _state.update { it.copy(bio = record) }
+    }
+
+    private companion object {
+        /** الخادم المدمج في الإصدار 3.0.0 */
+        const val OLD_SERVER = "https://madix.kozow.com/NEXUS"
+    }
+
+    private object K {
+        val server = "server"
+        val tenant = "tenant"
+        val token = "token"
+        val user = "user"
+        val network = "network"
+        val features = "features"
+        val api = "api"
+        val theme = "theme"
+        val menu = "menu"
+        val menuClosed = "menu_closed"
+        val mapBase = "map_base"
+        val mapLabels = "map_labels"
+        val bio = "bio"
+        val lastUsername = "last_username"
+    }
+}
