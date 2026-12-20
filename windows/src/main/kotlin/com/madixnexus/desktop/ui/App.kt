@@ -65,6 +65,7 @@ import com.madixnexus.desktop.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.desktop.ui.screens.network.CableCheckScreen
 import com.madixnexus.desktop.ui.screens.network.CableTestScreen
 import com.madixnexus.desktop.ui.screens.network.CablesScreen
+import com.madixnexus.desktop.ui.screens.network.ControlScreen
 import com.madixnexus.desktop.ui.screens.network.HistoryScreen
 import com.madixnexus.desktop.ui.screens.network.MapScreen
 import com.madixnexus.desktop.ui.screens.network.NetDevicesScreen
@@ -231,6 +232,7 @@ private fun MainNav() {
                 composable<CableTestR> { it.toRoute<CableTestR>().let { r -> CableTestScreen(r.router, r.port, r.name) } }
                 composable<CableCheckR> { CableCheckScreen(it.toRoute<CableCheckR>().id) }
                 composable<PowerR> { PowerScreen() }
+                composable<ControlR> { ControlScreen() }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }
                 composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }

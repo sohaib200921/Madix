@@ -53,8 +53,11 @@ class Download(val bytes: ByteArray, val name: String, val mime: String)
 /** ملف يُرفع مع الطلب في الحقل field */
 class Upload(val field: String, val name: String, val mime: String, val bytes: ByteArray)
 
-/** موقع الطلب: جذر الخادم أو شبكة محددة فيه */
-data class Endpoint(val server: String, val tenant: String?, val token: String?)
+/**
+ * موقع الطلب: جذر الخادم أو شبكة محددة فيه.
+ * lang: لغة رسائل الخادم لطلبات شاشة الدخول وحدها (الخادم يترجم ردوده حسب ملف تعريف اللغة)
+ */
+data class Endpoint(val server: String, val tenant: String?, val token: String?, val lang: String? = null)
 
 class ApiClient(private val endpoint: () -> Endpoint) {
 
@@ -74,7 +77,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             chain.proceed(
                 chain.request().newBuilder()
                     .header("Accept", "application/json")
-                    .header("User-Agent", "MadixNexus-Android/${BuildConfig.VERSION_NAME}")
+                    .header("User-Agent", "MadixNexus-Windows/${BuildConfig.VERSION_NAME}")
                     .build(),
             )
         }
@@ -99,7 +102,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
 
     suspend fun get(path: String, query: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
         val e = override ?: endpoint()
-        val req = Request.Builder().url(url(path, root, query, e)).get().auth(e).build()
+        val req = Request.Builder().url(url(path, root, query, e)).get().auth(e).lang(e).build()
         return execute(req, authed = e.token != null)
     }
 
@@ -110,6 +113,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             .post(jsonOf(body).toRequestBody(JSON))
             .header("Idempotency-Key", idempotencyKey())
             .auth(e)
+            .lang(e)
             .build()
         return execute(req, authed = e.token != null)
     }
@@ -145,6 +149,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
 
     private fun Request.Builder.auth(e: Endpoint): Request.Builder =
         if (e.token.isNullOrBlank()) this else header("Authorization", "Bearer ${e.token}")
+
+    private fun Request.Builder.lang(e: Endpoint): Request.Builder =
+        if (e.lang == null) this else header("Cookie", "mx_lang=${e.lang}")
 
     /** ملف يولّده الخادم (تصدير Excel أو CSV)؛ أخطاء الخادم تُرفع كما في الطلبات العادية */
     suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = withContext(Dispatchers.IO) {

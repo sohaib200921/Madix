@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
@@ -65,6 +66,14 @@ internal fun NavBackStackEntry.matches(item: NavItem): Boolean {
         else -> true
     }
 }
+
+/** صفحة تملأ النافذة بلا القائمة الجانبية (غرفة التحكم بملء الشاشة) */
+@Stable
+class FocusMode {
+    var on by mutableStateOf(false)
+}
+
+val LocalFocusMode = staticCompositionLocalOf { FocusMode() }
 
 /**
  * هيكل التطبيق على الكمبيوتر: القائمة الجانبية الدائمة على اليمين، والصفحة المفتوحة بجانبها.
@@ -143,8 +152,9 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
         }
     }
 
+    val focus = remember { FocusMode() }
     Row(Modifier.fillMaxSize().background(c.bg)) {
-        Sidebar(
+        if (!focus.on) Sidebar(
             groups = groups,
             active = active,
             stats = stats,
@@ -152,9 +162,9 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
             onAccount = { open(SettingsR) },
             searchFocus = searchFocus,
         )
-        Box(Modifier.width(1.dp).fillMaxHeight().background(c.stroke))
+        if (!focus.on) Box(Modifier.width(1.dp).fillMaxHeight().background(c.stroke))
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            CompositionLocalProvider(LocalPageWidth provides maxWidth) { content() }
+            CompositionLocalProvider(LocalPageWidth provides maxWidth, LocalFocusMode provides focus) { content() }
         }
     }
 }

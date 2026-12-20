@@ -118,6 +118,21 @@ import java.net.URLEncoder
 @Serializable data class TransferR(val plan: Long? = null)
 @Serializable data class InvoiceR(val id: Long)
 
+// صفحات خادم 2.8.0
+@Serializable data object ControlR
+@Serializable data class OperationsR(val tab: String? = null)
+@Serializable data object MetroR
+@Serializable data object LinesR
+@Serializable data class LineR(val id: Long)
+@Serializable data object LinksR
+@Serializable data class LinkR(val id: Long)
+@Serializable data object RadiusR
+@Serializable data object FilterR
+@Serializable data class DeviceLoginsR(val f: String? = null)
+@Serializable data object BillsR
+@Serializable data class CommissionsR(val month: String? = null)
+@Serializable data object WhatIfR
+
 // الإعدادات
 @Serializable data object SettingsR
 @Serializable data object AccountR
@@ -132,6 +147,7 @@ fun routeFor(url: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
+        "control",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -275,6 +291,7 @@ fun routeFor(url: String): Any? {
             }
         }
         "server" -> ServerR
+        "control" -> ControlR
         "inbox" -> if (id != null) ChatR(id) else InboxR(query["f"]?.takeIf { it in setOf("waiting", "open", "all") })
         "support" -> if (id != null) TicketR(id) else SupportR
         "billing" -> if (path.getOrNull(1) == "invoice") path.getOrNull(2)?.toLongOrNull()?.let { InvoiceR(it) } ?: BillingR else BillingR

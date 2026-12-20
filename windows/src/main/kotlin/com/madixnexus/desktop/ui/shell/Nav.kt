@@ -14,6 +14,7 @@ import com.madixnexus.desktop.ui.nav.BillingR
 import com.madixnexus.desktop.ui.nav.CablesR
 import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
+import com.madixnexus.desktop.ui.nav.ControlR
 import com.madixnexus.desktop.ui.nav.DistributorsR
 import com.madixnexus.desktop.ui.nav.EmployeesR
 import com.madixnexus.desktop.ui.nav.ExpensesR
@@ -73,12 +74,13 @@ data class NavGroup(val title: String?, val items: List<NavItem>, val dept: Bool
 /**
  * أقسام التطبيق بترتيب قائمة الموقع («الشبكة والأقسام»): صفحات الشبكة الأساسية مفتوحة،
  * وباقي صفحاتها قسم «أدوات الشبكة»، وكل قسم آخر يُطوى ويُفتح. كل صفحة بصلاحيتها وبما يدعمه الخادم.
- * صفحات الموقع التي لا شاشة لها في التطبيق بعد (غرفة التحكم، RADIUS، خطوط الإنترنت...) لا تظهر.
+ * صفحات الموقع التي لا شاشة لها في التطبيق بعد (RADIUS، خطوط الإنترنت...) لا تظهر.
  */
 fun desktopNav(s: Session): List<NavGroup> {
     fun f(feature: String) = s.has(feature)
     val top = buildList {
         if (s.can("dashboard.view")) add(NavItem("لوحة التحكم", Lucide.LayoutDashboard, MainR, keys = "الرئيسية"))
+        if (s.can("dashboard.view") && f("control")) add(NavItem("غرفة التحكم", Lucide.Monitor, ControlR, keys = "شاشة الحائط"))
         if (s.can("assistant.use") && f("assistant")) add(NavItem("المساعد الذكي", Lucide.Sparkles, AssistantR, badge = "ai"))
     }
     val core = buildList {

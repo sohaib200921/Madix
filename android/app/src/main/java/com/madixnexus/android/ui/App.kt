@@ -24,7 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
@@ -157,14 +160,16 @@ fun MadixRoot() {
         app.expired.collect { notice.show("انتهت الجلسة، سجّل الدخول من جديد.", NoticeKind.Info) }
     }
 
-    // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل
+    // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل.
+    // شاشة الدخول على الهاتف تبدأ بلوحة المدينة الداكنة تحت شريط الحالة، فأيقوناته بيضاء
     val view = LocalView.current
     val dark = Theme.c.dark
+    val onScene = stage == Stage.Login && with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } < 821.dp
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
+                isAppearanceLightStatusBars = !dark && !onScene
                 isAppearanceLightNavigationBars = !dark
             }
         }

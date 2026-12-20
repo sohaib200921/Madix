@@ -1,6 +1,7 @@
 package com.madixnexus.desktop.core.os
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.window.WindowState
 import java.io.File
 
 /**
@@ -28,6 +29,9 @@ class Context(val home: File) {
 }
 
 val LocalContext = staticCompositionLocalOf<Context> { error("no Context") }
+
+/** حالة نافذة التطبيق (ملء الشاشة)، وnull خارج النافذة كما في الاختبارات */
+val LocalWindowState = staticCompositionLocalOf<WindowState?> { null }
 
 object Os {
     val windows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)

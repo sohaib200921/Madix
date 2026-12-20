@@ -32,9 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -51,35 +49,14 @@ val TileShape = RoundedCornerShape(20.dp)
 val ChipShape = RoundedCornerShape(50)
 
 /**
- * خلفية الشاشات. الداكن: كحلي عميق مع توهجين خافتين من ألوان العلامة.
- * الفاتح: «مخطّط هندسي» بسماء باهتة وشبكة تتلاشى وحبيبات ناعمة.
+ * خلفية الشاشات: لونها وملمسها من صفحة التصاميم (قسم «خلفية تطبيق الويندوز»)، في الوضعين الفاتح والداكن.
  */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    val c = Theme.c
-    if (!c.dark) {
-        Box(modifier.fillMaxSize().background(c.bg)) {
-            Blueprint(Modifier.matchParentSize())
-            content()
-        }
-        return
+    Box(modifier.fillMaxSize().background(Theme.c.bg)) {
+        PageTexture(Modifier.matchParentSize())
+        content()
     }
-    Box(
-        modifier
-            .fillMaxSize()
-            .background(c.bg)
-            .drawBehind {
-                drawCircle(
-                    Brush.radialGradient(listOf(c.glow.copy(alpha = 0.22f), Color.Transparent), center = Offset(size.width * 0.92f, size.height * 0.04f), radius = size.width * 0.9f),
-                    radius = size.width * 0.9f, center = Offset(size.width * 0.92f, size.height * 0.04f),
-                )
-                drawCircle(
-                    Brush.radialGradient(listOf(c.accent.copy(alpha = 0.22f * 0.6f), Color.Transparent), center = Offset(size.width * 0.05f, size.height * 0.42f), radius = size.width * 0.7f),
-                    radius = size.width * 0.7f, center = Offset(size.width * 0.05f, size.height * 0.42f),
-                )
-            },
-        content = content,
-    )
 }
 
 /**

@@ -343,6 +343,8 @@ fun AboutScreen() {
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.Type, "خط Manrope", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("Manrope", "manrope-ofl.txt") })
+                Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Type, "خط IBM Plex Mono", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Mono", "ibm-plex-mono-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, trailing = null)

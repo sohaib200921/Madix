@@ -24,6 +24,7 @@ import com.madixnexus.desktop.core.Biometric
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.os.Dialogs
 import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.LocalWindowState
 import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.os.Prefs
 import com.madixnexus.desktop.core.os.SingleInstance
@@ -169,8 +170,8 @@ fun main() {
                     memory.save(s, p, pl)
                 }
             }
-            CompositionLocalProvider(LocalApp provides app, LocalContext provides context, LocalBack provides back) {
-                MadixTheme(session.theme) {
+            CompositionLocalProvider(LocalApp provides app, LocalContext provides context, LocalBack provides back, LocalWindowState provides state) {
+                MadixTheme(session.theme, session.network) {
                     if (session.loaded) MadixRoot()
                 }
             }

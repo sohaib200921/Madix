@@ -22,6 +22,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.store.ThemeMode
+import com.madixnexus.desktop.data.AppBackdrop
+import com.madixnexus.desktop.data.NetworkInfo
+import com.madixnexus.desktop.ui.components.LocalPageSurface
+import com.madixnexus.desktop.ui.components.PageSurface
+import com.madixnexus.desktop.ui.components.pageBase
 
 // ---------------------------------------------------------------------
 // الألوان: كحلي عميق + طيف العلامة (أزرق ملكي ← أزرق كهربائي ← سماوي)
@@ -214,9 +219,23 @@ fun paletteFor(mode: ThemeMode, systemDark: Boolean): Palette = when (mode) {
     ThemeMode.System -> if (systemDark) DarkPalette else LightPalette
 }
 
+/**
+ * خلفية الصفحات من صفحة التصاميم: لونها وملمسها، ولونا الهوية اللذان يُرسم بهما الملمس في الوضع الحالي.
+ * بلا إعداد من الخادم (خادم أقدم): أبيض سادة بشفق لوني كالموقع.
+ */
+fun pageSurface(network: NetworkInfo?, palette: Palette, black: Boolean): PageSurface {
+    val b = network?.backdrop
+    val app = b?.windows ?: AppBackdrop()
+    val primary = if (palette.dark) hex(network?.accent, palette.primary) else hex(network?.primary, palette.primary)
+    val accent2 = if (palette.dark) hex(b?.accent2Dark, palette.violet) else hex(b?.accent2, palette.violet)
+    return PageSurface(app.background, app.texture, primary, accent2, black)
+}
+
 @Composable
-fun MadixTheme(mode: ThemeMode = ThemeMode.Light, content: @Composable () -> Unit) {
-    val palette = paletteFor(mode, isSystemInDarkTheme())
+fun MadixTheme(mode: ThemeMode = ThemeMode.Light, network: NetworkInfo? = null, content: @Composable () -> Unit) {
+    val base = paletteFor(mode, isSystemInDarkTheme())
+    val surface = pageSurface(network, base, mode == ThemeMode.Black)
+    val palette = base.copy(bg = pageBase(surface.background, base.dark, surface.black, surface.primary, base.bg))
     val type = Type()
     val m3Type = Typography(
         bodyLarge = type.body.copy(fontSize = 15.sp), bodyMedium = type.body, bodySmall = type.caption,
@@ -226,6 +245,7 @@ fun MadixTheme(mode: ThemeMode = ThemeMode.Light, content: @Composable () -> Uni
     )
     CompositionLocalProvider(
         LocalPalette provides palette,
+        LocalPageSurface provides surface,
         LocalType provides type,
         LocalLayoutDirection provides LayoutDirection.Rtl,
     ) {

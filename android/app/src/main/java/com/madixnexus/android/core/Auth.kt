@@ -31,8 +31,11 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
         get() = listOf(Build.MANUFACTURER.replaceFirstChar { it.uppercase() }, Build.MODEL)
             .filter { it.isNotBlank() }.distinct().joinToString(" ").take(100).ifBlank { "Android" }
 
-    suspend fun login(server: String, username: String, password: String, tenant: String? = null, code: String? = null): LoginOutcome {
-        val root = Endpoint(server.trimEnd('/'), null, null)
+    suspend fun login(
+        server: String, username: String, password: String, tenant: String? = null, code: String? = null,
+        remember: Boolean = session.current.remember, lang: String? = null,
+    ): LoginOutcome {
+        val root = Endpoint(server.trimEnd('/'), null, null, lang)
         return try {
             val r = repo.login(root, mapOf(
                 "username" to username.trim(), "password" to password, "tenant" to tenant, "code" to code,
@@ -44,7 +47,7 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             }
             val result = AppJson.decodeFromJsonElement(LoginResult.serializer(), r)
             if (result.token.isBlank()) return LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
-            session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim())
+            session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim(), remember)
             manualLogout = false
             refreshFeatures()
             LoginOutcome.Success
@@ -119,15 +122,15 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     fun verifyUnlock(cipher: Cipher, sealed: String): Boolean = vault.bioOpen(cipher, sealed).isNotBlank()
 
     /** الدخول بالبصمة بعد فك رمز الجهاز بالمُشفِّر الذي صادقت عليه نافذة البصمة */
-    suspend fun biometricLogin(cipher: Cipher): LoginOutcome {
+    suspend fun biometricLogin(cipher: Cipher, remember: Boolean = session.current.remember, lang: String? = null): LoginOutcome {
         val record = session.current.bio ?: return LoginOutcome.Failure("سجّل الدخول بكلمة المرور.")
         return try {
             val deviceToken = vault.bioOpen(cipher, record.sealedToken)
-            val endpoint = Endpoint(record.server, record.tenant, null)
+            val endpoint = Endpoint(record.server, record.tenant, null, lang)
             val r = repo.biometricLogin(endpoint, mapOf("device_id" to record.deviceId, "device_token" to deviceToken, "device" to deviceName, "platform" to "android"))
             val newToken = r.deviceToken
             if (newToken != null) session.setBio(record.copy(sealedToken = vault.bioSeal(newToken)))
-            session.signIn(record.server, r.tenant ?: record.tenant, r.token, r.user, r.network, record.username)
+            session.signIn(record.server, r.tenant ?: record.tenant, r.token, r.user, r.network, record.username, remember)
             manualLogout = false
             refreshFeatures()
             LoginOutcome.Success

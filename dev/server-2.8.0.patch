@@ -1,0 +1,964 @@
+diff --git a/app/Controllers/DistributorController.php b/app/Controllers/DistributorController.php
+index a8c5723..aa3769e 100644
+--- a/app/Controllers/DistributorController.php
++++ b/app/Controllers/DistributorController.php
+@@ -70,8 +70,11 @@ final class DistributorController extends Controller
+             'area_id'          => $d['area_id'] && DB::value('SELECT id FROM areas WHERE id = ?', [$d['area_id']]) ? (int) $d['area_id'] : null,
+             'discount_percent' => round((float) ($d['discount_percent'] ?? 0), 2),
+             'is_active'        => $request->bool('is_active') ? 1 : 0,
+-            'target_cards'     => ($d['target_cards'] ?? '') !== '' && $d['target_cards'] !== null ? (int) $d['target_cards'] : null,
+-            'commission_off'   => $request->bool('commission_off') ? 1 : 0,
++            // هدف الشهر والإعفاء من العمولة: نموذج الموقع يرسل خانة الهدف دائماً، فغيابها يعني تطبيقاً قديماً لا يعرف الحقلين،
++            // فيبقيان كما هما (خانة «بلا عمولة» غير المؤشَّرة لا تُرسل أصلاً)
++            'target_cards'     => !$request->has('target_cards') && $dist !== null ? ($dist['target_cards'] !== null ? (int) $dist['target_cards'] : null)
++                : (($d['target_cards'] ?? '') !== '' && $d['target_cards'] !== null ? (int) $d['target_cards'] : null),
++            'commission_off'   => !$request->has('target_cards') && $dist !== null ? (int) $dist['commission_off'] : ($request->bool('commission_off') ? 1 : 0),
+             'notes'            => $d['notes'],
+         ];
+     }
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index c4bef7e..f1494bf 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -41,7 +41,9 @@ final class MobileController extends Controller
+             !\App\Core\Platform::enabled() && \App\Core\Server::managed() ? ['server'] : [],
+             // ميزات المنصة داخل نظام الزبون: الاشتراك والدعم، ورسائل المشتركين حين يعمل بوت المنصة
+             \App\Core\Platform::enabled() && \App\Core\Tenant::current() !== null ? ['billing', 'support'] : [],
+-            InboxController::available() ? ['inbox'] : []
++            InboxController::available() ? ['inbox'] : [],
++            // صفحات 2.7.0 في التطبيق (2.8.0)، ومسارات الشبكة ومركز المتابعة بعد تفعيلها للشبكة
++            MobileFleetController::features()
+         );
+     }
+ 
+@@ -88,6 +90,20 @@ final class MobileController extends Controller
+             'primary'  => $palette[1],
+             'accent'   => $palette[2],
+             'oled'     => $theme['oled'] === '1',
++            'backdrop' => self::backdrop($theme),
++        ];
++    }
++
++    /** خلفية صفحات التطبيقين من صفحة التصاميم، ولونا الملمس (الثاني في الوضعين الفاتح والداكن) */
++    public static function backdrop(?array $theme = null): array
++    {
++        $theme ??= Theme::current();
++        $palette = Theme::PALETTES[$theme['palette']] ?? Theme::PALETTES['royal'];
++        return [
++            'windows' => Theme::app('windows', $theme),
++            'android' => Theme::app('android', $theme),
++            'accent2' => $palette[3],
++            'accent2_dark' => $palette[4],
+         ];
+     }
+ 
+@@ -106,6 +122,8 @@ final class MobileController extends Controller
+             'username'    => (string) $emp['username'],
+             'is_owner'    => (bool) $emp['is_owner'],
+             'permissions' => array_values(Auth::permissions()),
++            // تبويبات مركز المتابعة المتاحة لهذا الموظف (فارغة حين لا تظهر الصفحة)
++            'ops_tabs'    => array_keys(OperationsController::tabs()),
+         ];
+     }
+ 
+@@ -123,7 +141,9 @@ final class MobileController extends Controller
+             'login'    => Brand::onPlatform() && \App\Core\Tenant::slug() === null ? 'platform' : 'network',
+             'features' => self::features(),
+             'version'  => APP_VERSION,
+-            'network'  => Brand::onPlatform() ? ['name' => Brand::NAME, 'logo' => '', 'currency' => '', 'phone' => '', 'primary' => '#2453d6', 'accent' => '#5383ff', 'oled' => Theme::current()['oled'] === '1'] : $this->network($request),
++            // رابط «نسيت كلمة المرور؟» في شاشة الدخول: صفحة الاستعادة على الموقع تعمل برسائل SMS للمنصة
++            'forgot'   => \App\Core\Platform::enabled() && \App\Platform\PlatformSms::enabled('reset'),
++            'network'  => Brand::onPlatform() ? ['name' => Brand::NAME, 'logo' => '', 'currency' => '', 'phone' => '', 'primary' => '#2453d6', 'accent' => '#5383ff', 'oled' => Theme::current()['oled'] === '1', 'backdrop' => self::backdrop()] : $this->network($request),
+         ]);
+     }
+ 
+diff --git a/app/Controllers/MobileFleetController.php b/app/Controllers/MobileFleetController.php
+new file mode 100644
+index 0000000..11a6e0f
+--- /dev/null
++++ b/app/Controllers/MobileFleetController.php
+@@ -0,0 +1,639 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\Auth;
++use App\Core\DB;
++use App\Core\HttpException;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Settings;
++use App\Services\Bills;
++use App\Services\Commissions;
++use App\Services\ContentFilter;
++use App\Services\ControlRoom;
++use App\Services\Finance;
++use App\Services\Fleet;
++use App\Services\InternetLines;
++use App\Services\LinkMonitor;
++use App\Services\LoginWatch;
++use App\Services\NetworkReview;
++use App\Services\OutageAlerts;
++use App\Services\Radius;
++use App\Services\RestoreCheck;
++use App\Services\SmsService;
++use App\Services\WhatIf;
++use DomainException;
++
++/**
++ * تطبيق الجوال وتطبيق الويندوز: صفحات 2.7.0 بصيغة JSON (غرفة التحكم، مركز المتابعة، خطوط الإنترنت، جودة الروابط،
++ * RADIUS، الشبكة الآمنة، الدخول إلى الأجهزة، الفواتير، العمولات، حاسبة «لو»، ونوافذ بطاقات لوحة التحكم).
++ * القراءة هنا، والتعديل يمر عبر متحكمات الموقع نفسها بصلاحياتها وتحققاتها.
++ */
++final class MobileFleetController extends Controller
++{
++    /** الصفحات التي تعرضها هذه الواجهة: يقرؤها التطبيق من features ليظهر ما يدعمه الخادم فقط */
++    public const FEATURES = ['control', 'dash_details', 'lines', 'links', 'radius', 'filter', 'logins', 'bills', 'commissions', 'whatif'];
++
++    /** صفحات تظهر بعد تفعيل ميزات 2.7.0 للشبكة */
++    public static function features(): array
++    {
++        return array_merge(self::FEATURES, Fleet::enabled() ? ['fleet', 'metro', 'operations'] : []);
++    }
++
++    private static function i(mixed $v): ?int
++    {
++        return $v === null || $v === '' ? null : (int) $v;
++    }
++
++    private static function f(mixed $v, int $digits = 2): ?float
++    {
++        return $v === null || $v === '' ? null : round((float) $v, $digits);
++    }
++
++    /** إزالة علامات العزل (U+2068/U+2069) التي يضيفها الموقع حول الأسماء */
++    private static function plain(mixed $v): mixed
++    {
++        if (is_string($v)) {
++            return str_replace(["\u{2068}", "\u{2069}"], '', $v);
++        }
++        if (is_array($v)) {
++            return array_map([self::class, 'plain'], $v);
++        }
++        return $v;
++    }
++
++    private static function smsReady(): bool
++    {
++        return SmsService::configured() && trim((string) Settings::get('outage_alert.sms_numbers', '')) !== '';
++    }
++
++    private static function alertRow(array $a): array
++    {
++        return [
++            'id' => (int) $a['id'], 'level' => (string) ($a['level'] ?? 'info'), 'title' => (string) ($a['title'] ?? ''),
++            'message' => (string) ($a['message'] ?? ''), 'created_at' => $a['created_at'] ?? null,
++        ];
++    }
++
++    // ------------------------------------------------------------------
++    // غرفة التحكم ونوافذ لوحة التحكم
++    // ------------------------------------------------------------------
++
++    public function control(Request $request): Response
++    {
++        $data = self::plain(ControlRoom::data());
++        // المبالغ أرقاماً (الموقع يعرضها نصوصاً منسّقة بالعملة)، والتطبيق ينسّقها
++        if (isset($data['money'])) {
++            $m = DashboardController::money(date('Y-m-d 00:00:00'));
++            $data['money'] = ['sales' => round((float) $m['sales_today'], 2), 'cards' => (int) $m['sales_qty_today'], 'collected' => round((float) $m['collected_today'], 2)];
++        }
++        return json_response(['ok' => true] + $data);
++    }
++
++    /** تفاصيل بطاقات لوحة التحكم: آخر ساعة، والأجهزة بسرعاتها، والمخزون، والمشتركون قرب الانتهاء، ومبيعات 14 يوماً */
++    public function dashboardDetails(Request $request): Response
++    {
++        [$rScope, $rParams] = Auth::routerScope('r.id');
++        [$mScope, $mParams] = Auth::routerScope('m.router_id');
++        [$sScope, $sParams] = Auth::routerScope('s.router_id', true);
++        $financial = can('reports.financial') || can('sales.view');
++
++        $sess = DB::row("SELECT COUNT(*) AS n FROM sessions s WHERE s.stopped_at IS NULL" . $sScope, $sParams);
++        $routers = DB::rows(
++            "SELECT r.id, r.name, r.status, r.cpu_load, r.active_hotspot, r.active_ppp, r.last_seen_at, r.rx_bps, r.tx_bps, a.name AS area_name
++             FROM routers r LEFT JOIN areas a ON a.id = r.area_id WHERE r.is_active = 1" . $rScope . " ORDER BY r.status = 'online', r.name",
++            $rParams
++        );
++        $rx = (int) array_sum(array_column($routers, 'rx_bps'));
++        $tx = (int) array_sum(array_column($routers, 'tx_bps'));
++
++        // آخر ساعة كل خمس دقائق (كما في نافذة الموقع)، ثم القراءة الحالية
++        $live = [];
++        foreach (DB::rows(
++            "SELECT x.b * 300 AS t, ROUND(SUM(x.users)) AS users, ROUND(SUM(x.rx)) AS rx, ROUND(SUM(x.tx)) AS tx FROM (
++                SELECT m.router_id, FLOOR(UNIX_TIMESTAMP(m.created_at) / 300) AS b,
++                       AVG(COALESCE(m.active_hotspot, 0) + COALESCE(m.active_ppp, 0)) AS users,
++                       AVG(COALESCE(m.rx_bps, 0)) AS rx, AVG(COALESCE(m.tx_bps, 0)) AS tx
++                FROM router_metrics m WHERE m.created_at >= ? AND m.online = 1" . $mScope . "
++                GROUP BY m.router_id, b
++             ) x GROUP BY x.b ORDER BY x.b",
++            array_merge([date('Y-m-d H:i:s', time() - 3600)], $mParams)
++        ) as $r) {
++            $ago = (int) round((time() - (int) $r['t']) / 60);
++            if ($ago <= 60) {
++                $live[] = ['ago' => $ago, 'online' => (int) $r['users'], 'rx' => (int) $r['rx'], 'tx' => (int) $r['tx']];
++            }
++        }
++        $live[] = ['ago' => 0, 'online' => (int) $sess['n'], 'rx' => $rx, 'tx' => $tx];
++
++        $stock = [];
++        if (can('cards.view')) {
++            $by = [];
++            foreach (DB::rows("SELECT category_id, COUNT(*) AS n FROM cards WHERE status = 'new' AND is_disabled = 0 GROUP BY category_id") as $g) {
++                $by[(int) $g['category_id']] = (int) $g['n'];
++            }
++            foreach (DB::rows('SELECT id, name, color, low_stock FROM categories WHERE is_active = 1 AND is_custom = 0 ORDER BY sort, price') as $c) {
++                $stock[] = ['id' => (int) $c['id'], 'name' => (string) $c['name'], 'color' => (string) ($c['color'] ?? ''),
++                    'available' => $by[(int) $c['id']] ?? 0, 'low_stock' => (int) $c['low_stock']];
++            }
++        }
++
++        $expiring = can('subscribers.view') ? array_map(static fn ($s) => [
++            'id' => (int) $s['id'], 'name' => (string) $s['full_name'], 'phone' => $s['phone'], 'plan' => (string) $s['plan_name'], 'expires_at' => $s['expires_at'],
++        ], DB::rows(
++            "SELECT s.id, s.full_name, s.phone, s.expires_at, p.name AS plan_name FROM subscribers s JOIN plans p ON p.id = s.plan_id
++             WHERE s.status = 'active' AND s.expires_at BETWEEN ? AND ? ORDER BY s.expires_at LIMIT 8",
++            [date('Y-m-d H:i:s', time() - 86400), date('Y-m-d H:i:s', time() + 7 * 86400)]
++        )) : [];
++
++        $money = null;
++        if ($financial) {
++            $money = DashboardController::money(date('Y-m-d 00:00:00'));
++            $from = date('Y-m-d', strtotime('-13 days'));
++            $sales = DB::pairs("SELECT DATE(created_at), SUM(total) FROM sales WHERE status = 'completed' AND created_at >= ? GROUP BY DATE(created_at)", [$from . ' 00:00:00']);
++            $renew = DB::pairs("SELECT DATE(created_at), SUM(amount) FROM subscriber_transactions WHERE type = 'renewal' AND created_at >= ? GROUP BY DATE(created_at)", [$from . ' 00:00:00']);
++            $days = [];
++            for ($i = 13; $i >= 0; $i--) {
++                $d = date('Y-m-d', strtotime("-$i days"));
++                $days[] = ['date' => $d, 'value' => round((float) ($sales[$d] ?? 0) + (float) ($renew[$d] ?? 0), 2)];
++            }
++            $money = [
++                'sales_today' => round((float) $money['sales_today'], 2), 'sales_qty_today' => (int) $money['sales_qty_today'],
++                'collected_today' => round((float) $money['collected_today'], 2), 'debts' => round((float) $money['debts'], 2), 'days' => $days,
++            ];
++        }
++
++        return json_response([
++            'ok' => true,
++            'rx' => $rx, 'tx' => $tx,
++            'live' => $live,
++            'routers' => array_map(static fn ($r) => [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status'], 'cpu' => self::i($r['cpu_load']),
++                'users' => (int) $r['active_hotspot'] + (int) $r['active_ppp'], 'rx' => (int) $r['rx_bps'], 'tx' => (int) $r['tx_bps'],
++                'last_seen' => $r['last_seen_at'], 'area' => $r['area_name'],
++            ], $routers),
++            'stock' => $stock,
++            'expiring' => $expiring,
++            'money' => $money,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // مركز المتابعة
++    // ------------------------------------------------------------------
++
++    public function operations(Request $request): Response
++    {
++        $tabs = OperationsController::tabs();
++        if (!$tabs) {
++            throw new HttpException(403);
++        }
++        $tab = $request->str('tab', (string) array_key_first($tabs));
++        if (!isset($tabs[$tab])) {
++            throw new HttpException(403);
++        }
++        $from = $request->str('from', date('Y-m-d', strtotime('-29 days')));
++        $to = $request->str('to', date('Y-m-d'));
++        $money = can('reports.financial');
++        $out = ['ok' => true, 'tabs' => array_map(static fn ($k, $l) => ['key' => $k, 'label' => $l], array_keys($tabs), $tabs), 'tab' => $tab,
++            'from' => $from, 'to' => $to, 'money' => $money];
++        try {
++            if ($tab === 'incidents') {
++                $d = NetworkReview::incidents($from, $to);
++                $out['total'] = ['people' => (int) $d['total']['people'], 'seconds' => (int) $d['total']['seconds'], 'days' => (int) $d['total']['days'],
++                    'cost' => $money ? round((float) $d['total']['cost'], 2) : null, 'exposure' => $money ? round((float) $d['total']['exposure'], 2) : null];
++                $out['outages'] = array_map(static function ($o) use ($d, $money) {
++                    $reports = array_map(static fn ($m) => ['id' => (int) $m['id'], 'name' => $m['full_name'], 'body' => (string) $m['body'],
++                        'reported_at' => $m['reported_at'], 'closed_at' => $m['closed_at']], $d['complaints'][(int) $o['id']] ?? []);
++                    return [
++                        'id' => (int) $o['id'], 'title' => (string) $o['title'], 'started_at' => $o['started_at'], 'ended_at' => $o['ended_at'],
++                        'seconds' => (int) $o['seconds'], 'people' => (int) $o['people'], 'credited' => (int) $o['credited'],
++                        'cost' => $money ? round((float) $o['cost'], 2) : null, 'exposure' => $money ? round((float) $o['exposure'], 2) : null,
++                        'parts' => $money ? round((float) $o['parts'], 2) : null, 'labour' => $money ? round((float) ($o['labour_cost'] ?? 0), 2) : null,
++                        'task_id' => self::i($o['task_id']), 'task_status' => $o['task_status'], 'tech' => $o['tech'], 'reports' => $reports,
++                    ];
++                }, $d['outages']);
++            } elseif ($tab === 'renewals') {
++                $out['follow'] = array_map(static fn ($s) => [
++                    'id' => (int) $s['id'], 'name' => (string) $s['full_name'], 'expires_at' => $s['expires_at'], 'days' => (int) $s['days'],
++                    'events' => (int) $s['events'], 'unresolved' => (int) $s['unresolved'],
++                    'renewals' => (int) ($s['history']['renewals'] ?? 0), 'recent' => $s['history']['recent'] ?? null,
++                ], NetworkReview::followUp());
++            } elseif ($tab === 'compare') {
++                $d = NetworkReview::compare($from, $to, $request->ids('sites'));
++                $out['sites'] = array_map(static fn ($id, $name) => ['id' => (int) $id, 'name' => (string) $name], array_keys($d['sites']), $d['sites']);
++                $out['selected'] = array_map('intval', $d['ids']);
++                $out['rows'] = array_values(array_map(static fn ($s) => [
++                    'id' => (int) $s['id'], 'name' => (string) $s['name'], 'subs' => (int) $s['subs'], 'profit' => round((float) $s['profit'], 2),
++                    'stability' => self::f($s['stability']), 'episodes' => (int) $s['episodes'], 'seconds' => (int) $s['seconds'],
++                    'bytes' => self::i($s['bytes']), 'jobs' => (int) $s['jobs'], 'parts' => round((float) $s['parts'], 2),
++                ], $d['rows']));
++            } else {
++                $out['last'] = DB::value("SELECT MAX(finished_at) FROM restore_checks WHERE stage = 'ok'");
++                $out['checks'] = array_map(static fn ($c) => [
++                    'id' => (int) $c['id'], 'started_at' => $c['started_at'], 'finished_at' => $c['finished_at'], 'archive' => $c['archive'],
++                    'tables' => (int) $c['tables_checked'], 'duration_ms' => self::i($c['duration_ms']), 'stage' => (string) $c['stage'],
++                    'stage_label' => RestoreCheck::STEPS[$c['stage']] ?? (string) $c['stage'],
++                ], DB::rows('SELECT * FROM restore_checks ORDER BY id DESC LIMIT 25'));
++            }
++        } catch (DomainException) {
++            return json_response(['ok' => false, 'message' => 'راجع الفترة المختارة وعدد الأبراج.'], 422);
++        }
++        return json_response($out);
++    }
++
++    // ------------------------------------------------------------------
++    // خطوط الإنترنت
++    // ------------------------------------------------------------------
++
++    private static function lineRow(array $l, array $usage): array
++    {
++        $online = ($l['router_status'] ?? '') === 'online';
++        return [
++            'id' => (int) $l['id'], 'name' => (string) $l['name'], 'provider' => $l['provider'], 'router_id' => (int) $l['router_id'],
++            'router' => (string) $l['router_name'], 'router_online' => $online, 'interface' => (string) $l['interface'], 'gateway' => $l['gateway'],
++            'check_ip' => (string) $l['check_ip'], 'priority' => (int) $l['priority'], 'down_mbps' => self::f($l['down_mbps']), 'up_mbps' => self::f($l['up_mbps']),
++            'monthly_cost' => self::f($l['monthly_cost']), 'quota_gb' => self::f($l['quota_gb']), 'failover' => (int) $l['failover'] === 1,
++            'active' => (int) $l['is_active'] === 1, 'notes' => $l['notes'], 'state' => $l['state'] ?? 'unknown', 'state_changed_at' => $l['state_changed_at'],
++            'running' => $l['running'] === null ? null : (int) $l['running'] === 1, 'rx' => self::i($l['rx_bps']), 'tx' => self::i($l['tx_bps']),
++            'rtt' => self::f($l['rtt'], 1), 'loss' => self::f($l['loss'], 1), 'checked_at' => $l['last_checked_at'], 'error' => $l['last_error'],
++            'applied_at' => $l['applied_at'], 'apply_error' => $l['apply_error'],
++            'today' => (int) ($usage['today'] ?? 0), 'month' => (int) ($usage['month'] ?? 0),
++        ];
++    }
++
++    private static function line(int $id): array
++    {
++        $l = DB::row('SELECT l.*, r.name AS router_name, r.status AS router_status FROM internet_lines l JOIN routers r ON r.id = l.router_id WHERE l.id = ?', [$id]);
++        if (!$l) {
++            throw new HttpException(404);
++        }
++        if (!Auth::canRouter((int) $l['router_id'])) {
++            throw new HttpException(403);
++        }
++        return $l;
++    }
++
++    public function lines(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('l.router_id');
++        $lines = DB::rows("SELECT l.*, r.name AS router_name, r.status AS router_status FROM internet_lines l JOIN routers r ON r.id = l.router_id
++            WHERE 1 = 1 $scope ORDER BY r.name, l.priority, l.name", $params);
++        $usage = InternetLines::usageMap(array_map('intval', array_column($lines, 'id')));
++        $counts = ['all' => 0, 'up' => 0, 'degraded' => 0, 'down' => 0, 'rx' => 0, 'tx' => 0, 'month' => 0, 'cost' => 0.0];
++        $items = [];
++        foreach ($lines as $l) {
++            $row = self::lineRow($l, $usage[(int) $l['id']] ?? []);
++            $items[] = $row;
++            if (!$row['active']) {
++                continue;
++            }
++            $counts['all']++;
++            if ($row['router_online'] && in_array($row['state'], ['up', 'degraded', 'down'], true)) {
++                $counts[$row['state']]++;
++            }
++            if ($row['router_online']) {
++                $counts['rx'] += (int) $row['rx'];
++                $counts['tx'] += (int) $row['tx'];
++            }
++            $counts['month'] += $row['month'];
++            $counts['cost'] += (float) $row['monthly_cost'];
++        }
++        $counts['cost'] = round($counts['cost'], 2);
++        return json_response([
++            'ok' => true, 'items' => $items, 'counts' => $counts,
++            'settings' => ['alerts' => Settings::bool('lines.alerts'), 'sms' => Settings::bool('lines.sms'), 'sms_ready' => self::smsReady()],
++        ]);
++    }
++
++    public function lineShow(Request $request, int $id): Response
++    {
++        $l = self::line($id);
++        $range = isset(InternetLines::RANGES[$request->str('range')]) ? $request->str('range') : '24h';
++        $usage = InternetLines::usageMap([$id]);
++        return json_response([
++            'ok' => true,
++            'line' => self::lineRow($l, $usage[$id] ?? []),
++            'range' => $range,
++            'series' => InternetLines::series($id, $range),
++            'daily' => InternetLines::daily($id),
++            'siblings' => array_map(static fn ($s) => ['id' => (int) $s['id'], 'name' => (string) $s['name'], 'priority' => (int) $s['priority'],
++                'failover' => (int) $s['failover'] === 1, 'active' => (int) $s['is_active'] === 1, 'state' => $s['state'] ?? 'unknown'],
++                DB::rows('SELECT id, name, priority, failover, is_active, state FROM internet_lines WHERE router_id = ? AND id <> ? ORDER BY priority, name', [$l['router_id'], $id])),
++            'events' => array_map([self::class, 'alertRow'], DB::rows("SELECT * FROM alerts WHERE type = 'lines' AND (ref = ? OR ref = ? OR ref = ? OR ref LIKE ?) ORDER BY id DESC LIMIT 15",
++                ['line:down:' . $id, 'line:up:' . $id, 'line:degraded:' . $id, 'line:quota:' . $id . ':%'])),
++        ]);
++    }
++
++    /** خيارات نموذج الخط: الأجهزة، وعناوين الفحص المقترحة والمستخدمة */
++    public function lineOptions(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('id');
++        $id = $request->int('id');
++        $used = [];
++        foreach (DB::rows('SELECT router_id, check_ip FROM internet_lines WHERE id <> ?', [$id]) as $u) {
++            $used[(string) (int) $u['router_id']][] = (string) $u['check_ip'];
++        }
++        return json_response([
++            'ok' => true,
++            'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status']],
++                DB::rows("SELECT id, name, status FROM routers WHERE is_active = 1 $scope ORDER BY name", $params)),
++            'check_ips' => InternetLines::CHECK_IPS,
++            'used' => (object) $used,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // جودة الروابط
++    // ------------------------------------------------------------------
++
++    private static function linkRow(array $m): array
++    {
++        $limits = LinkMonitor::limits($m);
++        return [
++            'id' => (int) $m['id'], 'name' => (string) $m['name'], 'site_id' => self::i($m['site_id']), 'site' => $m['site_name'] ?? null,
++            'router_id' => (int) $m['router_id'], 'router' => (string) ($m['router_name'] ?? ''), 'router_online' => ($m['router_status'] ?? '') === 'online',
++            'address' => $m['address'], 'interface' => $m['interface'], 'remote_mac' => $m['remote_mac'],
++            'signal_min' => self::i($m['signal_min']), 'ping_max' => self::i($m['ping_max']), 'loss_max' => self::i($m['loss_max']),
++            'limits' => $limits, 'active' => (int) $m['is_active'] === 1, 'state' => (int) $m['is_active'] === 1 ? ($m['state'] ?? 'unknown') : 'unknown',
++            'state_changed_at' => $m['state_changed_at'], 'reasons' => $m['reasons'], 'checked_at' => $m['last_checked_at'],
++            'signal' => self::i($m['last_signal']), 'snr' => self::i($m['last_snr']), 'ccq' => self::i($m['last_ccq']), 'rate' => $m['last_rate'],
++            'rtt' => self::f($m['last_rtt'], 1), 'loss' => self::f($m['last_loss'], 1), 'error' => $m['last_error'],
++        ];
++    }
++
++    private static function monitor(int $id): array
++    {
++        $m = DB::row('SELECT m.*, r.name AS router_name, r.status AS router_status, s.name AS site_name FROM link_monitors m
++            JOIN routers r ON r.id = m.router_id LEFT JOIN sites s ON s.id = m.site_id WHERE m.id = ?', [$id]);
++        if (!$m) {
++            throw new HttpException(404);
++        }
++        if (!Auth::canRouter((int) $m['router_id'])) {
++            throw new HttpException(403);
++        }
++        return $m;
++    }
++
++    public function links(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('m.router_id');
++        $links = DB::rows(
++            "SELECT m.*, r.name AS router_name, r.status AS router_status, s.name AS site_name
++             FROM link_monitors m JOIN routers r ON r.id = m.router_id LEFT JOIN sites s ON s.id = m.site_id
++             WHERE 1 = 1 $scope ORDER BY s.name IS NULL, s.name, m.name",
++            $params
++        );
++        $counts = ['all' => count($links), 'good' => 0, 'degraded' => 0, 'unknown' => 0];
++        $items = [];
++        $sparks = LinkMonitor::sparks(array_map('intval', array_column($links, 'id')));
++        foreach ($links as $l) {
++            $row = self::linkRow($l);
++            $counts[$row['state']] = ($counts[$row['state']] ?? 0) + 1;
++            $spark = $sparks[$row['id']] ?? [];
++            $sig = array_values(array_filter($spark['signal'] ?? [], static fn ($x) => $x !== null));
++            $row['spark'] = $sig ? ['kind' => 'signal', 'values' => array_map(static fn ($x) => round((float) $x, 1), $spark['signal'])]
++                : ['kind' => 'rtt', 'values' => array_map(static fn ($x) => $x === null ? null : round((float) $x, 1), $spark['rtt'] ?? [])];
++            $items[] = $row;
++        }
++        $to = OutageAlerts::recipients();
++        return json_response([
++            'ok' => true, 'items' => $items, 'counts' => $counts,
++            'settings' => [
++                'interval' => LinkMonitor::interval(), 'signal_min' => Settings::int('links.signal_min', -75), 'ping_max' => Settings::int('links.ping_max', 50),
++                'loss_max' => Settings::int('links.loss_max', 5), 'confirm' => LinkMonitor::confirmCount(),
++                'alert_enabled' => LinkMonitor::alertsEnabled(), 'alert_back' => Settings::bool('link_alert.back'),
++                'recipients' => count($to['chats']) + count($to['numbers']),
++            ],
++        ]);
++    }
++
++    public function linkShow(Request $request, int $id): Response
++    {
++        $m = self::monitor($id);
++        $range = isset(LinkMonitor::RANGES[$request->str('range')]) ? $request->str('range') : '24h';
++        return json_response([
++            'ok' => true,
++            'link' => self::linkRow($m),
++            'range' => $range,
++            'wireless' => LinkMonitor::wireless($m),
++            'series' => LinkMonitor::series($id, $range),
++            'samples' => array_map(static fn ($s) => [
++                'at' => $s['created_at'], 'signal' => self::i($s['signal']), 'snr' => self::i($s['snr'] ?? null), 'ccq' => self::i($s['ccq'] ?? null),
++                'rtt' => self::f($s['rtt'], 1), 'rtt_max' => self::f($s['rtt_max'] ?? null, 1), 'loss' => self::f($s['loss'], 1), 'bad' => (int) ($s['bad'] ?? 0) === 1,
++            ], DB::rows('SELECT * FROM link_samples WHERE monitor_id = ? ORDER BY id DESC LIMIT 60', [$id])),
++            'events' => array_map([self::class, 'alertRow'], DB::rows("SELECT * FROM alerts WHERE type = 'link_quality' AND ref = ? ORDER BY id DESC LIMIT 20", ['link:' . $id])),
++        ]);
++    }
++
++    public function linkOptions(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('id');
++        return json_response([
++            'ok' => true,
++            'sites' => array_map(static fn ($id, $name) => ['id' => (int) $id, 'name' => (string) $name], array_keys($p = DB::pairs('SELECT id, name FROM sites ORDER BY name')), $p),
++            'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'site_id' => self::i($r['site_id']), 'status' => (string) $r['status']],
++                DB::rows("SELECT id, name, site_id, status FROM routers WHERE is_active = 1 $scope ORDER BY name", $params)),
++            'defaults' => ['signal_min' => Settings::int('links.signal_min', -75), 'ping_max' => Settings::int('links.ping_max', 50), 'loss_max' => Settings::int('links.loss_max', 5)],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // RADIUS
++    // ------------------------------------------------------------------
++
++    public function radius(Request $request): Response
++    {
++        $on = Radius::enabled();
++        $down = Radius::downSince();
++        $state = !$on ? 'off' : (Radius::inFallback() ? 'fallback' : ($down !== null ? 'down' : 'up'));
++        $routers = [];
++        foreach (DB::rows('SELECT id, name, host, status, version, ros_major, is_active, radius_mode, radius_address, radius_state, radius_error, radius_applied_at FROM routers ORDER BY name') as $r) {
++            $linked = (int) $r['radius_mode'] === 1;
++            $routers[] = [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'host' => (string) $r['host'], 'status' => (string) $r['status'],
++                'version' => $r['version'], 'ros_major' => self::i($r['ros_major']), 'active' => (int) $r['is_active'] === 1,
++                'linked' => $linked, 'address' => $r['radius_address'], 'host_ip' => filter_var($r['host'], FILTER_VALIDATE_IP) ? (string) $r['host'] : null,
++                'state' => $r['radius_state'], 'error' => $r['radius_error'], 'applied_at' => $r['radius_applied_at'],
++                'local' => $linked ? Radius::localCount((int) $r['id']) : 0,
++            ];
++        }
++        return json_response([
++            'ok' => true, 'enabled' => $on, 'state' => $state, 'down_since' => $down,
++            'server_id' => Radius::serverId() ?: null, 'address' => (string) Settings::get('radius.address', ''), 'has_secret' => Radius::secret() !== '',
++            'interim' => Radius::interim(), 'interims' => Radius::interims(), 'fallback' => Radius::fallback(), 'fallback_after' => Radius::fallbackAfter(),
++            'stats' => Radius::stats(), 'routers' => $routers,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الشبكة الآمنة (فلترة المحتوى)
++    // ------------------------------------------------------------------
++
++    public function filter(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        $routers = DB::rows("SELECT r.id, r.name, r.status, r.version, r.ros_major, r.is_active,
++                f.enabled, f.dirty, f.applied_at, f.apply_error, f.warning, f.checked_at, f.redirected, f.listed
++            FROM routers r LEFT JOIN router_filters f ON f.router_id = r.id
++            WHERE (r.is_active = 1 OR f.router_id IS NOT NULL) $scope ORDER BY r.name", $params);
++        $counts = ['all' => count($routers), 'rows' => 0, 'on' => 0, 'applied' => 0, 'errors' => 0, 'redirected' => 0, 'listed' => 0];
++        $items = [];
++        foreach ($routers as $r) {
++            $has = $r['enabled'] !== null;
++            $on = (int) $r['enabled'] === 1;
++            $applied = $on && $r['applied_at'] && !$r['apply_error'] && (int) $r['dirty'] === 0;
++            $counts['rows'] += $has ? 1 : 0;
++            $counts['on'] += $on ? 1 : 0;
++            $counts['applied'] += $applied ? 1 : 0;
++            $counts['errors'] += $r['apply_error'] && $on ? 1 : 0;
++            $counts['redirected'] += (int) $r['redirected'];
++            $counts['listed'] += (int) $r['listed'];
++            $items[] = [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status'], 'version' => $r['version'],
++                'ros_major' => self::i($r['ros_major']), 'active' => (int) $r['is_active'] === 1, 'has' => $has, 'enabled' => $on,
++                'dirty' => (int) $r['dirty'] === 1, 'applied' => $applied, 'applied_at' => $r['applied_at'], 'error' => $r['apply_error'],
++                'warning' => $r['warning'], 'checked_at' => $r['checked_at'], 'redirected' => (int) $r['redirected'], 'listed' => (int) $r['listed'],
++            ];
++        }
++        return json_response([
++            'ok' => true, 'items' => $items, 'counts' => $counts, 'global' => Auth::routerIds() === null,
++            'providers' => array_map(static fn ($k, $p) => ['key' => $k, 'name' => $p[0], 'dns' => [$p[1], $p[2]]], array_keys(ContentFilter::PROVIDERS), ContentFilter::PROVIDERS),
++            'plans' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => (string) $p['name'], 'active' => (int) $p['is_active'] === 1],
++                DB::rows("SELECT id, name, is_active FROM plans WHERE service = 'ppp' ORDER BY is_active DESC, name")),
++            'settings' => [
++                'provider' => (string) Settings::get('filter.provider', 'cloudflare'), 'scope' => ContentFilter::scope(),
++                'plans' => array_values(array_filter(array_map('intval', explode(',', (string) Settings::get('filter.plans', ''))))),
++                'gambling' => Settings::bool('filter.gambling'), 'block' => (string) Settings::get('filter.block', ''), 'force' => Settings::bool('filter.force'),
++                'max_block' => ContentFilter::MAX_BLOCK,
++            ],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الدخول إلى أجهزة MikroTik
++    // ------------------------------------------------------------------
++
++    public function logins(Request $request): Response
++    {
++        $filter = in_array($request->str('f'), LoginWatchController::FILTERS, true) ? $request->str('f') : 'all';
++        [$scope, $params] = Auth::routerScope('l.router_id');
++        $where = '1 = 1 ' . $scope;
++        if ($filter === 'strange') {
++            $where .= ' AND l.strange = 1';
++        } elseif ($filter === 'failed') {
++            $where .= ' AND l.ok = 0';
++        }
++        $router = $request->int('router');
++        if ($router > 0) {
++            $where .= ' AND l.router_id = ?';
++            $params[] = $router;
++        }
++        $page = MobileController::page($request);
++        $per = 50;
++        $total = (int) DB::value("SELECT COUNT(*) FROM router_logins l WHERE $where", $params);
++        $rows = DB::rows("SELECT l.*, r.name AS router_name FROM router_logins l JOIN routers r ON r.id = l.router_id WHERE $where ORDER BY l.id DESC LIMIT $per OFFSET " . (($page - 1) * $per), $params);
++        $known = DB::rows('SELECT k.*, e.name AS by_name FROM login_known k LEFT JOIN employees e ON e.id = k.created_by ORDER BY k.id DESC');
++        $knownList = array_column($known, 'address');
++        [$scope2, $params2] = Auth::routerScope('router_id');
++        $day = DB::row("SELECT SUM(ok = 1) AS logins, SUM(strange = 1) AS strange, SUM(CASE WHEN ok = 0 THEN attempts ELSE 0 END) AS failed
++            FROM router_logins WHERE created_at >= ? $scope2", array_merge([date('Y-m-d H:i:s', time() - 86400)], $params2));
++        [$scope3, $params3] = Auth::routerScope('id');
++        return json_response([
++            'ok' => true, 'page' => $page, 'total' => $total, 'has_more' => $page * $per < $total,
++            'items' => array_map(static fn ($r) => [
++                'id' => (int) $r['id'], 'router_id' => (int) $r['router_id'], 'router' => (string) $r['router_name'], 'at' => $r['created_at'],
++                'user' => $r['user'], 'address' => $r['address'], 'via' => $r['via'], 'ok' => (int) $r['ok'] === 1, 'strange' => (int) $r['strange'] === 1,
++                'attempts' => (int) $r['attempts'],
++                'known' => $r['address'] !== null && !LoginWatch::isStrange((string) $r['address'], $r['via'], $knownList),
++            ], $rows),
++            'day' => ['logins' => (int) ($day['logins'] ?? 0), 'strange' => (int) ($day['strange'] ?? 0), 'failed' => (int) ($day['failed'] ?? 0)],
++            'routers' => array_map(static fn ($id, $name) => ['id' => (int) $id, 'name' => (string) $name], array_keys($p = DB::pairs("SELECT id, name FROM routers WHERE 1 = 1 $scope3 ORDER BY name", $params3)), $p),
++            'known' => array_map(static fn ($k) => ['id' => (int) $k['id'], 'address' => (string) $k['address'], 'note' => $k['note'], 'by' => $k['by_name'], 'at' => $k['created_at']], $known),
++            'settings' => ['enabled' => LoginWatch::enabled(), 'fail_limit' => LoginWatch::failLimit(), 'sms' => Settings::bool('login_watch.sms'), 'sms_ready' => self::smsReady()],
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // الفواتير والعقود
++    // ------------------------------------------------------------------
++
++    public function bills(Request $request): Response
++    {
++        $bills = DB::rows('SELECT b.*, s.name AS site_name FROM recurring_bills b LEFT JOIN sites s ON s.id = b.site_id ORDER BY b.is_active DESC, b.due_day, b.name');
++        $today = date('Y-m-d');
++        $rank = ['overdue' => 0, 'today' => 1, 'due' => 2, 'later' => 3, 'paid' => 4, 'none' => 5, 'paused' => 6, 'ended' => 7];
++        $items = [];
++        foreach ($bills as $b) {
++            $st = Bills::status($b, $today);
++            $items[] = [
++                'id' => (int) $b['id'], 'name' => (string) $b['name'], 'category' => (string) $b['category'], 'amount' => round((float) $b['amount'], 2),
++                'due_day' => (int) $b['due_day'], 'site_id' => self::i($b['site_id']), 'site' => $b['site_name'], 'starts_on' => $b['starts_on'],
++                'auto_add' => (int) $b['auto_add'] === 1, 'remind_days' => (int) $b['remind_days'], 'party' => $b['party'], 'phone' => $b['phone'],
++                'ends_on' => $b['ends_on'], 'expiry_days' => (int) $b['expiry_days'], 'notes' => $b['notes'], 'active' => (int) $b['is_active'] === 1,
++                'paid_month' => $b['paid_month'],
++                'status' => ['key' => $st['key'], 'due' => $st['due'], 'days' => $st['days'], 'first_due' => $st['key'] === 'later' ? Bills::firstDue($b) : null],
++                'contract_days' => Bills::contractDays($b, $today),
++                '_rank' => [$rank[$st['key']] ?? 9, (int) $st['days'], (string) $b['name']],
++            ];
++        }
++        usort($items, static fn ($a, $b) => $a['_rank'] <=> $b['_rank']);
++        foreach ($items as &$it) {
++            unset($it['_rank']);
++        }
++        unset($it);
++        return json_response([
++            'ok' => true, 'items' => $items, 'summary' => Bills::summary($bills, $today),
++            'categories' => array_map(static fn ($k, $v) => ['key' => (string) $k, 'label' => is_array($v) ? (string) $v[0] : (string) $v], array_keys(Finance::CATEGORIES), Finance::CATEGORIES),
++            'sites' => array_map(static fn ($id, $name) => ['id' => (int) $id, 'name' => (string) $name], array_keys($p = DB::pairs('SELECT id, name FROM sites ORDER BY name')), $p),
++            'remind' => Bills::REMIND, 'expiry' => Bills::EXPIRY,
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // العمولات والأهداف
++    // ------------------------------------------------------------------
++
++    public function commissions(Request $request): Response
++    {
++        $month = Commissions::month($request->str('month'));
++        $board = Commissions::board($month);
++        return json_response([
++            'ok' => true, 'month' => $month, 'current' => date('Y-m'), 'ended' => $month < date('Y-m'),
++            'items' => array_map(static fn ($r) => [
++                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'phone' => $r['phone'], 'active' => (int) $r['is_active'] === 1,
++                'off' => (bool) $r['off'], 'cards' => (int) $r['cards'], 'total' => round((float) $r['total'], 2), 'target' => (int) $r['target'],
++                'hit' => (bool) $r['hit'], 'progress' => $r['progress'] === null ? null : round((float) $r['progress'], 1),
++                'commission' => round((float) $r['commission'], 2), 'bonus' => round((float) $r['bonus'], 2), 'earned' => round((float) $r['earned'], 2),
++                'settled' => $r['settled'] ? ['amount' => round((float) $r['settled']['amount'], 2), 'cards' => (int) $r['settled']['cards'], 'at' => $r['settled']['created_at']] : null,
++                'rank' => self::i($r['rank']),
++            ], $board),
++            'summary' => (static function (array $s): array {
++                $s['best'] = $s['best'] ? ['id' => (int) $s['best']['id'], 'name' => (string) $s['best']['name'], 'cards' => (int) $s['best']['cards']] : null;
++                return $s;
++            })(Commissions::summary($board)),
++            'categories' => array_map(static fn ($c) => ['id' => (int) $c['id'], 'name' => (string) $c['name'], 'color' => (string) ($c['color'] ?? ''),
++                'price' => round((float) $c['price'], 2), 'commission' => round((float) $c['commission'], 2)],
++                DB::rows('SELECT id, name, color, price, commission FROM categories WHERE is_active = 1 OR commission > 0 ORDER BY sort, name')),
++            'target' => Commissions::defaultTarget(), 'bonus' => Commissions::bonus(),
++        ]);
++    }
++
++    // ------------------------------------------------------------------
++    // حاسبة «لو»
++    // ------------------------------------------------------------------
++
++    public function whatif(Request $request): Response
++    {
++        $r = WhatIfController::compute($request);
++        return json_response([
++            'ok' => true,
++            'q' => $r['q'], 'period' => $r['period'], 'in' => $r['in'], 'errors' => (object) $r['errors'], 'result' => $r['result'], 'base' => $r['base'],
++            'scenarios' => array_map(static fn ($k, $v) => ['key' => $k, 'label' => $v[0]], array_keys(WhatIfController::SCENARIOS), WhatIfController::SCENARIOS),
++            'periods' => array_map(static fn ($k, $v) => ['key' => (int) $k, 'label' => $v], array_keys(WhatIf::PERIODS), WhatIf::PERIODS),
++            'min_days' => WhatIf::MIN_DAYS,
++        ]);
++    }
++}
+diff --git a/app/Controllers/WhatIfController.php b/app/Controllers/WhatIfController.php
+index 5133438..3f6a7c5 100644
+--- a/app/Controllers/WhatIfController.php
++++ b/app/Controllers/WhatIfController.php
+@@ -22,6 +22,15 @@ final class WhatIfController extends Controller
+     ];
+ 
+     public function index(Request $request): Response
++    {
++        return view('whatif/index', self::compute($request) + ['currency' => (string) Settings::get('general.currency', '₪')]);
++    }
++
++    /**
++     * السؤال وأرقام الأساس والنتيجة من مدخلات الطلب (للصفحة ولواجهة التطبيق).
++     * @return array{q:string, period:int, base:array, in:array, errors:array, result:?array}
++     */
++    public static function compute(Request $request): array
+     {
+         $q = $request->str('q');
+         if (!isset(self::SCENARIOS[$q])) {
+@@ -49,8 +58,8 @@ final class WhatIfController extends Controller
+                 'amount' => $request->has('amount') ? $request->str('amount') : '1',
+                 'change' => $request->has('change') ? $request->str('change') : '0',
+             ];
+-            $amount = $this->amount($in['amount'], 'amount', true, $errors);
+-            $change = $this->percent($in['change'], 'change', $sdir === 'down' ? 100 : WhatIf::MAX_PERCENT, $errors);
++            $amount = self::amount($in['amount'], 'amount', true, $errors);
++            $change = self::percent($in['change'], 'change', $sdir === 'down' ? 100 : WhatIf::MAX_PERCENT, $errors);
+             if ($amount !== null && $dir === 'down') {
+                 $scope = $category === 0 ? $cats : [$category => $cats[$category]];
+                 if ($scope && $amount > min($scope)) {
+@@ -68,9 +77,9 @@ final class WhatIfController extends Controller
+                 'income' => $request->has('income') ? $request->str('income') : ($base['tower_income'] > 0 ? (string) round($base['tower_income'], 2) : ''),
+             ];
+             if ($run) {
+-                $setup = $this->amount($in['setup'], 'setup', true, $errors);
+-                $monthly = $this->amount($in['monthly'], 'monthly', false, $errors);
+-                $income = $this->amount($in['income'], 'income', true, $errors);
++                $setup = self::amount($in['setup'], 'setup', true, $errors);
++                $monthly = self::amount($in['monthly'], 'monthly', false, $errors);
++                $income = self::amount($in['income'], 'income', true, $errors);
+                 if (!$errors && $base['enough']) {
+                     $result = WhatIf::tower($setup, $monthly ?? 0.0, $income);
+                 }
+@@ -83,22 +92,19 @@ final class WhatIfController extends Controller
+                 'setup' => $request->str('setup'),
+             ];
+             if ($run) {
+-                $monthly = $this->amount($in['monthly'], 'monthly', true, $errors);
+-                $setup = $this->amount($in['setup'], 'setup', false, $errors);
++                $monthly = self::amount($in['monthly'], 'monthly', true, $errors);
++                $setup = self::amount($in['setup'], 'setup', false, $errors);
+                 if (!$errors && $base['enough']) {
+                     $result = WhatIf::cost($setup ?? 0.0, $in['kind'] === 'save' ? -$monthly : $monthly);
+                 }
+             }
+         }
+ 
+-        return view('whatif/index', [
+-            'q' => $q, 'period' => $period, 'base' => $base, 'in' => $in, 'errors' => $errors, 'result' => $result,
+-            'currency' => (string) Settings::get('general.currency', '₪'),
+-        ]);
++        return ['q' => $q, 'period' => $period, 'base' => $base, 'in' => $in, 'errors' => $errors, 'result' => $result];
+     }
+ 
+     /** مبلغ موجب؛ الفارغ خطأ إن كان مطلوباً وإلا null */
+-    private function amount(string $raw, string $key, bool $required, array &$errors): ?float
++    private static function amount(string $raw, string $key, bool $required, array &$errors): ?float
+     {
+         if (trim($raw) === '') {
+             if ($required) {
+@@ -123,7 +129,7 @@ final class WhatIfController extends Controller
+     }
+ 
+     /** نسبة مئوية من صفر إلى الحد */
+-    private function percent(string $raw, string $key, int $max, array &$errors): float
++    private static function percent(string $raw, string $key, int $max, array &$errors): float
+     {
+         if (trim($raw) === '') {
+             return 0.0;
+diff --git a/app/Core/Theme.php b/app/Core/Theme.php
+index e2336a9..0e52acb 100644
+--- a/app/Core/Theme.php
++++ b/app/Core/Theme.php
+@@ -189,6 +189,9 @@ final class Theme
+         'sidebar' => self::SIDEBAR, 'sidebar_shape' => self::SIDEBAR_SHAPE, 'nav_style' => self::NAV_STYLE, 'sidebar_head' => self::SIDEBAR_HEAD, 'nav_layout' => self::NAV_LAYOUT, 'topbar' => self::TOPBAR,
+         'background' => self::BACKGROUND, 'texture' => self::TEXTURE, 'buttons' => self::BUTTONS, 'font_size' => self::FONT_SIZE, 'motion' => self::MOTION,
+         'dash_cards' => self::DASH_CARDS, 'tabs' => self::TABS,
++        // خلفية صفحات تطبيقي الويندوز والأندرويد: لون وملمس لكل تطبيق، بخيارات الموقع نفسها
++        'win_background' => self::BACKGROUND, 'win_texture' => self::TEXTURE,
++        'android_background' => self::BACKGROUND, 'android_texture' => self::TEXTURE,
+     ];
+ 
+     public const DEFAULTS = [
+@@ -221,6 +224,11 @@ final class Theme
+         'design.oled'          => '1',
+         // البند 46: بطاقات الأرقام زجاجية (مطفأ افتراضياً)
+         'design.glass'         => '0',
++        // 2.8.0: خلفية صفحات التطبيقين (أبيض سادة بشفق لوني، كالموقع)
++        'design.win_background'     => 'white',
++        'design.win_texture'        => 'mesh',
++        'design.android_background' => 'white',
++        'design.android_texture'    => 'mesh',
+     ];
+ 
+     /** مراجعة إعدادات التصميم: تُحفظ مع صفحة التصاميم (2 = بعد تخفيف التنقل بين الصفحات، 3 = القائمة الجانبية الجديدة على كل التصاميم) */
+@@ -342,7 +350,6 @@ final class Theme
+         self::$cache = null;
+     }
+ 
+-    /** خصائص وسم html */
+     /** التصميم الأصلي (القيم الافتراضية) بلا اختيار المسؤول: لصفحة الهبوط حين يوقف المسؤول تطبيق ألوان التصميم وخطه عليها */
+     public static function base(): array
+     {
+@@ -353,6 +360,18 @@ final class Theme
+         return $out;
+     }
+ 
++    /**
++     * خلفية صفحات تطبيق الويندوز أو الأندرويد (لون وملمس) مع لوني الهوية اللذين يرسم بهما الملمس.
++     * @return array{background:string, texture:string}
++     */
++    public static function app(string $app, ?array $t = null): array
++    {
++        $t ??= self::current();
++        $p = $app === 'android' ? 'android_' : 'win_';
++        return ['background' => $t[$p . 'background'], 'texture' => $t[$p . 'texture']];
++    }
++
++    /** خصائص وسم html */
+     public static function attrs(?array $t = null): string
+     {
+         $t ??= self::current();
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 186ffb3..73764be 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -6753,4 +6753,7 @@ return [
+     'إخفاء البطاقة' => 'Hide card',
+     'إظهار بطاقة الأرقام' => 'Show the numbers card',
+     'بطاقة الأرقام في القائمة الجانبية' => 'Numbers card in the sidebar',
++    // 2.8.0: خلفية صفحات التطبيقين
++    'خلفية تطبيق الويندوز' => 'Windows app background',
++    'خلفية تطبيق الأندرويد' => 'Android app background',
+ ];
+diff --git a/app/Views/admin/design.php b/app/Views/admin/design.php
+index 7e59e99..e795cfd 100644
+--- a/app/Views/admin/design.php
++++ b/app/Views/admin/design.php
+@@ -142,6 +142,26 @@ $fields = static function (string $name, array $opts) use ($t): string {
+         </div>
+       </div>
+ 
++<?php foreach (['win' => ['monitor', 'خلفية تطبيق الويندوز'], 'android' => ['smartphone', 'خلفية تطبيق الأندرويد']] as $app => [$appIcon, $appTitle]): ?>
++      <div class="panel">
++        <div class="panel-head"><h3><?= icon($appIcon) ?><?= e($appTitle) ?></h3></div>
++        <div class="panel-body">
++          <div class="form-grid">
++            <div class="field col-12"><label>لون الخلفية</label><?= $fields($app . '_background', Theme::BACKGROUND) ?></div>
++            <div class="field col-12"><label>ملمس الخلفية</label>
++              <div class="choice-grid dz-textures">
++                <?php foreach (Theme::TEXTURE as $k => $label): ?>
++                  <label class="choice"><input type="radio" name="<?= e($app) ?>_texture" value="<?= e($k) ?>"<?= checked($t[$app . '_texture'] === $k) ?>>
++                    <span class="choice-card"><span class="tex dz-tex" data-tex="<?= e($k) ?>" aria-hidden="true"></span><small><?= e($label) ?></small></span>
++                  </label>
++                <?php endforeach; ?>
++              </div>
++            </div>
++          </div>
++        </div>
++      </div>
++<?php endforeach; ?>
++
+       <div class="panel">
+         <div class="panel-head"><h3><?= icon('type') ?>الخط</h3></div>
+         <div class="panel-body">
+diff --git a/app/routes.php b/app/routes.php
+index 3c0538c..ed595a5 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -423,6 +423,64 @@ return static function (Router $r): void {
+         $r->post($v . '/server/detect', [ServerController::class, 'detect'], $app('settings.manage'));
+     }
+ 
++    // صفحات 2.7.0 في التطبيق (2.8.0): القراءة من MobileFleetController، والتعديل من متحكمات الموقع نفسها
++    $mf = \App\Controllers\MobileFleetController::class;
++    $r->get($v . '/control', [$mf, 'control'], $app('dashboard.view'));
++    $r->get($v . '/dashboard/details', [$mf, 'dashboardDetails'], $app('dashboard.view'));
++    $r->get($v . '/operations', [$mf, 'operations'], $app());
++    $r->post($v . '/operations', [\App\Controllers\OperationsController::class, 'save'], $app());
++    $r->get($v . '/metro/window', [\App\Controllers\MetroController::class, 'window'], $app('map.view'));
++    $r->get($v . '/metro/capacity', [\App\Controllers\MetroController::class, 'capacity'], $app('map.view'));
++    $r->post($v . '/metro/profile', [\App\Controllers\MetroController::class, 'profile'], $app('map.manage'));
++    $lc = \App\Controllers\LineController::class;
++    $r->get($v . '/lines', [$mf, 'lines'], $app('lines.view'));
++    $r->get($v . '/lines/options', [$mf, 'lineOptions'], $app('lines.manage'));
++    $r->post($v . '/lines', [$lc, 'store'], $app('lines.manage'));
++    $r->post($v . '/lines/settings', [$lc, 'settings'], $app('lines.manage'));
++    $r->post($v . '/lines/discover', [$lc, 'discover'], $app('lines.manage'));
++    $r->get($v . '/lines/{id}', [$mf, 'lineShow'], $app('lines.view'));
++    $r->post($v . '/lines/{id}', [$lc, 'update'], $app('lines.manage'));
++    $r->post($v . '/lines/{id}/apply', [$lc, 'apply'], $app('lines.manage'));
++    $r->post($v . '/lines/{id}/delete', [$lc, 'destroy'], $app('lines.manage'));
++    $kc = \App\Controllers\LinkController::class;
++    $r->get($v . '/links', [$mf, 'links'], $app('links.view'));
++    $r->get($v . '/links/options', [$mf, 'linkOptions'], $app('links.manage'));
++    $r->post($v . '/links', [$kc, 'store'], $app('links.manage'));
++    $r->post($v . '/links/settings', [$kc, 'settingsSave'], $app('links.manage'));
++    $r->post($v . '/links/discover', [$kc, 'discover'], $app('links.manage'));
++    $r->get($v . '/links/{id}', [$mf, 'linkShow'], $app('links.view'));
++    $r->post($v . '/links/{id}', [$kc, 'update'], $app('links.manage'));
++    $r->post($v . '/links/{id}/check', [$kc, 'check'], $app('links.view'));
++    $r->post($v . '/links/{id}/delete', [$kc, 'destroy'], $app('links.manage'));
++    $r->get($v . '/radius', [$mf, 'radius'], $app('radius.manage'));
++    $r->post($v . '/radius', [RadiusController::class, 'save'], $app('radius.manage'));
++    $r->post($v . '/radius/apply', [RadiusController::class, 'apply'], $app('radius.manage'));
++    $r->post($v . '/radius/test', [RadiusController::class, 'test'], $app('radius.manage'));
++    $r->post($v . '/radius/sync', [RadiusController::class, 'sync'], $app('radius.manage'));
++    $fc = \App\Controllers\FilterController::class;
++    $r->get($v . '/filter', [$mf, 'filter'], $app('filter.manage'));
++    $r->post($v . '/filter/settings', [$fc, 'settings'], $app('filter.manage'));
++    $r->post($v . '/filter/remove-all', [$fc, 'removeAll'], $app('filter.manage'));
++    $r->post($v . '/filter/{id}', [$fc, 'toggle'], $app('filter.manage'));
++    $r->post($v . '/filter/{id}/apply', [$fc, 'apply'], $app('filter.manage'));
++    $lw = \App\Controllers\LoginWatchController::class;
++    $r->get($v . '/logins', [$mf, 'logins'], $app('routers.logins'));
++    $r->post($v . '/logins/settings', [$lw, 'settings'], $app('routers.logins'));
++    $r->post($v . '/logins/known', [$lw, 'knownStore'], $app('routers.logins'));
++    $r->post($v . '/logins/known/{id}/delete', [$lw, 'knownDestroy'], $app('routers.logins'));
++    $bc = \App\Controllers\BillController::class;
++    $r->get($v . '/bills', [$mf, 'bills'], $app('expenses.view'));
++    $r->post($v . '/bills', [$bc, 'save'], $app('expenses.manage'));
++    $r->post($v . '/bills/{id}/pay', [$bc, 'pay'], $app('expenses.manage'));
++    $r->post($v . '/bills/{id}/toggle', [$bc, 'toggle'], $app('expenses.manage'));
++    $r->post($v . '/bills/{id}/delete', [$bc, 'destroy'], $app('expenses.manage'));
++    $cc = \App\Controllers\CommissionController::class;
++    $r->get($v . '/commissions', [$mf, 'commissions'], $app('distributors.view'));
++    $r->post($v . '/commissions', [$cc, 'settings'], $app('distributors.manage'));
++    $r->post($v . '/distributors/{id}/commission/settle', [$cc, 'settle'], $app('distributors.payments'));
++    $r->post($v . '/distributors/{id}/commission/unsettle', [$cc, 'unsettle'], $app('distributors.payments'));
++    $r->get($v . '/whatif', [$mf, 'whatif'], $app('profit.view'));
++
+     // ------------------------------------------------------------------
+     // الدخول والحساب
+     // ------------------------------------------------------------------

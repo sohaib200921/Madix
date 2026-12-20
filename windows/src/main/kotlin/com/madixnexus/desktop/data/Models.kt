@@ -20,6 +20,8 @@ data class UserInfo(
     val username: String = "",
     @SerialName("is_owner") val isOwner: Boolean = false,
     val permissions: List<String> = emptyList(),
+    /** تبويبات مركز المتابعة المتاحة (فارغة حين لا تظهر الصفحة) */
+    @SerialName("ops_tabs") val opsTabs: List<String> = emptyList(),
 )
 
 @Serializable
@@ -31,6 +33,21 @@ data class NetworkInfo(
     val primary: String = "",
     val accent: String = "",
     val oled: Boolean = false,
+    /** خلفية صفحات التطبيقين من صفحة التصاميم (خادم 2.8.0 فأحدث) */
+    val backdrop: BackdropInfo? = null,
+)
+
+/** لون الخلفية (white، plain، tinted) وملمسها (none، mesh، dots...) كما في الموقع */
+@Serializable
+data class AppBackdrop(val background: String = "white", val texture: String = "mesh")
+
+@Serializable
+data class BackdropInfo(
+    val windows: AppBackdrop = AppBackdrop(),
+    val android: AppBackdrop = AppBackdrop(),
+    /** اللون الثاني الذي يُرسم به الملمس مع لون الهوية، في الوضعين الفاتح والداكن */
+    val accent2: String = "",
+    @SerialName("accent2_dark") val accent2Dark: String = "",
 )
 
 @Serializable
@@ -42,6 +59,8 @@ data class Info(
     val features: List<String> = emptyList(),
     val version: String = "",
     val network: NetworkInfo? = null,
+    /** استعادة كلمة المرور متاحة من الموقع (خادم 2.8.0 فأحدث) */
+    val forgot: Boolean = false,
 )
 
 @Serializable

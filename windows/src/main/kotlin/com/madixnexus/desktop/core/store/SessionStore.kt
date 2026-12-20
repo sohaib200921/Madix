@@ -45,6 +45,10 @@ data class Session(
     val mapLabels: Boolean = true,
     val bio: BioRecord? = null,
     val lastUsername: String = "",
+    /** «تذكّرني» في شاشة الدخول: دونه يبقى رمز الدخول في الذاكرة فقط وينتهي بإغلاق التطبيق */
+    val remember: Boolean = true,
+    /** لغة شاشة الدخول وحدها: ar أو en */
+    val loginLang: String = "ar",
 ) {
     val signedIn: Boolean get() = token != null && user != null
     fun can(vararg perms: String): Boolean {
@@ -80,6 +84,8 @@ class SessionStore(context: Context, private val vault: Vault) {
             mapLabels = p[K.mapLabels] != "0",
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
+            remember = p[K.remember] != "0",
+            loginLang = if (p[K.loginLang] == "en") "en" else "ar",
         )
     }
 
@@ -102,20 +108,21 @@ class SessionStore(context: Context, private val vault: Vault) {
         }
     }
 
-    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String) {
+    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String, remember: Boolean = current.remember) {
         edit {
             it[K.server] = server
             it[K.tenant] = tenant ?: ""
-            it[K.token] = vault.seal(token)
+            if (remember) it[K.token] = vault.seal(token) else it.remove(K.token)
+            it[K.remember] = if (remember) "1" else "0"
             it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
             it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
             it[K.lastUsername] = username
         }
-        _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username) }
+        _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username, remember = remember) }
     }
 
     suspend fun updateToken(token: String) {
-        edit { it[K.token] = vault.seal(token) }
+        if (current.remember) edit { it[K.token] = vault.seal(token) }
         _state.update { it.copy(token = token) }
     }
 
@@ -150,6 +157,12 @@ class SessionStore(context: Context, private val vault: Vault) {
             it[K.tenant] = ""
         }
         _state.update { it.copy(server = url, tenant = null) }
+    }
+
+    suspend fun setLoginLang(lang: String) {
+        val v = if (lang == "en") "en" else "ar"
+        edit { it[K.loginLang] = v }
+        _state.update { it.copy(loginLang = v) }
     }
 
     suspend fun setTheme(mode: ThemeMode) {
@@ -204,5 +217,7 @@ class SessionStore(context: Context, private val vault: Vault) {
         val mapLabels = "map_labels"
         val bio = "bio"
         val lastUsername = "last_username"
+        val remember = "remember"
+        val loginLang = "login_lang"
     }
 }

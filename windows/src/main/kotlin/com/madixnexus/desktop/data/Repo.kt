@@ -378,6 +378,71 @@ class Repo(private val api: ApiClient) {
     suspend fun employeeLogout(id: Long) = act("employees/$id/logout")
     suspend fun employeeReset2fa(id: Long) = act("employees/$id/2fa/reset")
 
+    // صفحات خادم 2.8.0 ------------------------------------------------
+    suspend fun control(): ControlRoom = get("control")
+    suspend fun dashDetails(): DashDetails = get("dashboard/details")
+    suspend fun operations(tab: String, from: String, to: String, sites: List<Long> = emptyList()): OperationsData =
+        get("operations", mapOf("tab" to tab, "from" to from.ifBlank { null }, "to" to to.ifBlank { null }, "sites" to sites.takeIf { it.isNotEmpty() }))
+    suspend fun operationsSave(body: Map<String, Any?>) = act("operations", body)
+
+    // خطوط الإنترنت
+    suspend fun lines(): LinesList = get("lines")
+    suspend fun lineOptions(): LineOptions = get("lines/options")
+    suspend fun line(id: Long, range: String): LineDetail = get("lines/$id", mapOf("range" to range))
+    suspend fun lineSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "lines" else "lines/$id", body)
+    suspend fun lineApply(id: Long) = act("lines/$id/apply")
+    suspend fun lineDelete(id: Long) = act("lines/$id/delete")
+    suspend fun linesSettings(alerts: Boolean, sms: Boolean) = act("lines/settings", mapOf("alerts" to alerts, "sms" to sms))
+    suspend fun linesDiscover(routerId: Long): LineDiscovery =
+        AppJson.decodeFromJsonElement(LineDiscovery.serializer(), api.post("lines/discover", mapOf("router_id" to routerId)))
+
+    // جودة الروابط
+    suspend fun links(): LinksList = get("links")
+    suspend fun linkOptions(): LinkOptions = get("links/options")
+    suspend fun link(id: Long, range: String): LinkDetail = get("links/$id", mapOf("range" to range))
+    suspend fun linkSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "links" else "links/$id", body)
+    suspend fun linkCheck(id: Long) = act("links/$id/check")
+    suspend fun linkDelete(id: Long) = act("links/$id/delete")
+    suspend fun linksSettings(body: Map<String, Any?>) = act("links/settings", body)
+    suspend fun linksDiscover(routerId: Long): LinkDiscovery =
+        AppJson.decodeFromJsonElement(LinkDiscovery.serializer(), api.post("links/discover", mapOf("router_id" to routerId)))
+
+    // RADIUS
+    suspend fun radius(): RadiusInfo = get("radius")
+    suspend fun radiusSave(body: Map<String, Any?>) = act("radius", body)
+    suspend fun radiusApply() = act("radius/apply")
+    suspend fun radiusTest() = act("radius/test")
+    suspend fun radiusSync() = act("radius/sync")
+
+    // الشبكة الآمنة
+    suspend fun filter(): FilterInfo = get("filter")
+    suspend fun filterSettings(body: Map<String, Any?>) = act("filter/settings", body)
+    suspend fun filterToggle(routerId: Long, enabled: Boolean) = act("filter/$routerId", mapOf("enabled" to enabled))
+    suspend fun filterApply(routerId: Long) = act("filter/$routerId/apply")
+    suspend fun filterRemoveAll() = act("filter/remove-all")
+
+    // الدخول إلى الأجهزة
+    suspend fun deviceLogins(page: Int, f: String, router: Long?): DeviceLoginsPage = get("logins", mapOf("page" to page, "f" to f, "router" to router))
+    suspend fun deviceLoginsSettings(body: Map<String, Any?>) = act("logins/settings", body)
+    suspend fun knownAdd(address: String, note: String) = act("logins/known", mapOf("address" to address, "note" to note))
+    suspend fun knownDelete(id: Long) = act("logins/known/$id/delete")
+
+    // الفواتير والعقود
+    suspend fun bills(): BillsList = get("bills")
+    suspend fun billSave(body: Map<String, Any?>) = act("bills", body)
+    suspend fun billPay(id: Long) = act("bills/$id/pay")
+    suspend fun billToggle(id: Long) = act("bills/$id/toggle")
+    suspend fun billDelete(id: Long) = act("bills/$id/delete")
+
+    // العمولات والأهداف
+    suspend fun commissions(month: String?): CommissionsBoard = get("commissions", mapOf("month" to month))
+    suspend fun commissionsSave(body: Map<String, Any?>) = act("commissions", body)
+    suspend fun commissionSettle(distributor: Long, month: String) = act("distributors/$distributor/commission/settle", mapOf("month" to month))
+    suspend fun commissionUnsettle(distributor: Long, month: String) = act("distributors/$distributor/commission/unsettle", mapOf("month" to month))
+
+    // حاسبة «لو»
+    suspend fun whatIf(query: Map<String, Any?>): WhatIfData = get("whatif", query)
+
     // المساعد ----------------------------------------------------------
     suspend fun assistantInfo(): AssistantInfo = get("assistant")
     suspend fun assistantAsk(messages: List<Map<String, String>>): AiReply =

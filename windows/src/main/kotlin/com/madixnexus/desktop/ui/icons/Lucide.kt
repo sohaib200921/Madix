@@ -170,6 +170,8 @@ object Lucide {
     val Bold: ImageVector by lazy { lucide("Bold", "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8") }
     val Minus: ImageVector by lazy { lucide("Minus", "M5 12h14") }
     val Maximize2: ImageVector by lazy { lucide("Maximize2", "M15 3 L21 3 L21 9", "M9 21 L3 21 L3 15", "M21 3L14 10", "M3 21L10 14") }
+    val Minimize2: ImageVector by lazy { lucide("Minimize2", "M4 14 L10 14 L10 20", "M20 10 L14 10 L14 4", "M14 10L21 3", "M3 21L10 14") }
+    val Calculator: ImageVector by lazy { lucide("Calculator", "M6 2H18A2 2 0 0 1 20 4V20A2 2 0 0 1 18 22H6A2 2 0 0 1 4 20V4A2 2 0 0 1 6 2Z", "M8 6L16 6", "M16 14L16 18", "M16 10h.01", "M12 10h.01", "M8 10h.01", "M12 14h.01", "M8 14h.01", "M12 18h.01", "M8 18h.01") }
     val ZoomIn: ImageVector by lazy { lucide("ZoomIn", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z", "M21 21L16.65 16.65", "M11 8L11 14", "M8 11L14 11") }
     val ZoomOut: ImageVector by lazy { lucide("ZoomOut", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z", "M21 21L16.65 16.65", "M8 11L14 11") }
     val Undo2: ImageVector by lazy { lucide("Undo2", "M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11") }

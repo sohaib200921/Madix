@@ -59,7 +59,7 @@ class MainActivity : FragmentActivity() {
                 if (session.loaded) NightMode.sync(this@MainActivity, session.theme)
             }
             CompositionLocalProvider(LocalApp provides app) {
-                MadixTheme(session.theme) {
+                MadixTheme(session.theme, session.network) {
                     if (session.loaded) MadixRoot()
                 }
             }

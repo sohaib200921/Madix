@@ -207,6 +207,21 @@ object Status {
         else -> StatusStyle("غير معروف", p.textFaint)
     }
 
+    /** حالة خط الإنترنت كما في الموقع */
+    fun line(p: Palette, state: String): StatusStyle = when (state) {
+        "up" -> StatusStyle("يعمل", p.success)
+        "degraded" -> StatusStyle("ضعيف", p.warning)
+        "down" -> StatusStyle("منقطع", p.danger)
+        else -> StatusStyle("لم يُفحص", p.textFaint)
+    }
+
+    /** جودة الرابط كما في الموقع */
+    fun link(p: Palette, state: String): StatusStyle = when (state) {
+        "good" -> StatusStyle("جيدة", p.success)
+        "degraded" -> StatusStyle("متراجعة", p.danger)
+        else -> StatusStyle("بلا قراءة", p.textFaint)
+    }
+
     fun level(p: Palette, level: String): Color = when (level) {
         "success" -> p.success
         "warning", "warn" -> p.warning
