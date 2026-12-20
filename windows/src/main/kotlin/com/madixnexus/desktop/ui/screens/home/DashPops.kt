@@ -1,0 +1,348 @@
+package com.madixnexus.desktop.ui.screens.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.data.DashDetails
+import com.madixnexus.desktop.data.Dashboard
+import com.madixnexus.desktop.ui.components.BarChart
+import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.EmptyState
+import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.Sheet
+import com.madixnexus.desktop.ui.components.Skeleton
+import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.nav.CardsR
+import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.GenerateR
+import com.madixnexus.desktop.ui.nav.RouterR
+import com.madixnexus.desktop.ui.nav.RoutersR
+import com.madixnexus.desktop.ui.nav.SalesR
+import com.madixnexus.desktop.ui.nav.SessionsR
+import com.madixnexus.desktop.ui.nav.SubscriberR
+import com.madixnexus.desktop.ui.nav.SubscribersR
+import com.madixnexus.desktop.ui.shell.rate
+import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.hex
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+// ---------------------------------------------------------------------
+// نوافذ بطاقات لوحة التحكم كما في الموقع (2.7.0): الضغط على بطاقة يفتح تفاصيلها، وزر الصفحة الكاملة في أسفلها.
+// ---------------------------------------------------------------------
+
+/** النوافذ: المتصلون، حركة الإنترنت، الأجهزة، المشتركون، الكروت، المال */
+internal enum class DashPop(val title: String, val icon: ImageVector) {
+    Online("المتصلون الآن", Lucide.Activity),
+    Traffic("حركة الإنترنت", Lucide.ArrowUpDown),
+    Routers("أجهزة MikroTik", Lucide.Router),
+    Subs("المشتركون", Lucide.Users),
+    Cards("الكروت", Lucide.Ticket),
+    Money("المال اليوم", Lucide.Wallet),
+}
+
+/** السرعة نصاً واحداً: 465 Mbps */
+private fun speed(bps: Long?): String = rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
+
+private class Kpi(val label: String, val value: String, val color: Color? = null, val foot: String? = null, val onClick: (() -> Unit)? = null)
+
+@Composable
+internal fun DashPopSheet(
+    pop: DashPop,
+    d: Dashboard,
+    x: DashDetails?,
+    currency: String,
+    can: (String) -> Boolean,
+    onGo: (Any) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = Theme.c
+    fun go(route: Any) {
+        onDismiss()
+        onGo(route)
+    }
+    Sheet(pop.title, onDismiss) {
+        val k = d.kpi
+        when (pop) {
+            DashPop.Online -> {
+                val peak = d.online24.maxOfOrNull { it.value }?.toLong() ?: 0L
+                Kpis(
+                    listOf(
+                        Kpi("الآن", Fmt.int(k.online)), Kpi("Hot Spot", Fmt.int(k.onlineHotspot)),
+                        Kpi("PPP", Fmt.int(k.onlinePpp)), Kpi("الذروة", Fmt.int(peak)),
+                    ),
+                )
+                Section("المتصلون خلال 24 ساعة") {
+                    Bars(d.online24.map { it.value }, d.online24.map { it.hour }) { Fmt.int(it.toLong()) }
+                }
+                Foot(listOfNotNull(if (can("sessions.view")) Triple("عرض المتصلين", Lucide.Activity, SessionsR()) else null), ::go)
+            }
+            DashPop.Traffic -> {
+                if (x == null) {
+                    Loading()
+                    return@Sheet
+                }
+                val now = LocalTime.now()
+                val hm = DateTimeFormatter.ofPattern("HH:mm")
+                val rows = x.live
+                Kpis(
+                    listOf(
+                        Kpi("تنزيل", speed(x.rx)), Kpi("رفع", speed(x.tx)),
+                        Kpi("ذروة آخر ساعة", speed(rows.maxOfOrNull { it.rx } ?: 0)),
+                    ),
+                )
+                Section("التنزيل خلال آخر ساعة") {
+                    Bars(rows.map { it.rx.toDouble() }, rows.map { now.minusMinutes(it.ago.toLong()).format(hm) }) { speed(it.toLong()) }
+                }
+                val busiest = x.routers.filter { it.status == "online" && it.rx + it.tx > 0 }.sortedByDescending { it.rx }.take(5)
+                if (busiest.isNotEmpty()) {
+                    Section("الأعلى حركة") {
+                        busiest.forEachIndexed { i, r ->
+                            if (i > 0) Hairline()
+                            Line(dot = c.success, name = r.name, sub = null, onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null) {
+                                Text(Fmt.ltr("↓ ${rate(r.rx).let { (v, u) -> "$v $u" }}   ↑ ${rate(r.tx).let { (v, u) -> "$v $u" }}"), style = Theme.t.label, color = c.textDim, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                Foot(listOf(Triple("غرفة التحكم", Lucide.Monitor, ControlR)), ::go)
+            }
+            DashPop.Routers -> {
+                if (x == null) {
+                    Loading()
+                    return@Sheet
+                }
+                val online = x.routers.count { it.status == "online" }
+                val down = x.routers.size - online
+                Kpis(
+                    listOf(
+                        Kpi("متصل", Fmt.int(online), c.success), Kpi("منقطع", Fmt.int(down), if (down > 0) c.danger else null),
+                        Kpi("المستخدمون", Fmt.int(x.routers.sumOf { it.users })),
+                    ),
+                )
+                Spacer(Modifier.height(12.dp))
+                if (x.routers.isEmpty()) {
+                    EmptyState(Lucide.Router, "لا توجد أجهزة MikroTik.")
+                } else {
+                    x.routers.forEachIndexed { i, r ->
+                        if (i > 0) Hairline()
+                        val up = r.status == "online"
+                        val state = if (up) r.cpu?.let { "CPU ${Fmt.ltr("$it%")}" } else "منقطع ${Fmt.ago(r.lastSeen)}"
+                        Line(
+                            dot = if (up) c.success else c.danger, name = r.name,
+                            sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).joinToString(" · "),
+                            onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(Fmt.int(r.users), style = Theme.t.bodyStrong, color = c.text)
+                                Spacer(Modifier.width(5.dp))
+                                Icon(Lucide.Users, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+                Foot(listOfNotNull(if (can("routers.view")) Triple("كل أجهزة MikroTik", Lucide.Router, RoutersR()) else null), ::go)
+            }
+            DashPop.Subs -> {
+                Kpis(
+                    listOf(
+                        Kpi("فعّال", Fmt.int(k.subsActive), onClick = { go(SubscribersR("active")) }),
+                        Kpi("ينتهي قريباً", Fmt.int(k.subsExpiring), if (k.subsExpiring > 0) c.warning else null, onClick = { go(SubscribersR("expiring")) }),
+                        Kpi("منتهي", Fmt.int(k.subsExpired), if (k.subsExpired > 0) c.danger else null, onClick = { go(SubscribersR("expired")) }),
+                        Kpi("الإجمالي", Fmt.int(k.subsTotal), onClick = { go(SubscribersR()) }),
+                    ),
+                )
+                Section("اشتراكات تنتهي قريباً") {
+                    when {
+                        x == null -> Loading()
+                        x.expiring.isEmpty() -> EmptyState(Lucide.CalendarClock, "لا توجد بيانات")
+                        else -> x.expiring.forEachIndexed { i, s ->
+                            if (i > 0) Hairline()
+                            val left = Fmt.parse(s.expiresAt)?.let { ChronoUnit.SECONDS.between(LocalDateTime.now(), it) }
+                            Line(
+                                dot = null, name = s.name,
+                                sub = listOfNotNull(s.plan?.takeIf { it.isNotBlank() }, s.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                                onClick = { go(SubscriberR(s.id)) },
+                            ) {
+                                if (left == null || left <= 0) Tag("منتهي", c.danger) else Tag(Fmt.duration(left), c.warning)
+                            }
+                        }
+                    }
+                }
+                Foot(listOf(Triple("كل المشتركين", Lucide.Users, SubscribersR())), ::go)
+            }
+            DashPop.Cards -> {
+                Kpis(
+                    listOf(
+                        Kpi("النشطة", Fmt.int(k.cardsActive), onClick = { go(CardsR(status = "active", title = "الكروت النشطة")) }),
+                        Kpi("المتاحة", Fmt.int(k.cardsAvailable), onClick = { go(CardsR(status = "new", title = "الكروت المتاحة")) }),
+                        Kpi("غير مستخدمة", Fmt.int(k.cardsSold), onClick = { go(CardsR(status = "sold", title = "الكروت المباعة")) }),
+                        Kpi("فُعّلت اليوم", Fmt.int(k.activatedToday)),
+                    ),
+                )
+                val stock = x?.stock.orEmpty()
+                if (x == null) {
+                    Section("مخزون الباقات") { Loading() }
+                } else if (stock.isNotEmpty()) {
+                    Section("مخزون الباقات") {
+                        stock.forEachIndexed { i, s ->
+                            if (i > 0) Hairline()
+                            val low = s.lowStock > 0 && s.available <= s.lowStock
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable { go(CardsR(status = "new", category = s.id, title = s.name)) }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(12.dp).clip(CircleShape).background(hex(s.color, c.primary)))
+                                Spacer(Modifier.width(10.dp))
+                                Text(s.name, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Tag("${Fmt.int(s.available)} متاحة", if (low) c.danger else c.success)
+                            }
+                        }
+                    }
+                }
+                val generate = can("cards.generate")
+                Foot(
+                    listOfNotNull(
+                        Triple("كل الكروت", Lucide.Ticket, CardsR()),
+                        if (generate) Triple("توليد كروت", Lucide.WandSparkles, GenerateR()) else null,
+                    ),
+                    ::go,
+                )
+            }
+            DashPop.Money -> {
+                val m = x?.money
+                Kpis(
+                    listOf(
+                        Kpi("مبيعات الكروت", Fmt.money(m?.salesToday ?: k.salesToday, currency), foot = m?.let { "${Fmt.int(it.salesQtyToday)} كرت" }),
+                        Kpi("المحصّل", Fmt.money(m?.collectedToday ?: k.collectedToday, currency)),
+                        Kpi("ذمم مستحقة", Fmt.money(m?.debts ?: k.debts, currency), if ((m?.debts ?: k.debts) > 0) c.danger else null),
+                    ),
+                )
+                Section("مبيعات آخر أسبوعين") {
+                    when {
+                        x == null -> Loading()
+                        m == null -> EmptyState(Lucide.ChartColumn, "لا توجد بيانات")
+                        else -> Bars(m.days.map { it.value }, m.days.map { it.date.takeLast(5) }) { Fmt.money(it, currency) }
+                    }
+                }
+                Foot(listOfNotNull(if (can("sales.view")) Triple("المبيعات", Lucide.Wallet, SalesR()) else null), ::go)
+            }
+        }
+    }
+}
+
+/** صف أرقام النافذة: الأول بارز، والقابل للضغط يفتح القائمة المصفّاة */
+@Composable
+private fun Kpis(items: List<Kpi>) {
+    val c = Theme.c
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEachIndexed { i, k ->
+            val main = i == 0
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(shape)
+                    .background(if (main) c.primary.copy(alpha = 0.10f) else c.surfaceHigh)
+                    .border(1.dp, if (main) c.primary.copy(alpha = 0.30f) else c.stroke, shape)
+                    .then(if (k.onClick != null) Modifier.pressable(onClick = k.onClick) else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(k.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(4.dp))
+                Text(k.value, style = Theme.t.heading, color = k.color ?: c.text, maxLines = 1)
+                if (k.foot != null) Text(k.foot, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable () -> Unit) {
+    val c = Theme.c
+    Spacer(Modifier.height(18.dp))
+    Text(title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 2.dp, bottom = 8.dp))
+    content()
+}
+
+@Composable
+private fun Bars(values: List<Double>, labels: List<String>, format: (Double) -> String) {
+    if (values.isEmpty() || values.max() <= 0) {
+        EmptyState(Lucide.ChartColumn, "لا توجد بيانات")
+        return
+    }
+    BarChart(values, labels, color = Theme.c.primary, height = 150.dp, highlightLast = false, format = format)
+}
+
+@Composable
+private fun Line(dot: Color?, name: String, sub: String?, onClick: (() -> Unit)?, end: @Composable () -> Unit) {
+    val c = Theme.c
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
+            .padding(vertical = 10.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (dot != null) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!sub.isNullOrBlank()) Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(10.dp))
+        end()
+    }
+}
+
+@Composable
+private fun Loading() {
+    Spacer(Modifier.height(10.dp))
+    Skeleton(Modifier.fillMaxWidth(), height = 140.dp)
+}
+
+/** أزرار الصفحة الكاملة أسفل النافذة؛ الأخير هو الأساسي */
+@Composable
+private fun Foot(links: List<Triple<String, ImageVector, Any>>, go: (Any) -> Unit) {
+    if (links.isEmpty()) return
+    Spacer(Modifier.height(20.dp))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        links.forEachIndexed { i, (label, icon, route) ->
+            Button(
+                label, { go(route) }, Modifier.weight(1f), icon = icon,
+                tone = if (i == links.lastIndex) Tone.Brand else Tone.Neutral, height = 48.dp,
+            )
+        }
+    }
+}
