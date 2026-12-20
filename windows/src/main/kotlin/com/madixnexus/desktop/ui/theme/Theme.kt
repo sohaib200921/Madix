@@ -143,6 +143,31 @@ val Body = FontFamily(
     res("plex_bold", FontWeight.Bold),
 )
 
+/** خط ثابت العرض مضمّن: لا نعتمد على خطوط النظام (قد لا تتوفر فينهار رسم النص) */
+val Mono = FontFamily(
+    res("plex_mono_regular", FontWeight.Normal),
+    res("plex_mono_medium", FontWeight.Medium),
+)
+
+/**
+ * خط النظام (لمعاينة صفحات تُعرض بخط الجهاز) إن وُجد فعلاً، وإلا خط التطبيق:
+ * غياب خطوط النظام الأساسية يُسقط رسم النص كله.
+ */
+val SystemSans: FontFamily by lazy {
+    // نفس أسماء الخطوط التي يبحث عنها Compose لخط النظام في كل نظام، وبحث مطابق تماماً مثله
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    val names = when {
+        os.startsWith("windows") -> arrayOf("Segoe UI", "Arial")
+        os.contains("mac") -> arrayOf(".AppleSystemUIFont", "Helvetica Neue", "Helvetica")
+        else -> arrayOf("Noto Sans", "DejaVu Sans", "Arial")
+    }
+    val found = runCatching {
+        val fonts = org.jetbrains.skia.paragraph.FontCollection().setDefaultFontManager(org.jetbrains.skia.FontMgr.default)
+        fonts.findTypefaces(names, org.jetbrains.skia.FontStyle.NORMAL).isNotEmpty()
+    }.getOrDefault(false)
+    if (found) FontFamily.Default else Body
+}
+
 private val trim = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
 
 /**
@@ -160,7 +185,7 @@ data class Type(
     val bodyStrong: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 22.sp),
     val label: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp),
     val caption: TextStyle = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 11.sp, lineHeight = 15.sp),
-    val mono: TextStyle = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.5.sp),
+    val mono: TextStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.5.sp),
 )
 
 val LocalType = staticCompositionLocalOf { Type() }

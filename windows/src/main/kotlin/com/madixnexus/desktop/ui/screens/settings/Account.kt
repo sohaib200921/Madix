@@ -343,11 +343,15 @@ fun AboutScreen() {
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.Type, "خط IBM Plex Mono", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Mono", "ibm-plex-mono-ofl.txt") })
+                Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.QrCode, "مولّد رموز QR (Kazuhiko Arase)", subtitle = "MIT License", tint = c.textDim, onClick = { open("QR Code Generator", "qrcode-generator-mit.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.CodeXml, "AndroidX · Kotlin · OkHttp · Coil", subtitle = "Apache License 2.0", tint = c.textDim, trailing = null)
+                SettingRow(Lucide.CodeXml, "Compose Multiplatform · Kotlin · OkHttp · Coil · PDFBox · JNA", subtitle = "Apache License 2.0", tint = c.textDim, trailing = null)
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.CodeXml, "Eclipse Temurin (OpenJDK)", subtitle = "GPLv2 + Classpath Exception", tint = c.textDim, trailing = null)
             }
         }
     }

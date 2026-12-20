@@ -46,6 +46,7 @@ import com.madixnexus.desktop.data.ReadyCard
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Body
+import com.madixnexus.desktop.ui.theme.SystemSans
 import com.madixnexus.desktop.ui.theme.hex
 
 // ---------------------------------------------------------------------
@@ -95,7 +96,7 @@ private fun short(name: String): String {
 @Composable
 internal fun PagePreview(spec: PreviewSpec, page: String, onPage: (String) -> Unit, modifier: Modifier = Modifier) {
     val color = hex(spec.color)
-    val family = if (spec.font == "ibm-plex") Body else FontFamily.Default
+    val family = if (spec.font == "ibm-plex") Body else SystemSans
     val cardsOn = spec.showPrices && spec.cards.any { it.on }
     Box(modifier.width(292.dp).clip(RoundedCornerShape(40.dp)).background(Color(0xFF0B1220)).padding(8.dp)) {
         Column(Modifier.fillMaxWidth().height(590.dp).clip(RoundedCornerShape(32.dp)).background(PageBg)) {

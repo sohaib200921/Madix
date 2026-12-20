@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -111,6 +110,7 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.network.Banner
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
+import com.madixnexus.desktop.ui.theme.Mono
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import kotlinx.coroutines.CancellationException
@@ -1066,7 +1066,7 @@ private fun Ref(text: String) {
     val c = Theme.c
     val shape = RoundedCornerShape(8.dp)
     Text(
-        text, style = Theme.t.caption.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr), color = c.text,
+        text, style = Theme.t.caption.copy(fontFamily = Mono, textDirection = TextDirection.Ltr), color = c.text,
         modifier = Modifier.clip(shape).background(c.surfaceHigh).border(1.dp, c.stroke, shape).padding(horizontal = 7.dp, vertical = 3.dp),
     )
 }

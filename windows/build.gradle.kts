@@ -1,4 +1,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 plugins {
     kotlin("jvm") version "2.5.0"
@@ -127,4 +130,50 @@ tasks.withType<Test> {
 tasks.register("printClasspath") {
     val cp = sourceSets.main.get().runtimeClasspath
     doLast { println(cp.files.joinToString(File.pathSeparator)) }
+}
+
+// ملفات التطبيق لويندوز (jar + المكتبات) لمثبّت packaging/build-windows.sh؛ يُبنى بـ -Pmadix.target=windows
+// اسم كل مكتبة يبدأ بمجموعتها: بعض مكتبات androidx وjetbrains تحمل نفس اسم الملف
+tasks.register("windowsApp") {
+    val jar = tasks.jar.flatMap { it.archiveFile }
+    val artifacts = configurations.runtimeClasspath.get().incoming.artifacts.resolvedArtifacts
+    val out = layout.buildDirectory.dir("windows/app")
+    inputs.file(jar)
+    inputs.files(configurations.runtimeClasspath)
+    outputs.dir(out)
+    doLast {
+        check(target == "windows") { "ابنِ بـ -Pmadix.target=windows" }
+        val dir = out.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        jar.get().asFile.copyTo(File(dir, "madix-nexus.jar"))
+        artifacts.get().forEach { a ->
+            val group = (a.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)?.group
+            val name = if (group != null) "$group-${a.file.name}" else a.file.name
+            val dest = File(dir, name)
+            check(!dest.exists()) { "مكتبة مكررة: $name" }
+            if (a.file.name.startsWith("skiko-awt-runtime-all")) windowsOnly(a.file, dest) else a.file.copyTo(dest)
+        }
+    }
+}
+
+// من مكتبة Skia لكل الأنظمة: نبقي ملفات ويندوز x64 فقط (المكتبة وبصمتها وبيانات الخطوط)
+fun windowsOnly(src: File, dest: File) {
+    var kept = 0
+    ZipInputStream(src.inputStream().buffered()).use { zin ->
+        ZipOutputStream(dest.outputStream().buffered()).use { zout ->
+            while (true) {
+                val e = zin.nextEntry ?: break
+                val n = e.name
+                val other = Regex("linux|macos|arm64").containsMatchIn(n)
+                if (!other) {
+                    zout.putNextEntry(ZipEntry(n))
+                    zin.copyTo(zout)
+                    zout.closeEntry()
+                    if (n.startsWith("skiko-windows-x64.dll")) kept++
+                }
+            }
+        }
+    }
+    check(kept == 2) { "مكتبة Skia لويندوز غير موجودة في ${src.name}" }
 }

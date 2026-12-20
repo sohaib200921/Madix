@@ -26,6 +26,7 @@ import com.madixnexus.desktop.core.os.Dialogs
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.os.Prefs
+import com.madixnexus.desktop.core.os.SingleInstance
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.MadixRoot
 import com.madixnexus.desktop.ui.brand.SvgPainter
@@ -84,11 +85,25 @@ private class WindowMemory(private val prefs: Prefs) {
     }
 }
 
+/** إظهار النافذة المفتوحة فوق غيرها، ولو كانت مصغّرة */
+private fun showWindow() = javax.swing.SwingUtilities.invokeLater {
+    val f = Dialogs.frame ?: return@invokeLater
+    if (f.extendedState and java.awt.Frame.ICONIFIED != 0) f.extendedState = f.extendedState and java.awt.Frame.ICONIFIED.inv()
+    f.isVisible = true
+    f.isAlwaysOnTop = true
+    f.toFront()
+    f.requestFocus()
+    f.isAlwaysOnTop = false
+}
+
 fun main() {
     // الواجهة عربية دائماً، والأرقام لاتينية (تنسّقها Fmt بلغة US)
     Locale.setDefault(Locale.forLanguageTag("ar"))
 
     val context = Context.default()
+    // التطبيق مفتوح أصلاً: تظهر نافذته وتنتهي هذه النسخة
+    if (!SingleInstance.acquire(context.home) { showWindow() }) return
+
     val app = createApp(context)
     val memory = WindowMemory(context.prefs("window"))
     val back = BackDispatcher()
