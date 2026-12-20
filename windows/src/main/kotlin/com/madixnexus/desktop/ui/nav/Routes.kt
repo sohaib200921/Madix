@@ -121,7 +121,8 @@ import java.net.URLEncoder
 // صفحات خادم 2.8.0
 @Serializable data object ControlR
 @Serializable data class OperationsR(val tab: String? = null)
-@Serializable data object MetroR
+/** lab: فتح مختبر السعة مباشرة (رابط /metro#capacity) */
+@Serializable data class MetroR(val lab: Boolean = false)
 @Serializable data object LinesR
 @Serializable data class LineR(val id: Long)
 @Serializable data class LineFormR(val id: Long? = null)
@@ -143,13 +144,15 @@ import java.net.URLEncoder
 @Serializable data object AboutR
 
 /** تحويل رابط من نتائج البحث أو التنبيهات إلى شاشة في التطبيق */
-fun routeFor(url: String): Any? {
+fun routeFor(link: String): Any? {
+    val fragment = link.substringAfter('#', "")
+    val url = link.substringBefore('#')
     val known = setOf(
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
-        "control", "lines", "links", "radius", "filter",
+        "control", "lines", "links", "radius", "filter", "metro",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -263,6 +266,7 @@ fun routeFor(url: String): Any? {
             id != null -> SiteR(id)
             else -> SitesR
         }
+        "metro" -> MetroR(lab = fragment == "capacity")
         "tunnels" -> TunnelsR
         "cables" -> when (path.getOrNull(1)) {
             "checks" -> path.getOrNull(2)?.toLongOrNull()?.let { CableCheckR(it) } ?: CablesR()

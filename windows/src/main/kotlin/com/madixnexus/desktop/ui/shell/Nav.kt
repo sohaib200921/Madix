@@ -37,6 +37,7 @@ import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.LookupR
 import com.madixnexus.desktop.ui.nav.MainR
 import com.madixnexus.desktop.ui.nav.MapR
+import com.madixnexus.desktop.ui.nav.MetroR
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.MonitorR
 import com.madixnexus.desktop.ui.nav.NetDevicesR
@@ -104,6 +105,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("sessions.view") && f("history")) add(NavItem("سجل الجلسات", Lucide.History, HistoryR()))
         if (s.can("devices.view") && f("net_devices")) add(NavItem("الأجهزة", Lucide.Smartphone, NetDevicesR))
         if (s.can("map.view") && f("map")) add(NavItem("خريطة الشبكة", Lucide.Map, MapR()))
+        if (s.can("map.view") && f("metro")) add(NavItem("مسارات الشبكة", Lucide.Waypoints, MetroR(), keys = "اتجاه التغذية مختبر السعة الأبراج"))
         if (s.can("filter.manage") && f("filter")) add(NavItem("الشبكة الآمنة", Lucide.ShieldBan, FilterR, keys = "فلترة المحتوى DNS"))
         if (s.can("power.view") && f("power")) add(NavItem("مراقبة الطاقة", Lucide.Zap, PowerR))
         if (s.can("outages.view") && f("outages")) add(NavItem("سجل الانقطاعات", Lucide.Unplug, OutagesR))

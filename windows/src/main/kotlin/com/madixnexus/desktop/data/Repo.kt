@@ -385,6 +385,11 @@ class Repo(private val api: ApiClient) {
         get("operations", mapOf("tab" to tab, "from" to from.ifBlank { null }, "to" to to.ifBlank { null }, "sites" to sites.takeIf { it.isNotEmpty() }))
     suspend fun operationsSave(body: Map<String, Any?>) = act("operations", body)
 
+    // مسارات الشبكة
+    suspend fun metroWindow(at: String? = null): MetroWindow = MetroWindow.parse(api.get("metro/window", mapOf("at" to at)))
+    suspend fun metroCapacity(): MetroCapacity = MetroCapacity.parse(api.get("metro/capacity"))
+    suspend fun metroProfile(body: Map<String, Any?>) = act("metro/profile", body)
+
     // خطوط الإنترنت
     suspend fun lines(): LinesList = get("lines")
     suspend fun lineOptions(id: Long? = null): LineOptions = get("lines/options", mapOf("id" to id))
