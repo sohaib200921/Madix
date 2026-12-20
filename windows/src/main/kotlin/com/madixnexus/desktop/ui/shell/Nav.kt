@@ -41,6 +41,7 @@ import com.madixnexus.desktop.ui.nav.MetroR
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.MonitorR
 import com.madixnexus.desktop.ui.nav.NetDevicesR
+import com.madixnexus.desktop.ui.nav.OperationsR
 import com.madixnexus.desktop.ui.nav.OutageSettingsR
 import com.madixnexus.desktop.ui.nav.OutagesR
 import com.madixnexus.desktop.ui.nav.PlansR
@@ -106,6 +107,10 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("devices.view") && f("net_devices")) add(NavItem("الأجهزة", Lucide.Smartphone, NetDevicesR))
         if (s.can("map.view") && f("map")) add(NavItem("خريطة الشبكة", Lucide.Map, MapR()))
         if (s.can("map.view") && f("metro")) add(NavItem("مسارات الشبكة", Lucide.Waypoints, MetroR(), keys = "اتجاه التغذية مختبر السعة الأبراج"))
+        // مركز المتابعة: يظهر حين يتاح للموظف تبويب واحد على الأقل (كما في الموقع)
+        if (f("operations") && s.user?.opsTabs.orEmpty().isNotEmpty()) {
+            add(NavItem("مركز المتابعة", Lucide.Activity, OperationsR(), keys = "البلاغات متابعة التجديد مقارنة الأبراج اختبار الاستعادة"))
+        }
         if (s.can("filter.manage") && f("filter")) add(NavItem("الشبكة الآمنة", Lucide.ShieldBan, FilterR, keys = "فلترة المحتوى DNS"))
         if (s.can("power.view") && f("power")) add(NavItem("مراقبة الطاقة", Lucide.Zap, PowerR))
         if (s.can("outages.view") && f("outages")) add(NavItem("سجل الانقطاعات", Lucide.Unplug, OutagesR))

@@ -780,7 +780,8 @@ data class OpsCompare(
     val stability: Double? = null,
     val episodes: Int = 0,
     val seconds: Long = 0,
-    val bytes: Long = 0,
+    /** لا جلسات مسجّلة في الفترة: يُعرض «—» */
+    val bytes: Long? = null,
     val jobs: Int = 0,
     val parts: Double = 0.0,
 )
@@ -792,7 +793,7 @@ data class RestoreCheck(
     @SerialName("finished_at") val finishedAt: String? = null,
     val archive: String? = null,
     val tables: Int = 0,
-    @SerialName("duration_ms") val durationMs: Long = 0,
+    @SerialName("duration_ms") val durationMs: Long? = null,
     /** ok أو مرحلة الفشل */
     val stage: String = "",
     @SerialName("stage_label") val stageLabel: String = "",

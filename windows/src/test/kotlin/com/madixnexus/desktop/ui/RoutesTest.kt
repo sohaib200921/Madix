@@ -36,6 +36,7 @@ import com.madixnexus.desktop.ui.nav.MapR
 import com.madixnexus.desktop.ui.nav.MetroR
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.NewSaleR
+import com.madixnexus.desktop.ui.nav.OperationsR
 import com.madixnexus.desktop.ui.nav.OutageSettingsR
 import com.madixnexus.desktop.ui.nav.PrintR
 import com.madixnexus.desktop.ui.nav.RadiusR
@@ -265,6 +266,9 @@ class RoutesTest {
         assertEquals(DeviceLoginsR(), routeFor("$base/routers/logins?f=../x"))
         assertEquals(MetroR(), routeFor("$base/metro"))
         assertEquals(MetroR(lab = true), routeFor("$base/metro#capacity"))
+        assertEquals(OperationsR(), routeFor("$base/operations"))
+        assertEquals(OperationsR("restore"), routeFor("$base/operations?tab=restore"))
+        assertEquals(OperationsR(), routeFor("$base/operations?tab=unknown"))
         assertEquals(SubscriberR(9), routeFor("$base/subscribers/9#history"))
     }
 }

@@ -68,7 +68,6 @@ import com.madixnexus.desktop.ui.screens.network.CablesScreen
 import com.madixnexus.desktop.ui.screens.network.ControlScreen
 import com.madixnexus.desktop.ui.screens.network.DeviceLoginsScreen
 import com.madixnexus.desktop.ui.screens.network.FilterScreen
-import com.madixnexus.desktop.ui.screens.network.MetroScreen
 import com.madixnexus.desktop.ui.screens.network.HistoryScreen
 import com.madixnexus.desktop.ui.screens.network.LineFormScreen
 import com.madixnexus.desktop.ui.screens.network.LineScreen
@@ -77,6 +76,7 @@ import com.madixnexus.desktop.ui.screens.network.LinkFormScreen
 import com.madixnexus.desktop.ui.screens.network.LinkScreen
 import com.madixnexus.desktop.ui.screens.network.LinksScreen
 import com.madixnexus.desktop.ui.screens.network.MapScreen
+import com.madixnexus.desktop.ui.screens.network.MetroScreen
 import com.madixnexus.desktop.ui.screens.network.NetDevicesScreen
 import com.madixnexus.desktop.ui.screens.network.OutageFormScreen
 import com.madixnexus.desktop.ui.screens.network.OutageScreen
@@ -102,6 +102,7 @@ import com.madixnexus.desktop.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryUnitScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryUnitsScreen
+import com.madixnexus.desktop.ui.screens.ops.OperationsScreen
 import com.madixnexus.desktop.ui.screens.ops.ReportsScreen
 import com.madixnexus.desktop.ui.screens.ops.SmsLogScreen
 import com.madixnexus.desktop.ui.screens.ops.SmsMessageScreen
@@ -252,6 +253,7 @@ private fun MainNav() {
                 composable<RadiusR> { RadiusScreen() }
                 composable<FilterR> { FilterScreen() }
                 composable<MetroR> { MetroScreen(it.toRoute<MetroR>().lab) }
+                composable<OperationsR> { OperationsScreen(it.toRoute<OperationsR>().tab) }
                 composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }
