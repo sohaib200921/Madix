@@ -1,0 +1,1 @@
+{"ok":true,"at":1796531050,"services":[{"name":"api","port":"8728","address":null,"disabled":false},{"name":"api-ssl","port":"8729","address":null,"disabled":true},{"name":"winbox","port":"8291","address":"10.0.0.0/8","disabled":false},{"name":"ssh","port":"22","address":null,"disabled":true}]}

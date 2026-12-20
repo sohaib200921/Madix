@@ -48,7 +48,13 @@ class DesktopVault(private val dir: File) : Vault {
         dir.mkdirs()
         val f = keyFile(name)
         f.writeBytes(protect(key))
-        if (!Os.windows) runCatching { Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("rw-------")) }
+        if (!Os.windows) {
+            try {
+                Files.setPosixFilePermissions(f.toPath(), PosixFilePermissions.fromString("rw-------"))
+            } catch (_: Exception) {
+                // نظام ملفات بلا صلاحيات POSIX
+            }
+        }
     }
 
     @Synchronized

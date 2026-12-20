@@ -1,10 +1,5 @@
 package com.madixnexus.desktop.ui.components
 
-import com.madixnexus.desktop.gfx.BitmapFactory
-import com.madixnexus.desktop.compat.Uri
-import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
-import com.madixnexus.desktop.compat.PickVisualMediaRequest
-import com.madixnexus.desktop.compat.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +25,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.madixnexus.desktop.compat.ActivityResultContracts
+import com.madixnexus.desktop.compat.PickVisualMediaRequest
+import com.madixnexus.desktop.compat.Uri
+import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 

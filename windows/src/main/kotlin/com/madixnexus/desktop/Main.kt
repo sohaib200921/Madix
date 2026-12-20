@@ -10,8 +10,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.res.loadSvgPainter
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -30,6 +28,7 @@ import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.os.Prefs
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.MadixRoot
+import com.madixnexus.desktop.ui.brand.SvgPainter
 import com.madixnexus.desktop.ui.theme.MadixTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -112,7 +111,7 @@ fun main() {
             placement = if (memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
         )
         val session by app.session.state.collectAsState()
-        val icon = remember { loadSvgPainter(MadixRes.bytes("/img/brand_mark.svg").inputStream(), Density(1f)) }
+        val icon = remember { SvgPainter(MadixRes.bytes("/img/brand_mark.svg")) }
 
         Window(
             onCloseRequest = {

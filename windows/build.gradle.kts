@@ -18,9 +18,23 @@ val terms = (findProperty("madix.terms") as String?) ?: "https://madix.org/terms
 
 // الهدف: ويندوز. "-Pmadix.target=host" يبني لنظام الجهاز الحالي للاختبار على لينكس
 val target = (findProperty("madix.target") as String?) ?: "host"
+val composeVersion = "1.13.0"
+val platform = when {
+    target == "windows" -> "windows-x64"
+    else -> {
+        val os = System.getProperty("os.name").lowercase()
+        val arm = System.getProperty("os.arch").let { it == "aarch64" || it == "arm64" }
+        val name = when {
+            os.contains("win") -> "windows"
+            os.contains("mac") -> "macos"
+            else -> "linux"
+        }
+        "$name-${if (arm) "arm64" else "x64"}"
+    }
+}
 
 val genDir = layout.buildDirectory.dir("generated/buildconfig")
-val buildConfig by tasks.registering {
+val buildConfig = tasks.register("buildConfig") {
     val out = genDir
     val values = mapOf("VERSION_NAME" to version.toString(), "SERVER_URL" to server, "SIGNUP_URL" to signup, "PRIVACY_URL" to privacy, "TERMS_URL" to terms)
     inputs.property("values", values)
@@ -43,7 +57,6 @@ kotlin {
     jvmToolchain(21)
     sourceSets.main { kotlin.srcDir(genDir) }
     compilerOptions {
-        freeCompilerArgs.addAll("-Xcontext-parameters")
         optIn.addAll(
             "androidx.compose.foundation.ExperimentalFoundationApi",
             "androidx.compose.foundation.layout.ExperimentalLayoutApi",
@@ -56,14 +69,11 @@ kotlin {
 tasks.named("compileKotlin") { dependsOn(buildConfig) }
 
 dependencies {
-    when (target) {
-        "windows" -> implementation(compose.desktop.windows_x64)
-        else -> implementation(compose.desktop.currentOs)
-    }
-    implementation(compose.foundation)
-    implementation(compose.material3)
-    implementation(compose.animation)
-    implementation(compose.components.resources)
+    implementation("org.jetbrains.compose.desktop:desktop-jvm-$platform:$composeVersion")
+    implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
+    implementation("org.jetbrains.compose.material3:material3:1.9.0")
+    implementation("org.jetbrains.compose.animation:animation:$composeVersion")
+    implementation("org.jetbrains.compose.components:components-resources:$composeVersion")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.10.0")
@@ -79,7 +89,7 @@ dependencies {
 
     testImplementation(kotlin("test"))
     testImplementation("junit:junit:4.13.2")
-    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation("org.jetbrains.compose.ui:ui-test-junit4:$composeVersion")
     testImplementation("com.google.zxing:core:3.5.3")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")

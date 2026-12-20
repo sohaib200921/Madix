@@ -1,0 +1,1 @@
+{"ok":true,"router":{"id":7,"name":"مختبر MADIX","area_id":1,"site_id":1,"lat":31.52,"lng":34.45,"host":"127.0.0.1","api_port":18728,"api_ssl":false,"api_username":"admin","wan_interface":"ether1","is_active":true,"notes":"جهاز اختبار"}}

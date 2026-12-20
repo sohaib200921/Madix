@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.hotspot
 
-import com.madixnexus.desktop.gfx.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,9 +45,11 @@ import coil3.compose.AsyncImage
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.AdsData
 import com.madixnexus.desktop.data.HsAd
 import com.madixnexus.desktop.data.PageAds
+import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar

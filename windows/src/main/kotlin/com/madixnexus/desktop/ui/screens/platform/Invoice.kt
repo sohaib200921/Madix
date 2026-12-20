@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.platform
 
-import com.madixnexus.desktop.gfx.Bitmap
-import com.madixnexus.desktop.gfx.Layout
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,14 +30,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.PdfCanvas
 import com.madixnexus.desktop.core.Share
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.InvoiceData
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.Layout
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button

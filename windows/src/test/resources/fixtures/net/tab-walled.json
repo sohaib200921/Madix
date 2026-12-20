@@ -1,0 +1,1 @@
+{"ok":true,"at":1796531050,"hosts":[{"id":"*7F","host":"*.madix.net","action":"allow","hits":1532,"comment":"MADIX NEXUS"},{"id":"*80","host":"pay.example.com","action":"allow","hits":12,"comment":""},{"id":"*C1","host":"127.0.0.1","action":"allow","hits":0,"comment":"sn:panel"}],"ips":[{"id":"*C2","host":"127.0.0.1","address":null,"action":"accept","comment":"sn:panel"}]}

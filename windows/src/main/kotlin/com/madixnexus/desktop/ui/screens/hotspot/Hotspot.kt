@@ -27,13 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.HotspotHub
 import com.madixnexus.desktop.data.HsReason
 import com.madixnexus.desktop.data.HsRouter

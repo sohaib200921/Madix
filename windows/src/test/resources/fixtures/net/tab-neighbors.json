@@ -1,0 +1,1 @@
+{"ok":true,"at":1796531050,"neighbors":[{"identity":"North-Tower","interface":"ether3","address":"10.20.0.2","mac":"48:A9:8A:20:00:01","platform":"MikroTik","board":"hAP ac2","version":"7.14.2","uptime":"12d3h"},{"identity":"AP-Roof","interface":"ether2","address":"10.5.50.250","mac":"74:4D:28:00:00:01","platform":"MikroTik","board":"SXTsq 5","version":"6.49.10","uptime":"40d"}]}

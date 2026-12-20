@@ -1,13 +1,5 @@
 package com.madixnexus.desktop.ui.screens.cards
 
-import com.madixnexus.desktop.gfx.Bitmap
-import com.madixnexus.desktop.gfx.native
-import com.madixnexus.desktop.gfx.withScale
-import com.madixnexus.desktop.compat.Uri
-import com.madixnexus.desktop.compat.BackHandler
-import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
-import com.madixnexus.desktop.compat.PickVisualMediaRequest
-import com.madixnexus.desktop.compat.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,11 +51,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -72,12 +62,17 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.gfx.withScale
+import com.madixnexus.desktop.compat.ActivityResultContracts
+import com.madixnexus.desktop.compat.BackHandler
+import com.madixnexus.desktop.compat.PickVisualMediaRequest
+import com.madixnexus.desktop.compat.Uri
+import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
 import com.madixnexus.desktop.core.AppJson
 import com.madixnexus.desktop.core.CardPainter
 import com.madixnexus.desktop.core.CardSheet
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.CardDesign
 import com.madixnexus.desktop.data.CardElement
@@ -85,6 +80,9 @@ import com.madixnexus.desktop.data.CardStyle
 import com.madixnexus.desktop.data.PrintInfo
 import com.madixnexus.desktop.data.PrintPaper
 import com.madixnexus.desktop.data.PrintTemplate
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.native
+import com.madixnexus.desktop.gfx.withScale
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.ActionChip

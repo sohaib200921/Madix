@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.cards
 
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.AppJson
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.data.Batch

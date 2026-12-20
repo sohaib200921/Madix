@@ -32,12 +32,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.Biometric
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.store.ThemeMode
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Button

@@ -1,7 +1,7 @@
 package com.madixnexus.desktop.core
 
-import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.net.ApiException
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.data.AccountBlocked
 import com.madixnexus.desktop.data.PlatformStatus

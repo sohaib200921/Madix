@@ -5,15 +5,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,9 +56,8 @@ import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalMenu
-import com.madixnexus.desktop.ui.components.pageGutter
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.MenuButton
 import com.madixnexus.desktop.ui.components.Meter
 import com.madixnexus.desktop.ui.components.RingGauge
@@ -68,6 +67,7 @@ import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
+import com.madixnexus.desktop.ui.components.pageGutter
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.AlertsR

@@ -1,9 +1,9 @@
 package com.madixnexus.desktop.core
 
-import com.madixnexus.desktop.core.os.Os
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.store.SessionStore
 
 /**

@@ -26,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.madixnexus.desktop.core.os.LocalContext
-import com.madixnexus.desktop.core.os.MadixRes
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -36,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.LoginOutcome
+import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.DeviceSession
 import com.madixnexus.desktop.data.NetworkItem

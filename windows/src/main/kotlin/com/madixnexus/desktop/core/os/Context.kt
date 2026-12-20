@@ -59,7 +59,11 @@ object KeepAwake {
         if (!Os.windows) return
         val flags = if (on) ES_CONTINUOUS or ES_SYSTEM_REQUIRED or ES_DISPLAY_REQUIRED else ES_CONTINUOUS
         javax.swing.SwingUtilities.invokeLater {
-            runCatching { com.sun.jna.platform.win32.Kernel32.INSTANCE.SetThreadExecutionState(flags) }
+            try {
+                com.sun.jna.platform.win32.Kernel32.INSTANCE.SetThreadExecutionState(flags)
+            } catch (_: Throwable) {
+                // منع السكون ميزة مساعدة: فشلها لا يوقف العملية
+            }
         }
     }
 }

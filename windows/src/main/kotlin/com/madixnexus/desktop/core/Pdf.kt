@@ -1,26 +1,23 @@
 package com.madixnexus.desktop.core
 
-import com.madixnexus.desktop.gfx.BrandMark
-import com.madixnexus.desktop.gfx.Fonts
-import com.madixnexus.desktop.gfx.Printing
-
-
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.BrandMark
 import com.madixnexus.desktop.gfx.Canvas
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.RectF
-import com.madixnexus.desktop.gfx.Typeface
-import com.madixnexus.desktop.gfx.PdfDocument
+import com.madixnexus.desktop.gfx.Fonts
 import com.madixnexus.desktop.gfx.Layout
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.PdfDocument
+import com.madixnexus.desktop.gfx.Printing
+import com.madixnexus.desktop.gfx.RectF
 import com.madixnexus.desktop.gfx.StaticLayout
 import com.madixnexus.desktop.gfx.TextDirectionHeuristics
 import com.madixnexus.desktop.gfx.TextPaint
 import com.madixnexus.desktop.gfx.TextUtils
+import com.madixnexus.desktop.gfx.Typeface
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.withTranslation
 import java.io.ByteArrayOutputStream
-import java.io.FileOutputStream
 
 /**
  * مستندات PDF أصلية بمقاس A4 (بالنقاط): تُرسم بخطوط التطبيق مع تشكيل العربية والاتجاهين،

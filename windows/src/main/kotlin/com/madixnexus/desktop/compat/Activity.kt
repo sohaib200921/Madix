@@ -1,8 +1,8 @@
 package com.madixnexus.desktop.compat
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import com.madixnexus.desktop.core.os.Dialogs
 import kotlinx.coroutines.CoroutineScope

@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.cards
 
-import com.madixnexus.desktop.gfx.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,7 +38,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,10 +49,12 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.long
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.PrintCards
 import com.madixnexus.desktop.data.PrintInfo
 import com.madixnexus.desktop.data.PrintSource
 import com.madixnexus.desktop.data.PrintTemplate
+import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar

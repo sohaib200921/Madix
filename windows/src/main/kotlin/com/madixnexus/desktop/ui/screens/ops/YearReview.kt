@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
@@ -45,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.YearReview
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Constellation

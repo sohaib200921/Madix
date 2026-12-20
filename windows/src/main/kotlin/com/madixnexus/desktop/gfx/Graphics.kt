@@ -3,9 +3,8 @@ package com.madixnexus.desktop.gfx
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.skiaCanvas
 import org.jetbrains.skia.ColorAlphaType
-import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
@@ -244,6 +243,13 @@ class Bitmap internal constructor(val sk: org.jetbrains.skia.Bitmap) {
 
     fun eraseColor(color: Int) { sk.erase(color) }
 
+    /** لون نقطة واحدة بصيغة ARGB كما في الأندرويد */
+    fun getPixel(x: Int, y: Int): Int = sk.getColor(x, y)
+
+    fun getPixels(pixels: IntArray, offset: Int, stride: Int, x: Int, y: Int, width: Int, height: Int) {
+        for (row in 0 until height) for (col in 0 until width) pixels[offset + row * stride + col] = sk.getColor(x + col, y + row)
+    }
+
     fun compress(format: CompressFormat, quality: Int, out: OutputStream): Boolean {
         val img = Image.makeFromBitmap(sk)
         val f = when (format) {
@@ -429,4 +435,4 @@ inline fun Canvas.withClip(path: Path, block: Canvas.() -> Unit) {
 }
 
 /** لوح Compose على سطح المكتب يرسم بـ Skia مباشرة */
-fun androidx.compose.ui.graphics.Canvas.native(): Canvas = Canvas(nativeCanvas)
+fun androidx.compose.ui.graphics.Canvas.native(): Canvas = Canvas(skiaCanvas)

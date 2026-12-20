@@ -41,8 +41,8 @@ import com.madixnexus.desktop.ui.nav.PlansR
 import com.madixnexus.desktop.ui.nav.PowerR
 import com.madixnexus.desktop.ui.nav.PrintR
 import com.madixnexus.desktop.ui.nav.ReportsR
-import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.RoutersR
+import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.ServerR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SettingsR
@@ -190,7 +190,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         NavGroup("التقارير", reports, dept = true, icon = Lucide.ChartColumn),
         NavGroup("الإدارة", admin, dept = true, icon = Lucide.Settings),
         NavGroup("المنصة", platform, dept = true, icon = Lucide.BadgeCheck),
-        NavGroup("التطبيق", app, dept = true, icon = Lucide.SlidersHorizontal),
+        NavGroup("إعدادات التطبيق", app, dept = true, icon = Lucide.SlidersHorizontal),
     ).filter { it.items.isNotEmpty() }
 }
 

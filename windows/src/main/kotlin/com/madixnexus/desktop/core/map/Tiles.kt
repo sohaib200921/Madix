@@ -1,15 +1,14 @@
 package com.madixnexus.desktop.core.map
 
-import com.madixnexus.desktop.gfx.BitmapFactory
-import com.madixnexus.desktop.compat.LruCache
-import com.madixnexus.desktop.core.os.Os
-import javax.swing.SwingUtilities
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import com.madixnexus.desktop.compat.LruCache
+import com.madixnexus.desktop.core.os.Os
+import com.madixnexus.desktop.gfx.BitmapFactory
 import okhttp3.Cache
 import okhttp3.CacheControl
 import okhttp3.Call
@@ -21,6 +20,7 @@ import okhttp3.Response
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import javax.swing.SwingUtilities
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor

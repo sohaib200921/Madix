@@ -84,7 +84,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
@@ -110,6 +109,7 @@ import com.madixnexus.desktop.core.map.mercX
 import com.madixnexus.desktop.core.map.mercY
 import com.madixnexus.desktop.core.map.tileRange
 import com.madixnexus.desktop.core.map.worldPx
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.MapData
 import com.madixnexus.desktop.data.MapNode
 import com.madixnexus.desktop.data.MapRouter
@@ -123,11 +123,11 @@ import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.isRootPage
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.isRootPage
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.SiteR

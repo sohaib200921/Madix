@@ -1,13 +1,12 @@
 package com.madixnexus.desktop.core.store
 
-import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.UserInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
 

@@ -1,0 +1,235 @@
+{
+ "ok": true,
+ "result": {
+  "level": "bad",
+  "headline": "الزوج 3 (أزرق، السلكان 4 و5) مقطوع على بعد 18 متراً من الجهاز (طول الكابل نحو 52 متراً).",
+  "findings": [
+   {
+    "level": "bad",
+    "text": "الزوج 3 (أزرق، السلكان 4 و5) مقطوع على بعد 18 متراً من الجهاز (طول الكابل نحو 52 متراً).",
+    "code": "cut"
+   },
+   {
+    "level": "bad",
+    "text": "انقطع الرابط 14 مرة خلال 3 يوم و4 ساعة (نحو 4 يومياً): تقطيع متكرر — رأس مرتخٍ أو كابل متضرر أو ضعف في تغذية PoE.",
+    "code": "flaps"
+   },
+   {
+    "level": "info",
+    "text": "يوجد 30 خطأً مسجّل منذ تشغيل الجهاز، ولم تزد أثناء الفحص.",
+    "code": ""
+   }
+  ],
+  "pairs": [
+   {
+    "no": 1,
+    "pins": "1 و2",
+    "color": "برتقالي",
+    "hex": "#f97316",
+    "state": "open",
+    "text": "مفتوح عند نهايته",
+    "m": 52,
+    "cls": "warn"
+   },
+   {
+    "no": 2,
+    "pins": "3 و6",
+    "color": "أخضر",
+    "hex": "#16a34a",
+    "state": "open",
+    "text": "مفتوح عند نهايته",
+    "m": 52,
+    "cls": "warn"
+   },
+   {
+    "no": 3,
+    "pins": "4 و5",
+    "color": "أزرق",
+    "hex": "#2563eb",
+    "state": "open",
+    "text": "مقطوع",
+    "m": 18,
+    "cls": "bad"
+   },
+   {
+    "no": 4,
+    "pins": "7 و8",
+    "color": "بني",
+    "hex": "#92400e",
+    "state": "open",
+    "text": "مفتوح عند نهايته",
+    "m": 52,
+    "cls": "warn"
+   }
+  ],
+  "wires": [
+   {
+    "pin": 1,
+    "color": "أبيض برتقالي",
+    "pair": 1,
+    "striped": true,
+    "hex": "#f97316",
+    "partner": 2,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   },
+   {
+    "pin": 2,
+    "color": "برتقالي",
+    "pair": 1,
+    "striped": false,
+    "hex": "#f97316",
+    "partner": 1,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   },
+   {
+    "pin": 3,
+    "color": "أبيض أخضر",
+    "pair": 2,
+    "striped": true,
+    "hex": "#16a34a",
+    "partner": 6,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   },
+   {
+    "pin": 4,
+    "color": "أزرق",
+    "pair": 3,
+    "striped": false,
+    "hex": "#2563eb",
+    "partner": 5,
+    "state": "open",
+    "cls": "bad",
+    "text": "مقطوع على بعد 18 متراً — هو أو السلك 5",
+    "m": 18
+   },
+   {
+    "pin": 5,
+    "color": "أبيض أزرق",
+    "pair": 3,
+    "striped": true,
+    "hex": "#2563eb",
+    "partner": 4,
+    "state": "open",
+    "cls": "bad",
+    "text": "مقطوع على بعد 18 متراً — هو أو السلك 4",
+    "m": 18
+   },
+   {
+    "pin": 6,
+    "color": "أخضر",
+    "pair": 2,
+    "striped": false,
+    "hex": "#16a34a",
+    "partner": 3,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   },
+   {
+    "pin": 7,
+    "color": "أبيض بني",
+    "pair": 4,
+    "striped": true,
+    "hex": "#92400e",
+    "partner": 8,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   },
+   {
+    "pin": 8,
+    "color": "بني",
+    "pair": 4,
+    "striped": false,
+    "hex": "#92400e",
+    "partner": 7,
+    "state": "open",
+    "cls": "warn",
+    "text": "مفتوح على بعد 52 متراً",
+    "m": 52
+   }
+  ],
+  "link": [
+   [
+    "الحالة",
+    "لا يوجد رابط"
+   ]
+  ],
+  "counters": [
+   {
+    "key": "rx-fcs-error",
+    "label": "إطارات تالفة (FCS)",
+    "group": "cable",
+    "total": 28,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-align-error",
+    "label": "أخطاء المحاذاة",
+    "group": "cable",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-fragment",
+    "label": "إطارات مقطوعة",
+    "group": "cable",
+    "total": 2,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "rx-too-long",
+    "label": "إطارات طويلة جداً",
+    "group": "other",
+    "total": 0,
+    "now": 0,
+    "since": null
+   },
+   {
+    "key": "tx-collision",
+    "label": "تصادمات الإرسال",
+    "group": "duplex",
+    "total": 0,
+    "now": 0,
+    "since": null
+   }
+  ],
+  "links": [
+   [
+    "مرات الانقطاع منذ تشغيل الجهاز",
+    "14"
+   ],
+   [
+    "الجهاز يعمل منذ",
+    "3 يوم و4 ساعة"
+   ]
+  ],
+  "sfp": [],
+  "port": "ether3",
+  "comment": "برج الشمال",
+  "running": false,
+  "length": 52,
+  "prev_length": null,
+  "deep": false,
+  "peer": null,
+  "at": "2026-12-06 10:20:09",
+  "wan": false,
+  "router": "مختبر MADIX",
+  "deep_offer": null,
+  "id": 1
+ }
+}

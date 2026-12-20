@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.auth
 
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -42,17 +41,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.BioResult
 import com.madixnexus.desktop.core.Biometric
+import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Blueprint
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Constellation
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.softShadow
 import com.madixnexus.desktop.ui.icons.Lucide

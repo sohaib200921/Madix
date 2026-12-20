@@ -3,13 +3,10 @@ package com.madixnexus.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +56,7 @@ import com.madixnexus.desktop.ui.screens.cards.MonitorScreen
 import com.madixnexus.desktop.ui.screens.cards.PrintScreen
 import com.madixnexus.desktop.ui.screens.cards.ShortenerScreen
 import com.madixnexus.desktop.ui.screens.cards.TemplateScreen
+import com.madixnexus.desktop.ui.screens.home.HomeScreen
 import com.madixnexus.desktop.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotScreen
@@ -134,8 +132,6 @@ import com.madixnexus.desktop.ui.screens.subs.SubscribersScreen
 import com.madixnexus.desktop.ui.shell.DesktopShell
 import com.madixnexus.desktop.ui.shell.desktopNav
 import com.madixnexus.desktop.ui.shell.startRoute
-import com.madixnexus.desktop.ui.screens.home.HomeScreen
-import com.madixnexus.desktop.ui.theme.Theme
 
 private enum class Stage { Login, Lock, Main }
 

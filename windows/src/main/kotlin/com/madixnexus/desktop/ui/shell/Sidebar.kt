@@ -8,8 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,12 +26,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -107,7 +110,8 @@ fun Sidebar(
     val s by app.session.state.collectAsState()
     val status by app.platform.status.collectAsState()
     val c = Theme.c
-    var query by remember { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    val query = field.text.toString()
     val words = remember(query) { menuNorm(query).split(' ').filter { it.isNotEmpty() } }
     val shown = remember(groups, words) { navFilter(groups, words) }
     // الأقسام المفتوحة: القسم الذي فيه الصفحة الحالية يُفتح وحده، ويبقى ما فتحه المستخدم مفتوحاً
@@ -118,7 +122,7 @@ fun Sidebar(
     var logout by remember { mutableStateOf(false) }
 
     // فتح صفحة يمسح البحث كي تعود القائمة كاملة
-    val go: (NavItem) -> Unit = { m -> onOpen(m); query = "" }
+    val go: (NavItem) -> Unit = { m -> onOpen(m); field.clearText() }
 
     fun count(m: NavItem): Int = when (m.badge) {
         "inbox" -> status?.inboxWaiting ?: 0
@@ -138,9 +142,9 @@ fun Sidebar(
             groups.flatMap { it.items }.firstOrNull { it.route == r }?.let(onOpen)
         })
         PageSearch(
-            query, { query = it }, searchFocus,
-            onSubmit = { shown.firstOrNull()?.items?.firstOrNull()?.let(go) },
-            onClear = { query = "" },
+            field, searchFocus,
+            onSubmit = { bestMatch(shown, query)?.let(go) },
+            onClear = { field.clearText() },
         )
         Column(
             Modifier
@@ -207,6 +211,13 @@ fun Sidebar(
         logout = false
         scope.launch { app.auth.logout(); app.lock.reset() }
     }
+}
+
+/** أفضل نتيجة لـ Enter في بحث القائمة: الاسم المطابق تماماً، ثم ما يبدأ بالبحث، ثم أول نتيجة */
+internal fun bestMatch(groups: List<NavGroup>, query: String): NavItem? {
+    val q = menuNorm(query)
+    val all = groups.flatMap { it.items }
+    return all.firstOrNull { menuNorm(it.label) == q } ?: all.firstOrNull { menuNorm(it.label).startsWith(q) } ?: all.firstOrNull()
 }
 
 /** اسم الشبكة كما في الموقع: «شبكة X» إلا إن بدأ الاسم بها */
@@ -302,7 +313,8 @@ private fun RowScope.Stat(value: String, label: String, dot: Color?, ltrLabel: B
 }
 
 @Composable
-private fun PageSearch(query: String, onChange: (String) -> Unit, focus: FocusRequester, onSubmit: () -> Unit, onClear: () -> Unit) {
+private fun PageSearch(field: TextFieldState, focus: FocusRequester, onSubmit: () -> Unit, onClear: () -> Unit) {
+    val query = field.text
     val c = Theme.c
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(14.dp)
@@ -322,8 +334,8 @@ private fun PageSearch(query: String, onChange: (String) -> Unit, focus: FocusRe
         Box(Modifier.weight(1f)) {
             if (query.isEmpty()) Text("ابحث عن صفحة...", style = Theme.t.body, color = c.textFaint, maxLines = 1)
             BasicTextField(
-                query, onChange,
-                Modifier
+                state = field,
+                modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .onFocusChanged { focused = it.isFocused }
@@ -333,11 +345,11 @@ private fun PageSearch(query: String, onChange: (String) -> Unit, focus: FocusRe
                             true
                         } else false
                     },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = Theme.t.body.copy(color = c.text),
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+                onKeyboardAction = { onSubmit() },
             )
         }
         if (query.isNotEmpty()) {

@@ -1,9 +1,5 @@
 package com.madixnexus.desktop.ui.screens.hotspot
 
-import com.madixnexus.desktop.gfx.BitmapFactory
-import com.madixnexus.desktop.compat.Uri
-import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
-import com.madixnexus.desktop.compat.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -51,7 +47,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,11 +55,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.desktop.compat.ActivityResultContracts
+import com.madixnexus.desktop.compat.Uri
+import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.net.Download
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.CustomFile
 import com.madixnexus.desktop.data.CustomPage
@@ -75,6 +74,7 @@ import com.madixnexus.desktop.data.PageTheme
 import com.madixnexus.desktop.data.ReadyCard
 import com.madixnexus.desktop.data.ReadyPage
 import com.madixnexus.desktop.data.SkippedFile
+import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar

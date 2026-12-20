@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -40,6 +39,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,11 +73,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -90,14 +88,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.BuildConfig
-import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.core.BioResult
 import com.madixnexus.desktop.core.Biometric
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.LoginOutcome
 import com.madixnexus.desktop.core.net.Endpoint
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.ui.LocalApp
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.Blueprint
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.CodeField
@@ -107,7 +106,6 @@ import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.softShadow
 import com.madixnexus.desktop.ui.friendly

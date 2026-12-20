@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.admin
 
-import com.madixnexus.desktop.core.os.Os
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.data.ServerStatus
 import com.madixnexus.desktop.data.TgChat
 import com.madixnexus.desktop.ui.Every

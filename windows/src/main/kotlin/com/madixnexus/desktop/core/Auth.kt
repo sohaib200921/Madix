@@ -1,8 +1,8 @@
 package com.madixnexus.desktop.core
 
-import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.Endpoint
+import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.store.BioRecord
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault

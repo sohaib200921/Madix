@@ -100,7 +100,7 @@ fun PlansScreen() {
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
-        "الباقات",
+        "باقات الاشتراك",
         subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} باقة" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (manage) RoundIcon(Lucide.Plus, { nav.navigate(PlanFormR()) }, tint = c.primary) },

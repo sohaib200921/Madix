@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.components
 
-import com.madixnexus.desktop.core.os.WindowsLocation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,20 +20,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
-import java.util.Locale
-
-import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.Launch
+import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.WindowsLocation
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlin.coroutines.resume
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** نص إحداثية للحقل: سبع منازل كحد أقصى بلا أصفار زائدة */
 fun coord(v: Double?): String = v?.let { String.format(Locale.US, "%.7f", it).trimEnd('0').trimEnd('.') }.orEmpty()

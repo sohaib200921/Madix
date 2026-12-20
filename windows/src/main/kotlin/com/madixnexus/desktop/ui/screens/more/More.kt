@@ -1,55 +1,12 @@
 package com.madixnexus.desktop.ui.screens.more
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.store.Session
-import com.madixnexus.desktop.ui.LocalApp
-import com.madixnexus.desktop.ui.RefreshOnReturn
-import com.madixnexus.desktop.ui.components.Constellation
-import com.madixnexus.desktop.ui.components.Glass
-import com.madixnexus.desktop.ui.components.Grid
-import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.Screen
-import com.madixnexus.desktop.ui.components.Tag
-import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.*
-import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
-import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
-import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Palette
-import com.madixnexus.desktop.ui.theme.Theme
 
 /** قسم في المزيد؛ [badge] مفتاح عدّاد من حالة المنصة (inbox أو support)، أو ai لشارة المساعد في القائمة الجانبية */
 data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any, val badge: String? = null)
@@ -78,7 +35,7 @@ fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
         if (s.can("cards.monitor") && f("monitor")) add(Module("مراقبة الكروت", Lucide.Eye, c.success, MonitorR))
         if (s.can("cards.view")) add(Module("الدفعات", Lucide.Boxes, c.info, BatchesR))
         if (s.can("cards.print", "print.templates")) add(Module("طباعة الكروت", Lucide.Printer, c.primary, PrintR()))
-        if (s.can("categories.view", "cards.view")) add(Module("الفئات", Lucide.Layers, c.warning, CategoriesR))
+        if (s.can("categories.view", "cards.view")) add(Module("الباقات", Lucide.Layers, c.warning, CategoriesR))
         if (s.can("cards.accounts") && f("cards_admin")) add(Module("الحسابات الخاصة", Lucide.KeyRound, c.accent, AccountsR))
         if (s.can("cards.import") && f("cards_admin")) add(Module("استيراد كروت", Lucide.FileUp, c.primary, ImportR))
         if (s.can("cards.short") && f("cards_admin")) add(Module("مختصر الأرقام", Lucide.Scissors, c.violet, ShortenerR()))
@@ -97,7 +54,7 @@ fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
     }
     val subs = buildList {
         if (s.can("subscribers.view")) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
-        if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("الباقات", Lucide.Package, c.violet, PlansR))
+        if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("باقات الاشتراك", Lucide.Package, c.violet, PlansR))
         if (s.can("subscribers.messages") && f("inbox")) add(Module("رسائل المشتركين", Lucide.Inbox, c.success, InboxR(), badge = "inbox"))
         if (s.can("subscribers.view", "areas.manage") && f("areas")) add(Module("المناطق", Lucide.MapPin, c.accent, AreasR))
         if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات المشتركين", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("subscribers")))

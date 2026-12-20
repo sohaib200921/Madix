@@ -1,0 +1,286 @@
+{
+ "ok": true,
+ "routers": [
+  {
+   "id": 1,
+   "name": "الرمال الرئيسي",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 3,
+   "name": "الشيخ رضوان",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 4,
+   "name": "النصيرات",
+   "status": "offline",
+   "active": true
+  },
+  {
+   "id": 8,
+   "name": "برج الواحة",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 2,
+   "name": "تل الهوى",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 5,
+   "name": "خانيونس الشرقي",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 7,
+   "name": "مختبر MADIX",
+   "status": "online",
+   "active": true
+  },
+  {
+   "id": 6,
+   "name": "مخيم الشاطئ",
+   "status": "online",
+   "active": true
+  }
+ ],
+ "selected": 1,
+ "stats": {
+  "bad": 2,
+  "warn": 1,
+  "ok": 3,
+  "checks": 8
+ },
+ "links": [
+  {
+   "from": {
+    "id": 7,
+    "name": "مختبر MADIX",
+    "port": "ether2"
+   },
+   "to": {
+    "id": 2,
+    "name": "تل الهوى",
+    "port": "ether5",
+    "model": "RB4011iGS+",
+    "address": "10.77.0.11",
+    "kind": "neighbor"
+   },
+   "both": false,
+   "check": 7,
+   "level": "bad",
+   "summary": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+   "at": "2026-12-06 10:20:33",
+   "length": 41,
+   "pairs": [
+    {
+     "no": 1,
+     "hex": "#f97316",
+     "color": "برتقالي",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 41,
+     "state": "open"
+    },
+    {
+     "no": 2,
+     "hex": "#16a34a",
+     "color": "أخضر",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 41,
+     "state": "open"
+    },
+    {
+     "no": 3,
+     "hex": "#2563eb",
+     "color": "أزرق",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 41,
+     "state": "open"
+    },
+    {
+     "no": 4,
+     "hex": "#92400e",
+     "color": "بني",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 41,
+     "state": "open"
+    }
+   ]
+  },
+  {
+   "from": {
+    "id": 7,
+    "name": "مختبر MADIX",
+    "port": "ether5"
+   },
+   "to": {
+    "id": null,
+    "name": "Camera",
+    "port": "",
+    "model": "",
+    "address": "10.5.50.2",
+    "kind": "host"
+   },
+   "both": false,
+   "check": 8,
+   "level": "ok",
+   "summary": "الكابل سليم وطوله نحو 23 متراً: لا قطع ولا تماس، والرابط على 100 ميغا.",
+   "at": "2026-12-06 10:20:35",
+   "length": 23,
+   "pairs": [
+    {
+     "no": 1,
+     "hex": "#f97316",
+     "color": "برتقالي",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 23,
+     "state": "open"
+    },
+    {
+     "no": 2,
+     "hex": "#16a34a",
+     "color": "أخضر",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 23,
+     "state": "open"
+    },
+    {
+     "no": 3,
+     "hex": "#2563eb",
+     "color": "أزرق",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 23,
+     "state": "open"
+    },
+    {
+     "no": 4,
+     "hex": "#92400e",
+     "color": "بني",
+     "cls": "ok",
+     "text": "سليم حتى نهايته",
+     "m": 23,
+     "state": "open"
+    }
+   ]
+  }
+ ],
+ "history": [
+  {
+   "id": 8,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether5",
+   "level": "ok",
+   "summary": "الكابل سليم وطوله نحو 23 متراً: لا قطع ولا تماس، والرابط على 100 ميغا.",
+   "length": 23,
+   "source": "deep",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:35"
+  },
+  {
+   "id": 7,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether2",
+   "level": "bad",
+   "summary": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+   "length": 41,
+   "source": "deep",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:33"
+  },
+  {
+   "id": 6,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether4",
+   "level": "warn",
+   "summary": "المنفذ معطّل في إعدادات جهاز MikroTik، فلا يعمل عليه أي رابط.",
+   "length": null,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:21"
+  },
+  {
+   "id": 5,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "sfp-sfpplus1",
+   "level": "ok",
+   "summary": "المنفذ سليم ويعمل على 10 جيجا، بلا أخطاء تزيد ولا تقطيع.",
+   "length": null,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:21"
+  },
+  {
+   "id": 4,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether1",
+   "level": "ok",
+   "summary": "المنفذ سليم ويعمل على 1 جيجا، بلا أخطاء تزيد ولا تقطيع.",
+   "length": null,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:18"
+  },
+  {
+   "id": 3,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether5",
+   "level": "ok",
+   "summary": "المنفذ سليم ويعمل على 100 ميغا، بلا أخطاء تزيد ولا تقطيع.",
+   "length": null,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:15"
+  },
+  {
+   "id": 2,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether2",
+   "level": "bad",
+   "summary": "المنفذ والجهاز الآخر يدعمان 1 جيجا لكن الرابط يعمل على 100 ميغا: غالباً الزوج 3 (الأزرق) أو الزوج 4 (البني) تالف أو الرأس سيء التركيب، فالجيجا تحتاج الأزواج الأربعة و100 ميغا تعمل على زوجين.",
+   "length": null,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:12"
+  },
+  {
+   "id": 1,
+   "router_id": 7,
+   "router": "مختبر MADIX",
+   "port": "ether3",
+   "level": "bad",
+   "summary": "الزوج 3 (أزرق، السلكان 4 و5) مقطوع على بعد 18 متراً من الجهاز (طول الكابل نحو 52 متراً).",
+   "length": 52,
+   "source": "manual",
+   "by": "مدير النظام",
+   "at": "2026-12-06 10:20:09"
+  }
+ ],
+ "settings": {
+  "auto": true,
+  "interval_hours": 6,
+  "errors_min": 20,
+  "downs_min": 5
+ },
+ "last_scan": null,
+ "can_deep": true
+}

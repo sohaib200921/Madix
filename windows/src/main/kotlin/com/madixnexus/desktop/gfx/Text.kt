@@ -85,7 +85,7 @@ internal object TextShaper {
 /** نص متعدد الأسطر يلتف بعرض محدد (بديل StaticLayout) */
 class StaticLayout private constructor(private val p: Paragraph, val width: Int) {
     val height: Int get() = ceil(p.height).toInt()
-    val lineCount: Int get() = p.lineNumber.toInt()
+    val lineCount: Int get() = p.lineNumber
 
     private val lines by lazy { p.lineMetrics }
 

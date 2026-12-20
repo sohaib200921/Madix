@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.assistant
 
-import com.madixnexus.desktop.core.os.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,7 +42,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -53,6 +51,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.SearchItem
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.EmptyState

@@ -1,6 +1,5 @@
 package com.madixnexus.desktop
 
-import com.madixnexus.desktop.core.os.Context
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -11,18 +10,19 @@ import com.madixnexus.desktop.core.PlatformState
 import com.madixnexus.desktop.core.map.TileStore
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.Endpoint
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.store.DesktopVault
-import java.io.File
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.Repo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.swing.Swing
+import java.io.File
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
 class AppContainer(val context: Context, vault: Vault) {

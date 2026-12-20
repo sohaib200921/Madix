@@ -110,8 +110,8 @@ fun CategoriesScreen() {
     var ordering by rememberSaveable { mutableStateOf(false) }
 
     Screen(
-        "الفئات",
-        subtitle = data?.let { d -> "${Fmt.int(d.items.size)} فئة · ${Fmt.int(d.items.sumOf { it.available })} كرت متاح" },
+        "الباقات",
+        subtitle = data?.let { d -> "${Fmt.int(d.items.size)} باقة · ${Fmt.int(d.items.sumOf { it.available })} كرت متاح" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
             if (manage && data.items.size > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true })
