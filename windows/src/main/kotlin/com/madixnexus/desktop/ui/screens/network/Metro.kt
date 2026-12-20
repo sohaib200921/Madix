@@ -171,6 +171,8 @@ class MetroVm(private val repo: Repo) : ViewModel() {
         private set
     /** وقت العرض التاريخي بصيغة yyyy-MM-dd HH:mm */
     var date by mutableStateOf("")
+    /** أبراج ثلاثية الأبعاد بدل المخطط الخفيف */
+    var depth by mutableStateOf(false)
 
     // الضبط
     var editing by mutableStateOf(false)
@@ -385,7 +387,7 @@ private fun tone(role: String): Color {
     }
 }
 
-private val labels = mapOf(
+internal val StatusLabels = mapOf(
     "up" to "متصل", "down" to "منقطع", "record" to "انقطاع مسجّل",
     "unknown" to "بلا قراءة", "suspect" to "نقطة مرجّحة", "branch" to "متأثر",
 )
@@ -615,6 +617,8 @@ private fun layoutTree(scene: MetroScene): TreeLayout {
 private fun RoutesPanel(vm: MetroVm, d: MetroWindow, scene: MetroScene, sel: Long?, clock: ServerClock) {
     val c = Theme.c
     Panel(Lucide.Waypoints, "اتجاه التغذية", trailing = {
+        DepthToggle(vm.depth) { vm.depth = !vm.depth }
+        Spacer(Modifier.width(8.dp))
         val options = scene.nodes.values.toList()
         if (options.isNotEmpty()) PickerChip(
             label = "اختيار موقع",
@@ -626,13 +630,33 @@ private fun RoutesPanel(vm: MetroVm, d: MetroWindow, scene: MetroScene, sel: Lon
             icon = Lucide.MapPin,
         )
     }) {
-        StationMap(scene, sel) { vm.selected = it }
+        if (vm.depth) TowerStage(scene, sel) { vm.selected = it } else StationMap(scene, sel) { vm.selected = it }
         Spacer(Modifier.height(10.dp))
         Legend()
         Spacer(Modifier.height(14.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.stroke))
         Spacer(Modifier.height(14.dp))
         Player(vm, d, clock)
+    }
+}
+
+/** التبديل بين المخطط الخفيف والأبراج ثلاثية الأبعاد */
+@Composable
+private fun DepthToggle(on: Boolean, onClick: () -> Unit) {
+    val c = Theme.c
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(if (on) c.primary.copy(alpha = 0.13f) else c.surfaceHigh)
+            .border(1.dp, if (on) c.primary.copy(alpha = 0.45f) else c.stroke, CircleShape)
+            .pressable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (on) Lucide.Waypoints else Lucide.RadioTower, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(if (on) "المخطط الخفيف" else "أبراج ثلاثية الأبعاد", style = Theme.t.label, color = if (on) c.primary else c.textDim, maxLines = 1)
     }
 }
 
@@ -759,7 +783,7 @@ private fun Station(n: MetroNode, selected: Boolean, onClick: () -> Unit) {
                 Spacer(Modifier.width(7.dp))
                 Column(Modifier.weight(1f)) {
                     Text(n.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(labels[role].orEmpty(), style = Theme.t.caption, color = t, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(StatusLabels[role].orEmpty(), style = Theme.t.caption, color = t, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
         }
@@ -927,7 +951,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(n.name, style = Theme.t.title, color = c.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
-            Tag(labels[role].orEmpty(), tone(role))
+            Tag(StatusLabels[role].orEmpty(), tone(role))
         }
         val device = n.gateway?.let { d.devices[it] }
         val note = when {
@@ -973,7 +997,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             }
             n.parent?.let { p -> scene.nodes[p]?.let { Text("الرئيسي · ${it.name}", style = Theme.t.body, color = c.text) } }
             n.backup?.let { b ->
-                scene.nodes[b]?.let { Text("الاحتياطي · ${it.name} · ${labels[it.state].orEmpty()}", style = Theme.t.body, color = c.violet) }
+                scene.nodes[b]?.let { Text("الاحتياطي · ${it.name} · ${StatusLabels[it.state].orEmpty()}", style = Theme.t.body, color = c.violet) }
             }
             val metrics = buildList {
                 add("الجلسات" to fmt(n.reading.clients))
