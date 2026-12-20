@@ -55,27 +55,29 @@ object Fmt {
         else -> num2.format(v)
     }
 
+    /** الحجم بوحدته، ويبقى من اليسار إلى اليمين داخل السطر العربي: 1.2 GB */
     fun bytes(b: Long?): String {
         if (b == null) return "—"
         val v = b.toDouble()
-        return when {
+        return ltr(when {
             v >= 1e12 -> num1.format(v / 1e12) + " TB"
             v >= 1e9 -> num1.format(v / 1e9) + " GB"
             v >= 1e6 -> num1.format(v / 1e6) + " MB"
             v >= 1e3 -> num1.format(v / 1e3) + " KB"
             else -> num0.format(v) + " B"
-        }
+        })
     }
 
+    /** السرعة بوحدتها، من اليسار إلى اليمين كذلك: 65.5 Mbps */
     fun bps(b: Long?): String {
         if (b == null) return "—"
         val v = b.toDouble()
-        return when {
+        return ltr(when {
             v >= 1e9 -> num1.format(v / 1e9) + " Gbps"
             v >= 1e6 -> num1.format(v / 1e6) + " Mbps"
             v >= 1e3 -> num1.format(v / 1e3) + " Kbps"
             else -> num0.format(v) + " bps"
-        }
+        })
     }
 
     /** مدة مختصرة: 3ي 4س، 2س 15د، 40د، 35ث */

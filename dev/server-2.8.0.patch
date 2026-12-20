@@ -74,7 +74,7 @@ index c4bef7e..f1494bf 100644
  
 diff --git a/app/Controllers/MobileFleetController.php b/app/Controllers/MobileFleetController.php
 new file mode 100644
-index 0000000..11a6e0f
+index 0000000..d20e523
 --- /dev/null
 +++ b/app/Controllers/MobileFleetController.php
 @@ -0,0 +1,639 @@
@@ -153,7 +153,7 @@ index 0000000..11a6e0f
 +    {
 +        return [
 +            'id' => (int) $a['id'], 'level' => (string) ($a['level'] ?? 'info'), 'title' => (string) ($a['title'] ?? ''),
-+            'message' => (string) ($a['message'] ?? ''), 'created_at' => $a['created_at'] ?? null,
++            'message' => (string) ($a['message'] ?? ''), 'created_at' => $a['created_at'] ?? null, 'ref' => $a['ref'] ?? null,
 +        ];
 +    }
 +

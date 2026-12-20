@@ -137,6 +137,8 @@ data class ItemEvent(
     val title: String = "",
     val message: String = "",
     @SerialName("created_at") val createdAt: String? = null,
+    /** مرجع التنبيه (line:down:3 مثلاً) ومنه نوع الحدث */
+    val ref: String? = null,
 )
 
 // خطوط الإنترنت ------------------------------------------------------------
@@ -164,8 +166,9 @@ data class LineRow(
     val state: String = "unknown",
     @SerialName("state_changed_at") val stateChangedAt: String? = null,
     val running: Boolean? = null,
-    val rx: Long = 0,
-    val tx: Long = 0,
+    /** فارغ إن لم يُفحص الخط بعد */
+    val rx: Long? = null,
+    val tx: Long? = null,
     val rtt: Double? = null,
     val loss: Double? = null,
     @SerialName("checked_at") val checkedAt: String? = null,

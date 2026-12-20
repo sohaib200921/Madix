@@ -28,6 +28,7 @@ import com.madixnexus.desktop.ui.nav.InventoryMovesR
 import com.madixnexus.desktop.ui.nav.InventoryR
 import com.madixnexus.desktop.ui.nav.InventoryUnitsR
 import com.madixnexus.desktop.ui.nav.JobsR
+import com.madixnexus.desktop.ui.nav.LinesR
 import com.madixnexus.desktop.ui.nav.LoginLogR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.LookupR
@@ -74,7 +75,7 @@ data class NavGroup(val title: String?, val items: List<NavItem>, val dept: Bool
 /**
  * أقسام التطبيق بترتيب قائمة الموقع («الشبكة والأقسام»): صفحات الشبكة الأساسية مفتوحة،
  * وباقي صفحاتها قسم «أدوات الشبكة»، وكل قسم آخر يُطوى ويُفتح. كل صفحة بصلاحيتها وبما يدعمه الخادم.
- * صفحات الموقع التي لا شاشة لها في التطبيق بعد (RADIUS، خطوط الإنترنت...) لا تظهر.
+ * صفحات الموقع التي لا شاشة لها في التطبيق بعد (RADIUS، جودة الروابط...) لا تظهر.
  */
 fun desktopNav(s: Session): List<NavGroup> {
     fun f(feature: String) = s.has(feature)
@@ -86,6 +87,7 @@ fun desktopNav(s: Session): List<NavGroup> {
     val core = buildList {
         if (s.can("routers.view")) add(NavItem("أجهزة MikroTik", Lucide.Router, RoutersR(), badge = "down", keys = "راوتر مايكروتك"))
         if (s.can("sessions.view")) add(NavItem("المتصلون الآن", Lucide.Activity, SessionsR(), badge = "online", keys = "الجلسات"))
+        if (s.can("lines.view") && f("lines")) add(NavItem("خطوط الإنترنت", Lucide.Globe, LinesR, keys = "الإنترنت الخط"))
         if (s.can("map.view") && f("sites")) add(NavItem("الأبراج والمواقع", Lucide.RadioTower, SitesR))
     }
     val tools = buildList {

@@ -356,7 +356,9 @@ private fun LineLine(l: ControlLine, onClick: () -> Unit) {
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(st.label, style = Theme.t.label, color = st.color)
-            Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { "${Fmt.one(it)} ms" }).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+            // خط لم يُفحص بعد لا سرعة له ولا ping
+            val known = l.state in setOf("up", "degraded", "down")
+            if (known) Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { Fmt.ltr("${Fmt.one(it)} ms") }).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
         }
     }
 }

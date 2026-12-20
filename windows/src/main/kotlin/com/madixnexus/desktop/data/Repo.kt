@@ -387,7 +387,7 @@ class Repo(private val api: ApiClient) {
 
     // خطوط الإنترنت
     suspend fun lines(): LinesList = get("lines")
-    suspend fun lineOptions(): LineOptions = get("lines/options")
+    suspend fun lineOptions(id: Long? = null): LineOptions = get("lines/options", mapOf("id" to id))
     suspend fun line(id: Long, range: String): LineDetail = get("lines/$id", mapOf("range" to range))
     suspend fun lineSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "lines" else "lines/$id", body)
     suspend fun lineApply(id: Long) = act("lines/$id/apply")
