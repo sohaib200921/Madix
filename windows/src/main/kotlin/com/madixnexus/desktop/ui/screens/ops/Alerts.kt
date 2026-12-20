@@ -54,6 +54,8 @@ import com.madixnexus.desktop.ui.nav.GenerateR
 import com.madixnexus.desktop.ui.nav.InventoryItemR
 import com.madixnexus.desktop.ui.nav.InventoryR
 import com.madixnexus.desktop.ui.nav.JobR
+import com.madixnexus.desktop.ui.nav.LineR
+import com.madixnexus.desktop.ui.nav.LinkR
 import com.madixnexus.desktop.ui.nav.OutagesR
 import com.madixnexus.desktop.ui.nav.PowerDetailR
 import com.madixnexus.desktop.ui.nav.RouterR
@@ -236,6 +238,8 @@ private fun typeIcon(type: String): ImageVector = when (type) {
     "tamper" -> Lucide.ShieldAlert
     "cable" -> Lucide.Cable
     "heavy_usage" -> Lucide.Gauge
+    "lines" -> Lucide.Globe
+    "link_quality" -> Lucide.Signal
     "system" -> Lucide.Settings
     "messages" -> Lucide.MessageCircle
     else -> Lucide.Bell
@@ -253,6 +257,9 @@ internal fun alertTarget(a: AlertRow, s: Session): Any? {
         ref.startsWith("tamper:card:") -> id("tamper:card:")?.takeIf { s.can("cards.view") }?.let { CardR(it) }
         ref.startsWith("tamper:debt:") -> id("tamper:debt:")?.takeIf { s.can("distributors.view") }?.let { DistributorR(it) }
         ref.startsWith("tamper:cancel:") -> if (s.can("sales.view")) SalesR() else null
+        // line:down:5 و line:up:5 و line:degraded:5 و line:quota:5
+        ref.startsWith("line:") -> ref.substringAfterLast(':').toLongOrNull()?.takeIf { s.can("lines.view") }?.let { LineR(it) }
+        ref.startsWith("link:") -> id("link:")?.takeIf { s.can("links.view") }?.let { LinkR(it) }
         a.type == "expiring" -> if (s.can("subscribers.view")) SubscribersR(state = "expiring", title = "ينتهون قريباً") else null
         a.type == "power" && router != null -> if (s.can("power.view")) PowerDetailR(router) else null
         a.type == "low_stock" -> if (s.can("cards.generate")) GenerateR() else null

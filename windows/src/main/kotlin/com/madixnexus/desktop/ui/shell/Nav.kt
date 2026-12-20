@@ -29,6 +29,7 @@ import com.madixnexus.desktop.ui.nav.InventoryR
 import com.madixnexus.desktop.ui.nav.InventoryUnitsR
 import com.madixnexus.desktop.ui.nav.JobsR
 import com.madixnexus.desktop.ui.nav.LinesR
+import com.madixnexus.desktop.ui.nav.LinksR
 import com.madixnexus.desktop.ui.nav.LoginLogR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.LookupR
@@ -88,6 +89,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("routers.view")) add(NavItem("أجهزة MikroTik", Lucide.Router, RoutersR(), badge = "down", keys = "راوتر مايكروتك"))
         if (s.can("sessions.view")) add(NavItem("المتصلون الآن", Lucide.Activity, SessionsR(), badge = "online", keys = "الجلسات"))
         if (s.can("lines.view") && f("lines")) add(NavItem("خطوط الإنترنت", Lucide.Globe, LinesR, keys = "الإنترنت الخط"))
+        if (s.can("links.view") && f("links")) add(NavItem("جودة الروابط", Lucide.Signal, LinksR, keys = "الإشارة الرابط اللاسلكي"))
         if (s.can("map.view") && f("sites")) add(NavItem("الأبراج والمواقع", Lucide.RadioTower, SitesR))
     }
     val tools = buildList {

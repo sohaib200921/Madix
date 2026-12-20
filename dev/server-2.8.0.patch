@@ -862,6 +862,40 @@ index 186ffb3..73764be 100644
 +    'خلفية تطبيق الويندوز' => 'Windows app background',
 +    'خلفية تطبيق الأندرويد' => 'Android app background',
  ];
+diff --git a/app/Services/LinkMonitor.php b/app/Services/LinkMonitor.php
+index c64e2e8..b0c6d7c 100644
+--- a/app/Services/LinkMonitor.php
++++ b/app/Services/LinkMonitor.php
+@@ -175,16 +175,17 @@ final class LinkMonitor
+         if ($reading['found'] === false) {
+             $out[] = 'الطرف الآخر غير متصل لاسلكياً';
+         } elseif ($reading['signal'] !== null && (int) $reading['signal'] < $lim['signal']) {
+-            $out[] = 'الإشارة ' . $reading['signal'] . ' dBm (الحد ' . $lim['signal'] . ')';
++            // القيم معزولة الاتجاه حتى تُقرأ «-78 dBm» لا «dBm 78-» داخل النص العربي
++            $out[] = 'الإشارة ' . ltr($reading['signal'] . ' dBm') . ' (الحد ' . ltr((string) $lim['signal']) . ')';
+         }
+         if ($reading['loss'] !== null && (float) $reading['loss'] >= 100) {
+             $out[] = 'لا يستجيب للـ ping';
+         } else {
+             if ($reading['loss'] !== null && (float) $reading['loss'] > $lim['loss']) {
+-                $out[] = 'الفقد ' . self::trim((float) $reading['loss']) . '% (الحد ' . $lim['loss'] . '%)';
++                $out[] = 'الفقد ' . ltr(self::trim((float) $reading['loss']) . '%') . ' (الحد ' . ltr($lim['loss'] . '%') . ')';
+             }
+             if ($reading['rtt'] !== null && (float) $reading['rtt'] > $lim['ping']) {
+-                $out[] = 'ping ' . self::trim((float) $reading['rtt']) . ' ms (الحد ' . $lim['ping'] . ')';
++                $out[] = 'ping ' . ltr(self::trim((float) $reading['rtt']) . ' ms') . ' (الحد ' . ltr((string) $lim['ping']) . ')';
+             }
+         }
+         return $out;
+@@ -289,7 +290,7 @@ final class LinkMonitor
+             $m = $links[0];
+             $html = '🟠 <b>تراجع جودة الرابط ' . Telegram::esc((string) $m['name']) . '</b>' . Telegram::esc($where($m))
+                 . "\n" . Telegram::esc((string) $m['reasons']);
+-            $sms = $net . ': تراجع جودة الرابط ' . $m['name'] . $where($m) . '. ' . $m['reasons'] . '.';
++            $sms = $net . ': تراجع جودة الرابط ' . $m['name'] . $where($m) . '. ' . str_replace(["\u{2066}", "\u{2069}"], '', (string) $m['reasons']) . '.';
+             return ['html' => $html, 'sms' => $sms];
+         }
+         $lines = array_map(static fn ($m) => '• <b>' . Telegram::esc((string) $m['name']) . '</b>' . Telegram::esc($where($m)) . ': ' . Telegram::esc((string) $m['reasons']), $links);
 diff --git a/app/Views/admin/design.php b/app/Views/admin/design.php
 index 7e59e99..e795cfd 100644
 --- a/app/Views/admin/design.php

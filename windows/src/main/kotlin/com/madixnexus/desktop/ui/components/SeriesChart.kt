@@ -50,8 +50,18 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** سلسلة في رسم زمني: خط تنقطع حيث لا قراءة، أو أعمدة. right: على المحور الأيمن بوحدته (الفقد % مثلاً) */
-data class ChartSeries(val label: String, val values: List<Double?>, val color: Color, val bars: Boolean = false, val right: Boolean = false)
+/**
+ * سلسلة في رسم زمني: خط تنقطع حيث لا قراءة، أو أعمدة. right: على المحور الأيمن بوحدته (الفقد % مثلاً).
+ * limit: خط متقطع ثابت للحد المسموح، لا يدخل في قيم المؤشر.
+ */
+data class ChartSeries(
+    val label: String,
+    val values: List<Double?>,
+    val color: Color,
+    val bars: Boolean = false,
+    val right: Boolean = false,
+    val limit: Boolean = false,
+)
 
 /**
  * رسم زمني لعدة سلاسل كما في صفحات الموقع (التنزيل والرفع، ping والفقد).
@@ -65,6 +75,8 @@ fun SeriesChart(
     modifier: Modifier = Modifier,
     height: Dp = 200.dp,
     formatRight: (Double) -> String = format,
+    /** false للقيم التي لا تبدأ من الصفر، كالإشارة بالسالب */
+    fromZero: Boolean = true,
 ) {
     val c = Theme.c
     val t = Theme.t
@@ -81,12 +93,18 @@ fun SeriesChart(
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             series.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(width = if (s.bars) 9.dp else 14.dp, height = if (s.bars) 9.dp else 3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(s.color),
-                    )
+                    if (s.limit) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            repeat(3) { Box(Modifier.size(width = 4.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(s.color)) }
+                        }
+                    } else {
+                        Box(
+                            Modifier
+                                .size(width = if (s.bars) 9.dp else 14.dp, height = if (s.bars) 9.dp else 3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(s.color),
+                        )
+                    }
                     Spacer(Modifier.width(6.dp))
                     Text(s.label, style = t.caption, color = c.textDim)
                 }
@@ -118,20 +136,20 @@ fun SeriesChart(
             val bottom = size.height - 24.dp.toPx()
             val w = size.width - left - right
             val h = bottom - top
-            val leftScale = Scale.of(series.filter { !it.right }.flatMap { it.values })
-            val rightScale = Scale.of(series.filter { it.right }.flatMap { it.values })
+            val leftScale = Scale.of(series.filter { !it.right }.flatMap { it.values }, fromZero)
+            val rightScale = Scale.of(series.filter { it.right }.flatMap { it.values }, true)
             fun x(i: Int): Float = if (n == 1) left + w / 2 else left + w * i / (n - 1)
-            fun y(v: Double, s: Scale): Float = (bottom - (v / s.hi) * h).toFloat()
+            fun y(v: Double, s: Scale): Float = (bottom - ((v - s.lo) / (s.hi - s.lo)) * h).toFloat()
 
             // خطوط الإرشاد وقيم المحورين
             val axisStyle = t.caption.copy(color = c.textFaint)
             for (g in 0..4) {
                 val yy = bottom - h * g / 4f
                 drawLine(c.stroke, Offset(left, yy), Offset(size.width - right, yy), 1f, pathEffect = if (g == 0) null else PathEffect.dashPathEffect(floatArrayOf(6f, 8f)))
-                val l = measurer.measure(format(leftScale.hi * g / 4), axisStyle, layoutDirection = LayoutDirection.Ltr)
+                val l = measurer.measure(format(leftScale.at(g)), axisStyle, layoutDirection = LayoutDirection.Ltr)
                 drawText(l, topLeft = Offset(left - l.size.width - 8.dp.toPx(), (yy - l.size.height / 2f).coerceIn(0f, size.height - l.size.height)))
                 if (hasRight) {
-                    val r = measurer.measure(formatRight(rightScale.hi * g / 4), axisStyle, layoutDirection = LayoutDirection.Ltr)
+                    val r = measurer.measure(formatRight(rightScale.at(g)), axisStyle, layoutDirection = LayoutDirection.Ltr)
                     drawText(r, topLeft = Offset(size.width - right + 8.dp.toPx(), (yy - r.size.height / 2f).coerceIn(0f, size.height - r.size.height)))
                 }
             }
@@ -147,7 +165,15 @@ fun SeriesChart(
                         drawRoundRect(s.color.copy(alpha = 0.55f), Offset(x(i) - bw / 2, yy), Size(bw, bottom - yy), CornerRadius(min(bw / 2, 3.dp.toPx())))
                     }
                 }
-                series.filter { !it.bars }.forEachIndexed { index, s ->
+                series.filter { it.limit }.forEach { s ->
+                    val scale = if (s.right) rightScale else leftScale
+                    segments(s.values.take(n)).forEach { seg ->
+                        val a = Offset(x(seg.first()), y(s.values[seg.first()]!!, scale))
+                        val b = Offset(if (seg.size == 1) size.width - right else x(seg.last()), y(s.values[seg.last()]!!, scale))
+                        drawLine(s.color.copy(alpha = 0.75f), a, b, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+                    }
+                }
+                series.filter { !it.bars && !it.limit }.forEachIndexed { index, s ->
                     val scale = if (s.right) rightScale else leftScale
                     segments(s.values.take(n)).forEach { seg ->
                         val pts = seg.map { i -> Offset(x(i), y(s.values[i]!!, scale)) }
@@ -191,13 +217,13 @@ fun SeriesChart(
             val i = hover ?: return@Canvas
             val hx = x(i)
             drawLine(c.textFaint.copy(alpha = 0.7f), Offset(hx, top), Offset(hx, bottom), 1.dp.toPx())
-            series.filter { !it.bars }.forEach { s ->
+            series.filter { !it.bars && !it.limit }.forEach { s ->
                 val v = s.values.getOrNull(i) ?: return@forEach
                 val p = Offset(hx, y(v, if (s.right) rightScale else leftScale))
                 drawCircle(s.color, 5.dp.toPx(), p)
                 drawCircle(Color.White, 2.dp.toPx(), p)
             }
-            val rows = series.map { s ->
+            val rows = series.filter { !it.limit }.map { s ->
                 val v = s.values.getOrNull(i)
                 Triple(s, measurer.measure(s.label, t.caption.copy(color = c.textDim)), measurer.measure(v?.let { if (s.right) formatRight(it) else format(it) } ?: "—", t.label.copy(color = c.text), layoutDirection = LayoutDirection.Ltr))
             }
@@ -225,14 +251,28 @@ fun SeriesChart(
     }
 }
 
-/** أعلى المحور بخطوات مستديرة (1، 2، 2.5، 5 × قوة العشرة) حتى تكون قيم الإرشاد مقروءة */
-private class Scale(val hi: Double) {
+/** حدّا المحور بخطوات مستديرة (1، 2، 2.5، 5 × قوة العشرة) حتى تكون قيم الإرشاد مقروءة */
+private class Scale(val lo: Double, val hi: Double) {
+    /** قيمة خط الإرشاد g من 0 إلى 4 */
+    fun at(g: Int): Double = lo + (hi - lo) * g / 4
+
     companion object {
-        fun of(values: List<Double?>): Scale {
-            val top = values.filterNotNull().maxOrNull() ?: 0.0
-            if (top <= 0.0) return Scale(4.0)
-            val step = nice(top / 4)
-            return Scale(step * 4)
+        fun of(values: List<Double?>, fromZero: Boolean): Scale {
+            val known = values.filterNotNull()
+            if (fromZero || known.isEmpty()) {
+                val top = known.maxOrNull() ?: 0.0
+                if (top <= 0.0) return Scale(0.0, 4.0)
+                return Scale(0.0, nice(top / 4) * 4)
+            }
+            val min = known.min()
+            val max = known.max()
+            var step = nice(max((max - min) / 4, 0.5))
+            var lo = floor(min / step) * step
+            while (lo + step * 4 < max) {
+                step = nice(step * 1.01)
+                lo = floor(min / step) * step
+            }
+            return Scale(lo, lo + step * 4)
         }
 
         private fun nice(v: Double): Double {

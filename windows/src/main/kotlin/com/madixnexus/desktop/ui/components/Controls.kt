@@ -179,6 +179,8 @@ fun Field(
     onDone: (() -> Unit)? = null,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    /** قيمة خافتة حين يكون الحقل فارغاً، كالحد العام الذي يُعمل به */
+    placeholder: String? = null,
 ) {
     val c = Theme.c
     var focused by remember { mutableStateOf(false) }
@@ -206,6 +208,12 @@ fun Field(
                 Icon(icon, null, tint = if (focused) c.primary else c.textFaint, modifier = Modifier.padding(top = if (singleLine) 0.dp else 16.dp).size(19.dp))
                 Spacer(Modifier.width(10.dp))
             }
+            val fieldStyle = Theme.t.body.copy(
+                color = c.text,
+                fontSize = Theme.t.body.fontSize * 1.07f,
+                textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                textAlign = if (ltr) TextAlign.Left else TextAlign.Start,
+            )
             @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = value,
@@ -213,12 +221,16 @@ fun Field(
                 enabled = enabled,
                 singleLine = singleLine,
                 minLines = minLines,
-                textStyle = Theme.t.body.copy(
-                    color = c.text,
-                    fontSize = Theme.t.body.fontSize * 1.07f,
-                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
-                    textAlign = if (ltr) TextAlign.Left else TextAlign.Start,
-                ),
+                textStyle = fieldStyle,
+                decorationBox = { inner ->
+                    // propagateMinConstraints: يبقى الحقل بعرضه الكامل فلا تتغير محاذاة النص
+                    Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(placeholder, style = fieldStyle.copy(color = c.textFaint), modifier = Modifier.fillMaxWidth(), maxLines = 1)
+                        }
+                        inner()
+                    }
+                },
                 cursorBrush = SolidColor(c.primary),
                 visualTransformation = if (password && !reveal) PasswordVisualTransformation('•') else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, imeAction = imeAction, autoCorrectEnabled = false),
