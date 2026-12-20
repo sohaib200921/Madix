@@ -16,11 +16,20 @@ import com.madixnexus.desktop.ui.nav.CardR
 import com.madixnexus.desktop.ui.nav.CategoriesR
 import com.madixnexus.desktop.ui.nav.CategoryFormR
 import com.madixnexus.desktop.ui.nav.ChatR
+import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.DeviceLoginsR
+import com.madixnexus.desktop.ui.nav.FilterR
 import com.madixnexus.desktop.ui.nav.HotspotAdsR
 import com.madixnexus.desktop.ui.nav.HotspotR
 import com.madixnexus.desktop.ui.nav.ImportR
 import com.madixnexus.desktop.ui.nav.InboxR
 import com.madixnexus.desktop.ui.nav.InvoiceR
+import com.madixnexus.desktop.ui.nav.LineFormR
+import com.madixnexus.desktop.ui.nav.LineR
+import com.madixnexus.desktop.ui.nav.LinesR
+import com.madixnexus.desktop.ui.nav.LinkFormR
+import com.madixnexus.desktop.ui.nav.LinkR
+import com.madixnexus.desktop.ui.nav.LinksR
 import com.madixnexus.desktop.ui.nav.LoginLogR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.MapR
@@ -28,6 +37,7 @@ import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.NewSaleR
 import com.madixnexus.desktop.ui.nav.OutageSettingsR
 import com.madixnexus.desktop.ui.nav.PrintR
+import com.madixnexus.desktop.ui.nav.RadiusR
 import com.madixnexus.desktop.ui.nav.RouterConnectR
 import com.madixnexus.desktop.ui.nav.RouterFormR
 import com.madixnexus.desktop.ui.nav.RouterR
@@ -232,5 +242,24 @@ class RoutesTest {
         assertTrue(matches("", "anything"))
         assertTrue(matches("aa:bb", null, "AA:BB:CC"))
         assertFalse(matches("zz", "abc", null))
+    }
+
+    /** صفحات خادم 2.8.0 تفتح شاشاتها في التطبيق (من التنبيهات والبحث) */
+    @Test
+    fun newFeatureLinks() {
+        val base = "https://madix.org/galaxy-net"
+        assertEquals(ControlR, routeFor("$base/control"))
+        assertEquals(LinesR, routeFor("$base/lines"))
+        assertEquals(LineR(2), routeFor("$base/lines/2"))
+        assertEquals(LineFormR(), routeFor("$base/lines/create"))
+        assertEquals(LineFormR(2), routeFor("$base/lines/2/edit"))
+        assertEquals(LinksR, routeFor("$base/links"))
+        assertEquals(LinkR(4), routeFor("$base/links/4"))
+        assertEquals(LinkFormR(4), routeFor("$base/links/4/edit"))
+        assertEquals(RadiusR, routeFor("$base/radius"))
+        assertEquals(FilterR, routeFor("$base/filter"))
+        assertEquals(DeviceLoginsR(), routeFor("$base/routers/logins"))
+        assertEquals(DeviceLoginsR("strange"), routeFor("$base/routers/logins?f=strange"))
+        assertEquals(DeviceLoginsR(), routeFor("$base/routers/logins?f=../x"))
     }
 }

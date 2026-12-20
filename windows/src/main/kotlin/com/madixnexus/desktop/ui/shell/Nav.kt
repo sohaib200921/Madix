@@ -15,6 +15,7 @@ import com.madixnexus.desktop.ui.nav.CablesR
 import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
 import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.DeviceLoginsR
 import com.madixnexus.desktop.ui.nav.DistributorsR
 import com.madixnexus.desktop.ui.nav.EmployeesR
 import com.madixnexus.desktop.ui.nav.ExpensesR
@@ -98,6 +99,7 @@ fun desktopNav(s: Session): List<NavGroup> {
     val tools = buildList {
         if (s.can("routers.cables") && f("cables")) add(NavItem("فحص الكابلات", Lucide.Cable, CablesR()))
         if (s.can("routers.manage") && f("tunnels")) add(NavItem("الأنفاق الآمنة", Lucide.Waypoints, TunnelsR))
+        if (s.can("routers.logins") && f("logins")) add(NavItem("الدخول إلى الأجهزة", Lucide.ShieldAlert, DeviceLoginsR(), keys = "دخول غريب محاولات فاشلة"))
         if (s.can("usage.view") && f("usage")) add(NavItem("الاستهلاك الزائد", Lucide.Gauge, UsageR))
         if (s.can("sessions.view") && f("history")) add(NavItem("سجل الجلسات", Lucide.History, HistoryR()))
         if (s.can("devices.view") && f("net_devices")) add(NavItem("الأجهزة", Lucide.Smartphone, NetDevicesR))

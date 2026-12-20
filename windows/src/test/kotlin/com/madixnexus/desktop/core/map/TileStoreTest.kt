@@ -51,13 +51,16 @@ class TileStoreTest {
     }
 
     /** ينتظر الردود وتنفيذها على الخيط الرئيسي */
+    /** ينتظر انتهاء الطلبات؛ العدد يُقرأ على خيط الواجهة الذي يعدّله فلا يُرى في منتصف تبديل طلب بآخر */
     private fun TileStore.await() {
         val end = System.currentTimeMillis() + 10_000
-        while (pending > 0 && System.currentTimeMillis() < end) {
+        var left = -1
+        while (System.currentTimeMillis() < end) {
+            javax.swing.SwingUtilities.invokeAndWait { left = pending }
+            if (left == 0) break
             Thread.sleep(20)
-            javax.swing.SwingUtilities.invokeAndWait {}
         }
-        assertEquals(0, pending)
+        assertEquals(0, left)
     }
 
     @Test

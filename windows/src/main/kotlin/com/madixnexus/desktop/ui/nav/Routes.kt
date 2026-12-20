@@ -190,6 +190,7 @@ fun routeFor(url: String): Any? {
         "routers" -> when {
             create -> RouterFormR()
             path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
+            path.getOrNull(1) == "logins" -> DeviceLoginsR(query["f"]?.takeIf { it in setOf("strange", "failed") })
             edit -> RouterFormR(id)
             id != null -> query["tab"]?.takeIf { it.isNotBlank() && it != "overview" }?.let { RouterTabR(id, it) } ?: RouterR(id)
             else -> RoutersR(area = query["area"]?.toLongOrNull())

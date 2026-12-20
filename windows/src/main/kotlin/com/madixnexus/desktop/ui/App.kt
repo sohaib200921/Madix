@@ -66,6 +66,7 @@ import com.madixnexus.desktop.ui.screens.network.CableCheckScreen
 import com.madixnexus.desktop.ui.screens.network.CableTestScreen
 import com.madixnexus.desktop.ui.screens.network.CablesScreen
 import com.madixnexus.desktop.ui.screens.network.ControlScreen
+import com.madixnexus.desktop.ui.screens.network.DeviceLoginsScreen
 import com.madixnexus.desktop.ui.screens.network.FilterScreen
 import com.madixnexus.desktop.ui.screens.network.HistoryScreen
 import com.madixnexus.desktop.ui.screens.network.LineFormScreen
@@ -249,6 +250,7 @@ private fun MainNav() {
                 composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
                 composable<RadiusR> { RadiusScreen() }
                 composable<FilterR> { FilterScreen() }
+                composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }
                 composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }
