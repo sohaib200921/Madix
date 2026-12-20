@@ -140,7 +140,7 @@ object Fmt {
         if (sec < 0) return dateTime(s)
         return when {
             sec < 45 -> "الآن"
-            sec < 3600 -> "منذ ${sec / 60} د"
+            sec < 3600 -> "منذ ${maxOf(1, sec / 60)} د"
             sec < 86400 && t.toLocalDate() == now.toLocalDate() -> "منذ ${sec / 3600} س"
             t.toLocalDate() == now.toLocalDate().minusDays(1) -> "أمس ${t.format(timeFmt)}"
             sec < 7 * 86400 -> "منذ ${sec / 86400} ي"

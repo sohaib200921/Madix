@@ -163,6 +163,7 @@ object Lucide {
     val Play: ImageVector by lazy { lucide("Play", "M6 3 L20 12 L6 21 L6 3Z") }
     val Pause: ImageVector by lazy { lucide("Pause", "M15 4H17A1 1 0 0 1 18 5V19A1 1 0 0 1 17 20H15A1 1 0 0 1 14 19V5A1 1 0 0 1 15 4Z", "M7 4H9A1 1 0 0 1 10 5V19A1 1 0 0 1 9 20H7A1 1 0 0 1 6 19V5A1 1 0 0 1 7 4Z") }
     val Square: ImageVector by lazy { lucide("Square", "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z") }
+    val SquareCheck: ImageVector by lazy { lucide("SquareCheck", "M5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3Z", "m9 12 2 2 4-4") }
     val Binary: ImageVector by lazy { lucide("Binary", "M16 14H16A2 2 0 0 1 18 16V18A2 2 0 0 1 16 20H16A2 2 0 0 1 14 18V16A2 2 0 0 1 16 14Z", "M8 4H8A2 2 0 0 1 10 6V8A2 2 0 0 1 8 10H8A2 2 0 0 1 6 8V6A2 2 0 0 1 8 4Z", "M6 20h4", "M14 10h4", "M6 14h2v6", "M14 4h2v6") }
     val ArrowRightLeft: ImageVector by lazy { lucide("ArrowRightLeft", "m16 3 4 4-4 4", "M20 7H4", "m8 21-4-4 4-4", "M4 17h16") }
     val ExternalLink: ImageVector by lazy { lucide("ExternalLink", "M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6") }

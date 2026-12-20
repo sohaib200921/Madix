@@ -66,12 +66,12 @@ import com.madixnexus.desktop.ui.screens.network.CableCheckScreen
 import com.madixnexus.desktop.ui.screens.network.CableTestScreen
 import com.madixnexus.desktop.ui.screens.network.CablesScreen
 import com.madixnexus.desktop.ui.screens.network.ControlScreen
+import com.madixnexus.desktop.ui.screens.network.FilterScreen
 import com.madixnexus.desktop.ui.screens.network.HistoryScreen
 import com.madixnexus.desktop.ui.screens.network.LineFormScreen
 import com.madixnexus.desktop.ui.screens.network.LineScreen
 import com.madixnexus.desktop.ui.screens.network.LinesScreen
 import com.madixnexus.desktop.ui.screens.network.LinkFormScreen
-import com.madixnexus.desktop.ui.screens.network.RadiusScreen
 import com.madixnexus.desktop.ui.screens.network.LinkScreen
 import com.madixnexus.desktop.ui.screens.network.LinksScreen
 import com.madixnexus.desktop.ui.screens.network.MapScreen
@@ -81,6 +81,7 @@ import com.madixnexus.desktop.ui.screens.network.OutageScreen
 import com.madixnexus.desktop.ui.screens.network.OutagesScreen
 import com.madixnexus.desktop.ui.screens.network.PowerDetailScreen
 import com.madixnexus.desktop.ui.screens.network.PowerScreen
+import com.madixnexus.desktop.ui.screens.network.RadiusScreen
 import com.madixnexus.desktop.ui.screens.network.RouterConnectScreen
 import com.madixnexus.desktop.ui.screens.network.RouterFormScreen
 import com.madixnexus.desktop.ui.screens.network.RouterScreen
@@ -247,6 +248,7 @@ private fun MainNav() {
                 composable<LinkR> { LinkScreen(it.toRoute<LinkR>().id) }
                 composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
                 composable<RadiusR> { RadiusScreen() }
+                composable<FilterR> { FilterScreen() }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }
                 composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }

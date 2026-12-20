@@ -74,7 +74,7 @@ index c4bef7e..f1494bf 100644
  
 diff --git a/app/Controllers/MobileFleetController.php b/app/Controllers/MobileFleetController.php
 new file mode 100644
-index 0000000..d20e523
+index 0000000..1afe07c
 --- /dev/null
 +++ b/app/Controllers/MobileFleetController.php
 @@ -0,0 +1,639 @@
@@ -575,11 +575,11 @@ index 0000000..d20e523
 +                'id' => (int) $r['id'], 'name' => (string) $r['name'], 'status' => (string) $r['status'], 'version' => $r['version'],
 +                'ros_major' => self::i($r['ros_major']), 'active' => (int) $r['is_active'] === 1, 'has' => $has, 'enabled' => $on,
 +                'dirty' => (int) $r['dirty'] === 1, 'applied' => $applied, 'applied_at' => $r['applied_at'], 'error' => $r['apply_error'],
-+                'warning' => $r['warning'], 'checked_at' => $r['checked_at'], 'redirected' => (int) $r['redirected'], 'listed' => (int) $r['listed'],
++                'warning' => $r['warning'], 'checked_at' => $r['checked_at'], 'redirected' => self::i($r['redirected']), 'listed' => self::i($r['listed']),
 +            ];
 +        }
 +        return json_response([
-+            'ok' => true, 'items' => $items, 'counts' => $counts, 'global' => Auth::routerIds() === null,
++            'ok' => true, 'items' => $items, 'counts' => $counts + ['blocked' => count(ContentFilter::blockedDomains())], 'global' => Auth::routerIds() === null,
 +            'providers' => array_map(static fn ($k, $p) => ['key' => $k, 'name' => $p[0], 'dns' => [$p[1], $p[2]]], array_keys(ContentFilter::PROVIDERS), ContentFilter::PROVIDERS),
 +            'plans' => array_map(static fn ($p) => ['id' => (int) $p['id'], 'name' => (string) $p['name'], 'active' => (int) $p['is_active'] === 1],
 +                DB::rows("SELECT id, name, is_active FROM plans WHERE service = 'ppp' ORDER BY is_active DESC, name")),

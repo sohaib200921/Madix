@@ -440,8 +440,10 @@ data class FilterRouter(
     val error: String? = null,
     val warning: String? = null,
     @SerialName("checked_at") val checkedAt: String? = null,
-    val redirected: Long = 0,
-    val listed: Int = 0,
+    /** طلبات DNS المحوّلة؛ null حين لم تُقرأ بعد */
+    val redirected: Long? = null,
+    /** المشتركون المفلترون الآن؛ null حين لم تُقرأ بعد */
+    val listed: Int? = null,
 )
 
 @Serializable
@@ -453,6 +455,8 @@ data class FilterCounts(
     val errors: Int = 0,
     val redirected: Long = 0,
     val listed: Int = 0,
+    /** النطاقات المحجوبة (القمار والنطاقات الإضافية) */
+    val blocked: Int = 0,
 )
 
 @Serializable data class FilterProvider(val key: String = "", val name: String = "", val dns: List<String> = emptyList())
@@ -477,7 +481,7 @@ data class FilterSettings(
 data class FilterInfo(
     val items: List<FilterRouter> = emptyList(),
     val counts: FilterCounts = FilterCounts(),
-    /** الإعداد على مستوى الشبكة محفوظ */
+    /** المستخدم يرى كل الأجهزة فيعدّل الإعدادات العامة */
     val global: Boolean = false,
     val providers: List<FilterProvider> = emptyList(),
     val plans: List<FilterPlan> = emptyList(),

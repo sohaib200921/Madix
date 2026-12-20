@@ -18,6 +18,7 @@ import com.madixnexus.desktop.ui.nav.ControlR
 import com.madixnexus.desktop.ui.nav.DistributorsR
 import com.madixnexus.desktop.ui.nav.EmployeesR
 import com.madixnexus.desktop.ui.nav.ExpensesR
+import com.madixnexus.desktop.ui.nav.FilterR
 import com.madixnexus.desktop.ui.nav.GenerateR
 import com.madixnexus.desktop.ui.nav.HistoryR
 import com.madixnexus.desktop.ui.nav.HotspotAdsR
@@ -30,7 +31,6 @@ import com.madixnexus.desktop.ui.nav.InventoryUnitsR
 import com.madixnexus.desktop.ui.nav.JobsR
 import com.madixnexus.desktop.ui.nav.LinesR
 import com.madixnexus.desktop.ui.nav.LinksR
-import com.madixnexus.desktop.ui.nav.RadiusR
 import com.madixnexus.desktop.ui.nav.LoginLogR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.LookupR
@@ -44,6 +44,7 @@ import com.madixnexus.desktop.ui.nav.OutagesR
 import com.madixnexus.desktop.ui.nav.PlansR
 import com.madixnexus.desktop.ui.nav.PowerR
 import com.madixnexus.desktop.ui.nav.PrintR
+import com.madixnexus.desktop.ui.nav.RadiusR
 import com.madixnexus.desktop.ui.nav.ReportsR
 import com.madixnexus.desktop.ui.nav.RoutersR
 import com.madixnexus.desktop.ui.nav.SalesR
@@ -101,6 +102,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("sessions.view") && f("history")) add(NavItem("سجل الجلسات", Lucide.History, HistoryR()))
         if (s.can("devices.view") && f("net_devices")) add(NavItem("الأجهزة", Lucide.Smartphone, NetDevicesR))
         if (s.can("map.view") && f("map")) add(NavItem("خريطة الشبكة", Lucide.Map, MapR()))
+        if (s.can("filter.manage") && f("filter")) add(NavItem("الشبكة الآمنة", Lucide.ShieldBan, FilterR, keys = "فلترة المحتوى DNS"))
         if (s.can("power.view") && f("power")) add(NavItem("مراقبة الطاقة", Lucide.Zap, PowerR))
         if (s.can("outages.view") && f("outages")) add(NavItem("سجل الانقطاعات", Lucide.Unplug, OutagesR))
         if (s.can("settings.manage") && s.can("outages.view") && f("outages") && f("system_settings")) {
