@@ -152,7 +152,7 @@ fun routeFor(link: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
-        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills",
+        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -238,6 +238,7 @@ fun routeFor(link: String): Any? {
         "alerts" -> AlertsR
         "reports" -> if (path.getOrNull(1) == "year") YearReviewR() else ReportsR
         "monitor" -> MonitorR
+        "whatif" -> WhatIfR
         "batches" -> if (id != null) BatchR(id) else BatchesR
         "categories" -> when {
             create -> CategoryFormR()

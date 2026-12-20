@@ -694,6 +694,8 @@ data class WhatIfPriceRow(
     @SerialName("new_price") val newPrice: Double = 0.0,
     val qty: Double = 0.0,
     @SerialName("new_qty") val newQty: Double = 0.0,
+    /** متوسط عمولة الموزع عن الكرت */
+    val commission: Double = 0.0,
     val net: Double = 0.0,
     @SerialName("new_net") val newNet: Double = 0.0,
 )

@@ -87,6 +87,12 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
         refresh()
     }
 
+    /** استبدال المعاملات كلها بتحميل واحد (سؤال جديد لا يحمل مدخلات السابق) */
+    fun replace(values: Params) {
+        _params.value = values
+        refresh()
+    }
+
     /** تعديل البيانات المحلية مباشرة (بعد إجراء ناجح) */
     fun patch(block: (T) -> T) {
         _state.update { s -> s.data?.let { s.copy(data = block(it)) } ?: s }

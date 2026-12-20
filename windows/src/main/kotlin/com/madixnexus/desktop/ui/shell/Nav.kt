@@ -69,6 +69,7 @@ import com.madixnexus.desktop.ui.nav.TelegramLinksR
 import com.madixnexus.desktop.ui.nav.TelegramR
 import com.madixnexus.desktop.ui.nav.TunnelsR
 import com.madixnexus.desktop.ui.nav.UsageR
+import com.madixnexus.desktop.ui.nav.WhatIfR
 
 /**
  * صفحة في القائمة الجانبية. [badge] مفتاح عدّاد: down (أجهزة منقطعة)، online (المتصلون)،
@@ -182,6 +183,7 @@ fun desktopNav(s: Session): List<NavGroup> {
     }
     val reports = buildList {
         if (s.can("reports.view", "reports.financial", "inventory.view")) add(NavItem("التقارير", Lucide.ChartColumn, ReportsR))
+        if (s.can("profit.view") && f("whatif")) add(NavItem("حاسبة «لو»", Lucide.Calculator, WhatIfR, keys = "لو سعر الكرت برج جديد مصروف الربح"))
     }
     val admin = buildList {
         if (s.can("employees.manage") && f("employees")) add(NavItem("الموظفون", Lucide.UserCog, EmployeesR))

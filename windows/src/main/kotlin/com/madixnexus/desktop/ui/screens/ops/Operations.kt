@@ -33,16 +33,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
-import com.madixnexus.desktop.core.obj
-import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.OfflineException
+import com.madixnexus.desktop.core.obj
+import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.MetroModel
 import com.madixnexus.desktop.data.OperationsData
@@ -239,7 +240,12 @@ fun OperationsScreen(initial: String?) {
 // التبويبات والفترة ------------------------------------------------------
 
 @Composable
-private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -> Unit) {
+private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -> Unit) =
+    IconTabs(tabs.map { Triple(it.key, it.label, OpsIcons[it.key] ?: Lucide.Activity) }, selected, onSelect)
+
+/** تبويبات بأيقونات في شريط واحد (مركز المتابعة، حاسبة «لو») */
+@Composable
+internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected: String, onSelect: (String) -> Unit) {
     val c = Theme.c
     Row(
         Modifier
@@ -251,20 +257,20 @@ private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        tabs.forEach { t ->
-            val on = t.key == selected
+        tabs.forEach { (key, label, icon) ->
+            val on = key == selected
             Row(
                 Modifier
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) c.surface else Color.Transparent)
                     .then(if (on) Modifier.border(1.dp, c.stroke, RoundedCornerShape(14.dp)) else Modifier)
-                    .pressable(haptic = false) { if (!on) onSelect(t.key) }
+                    .pressable(haptic = false) { if (!on) onSelect(key) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(OpsIcons[t.key] ?: Lucide.Activity, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(16.dp))
+                Icon(icon, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(t.label, style = Theme.t.label, color = if (on) c.text else c.textDim, maxLines = 1)
+                Text(label, style = Theme.t.label, color = if (on) c.text else c.textDim, maxLines = 1)
             }
         }
     }

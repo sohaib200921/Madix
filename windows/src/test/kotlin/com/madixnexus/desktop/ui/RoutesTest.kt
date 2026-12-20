@@ -61,6 +61,7 @@ import com.madixnexus.desktop.ui.nav.TelegramR
 import com.madixnexus.desktop.ui.nav.TemplateR
 import com.madixnexus.desktop.ui.nav.TicketR
 import com.madixnexus.desktop.ui.nav.TunnelsR
+import com.madixnexus.desktop.ui.nav.WhatIfR
 import com.madixnexus.desktop.ui.nav.routeFor
 import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.cards.seconds
@@ -277,6 +278,7 @@ class RoutesTest {
         assertEquals(CommissionsR("2026-11"), routeFor("$base/distributors/commissions?month=2026-11"))
         assertEquals(CommissionsR(), routeFor("$base/distributors/commissions?month=bad"))
         assertEquals(DistributorR(4), routeFor("$base/distributors/4"))
+        assertEquals(WhatIfR, routeFor("$base/whatif?q=tower&period=90"))
         assertEquals(SubscriberR(9), routeFor("$base/subscribers/9#history"))
     }
 }
