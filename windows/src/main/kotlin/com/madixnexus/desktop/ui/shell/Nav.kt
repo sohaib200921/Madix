@@ -84,7 +84,6 @@ data class NavGroup(val title: String?, val items: List<NavItem>, val dept: Bool
 /**
  * أقسام التطبيق بترتيب قائمة الموقع («الشبكة والأقسام»): صفحات الشبكة الأساسية مفتوحة،
  * وباقي صفحاتها قسم «أدوات الشبكة»، وكل قسم آخر يُطوى ويُفتح. كل صفحة بصلاحيتها وبما يدعمه الخادم.
- * صفحات الموقع التي لا شاشة لها في التطبيق بعد (RADIUS، جودة الروابط...) لا تظهر.
  */
 fun desktopNav(s: Session): List<NavGroup> {
     fun f(feature: String) = s.has(feature)

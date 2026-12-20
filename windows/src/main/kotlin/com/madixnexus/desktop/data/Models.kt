@@ -166,6 +166,19 @@ data class Dashboard(
     val routers: List<RouterRow> = emptyList(),
     val alerts: List<AlertRow> = emptyList(),
     val unread: Int = 0,
+    /** الترتيب حسب حالة الشبكة (null بلا الأبراج والمواقع) */
+    val focus: DashFocus? = null,
+)
+
+/** لوحة التحكم حسب حالة الشبكة: التفضيل، والحالة (incident أو busy أو normal) وأسماء الأجهزة */
+@Serializable
+data class DashFocus(
+    val enabled: Boolean = false,
+    val state: String = "normal",
+    val count: Int = 0,
+    val names: List<String> = emptyList(),
+    /** اشتراكات فعّالة على الأجهزة المنقطعة */
+    val affected: Int? = null,
 )
 
 @Serializable

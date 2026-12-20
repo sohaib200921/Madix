@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.data.AlertRow
+import com.madixnexus.desktop.data.DashFocus
 import com.madixnexus.desktop.data.Dashboard
 import com.madixnexus.desktop.data.RouterRow
 import com.madixnexus.desktop.ui.LocalApp
@@ -72,10 +73,12 @@ import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.pageGutter
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.AlertsR
 import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.MetroR
 import com.madixnexus.desktop.ui.nav.ReportsR
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.RoutersR
@@ -84,6 +87,7 @@ import com.madixnexus.desktop.ui.nav.SearchR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SettingsR
 import com.madixnexus.desktop.ui.nav.SubscribersR
+import com.madixnexus.desktop.ui.nav.TasksR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
 import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
@@ -112,6 +116,15 @@ fun HomeScreen() {
     val (xState, xLoader) = rememberLoader("dashboard-details") { if (app.session.state.value.has("dash_details")) app.repo.dashDetails() else null }
     val x = xState.value.data
     var pop by remember { mutableStateOf<DashPop?>(null) }
+    val run = rememberRunner()
+    // الترتيب حسب حالة الشبكة: زر في الرأس، وسطر تنبيه فوق البطاقات عند انقطاع أجهزة أو ضغط على السعة
+    val focus = load.data?.focus
+    val adapt: () -> Unit = {
+        val on = focus?.enabled != true
+        run.run("adaptive", onDone = { loader.refresh(silent = true) }) {
+            app.repo.dashAdaptive(on).copy(message = if (on) "رُتّبت اللوحة حسب حالة الشبكة." else "عاد ترتيبك الثابت.")
+        }
+    }
     val open: (DashPop, Any) -> Unit = { key, route -> if (details) pop = key else nav.navigate(route) }
 
     val platform by app.platform.status.collectAsState()
@@ -149,7 +162,16 @@ fun HomeScreen() {
                         alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
                         onSearch = { nav.navigate(SearchR) }, onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
                         menuSpace = menu != null,
+                        adaptive = focus?.enabled, onAdaptive = adapt,
                     )
+                }
+                if (focus != null && focus.enabled && focus.state in setOf("incident", "busy")) {
+                    item(key = "focus") {
+                        FocusNotice(
+                            focus,
+                            tasks = s.can("maintenance.work", "maintenance.manage", "maintenance.view"),
+                        ) { r -> nav.navigate(r) }
+                    }
                 }
                 if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
@@ -179,6 +201,8 @@ fun HomeScreen() {
 private fun Header(
     name: String, network: String, alerts: Int, showAlerts: Boolean, onSearch: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit,
     menuSpace: Boolean = false,
+    adaptive: Boolean? = null,
+    onAdaptive: () -> Unit = {},
 ) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -192,6 +216,13 @@ private fun Header(
         Column(Modifier.weight(1f)) {
             Text(Fmt.greeting(), style = Theme.t.caption, color = c.textDim)
             Text(name.ifBlank { network }, style = Theme.t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (adaptive != null) {
+            RoundIcon(
+                Lucide.LayoutDashboard, onAdaptive, tint = if (adaptive) c.primary else c.textDim,
+                label = if (adaptive) "استعادة ترتيبي الثابت" else "ترتيب حسب حالة الشبكة",
+            )
+            Spacer(Modifier.width(8.dp))
         }
         RoundIcon(Lucide.Search, onSearch)
         if (showAlerts) {
@@ -246,6 +277,45 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
             }
         }
         item(key = "alerts") { Alerts(d.alerts.take(4)) { go(AlertsR) } }
+    }
+}
+
+/** سطر حالة الشبكة فوق البطاقات: أجهزة منقطعة أو ضغط على السعة، مع روابط المتابعة */
+@Composable
+private fun FocusNotice(f: DashFocus, tasks: Boolean, go: (Any) -> Unit) {
+    val c = Theme.c
+    val incident = f.state == "incident"
+    val tone = if (incident) c.danger else c.warning
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(tone.copy(alpha = 0.09f)).border(1.dp, tone.copy(alpha = 0.28f), shape).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        IconOrb(if (incident) Lucide.TriangleAlert else Lucide.Gauge, tone, size = 40.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${if (incident) "أجهزة منقطعة" else "ضغط على السعة"} · ${Fmt.int(f.count)}", style = Theme.t.bodyStrong, color = c.text)
+            if (f.names.isNotEmpty()) {
+                Text(f.names.joinToString(" · "), style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val affected = f.affected
+            if (incident && affected != null) {
+                Text("اشتراكات مرتبطة بالأجهزة المنقطعة · ${Fmt.int(affected)}", style = Theme.t.caption, color = c.textDim)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(
+                    "مسارات الشبكة", style = Theme.t.label, color = c.primary,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { go(MetroR(lab = !incident)) }.padding(vertical = 2.dp, horizontal = 2.dp),
+                )
+                if (incident && tasks) {
+                    Text(
+                        "مهام الصيانة", style = Theme.t.label, color = c.primary,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).pressable { go(TasksR) }.padding(vertical = 2.dp, horizontal = 2.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

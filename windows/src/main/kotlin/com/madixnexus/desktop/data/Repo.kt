@@ -381,6 +381,7 @@ class Repo(private val api: ApiClient) {
     // صفحات خادم 2.8.0 ------------------------------------------------
     suspend fun control(): ControlRoom = get("control")
     suspend fun dashDetails(): DashDetails = get("dashboard/details")
+    suspend fun dashAdaptive(on: Boolean) = act("dashboard/adaptive", mapOf("enabled" to if (on) 1 else 0))
     suspend fun operations(tab: String, from: String, to: String, sites: List<Long> = emptyList()): OperationsData =
         get("operations", mapOf("tab" to tab, "from" to from.ifBlank { null }, "to" to to.ifBlank { null }, "sites" to sites.takeIf { it.isNotEmpty() }))
     suspend fun operationsSave(body: Map<String, Any?>) = act("operations", body)
