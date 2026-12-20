@@ -11,6 +11,7 @@ import com.madixnexus.desktop.ui.nav.AuditR
 import com.madixnexus.desktop.ui.nav.BackupsR
 import com.madixnexus.desktop.ui.nav.BatchesR
 import com.madixnexus.desktop.ui.nav.BillingR
+import com.madixnexus.desktop.ui.nav.BillsR
 import com.madixnexus.desktop.ui.nav.CablesR
 import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
@@ -152,6 +153,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("sales.view")) add(NavItem("المبيعات", Lucide.ShoppingCart, SalesR()))
         if (s.can("distributors.view")) add(NavItem("الموزعون", Lucide.Store, DistributorsR))
         if (s.can("expenses.view") && f("expenses")) add(NavItem("المصاريف والأرباح", Lucide.Receipt, ExpensesR))
+        if (s.can("expenses.view") && f("bills")) add(NavItem("الفواتير والعقود", Lucide.CalendarClock, BillsR, keys = "الإيجار العقود الالتزامات الشهرية"))
     }
     val hotspot = buildList {
         if (f("hotspot_admin")) {

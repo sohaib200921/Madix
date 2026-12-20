@@ -152,7 +152,7 @@ fun routeFor(link: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
-        "control", "lines", "links", "radius", "filter", "metro", "operations",
+        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -267,6 +267,7 @@ fun routeFor(link: String): Any? {
             else -> SitesR
         }
         "metro" -> MetroR(lab = fragment == "capacity")
+        "bills" -> BillsR
         "operations" -> OperationsR(query["tab"]?.takeIf { it in setOf("incidents", "renewals", "compare", "restore") })
         "tunnels" -> TunnelsR
         "cables" -> when (path.getOrNull(1)) {

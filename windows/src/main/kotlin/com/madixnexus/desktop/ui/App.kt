@@ -96,6 +96,7 @@ import com.madixnexus.desktop.ui.screens.network.SitesScreen
 import com.madixnexus.desktop.ui.screens.network.TunnelsScreen
 import com.madixnexus.desktop.ui.screens.network.UsageScreen
 import com.madixnexus.desktop.ui.screens.ops.AlertsScreen
+import com.madixnexus.desktop.ui.screens.ops.BillsScreen
 import com.madixnexus.desktop.ui.screens.ops.ExpensesScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryItemScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryMovesScreen
@@ -254,6 +255,7 @@ private fun MainNav() {
                 composable<FilterR> { FilterScreen() }
                 composable<MetroR> { MetroScreen(it.toRoute<MetroR>().lab) }
                 composable<OperationsR> { OperationsScreen(it.toRoute<OperationsR>().tab) }
+                composable<BillsR> { BillsScreen() }
                 composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }

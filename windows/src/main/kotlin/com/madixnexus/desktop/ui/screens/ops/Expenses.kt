@@ -80,7 +80,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** أيقونة فئة المصروف ولونها كما في الموقع */
-private fun categoryIcon(key: String): ImageVector = when (key) {
+internal fun categoryIcon(key: String): ImageVector = when (key) {
     "fuel" -> Lucide.Fuel
     "batteries" -> Lucide.BatteryCharging
     "rent" -> Lucide.RadioTower
@@ -92,7 +92,7 @@ private fun categoryIcon(key: String): ImageVector = when (key) {
     else -> Lucide.Ellipsis
 }
 
-private fun categoryColor(p: Palette, key: String): Color = when (key) {
+internal fun categoryColor(p: Palette, key: String): Color = when (key) {
     "fuel", "maintenance" -> p.warning
     "batteries" -> p.success
     "rent" -> p.violet
@@ -418,25 +418,7 @@ private fun ExpenseSheet(
     val editing = x.id > 0
 
     Sheet(if (editing) "تعديل المصروف" else "مصروف جديد", onDismiss) {
-        Text("الفئة", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Grid(categories, columns = 3, spacing = 8) { cat, m ->
-            val on = cat.key == category
-            val tint = categoryColor(c, cat.key)
-            Column(
-                m
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
-                    .pressable { category = cat.key }
-                    .padding(vertical = 10.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(categoryIcon(cat.key), null, tint = if (on) tint else c.textDim, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.height(5.dp))
-                Text(cat.label, style = Theme.t.caption, color = if (on) tint else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        err("category")?.let { Text(it, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(top = 4.dp)) }
+        CategoryGrid(categories, category, { category = it }, err("category"))
         Spacer(Modifier.height(14.dp))
         Field(
             amount, { amount = it }, "المبلغ", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
@@ -471,6 +453,31 @@ private fun ExpenseSheet(
             }
         }
     }
+}
+
+/** اختيار فئة المصروف (أو الفاتورة الدورية) بأيقونتها ولونها */
+@Composable
+internal fun CategoryGrid(categories: List<KeyLabel>, selected: String, onSelect: (String) -> Unit, error: String? = null) {
+    val c = Theme.c
+    Text("الفئة", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+    Grid(categories, columns = 3, spacing = 8) { cat, m ->
+        val on = cat.key == selected
+        val tint = categoryColor(c, cat.key)
+        Column(
+            m
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
+                .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
+                .pressable { onSelect(cat.key) }
+                .padding(vertical = 10.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(categoryIcon(cat.key), null, tint = if (on) tint else c.textDim, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.height(5.dp))
+            Text(cat.label, style = Theme.t.caption, color = if (on) tint else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    error?.let { Text(it, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(top = 4.dp)) }
 }
 
 @Composable

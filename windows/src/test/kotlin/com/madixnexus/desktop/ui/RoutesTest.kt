@@ -9,6 +9,7 @@ import com.madixnexus.desktop.ui.nav.AccountsR
 import com.madixnexus.desktop.ui.nav.AdFormR
 import com.madixnexus.desktop.ui.nav.BatchR
 import com.madixnexus.desktop.ui.nav.BillingR
+import com.madixnexus.desktop.ui.nav.BillsR
 import com.madixnexus.desktop.ui.nav.CableCheckR
 import com.madixnexus.desktop.ui.nav.CablesR
 import com.madixnexus.desktop.ui.nav.CardFilters
@@ -269,6 +270,7 @@ class RoutesTest {
         assertEquals(OperationsR(), routeFor("$base/operations"))
         assertEquals(OperationsR("restore"), routeFor("$base/operations?tab=restore"))
         assertEquals(OperationsR(), routeFor("$base/operations?tab=unknown"))
+        assertEquals(BillsR, routeFor("$base/bills"))
         assertEquals(SubscriberR(9), routeFor("$base/subscribers/9#history"))
     }
 }
