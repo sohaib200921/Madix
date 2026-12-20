@@ -204,6 +204,7 @@ fun routeFor(link: String): Any? {
             else -> SalesR()
         }
         "distributors" -> when {
+            path.getOrNull(1) == "commissions" -> CommissionsR(query["month"]?.takeIf { Regex("""\d{4}-\d{2}""").matches(it) })
             create -> DistributorFormR()
             edit -> DistributorFormR(id)
             id != null -> DistributorR(id)

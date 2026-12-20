@@ -193,7 +193,10 @@ fun Field(
         }, label = "border",
     )
     Column(modifier.fillMaxWidth()) {
-        Text(label, style = Theme.t.label, color = if (focused) c.primary else c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        // حقل بلا تسمية (داخل صف له عنوانه) لا يحجز مكانها
+        if (label.isNotEmpty()) {
+            Text(label, style = Theme.t.label, color = if (focused) c.primary else c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -246,7 +249,10 @@ fun Field(
                     modifier = Modifier.size(36.dp).clip(CircleShape).clickable { reveal = !reveal }.padding(8.dp),
                 )
             }
-            trailing?.invoke()
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
         }
         AnimatedVisibility(error != null, enter = fadeIn(), exit = fadeOut()) {
             Text(error ?: "", style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))

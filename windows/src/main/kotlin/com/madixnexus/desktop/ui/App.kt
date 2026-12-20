@@ -121,6 +121,7 @@ import com.madixnexus.desktop.ui.screens.platform.InvoiceScreen
 import com.madixnexus.desktop.ui.screens.platform.SupportScreen
 import com.madixnexus.desktop.ui.screens.platform.TicketScreen
 import com.madixnexus.desktop.ui.screens.platform.TransferScreen
+import com.madixnexus.desktop.ui.screens.sales.CommissionsScreen
 import com.madixnexus.desktop.ui.screens.sales.DistributorFormScreen
 import com.madixnexus.desktop.ui.screens.sales.DistributorScreen
 import com.madixnexus.desktop.ui.screens.sales.DistributorsScreen
@@ -298,6 +299,7 @@ private fun MainNav() {
                 composable<SaleR> { SaleScreen(it.toRoute<SaleR>().id) }
                 composable<NewSaleR> { val r = it.toRoute<NewSaleR>(); NewSaleScreen(r.distributor, r.category, r.ids, r.filter) }
                 composable<DistributorsR> { DistributorsScreen() }
+                composable<CommissionsR> { CommissionsScreen(it.toRoute<CommissionsR>().month) }
                 composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
                 composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
 

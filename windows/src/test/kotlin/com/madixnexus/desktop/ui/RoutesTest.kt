@@ -17,8 +17,10 @@ import com.madixnexus.desktop.ui.nav.CardR
 import com.madixnexus.desktop.ui.nav.CategoriesR
 import com.madixnexus.desktop.ui.nav.CategoryFormR
 import com.madixnexus.desktop.ui.nav.ChatR
+import com.madixnexus.desktop.ui.nav.CommissionsR
 import com.madixnexus.desktop.ui.nav.ControlR
 import com.madixnexus.desktop.ui.nav.DeviceLoginsR
+import com.madixnexus.desktop.ui.nav.DistributorR
 import com.madixnexus.desktop.ui.nav.FilterR
 import com.madixnexus.desktop.ui.nav.HotspotAdsR
 import com.madixnexus.desktop.ui.nav.HotspotR
@@ -271,6 +273,10 @@ class RoutesTest {
         assertEquals(OperationsR("restore"), routeFor("$base/operations?tab=restore"))
         assertEquals(OperationsR(), routeFor("$base/operations?tab=unknown"))
         assertEquals(BillsR, routeFor("$base/bills"))
+        assertEquals(CommissionsR(), routeFor("$base/distributors/commissions"))
+        assertEquals(CommissionsR("2026-11"), routeFor("$base/distributors/commissions?month=2026-11"))
+        assertEquals(CommissionsR(), routeFor("$base/distributors/commissions?month=bad"))
+        assertEquals(DistributorR(4), routeFor("$base/distributors/4"))
         assertEquals(SubscriberR(9), routeFor("$base/subscribers/9#history"))
     }
 }

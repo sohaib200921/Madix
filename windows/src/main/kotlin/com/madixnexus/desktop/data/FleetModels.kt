@@ -588,7 +588,7 @@ data class BillsList(
 
 // العمولات والأهداف --------------------------------------------------------------
 
-@Serializable data class CommissionSettled(val amount: Double = 0.0, val cards: Int = 0, val at: String? = null)
+@Serializable data class CommissionSettled(val amount: Double = 0.0, val bonus: Double = 0.0, val cards: Int = 0, val at: String? = null)
 
 @Serializable
 data class CommissionRow(
@@ -600,9 +600,10 @@ data class CommissionRow(
     val off: Boolean = false,
     val cards: Int = 0,
     val total: Double = 0.0,
-    val target: Int? = null,
+    val target: Int = 0,
     val hit: Boolean = false,
-    val progress: Int = 0,
+    /** نسبة بلوغ الهدف (null بلا هدف) */
+    val progress: Double? = null,
     val commission: Double = 0.0,
     val bonus: Double = 0.0,
     val earned: Double = 0.0,

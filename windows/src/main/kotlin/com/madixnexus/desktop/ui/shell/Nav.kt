@@ -15,6 +15,7 @@ import com.madixnexus.desktop.ui.nav.BillsR
 import com.madixnexus.desktop.ui.nav.CablesR
 import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
+import com.madixnexus.desktop.ui.nav.CommissionsR
 import com.madixnexus.desktop.ui.nav.ControlR
 import com.madixnexus.desktop.ui.nav.DeviceLoginsR
 import com.madixnexus.desktop.ui.nav.DistributorsR
@@ -152,6 +153,7 @@ fun desktopNav(s: Session): List<NavGroup> {
     val money = buildList {
         if (s.can("sales.view")) add(NavItem("المبيعات", Lucide.ShoppingCart, SalesR()))
         if (s.can("distributors.view")) add(NavItem("الموزعون", Lucide.Store, DistributorsR))
+        if (s.can("distributors.view") && f("commissions")) add(NavItem("العمولات والأهداف", Lucide.BadgePercent, CommissionsR(), keys = "الأهداف ترتيب الموزعين التسوية"))
         if (s.can("expenses.view") && f("expenses")) add(NavItem("المصاريف والأرباح", Lucide.Receipt, ExpensesR))
         if (s.can("expenses.view") && f("bills")) add(NavItem("الفواتير والعقود", Lucide.CalendarClock, BillsR, keys = "الإيجار العقود الالتزامات الشهرية"))
     }
