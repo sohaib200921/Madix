@@ -30,6 +30,7 @@ import com.madixnexus.desktop.ui.nav.InventoryUnitsR
 import com.madixnexus.desktop.ui.nav.JobsR
 import com.madixnexus.desktop.ui.nav.LinesR
 import com.madixnexus.desktop.ui.nav.LinksR
+import com.madixnexus.desktop.ui.nav.RadiusR
 import com.madixnexus.desktop.ui.nav.LoginLogR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.nav.LookupR
@@ -91,6 +92,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("lines.view") && f("lines")) add(NavItem("خطوط الإنترنت", Lucide.Globe, LinesR, keys = "الإنترنت الخط"))
         if (s.can("links.view") && f("links")) add(NavItem("جودة الروابط", Lucide.Signal, LinksR, keys = "الإشارة الرابط اللاسلكي"))
         if (s.can("map.view") && f("sites")) add(NavItem("الأبراج والمواقع", Lucide.RadioTower, SitesR))
+        if (s.can("radius.manage") && f("radius")) add(NavItem("RADIUS (User Manager)", Lucide.ShieldCheck, RadiusR, keys = "User Manager راديوس السيرفر"))
     }
     val tools = buildList {
         if (s.can("routers.cables") && f("cables")) add(NavItem("فحص الكابلات", Lucide.Cable, CablesR()))

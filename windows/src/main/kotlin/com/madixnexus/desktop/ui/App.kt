@@ -71,6 +71,7 @@ import com.madixnexus.desktop.ui.screens.network.LineFormScreen
 import com.madixnexus.desktop.ui.screens.network.LineScreen
 import com.madixnexus.desktop.ui.screens.network.LinesScreen
 import com.madixnexus.desktop.ui.screens.network.LinkFormScreen
+import com.madixnexus.desktop.ui.screens.network.RadiusScreen
 import com.madixnexus.desktop.ui.screens.network.LinkScreen
 import com.madixnexus.desktop.ui.screens.network.LinksScreen
 import com.madixnexus.desktop.ui.screens.network.MapScreen
@@ -245,6 +246,7 @@ private fun MainNav() {
                 composable<LinksR> { LinksScreen() }
                 composable<LinkR> { LinkScreen(it.toRoute<LinkR>().id) }
                 composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
+                composable<RadiusR> { RadiusScreen() }
                 composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
                 composable<OutagesR> { OutagesScreen() }
                 composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }
