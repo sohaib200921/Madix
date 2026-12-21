@@ -11,7 +11,7 @@ plugins {
 }
 
 group = "com.madixnexus"
-version = "1.0.0"
+version = "1.1.0"
 
 // الخادم والروابط مدمجة في التطبيق كما في تطبيق الأندرويد، وتتغير عند البناء فقط
 val server = (findProperty("madix.server") as String?) ?: "https://madix.org"
