@@ -133,7 +133,7 @@ private fun Identity(d: SystemSettings, values: Map<String, String>, onClick: ()
 private fun SectionTile(s: SettingsSection, tint: Color, summary: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
     Glass(modifier.height(128.dp), onClick = onClick, tint = tint) {
-        IconOrb(sectionIcon(s.icon), tint, size = 40.dp)
+        IconOrb(sectionIcon(s.icon), tint)
         Spacer(Modifier.weight(1f))
         Text(s.title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(summary, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)

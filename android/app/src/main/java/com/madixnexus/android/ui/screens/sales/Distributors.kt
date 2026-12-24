@@ -143,7 +143,7 @@ private fun Owed(items: List<DistributorRow>, currency: String) {
                 Spacer(Modifier.height(4.dp))
                 Text(Fmt.money(owed, currency), style = Theme.t.display, color = if (owed > 0) c.violet else c.text, maxLines = 1)
             }
-            IconOrb(Lucide.HandCoins, c.violet, size = 52.dp, iconSize = 24.dp)
+            IconOrb(Lucide.HandCoins, c.violet, size = 52.dp)
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -280,9 +280,7 @@ private fun Hero(d: Distributor, currency: String) {
         Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 14, seed = d.id.toInt(), intensity = 0.45f)
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.Store, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
+                IconOrb(Lucide.Store, Color.White, size = 52.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(d.name, style = Theme.t.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -396,7 +394,7 @@ private fun StatementItem(row: StatementRow, currency: String, onOpen: (() -> Un
     }
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(18.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 36.dp, iconSize = 17.dp)
+            IconOrb(icon, tint, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(row.description, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

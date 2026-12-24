@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 
 /** نقر مع انضغاط خفيف واهتزاز لمسي */
@@ -125,7 +126,7 @@ fun Button(
             CircularProgressIndicator(Modifier.size(22.dp), color = fg, strokeWidth = 2.4.dp)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(19.dp))
+                if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
                 Text(text, style = Theme.t.bodyStrong.copy(fontSize = Theme.t.bodyStrong.fontSize * 1.05f), color = fg, maxLines = 1)
             }
         }
@@ -179,6 +180,8 @@ fun Field(
     onDone: (() -> Unit)? = null,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
+    /** قيمة خافتة حين يكون الحقل فارغاً، كالحد العام الذي يُعمل به */
+    placeholder: String? = null,
 ) {
     val c = Theme.c
     var focused by remember { mutableStateOf(false) }
@@ -191,7 +194,10 @@ fun Field(
         }, label = "border",
     )
     Column(modifier.fillMaxWidth()) {
-        Text(label, style = Theme.t.label, color = if (focused) c.primary else c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        // حقل بلا تسمية (داخل صف له عنوانه) لا يحجز مكانها
+        if (label.isNotEmpty()) {
+            Text(label, style = Theme.t.label, color = if (focused) c.primary else c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        }
         Row(
             Modifier
                 .fillMaxWidth()
@@ -203,9 +209,15 @@ fun Field(
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = if (focused) c.primary else c.textFaint, modifier = Modifier.padding(top = if (singleLine) 0.dp else 16.dp).size(19.dp))
+                Icon(icon, null, tint = if (focused) c.primary else c.textFaint, modifier = Modifier.padding(top = if (singleLine) 0.dp else 16.dp).size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
+            val fieldStyle = Theme.t.body.copy(
+                color = c.text,
+                fontSize = Theme.t.body.fontSize * 1.07f,
+                textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
+                textAlign = if (ltr) TextAlign.Left else TextAlign.Start,
+            )
             @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = value,
@@ -213,12 +225,16 @@ fun Field(
                 enabled = enabled,
                 singleLine = singleLine,
                 minLines = minLines,
-                textStyle = Theme.t.body.copy(
-                    color = c.text,
-                    fontSize = Theme.t.body.fontSize * 1.07f,
-                    textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
-                    textAlign = if (ltr) TextAlign.Left else TextAlign.Start,
-                ),
+                textStyle = fieldStyle,
+                decorationBox = { inner ->
+                    // propagateMinConstraints: يبقى الحقل بعرضه الكامل فلا تتغير محاذاة النص
+                    Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
+                        if (value.isEmpty() && placeholder != null) {
+                            Text(placeholder, style = fieldStyle.copy(color = c.textFaint), modifier = Modifier.fillMaxWidth(), maxLines = 1)
+                        }
+                        inner()
+                    }
+                },
                 cursorBrush = SolidColor(c.primary),
                 visualTransformation = if (password && !reveal) PasswordVisualTransformation('•') else VisualTransformation.None,
                 keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, imeAction = imeAction, autoCorrectEnabled = false),
@@ -234,7 +250,10 @@ fun Field(
                     modifier = Modifier.size(36.dp).clip(CircleShape).clickable { reveal = !reveal }.padding(8.dp),
                 )
             }
-            trailing?.invoke()
+            if (trailing != null) {
+                Spacer(Modifier.width(8.dp))
+                trailing()
+            }
         }
         AnimatedVisibility(error != null, enter = fadeIn(), exit = fadeOut()) {
             Text(error ?: "", style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
@@ -368,17 +387,17 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = tru
     }
 }
 
-/** سطر إعداد بأيقونة وعنوان ومحتوى طرفي */
+/** سطر إعداد بأيقونة وعنوان ومحتوى طرفي؛ [inset] هامشه الجانبي حين تكون بطاقته بلا حشوة، فتغطي الموجة عرض البطاقة كله */
 @Composable
-fun SettingRow(icon: ImageVector, title: String, modifier: Modifier = Modifier, subtitle: String? = null, tint: Color = Theme.c.primary, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = { Icon(Lucide.ChevronLeft, null, tint = Theme.c.textFaint, modifier = Modifier.size(18.dp)) }) {
+fun SettingRow(icon: ImageVector, title: String, modifier: Modifier = Modifier, subtitle: String? = null, tint: Color = Theme.c.primary, inset: Dp = 0.dp, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = { Icon(Lucide.ChevronLeft, null, tint = Theme.c.textFaint, modifier = Modifier.size(18.dp)) }) {
     Row(
         modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = inset, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 38.dp, iconSize = 18.dp)
+        IconOrb(icon, tint, size = 36.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Theme.t.bodyStrong, color = Theme.c.text)

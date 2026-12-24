@@ -450,7 +450,7 @@ private fun PeerLine(peer: CablePeer?) {
     else listOfNotNull(peer.name, peer.remotePort.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · ")
     val tint = if (peer.remembered) c.textFaint else c.info
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(5.dp))
         Text(text, style = Theme.t.caption, color = if (peer.remembered) c.textFaint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -504,7 +504,7 @@ internal fun LinkRow(l: CableLink, onClick: () -> Unit) {
 private fun EndText(title: String, sub: String, icon: ImageVector, tint: Color, modifier: Modifier) {
     val c = Theme.c
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        IconOrb(icon, tint, size = 34.dp, iconSize = 16.dp)
+        IconOrb(icon, tint, size = 32.dp)
         Spacer(Modifier.height(6.dp))
         Text(title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -556,7 +556,7 @@ internal fun HistoryRow(h: CableHistory, onClick: () -> Unit) {
     val lv = cableLevel(h.level)
     Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(lv.icon, lv.color, size = 38.dp, iconSize = 18.dp)
+            IconOrb(lv.icon, lv.color, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -582,7 +582,7 @@ internal fun AutoCard(s: CableSettings, lastScan: String?, onClick: () -> Unit) 
     val tint = if (s.auto) c.success else c.textDim
     Glass(Modifier.fillMaxWidth(), onClick = onClick, tint = if (s.auto) c.success else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Timer, tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Timer, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("الفحص الدوري", style = Theme.t.heading, color = c.text)
@@ -838,7 +838,7 @@ private fun Verdict(r: CableResult, routerName: String?) {
     }
     Glass(Modifier.fillMaxWidth(), tint = lv.color) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(lv.icon, lv.color, size = 48.dp, iconSize = 24.dp)
+            IconOrb(lv.icon, lv.color, size = 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(lv.label, style = Theme.t.label, color = lv.color)
@@ -901,7 +901,7 @@ private fun RouteEnd(icon: ImageVector, tint: Color, title: String, sub: String?
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 40.dp, iconSize = 19.dp)
+        IconOrb(icon, tint)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Theme.t.bodyStrong, color = if (onClick != null) c.primary else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -989,7 +989,7 @@ private fun WireBar(color: Color, fill: Float, muted: Boolean, faultAt: Float?, 
                 Modifier.align(Alignment.CenterStart).offset(x = (w * at - 12.dp).coerceIn(0.dp, w - 24.dp)).size(24.dp).clip(CircleShape).background(c.danger),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = Color.White, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -1093,7 +1093,7 @@ private fun DeepCard(o: DeepOffer, onDeep: () -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = c.primary) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(Lucide.Ruler, c.primary, size = 42.dp, iconSize = 20.dp)
+            IconOrb(Lucide.Ruler, c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("قياس طول الكابل ومكان القطع أو التماس", style = Theme.t.heading, color = c.text)
@@ -1119,7 +1119,7 @@ private fun DeepBlocked(o: DeepOffer) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = c.warning) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(Lucide.ShieldCheck, c.warning, size = 42.dp, iconSize = 20.dp)
+            IconOrb(Lucide.ShieldCheck, c.warning)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("القياس العميق غير متاح على هذا المنفذ", style = Theme.t.heading, color = c.text)

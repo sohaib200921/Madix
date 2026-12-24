@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +57,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -88,6 +92,10 @@ val LocalMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     RoundIcon(Lucide.Menu, onClick, modifier, size = 42.dp, label = "القائمة")
 }
+
+/** عرض الشاشة يتسع لتوزيع المحتوى على أعمدة (جهاز لوحي أو هاتف بالعرض) */
+@Composable
+fun pageWiderThan(min: Dp): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= min
 
 @Composable
 fun Screen(

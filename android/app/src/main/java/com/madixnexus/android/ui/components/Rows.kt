@@ -7,29 +7,36 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
@@ -57,7 +64,7 @@ fun ListRow(
             }
             when {
                 leading != null -> { leading(); Spacer(Modifier.width(12.dp)) }
-                icon != null -> { IconOrb(icon, tint, size = 42.dp, iconSize = 20.dp); Spacer(Modifier.width(12.dp)) }
+                icon != null -> { IconOrb(icon, tint); Spacer(Modifier.width(12.dp)) }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -84,21 +91,42 @@ fun Trail(value: String, label: String? = null, color: Color = Theme.c.text) {
     }
 }
 
-/** بلاطة إحصائية للشبكات (Bento) */
+/** بلاطة إحصائية للشبكات (Bento)، و[name] لقيمة هي اسم لا رقم */
 @Composable
-fun StatTile(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier = Modifier, foot: String? = null, onClick: (() -> Unit)? = null) {
+fun StatTile(icon: ImageVector, label: String, value: String, tint: Color, modifier: Modifier = Modifier, foot: String? = null, name: Boolean = false, onClick: (() -> Unit)? = null) {
     val c = Theme.c
     Glass(modifier, onClick = onClick, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 34.dp, iconSize = 17.dp)
+            IconOrb(icon, tint, size = 32.dp)
             Spacer(Modifier.weight(1f))
             if (onClick != null) Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.height(12.dp))
-        Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
+        if (name) {
+            Text(value, style = Theme.t.heading, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        } else {
+            // المبلغ الكبير يصغر ليظهر كاملاً
+            Text(
+                value, style = Theme.t.number, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Theme.t.number.fontSize),
+            )
+        }
         Spacer(Modifier.height(2.dp))
-        Text(label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (foot != null) Text(foot, style = Theme.t.caption, color = tint, maxLines = 1)
+        Text(label, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (foot != null) Text(foot, style = Theme.t.caption, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** بلاطات إحصائية في صفوف، وبلاطات الصف الواحد بارتفاع واحد */
+@Composable
+fun TileRows(tiles: List<@Composable (Modifier) -> Unit>, columns: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        tiles.chunked(columns).forEach { row ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -154,9 +182,7 @@ fun ActionGrid(actions: List<Act>, columns: Int = 4) {
                 .padding(vertical = 12.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(40.dp).clip(CircleShape).background(Brush.linearGradient(listOf(a.tint.copy(alpha = 0.25f), a.tint.copy(alpha = 0.08f)))), contentAlignment = Alignment.Center) {
-                Icon(a.icon, null, tint = a.tint, modifier = Modifier.size(19.dp))
-            }
+            IconOrb(a.icon, a.tint, size = 44.dp, dim = !a.enabled)
             Spacer(Modifier.height(7.dp))
             Text(a.label, style = Theme.t.caption, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -205,6 +231,21 @@ object Status {
         "online" -> StatusStyle("متصل", p.success)
         "offline" -> StatusStyle("غير متصل", p.danger)
         else -> StatusStyle("غير معروف", p.textFaint)
+    }
+
+    /** حالة خط الإنترنت كما في الموقع */
+    fun line(p: Palette, state: String): StatusStyle = when (state) {
+        "up" -> StatusStyle("يعمل", p.success)
+        "degraded" -> StatusStyle("ضعيف", p.warning)
+        "down" -> StatusStyle("منقطع", p.danger)
+        else -> StatusStyle("لم يُفحص", p.textFaint)
+    }
+
+    /** جودة الرابط كما في الموقع */
+    fun link(p: Palette, state: String): StatusStyle = when (state) {
+        "good" -> StatusStyle("جيدة", p.success)
+        "degraded" -> StatusStyle("متراجعة", p.danger)
+        else -> StatusStyle("بلا قراءة", p.textFaint)
     }
 
     fun level(p: Palette, level: String): Color = when (level) {
@@ -257,5 +298,23 @@ object Status {
         "hotspot" -> "هوتسبوت"
         "ppp", "pppoe" -> "PPPoE"
         else -> service
+    }
+}
+
+/** صفوف طويلة داخل لوحة: يظهر أولها، والباقي بضغطة */
+@Composable
+fun <T> FoldedRows(rows: List<T>, first: Int, row: @Composable (T) -> Unit) {
+    var all by rememberSaveable { mutableStateOf(false) }
+    val fold = rows.size > first + 2
+    (if (all || !fold) rows else rows.take(first)).forEachIndexed { i, r ->
+        if (i > 0) Hairline()
+        row(r)
+    }
+    if (fold) {
+        Spacer(Modifier.height(10.dp))
+        Button(
+            if (all) "عرض أقل" else "عرض الكل (${Fmt.int(rows.size)})", { all = !all }, Modifier.fillMaxWidth(),
+            icon = if (all) Lucide.ChevronUp else Lucide.ChevronDown, tone = Tone.Neutral, height = 42.dp,
+        )
     }
 }

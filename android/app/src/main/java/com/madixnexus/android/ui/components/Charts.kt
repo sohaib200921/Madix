@@ -37,6 +37,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.first
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -207,6 +209,10 @@ fun BarChart(
         val hi = values.max().takeIf { it > 0 } ?: 1.0
         val slot = size.width / values.size
         val barW = min(slot * 0.52f, 26.dp.toPx())
+        // تُكتب تسمية كل عمود إن اتسع لها، وإلا فواحدة كل عدة أعمدة ابتداءً من الأخير
+        val widest = labels.maxOfOrNull { if (it.isEmpty()) 0 else measurer.measure(it, t.caption).size.width } ?: 0
+        val every = ceil((widest + 6.dp.toPx()) / slot).toInt().coerceAtLeast(1)
+        val shown = touch ?: values.lastIndex
         values.forEachIndexed { i, v ->
             val h = (v / hi * chartH * anim.value).toFloat().coerceAtLeast(3.dp.toPx())
             val x = slot * i + (slot - barW) / 2
@@ -218,9 +224,10 @@ fun BarChart(
                 Offset(x, y), Size(barW, h), CornerRadius(barW / 2),
             )
             val lbl = labels.getOrNull(i) ?: ""
-            if (lbl.isNotEmpty()) {
+            if (lbl.isNotEmpty() && (shown - i) % every == 0) {
                 val layout = measurer.measure(lbl, t.caption.copy(color = if (active) c.text else c.textFaint))
-                drawText(layout, topLeft = Offset(x + barW / 2 - layout.size.width / 2, size.height - layout.size.height))
+                val at = (x + barW / 2 - layout.size.width / 2).coerceIn(0f, max(0f, size.width - layout.size.width))
+                drawText(layout, topLeft = Offset(at, size.height - layout.size.height))
             }
             if (active && anim.value >= 1f) {
                 val layout = measurer.measure(format(v), t.label.copy(color = c.text))

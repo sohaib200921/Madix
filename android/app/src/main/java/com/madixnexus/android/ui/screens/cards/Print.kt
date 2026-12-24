@@ -65,6 +65,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
@@ -325,10 +326,7 @@ private fun TemplatesPanel(
 ) {
     val c = Theme.c
     Panel(Lucide.LayoutTemplate, "القالب", trailing = if (canDesign) ({
-        Box(
-            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.primary.copy(alpha = 0.12f)).pressable(onClick = onNew),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Plus, "قالب جديد", tint = c.primary, modifier = Modifier.size(18.dp)) }
+        MiniAction(Lucide.Plus, "قالب جديد", c.primary, onClick = onNew)
     }) else null) {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             info.templates.forEach { t -> key(t.id) { TemplateTile(t, thumbs[t.id], t.id == selected?.id) { onPick(t) } } }
@@ -367,7 +365,7 @@ private fun TemplateTile(t: PrintTemplate, thumb: Bitmap?, on: Boolean, onClick:
             Text(t.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (t.isDefault) {
                 Spacer(Modifier.width(6.dp))
-                Icon(Lucide.BadgeCheck, "افتراضي", tint = c.primary, modifier = Modifier.size(15.dp))
+                Icon(Lucide.BadgeCheck, "افتراضي", tint = c.primary, modifier = Modifier.size(16.dp))
             }
         }
         Text(templateLine(t), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -385,7 +383,7 @@ private fun FixedSource(icon: ImageVector, title: String, value: String) {
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = c.primary, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = c.primary, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Text(title, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
         Text(value, style = Theme.t.bodyStrong, color = c.text)
@@ -460,7 +458,7 @@ internal fun Choice(
             .pressable { open = true }.padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (value != null) c.primary else c.textFaint, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = if (value != null) c.primary else c.textFaint, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = Theme.t.caption, color = c.textDim)

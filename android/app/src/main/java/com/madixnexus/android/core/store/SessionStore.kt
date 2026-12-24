@@ -1,6 +1,7 @@
 package com.madixnexus.android.core.store
 
 import android.content.Context
+import androidx.compose.runtime.getValue
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -9,13 +10,17 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.AppJson
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
+import com.madixnexus.android.ui.components.Grid
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
+import java.time.ZoneOffset
 
 private val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix")
 
@@ -52,6 +57,8 @@ data class Session(
     /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
     val mapSatellite: Boolean = false,
     val mapLabels: Boolean = true,
+    /** صوت التنبيهات الجديدة في غرفة التحكم */
+    val controlSound: Boolean = false,
     val bio: BioRecord? = null,
     val lastUsername: String = "",
     /** «تذكّرني» في شاشة الدخول: دونه يبقى رمز الدخول في الذاكرة فقط وينتهي بإغلاق التطبيق */
@@ -90,11 +97,13 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             mapSatellite = p[K.mapBase] == "satellite",
             mapLabels = p[K.mapLabels] != "0",
+            controlSound = p[K.controlSound] == "1",
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
             remember = p[K.remember] != "0",
             loginLang = if (p[K.loginLang] == "en") "en" else "ar",
         )
+        followZone(current.network)
     }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
@@ -116,6 +125,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         }
     }
 
+    /** أوقات الخادم بتوقيت الشبكة: تُقاس عليه في كل الشاشات */
+    private fun followZone(n: NetworkInfo?) {
+        Fmt.zone = n?.tz?.takeIf { it in -64_800..64_800 }?.let { ZoneOffset.ofTotalSeconds(it) }
+    }
+
     suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String, remember: Boolean = current.remember) {
         edit {
             it[K.server] = server
@@ -126,6 +140,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
             it[K.lastUsername] = username
         }
+        followZone(network)
         _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username, remember = remember) }
     }
 
@@ -139,6 +154,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
             it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
         }
+        followZone(network)
         _state.update { it.copy(user = user, network = network) }
     }
 
@@ -198,6 +214,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(mapLabels = on) }
     }
 
+    suspend fun setControlSound(on: Boolean) {
+        edit { it[K.controlSound] = if (on) "1" else "0" }
+        _state.update { it.copy(controlSound = on) }
+    }
+
     suspend fun setBio(record: BioRecord?) {
         edit {
             if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
@@ -223,6 +244,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val menuClosed = stringPreferencesKey("menu_closed")
         val mapBase = stringPreferencesKey("map_base")
         val mapLabels = stringPreferencesKey("map_labels")
+        val controlSound = stringPreferencesKey("control_sound")
         val bio = stringPreferencesKey("bio")
         val lastUsername = stringPreferencesKey("last_username")
         val remember = stringPreferencesKey("remember")

@@ -2,7 +2,6 @@ package com.madixnexus.android.ui.screens.network
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +59,9 @@ import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -80,8 +80,11 @@ import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberParamLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // أقسام جهاز MikroTik: بيانات حيّة من الجهاز مباشرة مع إجراءاتها
@@ -155,9 +158,7 @@ internal fun LiveRow(
     val c = Theme.c
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = if (dim) 0.07f else 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = if (dim) c.textFaint else tint, modifier = Modifier.size(19.dp))
-            }
+            IconOrb(icon, tint, dim = dim)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -177,16 +178,6 @@ internal fun LiveRow(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tags() }
         }
     }
-}
-
-/** زر إجراء صغير مربّع بجانب الصف */
-@Composable
-internal fun MiniAction(icon: ImageVector, label: String, tint: Color, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = if (enabled) 0.11f else 0.05f))
-            .pressable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (enabled) tint else Theme.c.textFaint, modifier = Modifier.size(17.dp)) }
 }
 
 /** شريط أرقام موجز أعلى القسم */

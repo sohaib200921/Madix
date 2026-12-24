@@ -101,7 +101,7 @@ private val BlackPalette = DarkPalette.copy(
     surfaceHigh = Color(0xFF111522),
 )
 
-private val LightPalette = Palette(
+internal val LightPalette = Palette(
     dark = false,
     bg = Color(0xFFF3F6FC),
     bgDeep = Color(0xFFE7EDF9),

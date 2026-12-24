@@ -50,6 +50,7 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.PickerChip
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
@@ -70,7 +71,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.MiniAction
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme

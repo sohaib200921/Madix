@@ -97,10 +97,10 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
+import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.LocalDateTime
+import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------
@@ -148,7 +148,7 @@ internal fun smsPreview(text: String, network: String, currency: String): String
     .replace("{الاسم}", "أحمد خالد")
     .replace("{اسم_المستخدم}", "ahmad")
     .replace("{الباقة}", "باقة 20M")
-    .replace("{تاريخ_الانتهاء}", LocalDate.now().plusDays(3).toString())
+    .replace("{تاريخ_الانتهاء}", Fmt.today().plusDays(3).toString())
     .replace("{الأيام_المتبقية}", "3")
     .replace("{المستحق}", "50 $currency")
     .replace("{الشبكة}", network)
@@ -452,7 +452,7 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
     if (!info.configured) {
         Glass(modifier.fillMaxWidth(), tint = c.warning) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconOrb(Lucide.Unplug, c.warning, size = 40.dp, iconSize = 19.dp)
+                IconOrb(Lucide.Unplug, c.warning)
                 Spacer(Modifier.width(12.dp))
                 Text("خدمة الرسائل غير مهيّأة", style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
                 if (info.can.manage) Button("الإعدادات", onSettings, icon = Lucide.Settings, tone = Tone.Neutral, height = 40.dp)
@@ -462,7 +462,7 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
     }
     Glass(modifier.fillMaxWidth(), tint = c.success) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Banknote, c.success, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Banknote, c.success)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("رصيد الرسائل", style = Theme.t.label, color = c.textDim)
@@ -665,7 +665,7 @@ fun SmsLogScreen() {
 }
 
 /** موعد الإرسال المجدول ما زال قادماً */
-private fun upcoming(at: String?): Boolean = Fmt.parse(at)?.isAfter(LocalDateTime.now()) == true
+private fun upcoming(at: String?): Boolean = Fmt.parse(at)?.isAfter(Fmt.now()) == true
 
 @Composable
 private fun SmsCard(m: SmsRow, modifier: Modifier, onClick: () -> Unit) {
@@ -674,7 +674,7 @@ private fun SmsCard(m: SmsRow, modifier: Modifier, onClick: () -> Unit) {
     val scheduled = m.status == "queued" && upcoming(m.scheduled)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(kindIcon(m.kind), status.color, size = 40.dp, iconSize = 19.dp)
+            IconOrb(kindIcon(m.kind), status.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.audience?.takeIf { it.isNotBlank() } ?: kindLabel(m.kind), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -839,7 +839,7 @@ private fun MessageHead(d: SmsDetail) {
     val tint = if (scheduled) c.violet else status.color
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(if (scheduled) Lucide.CalendarClock else kindIcon(m.kind), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(if (scheduled) Lucide.CalendarClock else kindIcon(m.kind), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (scheduled) "مجدولة" else status.label, style = Theme.t.title, color = tint)

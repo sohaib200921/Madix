@@ -381,7 +381,7 @@ fun AssistantScreen() {
                                 Modifier.clip(RoundedCornerShape(10.dp)).pressable(haptic = false) { retry(m) }.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Lucide.RotateCcw, null, tint = c.primary, modifier = Modifier.size(15.dp))
+                                Icon(Lucide.RotateCcw, null, tint = c.primary, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("إعادة المحاولة", style = Theme.t.label, color = c.primary)
                             }
@@ -450,7 +450,7 @@ private fun Hero(info: AssistantInfo, name: String, onAsk: (String) -> Unit) {
                 Modifier.clip(CircleShape).background(c.warning.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Lucide.CircleAlert, null, tint = c.warning, modifier = Modifier.size(15.dp))
+                Icon(Lucide.CircleAlert, null, tint = c.warning, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(info.stateLabel, style = Theme.t.label, color = c.warning)
             }
@@ -497,7 +497,7 @@ private fun BotRow(tint: Color = Theme.c.primary, content: @Composable () -> Uni
         Box(
             Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape).background(if (tint == Theme.c.primary) Theme.c.brandBrush else SolidColor(tint.copy(alpha = 0.18f))),
             contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Color.White else tint, modifier = Modifier.size(15.dp)) }
+        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Color.White else tint, modifier = Modifier.size(16.dp)) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) { content() }
     }
@@ -534,7 +534,7 @@ private fun BotMessage(m: BotMsg, onCopy: () -> Unit, onOpen: (ActionUi) -> Unit
         }
         if (m.text.isNotBlank()) {
             Box(Modifier.padding(top = 4.dp).size(30.dp).clip(CircleShape).pressable(haptic = false, onClick = onCopy), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Copy, "نسخ", tint = c.textFaint, modifier = Modifier.size(15.dp))
+                Icon(Lucide.Copy, "نسخ", tint = c.textFaint, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -584,7 +584,7 @@ private fun ActionCard(ui: ActionUi, onOpen: () -> Unit, onGo: (String?) -> Unit
     }
     Glass(Modifier.fillMaxWidth(), tint = tint, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(actionIcon(a), tint, size = 34.dp, iconSize = 16.dp)
+            IconOrb(actionIcon(a), tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
@@ -646,7 +646,7 @@ private fun ActionSheet(ui: ActionUi, onDismiss: () -> Unit, onConfirm: () -> Un
         if (ui.status == ActionStatus.Done) {
             Glass(Modifier.fillMaxWidth(), tint = c.success) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconOrb(Lucide.CircleCheck, c.success, size = 40.dp, iconSize = 20.dp)
+                    IconOrb(Lucide.CircleCheck, c.success)
                     Spacer(Modifier.width(12.dp))
                     Text(ui.message.orEmpty(), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
                 }
@@ -667,7 +667,7 @@ private fun ActionSheet(ui: ActionUi, onDismiss: () -> Unit, onConfirm: () -> Un
         }
         Glass(Modifier.fillMaxWidth(), tint = if (a.danger) c.warning else c.info, padding = PaddingValues(14.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Icon(if (a.danger) Lucide.TriangleAlert else Lucide.Info, null, tint = if (a.danger) c.warning else c.info, modifier = Modifier.size(19.dp))
+                Icon(if (a.danger) Lucide.TriangleAlert else Lucide.Info, null, tint = if (a.danger) c.warning else c.info, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("ما سيُنفَّذ", style = Theme.t.label, color = c.textDim)
@@ -769,7 +769,7 @@ private fun ReadOnly(label: String, value: String, mono: Boolean) {
                 .border(1.dp, c.stroke, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Lucide.Lock, null, tint = c.textFaint, modifier = Modifier.size(15.dp))
+            Icon(Lucide.Lock, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
             Text(value, style = if (mono) Theme.t.mono else Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

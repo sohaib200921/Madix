@@ -41,6 +41,7 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -57,11 +58,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.madixnexus.android.data.Info
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -116,7 +119,7 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
 fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val c = Theme.c
     Column(modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        IconOrb(Lucide.WifiOff, c.danger, size = 64.dp, iconSize = 28.dp, shape = CircleShape)
+        IconOrb(Lucide.WifiOff, c.danger, size = 64.dp, shape = CircleShape)
         Spacer(Modifier.height(14.dp))
         Text(message, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(16.dp))
@@ -246,7 +249,7 @@ fun Confirm(
                 .padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            IconOrb(icon, if (danger) c.danger else c.primary, size = 56.dp, iconSize = 26.dp, shape = CircleShape)
+            IconOrb(icon, if (danger) c.danger else c.primary, size = 52.dp, shape = CircleShape)
             Spacer(Modifier.height(14.dp))
             Text(title, style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
             if (message != null) {
@@ -268,6 +271,8 @@ fun Confirm(
 fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = Theme.c
     val state = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    // النافذة تُقاس أول مرة باتجاه لغة الهاتف ثم باتجاه التطبيق، فتبقى المبالغ في الصفوف متساوية الارتفاع مقلوبة: الاتجاه ثابت من البداية
+    val direction = LocalLayoutDirection.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
@@ -276,16 +281,18 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = { Box(Modifier.padding(top = 10.dp).width(40.dp).height(4.dp).clip(CircleShape).background(c.strokeStrong)) },
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp),
-        ) {
-            Text(title, style = Theme.t.title, color = c.text, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
-            content()
+        CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+            ) {
+                Text(title, style = Theme.t.title, color = c.text, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
+                content()
+            }
         }
     }
 }
@@ -309,7 +316,7 @@ fun <T> Picker(label: String, options: List<T>, selected: T?, text: (T) -> Strin
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(19.dp))
+                Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
             }
             Text(selected?.let(text) ?: (allowNone ?: "—"), style = Theme.t.body, color = if (selected == null) c.textFaint else c.text, modifier = Modifier.weight(1f))
@@ -356,7 +363,7 @@ fun <T> PickerChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(15.dp))
+            Icon(icon, null, tint = if (on) c.primary else c.textFaint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
         }
         Text(selected?.let(text) ?: label, style = Theme.t.label, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -32,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,11 +44,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.AlertRow
+import com.madixnexus.android.data.DashFocus
 import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.AreaChart
 import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.BarChart
@@ -65,9 +73,12 @@ import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.AlertsR
 import com.madixnexus.android.ui.nav.CardsR
+import com.madixnexus.android.ui.nav.ControlR
+import com.madixnexus.android.ui.nav.MetroR
 import com.madixnexus.android.ui.nav.ReportsR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.RoutersR
@@ -76,6 +87,7 @@ import com.madixnexus.android.ui.nav.SearchR
 import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SettingsR
 import com.madixnexus.android.ui.nav.SubscribersR
+import com.madixnexus.android.ui.nav.TasksR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.platform.PlatformBanners
 import com.madixnexus.android.ui.screens.platform.platformBannerCount
@@ -97,6 +109,22 @@ fun HomeScreen() {
     val clearance = dockClearance()
     val menu = LocalMenu.current
 
+    // نوافذ تفاصيل البطاقات: تُحمَّل مع اللوحة فتُفتح فوراً وتبقى أرقامها حية
+    val details = s.has("dash_details")
+    val (xState, xLoader) = rememberLoader("dashboard-details") { if (app.session.current.has("dash_details")) app.repo.dashDetails() else null }
+    val x = xState.value.data
+    var pop by remember { mutableStateOf<DashPop?>(null) }
+    val open: (DashPop, Any) -> Unit = { key, route -> if (details) pop = key else nav.navigate(route) }
+    // الترتيب حسب حالة الشبكة: زر في الرأس، وسطر تنبيه فوق البطاقات عند انقطاع أجهزة أو ضغط على السعة
+    val run = rememberRunner()
+    val focus = load.data?.focus
+    val adapt: () -> Unit = {
+        val on = focus?.enabled != true
+        run.run("adaptive", onDone = { loader.refresh(silent = true) }) {
+            app.repo.dashAdaptive(on).copy(message = if (on) "رُتّبت اللوحة حسب حالة الشبكة." else "عاد ترتيبك الثابت.")
+        }
+    }
+
     val platform by app.platform.status.collectAsState()
     val dismissed by app.platform.dismissed.collectAsState()
 
@@ -106,6 +134,7 @@ fun HomeScreen() {
         while (true) {
             delay(30_000)
             loader.refresh(silent = true)
+            if (details) xLoader.refresh(silent = true)
             app.platform.refresh()
         }
     }
@@ -114,7 +143,11 @@ fun HomeScreen() {
         val ptr = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = load.refreshing,
-            onRefresh = { loader.refresh(); app.platform.refresh(force = true) },
+            onRefresh = {
+                loader.refresh()
+                if (details) xLoader.refresh(silent = true)
+                app.platform.refresh(force = true)
+            },
             state = ptr,
             indicator = {
                 PullToRefreshDefaults.Indicator(state = ptr, isRefreshing = load.refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top + 8.dp), containerColor = c.surfaceHigh, color = c.primary)
@@ -131,12 +164,22 @@ fun HomeScreen() {
                         alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
                         onSearch = { nav.navigate(SearchR) }, onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
                         menuSpace = menu != null,
+                        adaptive = focus?.enabled, onAdaptive = adapt,
                     )
+                }
+                if (focus != null && focus.enabled && focus.state in setOf("incident", "busy")) {
+                    item(key = "focus") {
+                        FocusNotice(
+                            focus,
+                            paths = s.can("map.view") && s.has("metro"),
+                            tasks = s.can("maintenance.work", "maintenance.manage", "maintenance.view") && s.has("maintenance"),
+                        ) { r -> nav.navigate(r) }
+                    }
                 }
                 if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
                 when {
-                    d != null -> dashboard(d, s.network?.currency ?: "₪", s.can("reports.view")) { r -> nav.navigate(r) }
+                    d != null -> dashboard(d, x?.rx, s.network?.currency ?: "₪", s.can("reports.view"), open) { r -> nav.navigate(r) }
                     load.error != null -> item(key = "error") { ErrorState(load.error ?: "", { loader.refresh() }) }
                     else -> {
                         item(key = "sk1") { Skeleton(height = 250.dp, shape = RoundedCornerShape(28.dp)) }
@@ -149,38 +192,59 @@ fun HomeScreen() {
         // زر القائمة الجانبية عائم في أعلى الشاشة، بمحاذاة رأس الصفحة، ويبقى ظاهراً عند التمرير
         if (menu != null) MenuButton(menu, Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = top + 16.dp))
     }
+    val shown = pop
+    val board = load.data
+    if (shown != null && board != null) {
+        DashPopSheet(shown, board, x, s.network?.currency ?: "₪", { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
+    }
 }
 
 @Composable
 private fun Header(
     name: String, network: String, alerts: Int, showAlerts: Boolean, onSearch: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit,
     menuSpace: Boolean = false,
+    adaptive: Boolean? = null,
+    onAdaptive: () -> Unit = {},
 ) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         // مكان زر القائمة العائم فوق الرأس
         if (menuSpace) Spacer(Modifier.width(52.dp))
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(Brand.Gradient)).pressable(onClick = onProfile),
+            Modifier.size(44.dp).clip(CircleShape).background(Brush.linearGradient(Brand.Gradient)).pressable(onClick = onProfile),
             contentAlignment = Alignment.Center,
         ) { Text(name.take(1).ifBlank { "M" }.uppercase(), style = Theme.t.title, color = Color.White) }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(Fmt.greeting(), style = Theme.t.caption, color = c.textDim)
-            Text(name.ifBlank { network }, style = Theme.t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Fmt.greeting(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+            // يصغر الاسم في الهاتف الضيق بدل أن يُقطع
+            Text(
+                name.ifBlank { network }, style = Theme.t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Theme.t.title.fontSize),
+            )
         }
-        RoundIcon(Lucide.Search, onSearch)
+        Spacer(Modifier.width(6.dp))
+        if (adaptive != null) {
+            RoundIcon(
+                Lucide.LayoutDashboard, onAdaptive, tint = if (adaptive) c.primary else c.textDim,
+                label = if (adaptive) "استعادة ترتيبي الثابت" else "ترتيب حسب حالة الشبكة",
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        RoundIcon(Lucide.Search, onSearch, label = "بحث")
         if (showAlerts) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             RoundIcon(Lucide.Bell, onAlerts, badge = alerts)
         }
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboard, currency: String, reports: Boolean, go: (Any) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(
+    d: Dashboard, rx: Long?, currency: String, reports: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit,
+) {
     val k = d.kpi
-    item(key = "pulse") { Pulse(d) { go(SessionsR()) } }
-    item(key = "health") { Health(d, onRouters = { go(RoutersR()) }) }
+    item(key = "pulse") { Pulse(d, rx, onTraffic = { open(DashPop.Traffic, ControlR) }) { open(DashPop.Online, SessionsR()) } }
+    item(key = "health") { Health(d, onRouters = { open(DashPop.Routers, RoutersR()) }) }
     item(key = "cards-title") { SectionTitle("الكروت") }
     item(key = "cards") {
         val c = Theme.c
@@ -192,12 +256,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
                 Triple(Lucide.Zap, "فُعّلت اليوم" to Fmt.int(k.activatedToday), c.warning) to null,
             ),
         ) { (t, route), m ->
-            StatTile(t.first, t.second.first, t.second.second, t.third, m, onClick = route?.let { r -> { go(r) } })
+            StatTile(t.first, t.second.first, t.second.second, t.third, m, onClick = cardsClick(route, rx != null, open, go))
         }
     }
     if (k.subsTotal > 0) {
         item(key = "subs-title") { SectionTitle("المشتركون") }
-        item(key = "subs") { Subscribers(d) { go(SubscribersR(it)) } }
+        item(key = "subs") { Subscribers(d, onAll = { open(DashPop.Subs, SubscribersR()) }) { go(SubscribersR(it)) } }
     }
     if (k.financial) {
         item(key = "money-title") {
@@ -205,7 +269,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
                 if (reports) Text("التقارير", style = Theme.t.label, color = Theme.c.primary, modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { go(ReportsR) }.padding(horizontal = 8.dp, vertical = 4.dp))
             }
         }
-        item(key = "money") { Money(d, currency) { go(SalesR()) } }
+        item(key = "money") { Money(d, currency) { open(DashPop.Money, SalesR()) } }
     }
     if (d.routers.isNotEmpty()) {
         item(key = "routers-title") {
@@ -225,9 +289,49 @@ private fun androidx.compose.foundation.lazy.LazyListScope.dashboard(d: Dashboar
     }
 }
 
+/** بطاقة كروت: تفتح نافذة الكروت حين تتوفر التفاصيل، وإلا قائمتها المصفّاة */
+private fun cardsClick(route: Any?, details: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit): (() -> Unit)? = when {
+    details -> { { open(DashPop.Cards, route ?: CardsR()) } }
+    route != null -> { { go(route) } }
+    else -> null
+}
+
+/** سطر حالة الشبكة فوق البطاقات: أجهزة منقطعة أو ضغط على السعة، مع روابط المتابعة */
+@Composable
+private fun FocusNotice(f: DashFocus, paths: Boolean, tasks: Boolean, go: (Any) -> Unit) {
+    val c = Theme.c
+    val incident = f.state == "incident"
+    val tone = if (incident) c.danger else c.warning
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(tone.copy(alpha = 0.09f)).border(1.dp, tone.copy(alpha = 0.28f), shape).padding(16.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        IconOrb(if (incident) Lucide.TriangleAlert else Lucide.Gauge, tone)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("${if (incident) "أجهزة منقطعة" else "ضغط على السعة"} · ${Fmt.int(f.count)}", style = Theme.t.bodyStrong, color = c.text)
+            if (f.names.isNotEmpty()) {
+                Text(f.names.joinToString(" · "), style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val affected = f.affected
+            if (incident && affected != null) {
+                Text("اشتراكات مرتبطة بالأجهزة المنقطعة · ${Fmt.int(affected)}", style = Theme.t.caption, color = c.textDim)
+            }
+            if (paths || (incident && tasks)) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (paths) ActionChip("مسارات الشبكة", Lucide.Waypoints, { go(MetroR(lab = !incident)) })
+                    if (incident && tasks) ActionChip("مهام الصيانة", Lucide.Wrench, { go(TasksR) })
+                }
+            }
+        }
+    }
+}
+
 /** بطاقة النبض: المتصلون الآن مع مخطط آخر 24 ساعة فوق كوكبة خافتة */
 @Composable
-private fun Pulse(d: Dashboard, onClick: () -> Unit) {
+private fun Pulse(d: Dashboard, rx: Long?, onTraffic: () -> Unit, onClick: () -> Unit) {
     val c = Theme.c
     val k = d.kpi
     val online by animateIntAsState(k.online, tween(1100), label = "online")
@@ -252,9 +356,11 @@ private fun Pulse(d: Dashboard, onClick: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(Fmt.int(online), style = Theme.t.hero, color = Color.White)
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Mini("هوتسبوت", Fmt.int(k.onlineHotspot), Lucide.Wifi)
                 Mini("PPPoE", Fmt.int(k.onlinePpp), Lucide.Cable)
+                // حركة الإنترنت الآن، وتفتح نافذتها
+                if (rx != null) Fmt.rate(rx).let { (value, unit) -> Mini(unit, value, Lucide.ArrowDown, onClick = onTraffic) }
             }
             if (d.online24.size > 1) {
                 Spacer(Modifier.height(12.dp))
@@ -268,9 +374,11 @@ private fun Pulse(d: Dashboard, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Mini(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+private fun Mini(label: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f))
+            .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(14.dp))
@@ -318,26 +426,26 @@ private fun Health(d: Dashboard, onRouters: () -> Unit) {
 }
 
 @Composable
-private fun Subscribers(d: Dashboard, onState: (String?) -> Unit) {
+private fun Subscribers(d: Dashboard, onAll: () -> Unit, onState: (String?) -> Unit) {
     val c = Theme.c
     val k = d.kpi
-    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).pressable { onState(null) }) {
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(8.dp)) {
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick = onAll).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 Text(Fmt.int(k.subsTotal), style = Theme.t.display, color = c.text)
                 Text("إجمالي المشتركين", style = Theme.t.caption, color = c.textDim)
             }
             IconOrb(Lucide.Users, c.primary, size = 44.dp)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(6.dp))
         // شريط تناسبي للحالات
         val parts = listOf(k.subsActive to c.success, k.subsExpiring to c.warning, k.subsExpired to c.danger)
         val sum = parts.sumOf { it.first }.coerceAtLeast(1)
-        Row(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceHigh)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceHigh)) {
             parts.forEach { (v, col) -> if (v > 0) Box(Modifier.weight(v.toFloat() / sum).fillMaxSize().background(col)) }
         }
         Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SubStat("فعّال", k.subsActive, c.success, Modifier.weight(1f)) { onState("active") }
             SubStat("ينتهي قريباً", k.subsExpiring, c.warning, Modifier.weight(1f)) { onState("expiring") }
             SubStat("منتهي", k.subsExpired, c.danger, Modifier.weight(1f)) { onState("expired") }
@@ -441,7 +549,7 @@ private fun Alerts(list: List<AlertRow>, onClick: () -> Unit) {
                         "warning" -> Lucide.CircleAlert
                         "success" -> Lucide.CircleCheck
                         else -> Lucide.Info
-                    }, tint, size = 36.dp, iconSize = 18.dp,
+                    }, tint, size = 36.dp,
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {

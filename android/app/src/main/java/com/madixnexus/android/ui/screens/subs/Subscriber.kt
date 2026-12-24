@@ -94,7 +94,6 @@ import com.madixnexus.android.ui.screens.network.SessionCard
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import java.time.LocalDateTime
 
 // ---------------------------------------------------------------------
 // تفاصيل المشترك
@@ -414,7 +413,7 @@ private fun Secret(password: String, copy: (String) -> Unit) {
     var reveal by rememberSaveable { mutableStateOf(false) }
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(start = 14.dp, end = 10.dp, top = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.KeyRound, c.violet, size = 38.dp, iconSize = 18.dp)
+            IconOrb(Lucide.KeyRound, c.violet, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("كلمة المرور", style = Theme.t.caption, color = c.textFaint)
@@ -482,7 +481,7 @@ private fun TxRow(tx: Transaction, currency: String, methods: List<KeyLabel>) {
     ).joinToString(" · ")
     Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(st.icon, st.color, size = 40.dp, iconSize = 18.dp)
+            IconOrb(st.icon, st.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(listOfNotNull(st.label, tx.plan).joinToString(" · "), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -520,7 +519,7 @@ private fun RenewSheet(d: SubscriberDetail, currency: String, busy: Boolean, err
     var from by rememberSaveable { mutableStateOf("auto") }
     var notes by rememberSaveable { mutableStateOf("") }
 
-    val now = LocalDateTime.now()
+    val now = Fmt.now()
     val end = Fmt.parse(sub.expiresAt)
     val running = end != null && end.isAfter(now)
     val start = if (from == "now" || !running) now else end

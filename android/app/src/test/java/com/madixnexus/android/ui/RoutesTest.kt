@@ -9,6 +9,7 @@ import com.madixnexus.android.ui.nav.AccountsR
 import com.madixnexus.android.ui.nav.AdFormR
 import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.BillingR
+import com.madixnexus.android.ui.nav.BillsR
 import com.madixnexus.android.ui.nav.CableCheckR
 import com.madixnexus.android.ui.nav.CablesR
 import com.madixnexus.android.ui.nav.CardFilters
@@ -16,18 +17,32 @@ import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.CategoriesR
 import com.madixnexus.android.ui.nav.CategoryFormR
 import com.madixnexus.android.ui.nav.ChatR
+import com.madixnexus.android.ui.nav.CommissionsR
+import com.madixnexus.android.ui.nav.ControlR
+import com.madixnexus.android.ui.nav.DeviceLoginsR
+import com.madixnexus.android.ui.nav.DistributorR
+import com.madixnexus.android.ui.nav.FilterR
 import com.madixnexus.android.ui.nav.HotspotAdsR
 import com.madixnexus.android.ui.nav.HotspotR
 import com.madixnexus.android.ui.nav.ImportR
 import com.madixnexus.android.ui.nav.InboxR
 import com.madixnexus.android.ui.nav.InvoiceR
+import com.madixnexus.android.ui.nav.LineFormR
+import com.madixnexus.android.ui.nav.LineR
+import com.madixnexus.android.ui.nav.LinesR
+import com.madixnexus.android.ui.nav.LinkFormR
+import com.madixnexus.android.ui.nav.LinkR
+import com.madixnexus.android.ui.nav.LinksR
 import com.madixnexus.android.ui.nav.LoginLogR
 import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.nav.MapR
+import com.madixnexus.android.ui.nav.MetroR
 import com.madixnexus.android.ui.nav.ModuleSettingsR
 import com.madixnexus.android.ui.nav.NewSaleR
+import com.madixnexus.android.ui.nav.OperationsR
 import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.nav.PrintR
+import com.madixnexus.android.ui.nav.RadiusR
 import com.madixnexus.android.ui.nav.RouterConnectR
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
@@ -37,6 +52,7 @@ import com.madixnexus.android.ui.nav.ServerR
 import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SitesR
+import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.nav.SupportR
 import com.madixnexus.android.ui.nav.SystemSettingsR
@@ -45,6 +61,7 @@ import com.madixnexus.android.ui.nav.TelegramR
 import com.madixnexus.android.ui.nav.TemplateR
 import com.madixnexus.android.ui.nav.TicketR
 import com.madixnexus.android.ui.nav.TunnelsR
+import com.madixnexus.android.ui.nav.WhatIfR
 import com.madixnexus.android.ui.nav.routeFor
 import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.cards.seconds
@@ -232,5 +249,36 @@ class RoutesTest {
         assertTrue(matches("", "anything"))
         assertTrue(matches("aa:bb", null, "AA:BB:CC"))
         assertFalse(matches("zz", "abc", null))
+    }
+
+    /** صفحات خادم 2.8.0 تفتح شاشاتها في التطبيق (من التنبيهات والبحث) */
+    @Test
+    fun newFeatureLinks() {
+        val base = "https://madix.org/galaxy-net"
+        assertEquals(ControlR, routeFor("$base/control"))
+        assertEquals(LinesR, routeFor("$base/lines"))
+        assertEquals(LineR(2), routeFor("$base/lines/2"))
+        assertEquals(LineFormR(), routeFor("$base/lines/create"))
+        assertEquals(LineFormR(2), routeFor("$base/lines/2/edit"))
+        assertEquals(LinksR, routeFor("$base/links"))
+        assertEquals(LinkR(4), routeFor("$base/links/4"))
+        assertEquals(LinkFormR(4), routeFor("$base/links/4/edit"))
+        assertEquals(RadiusR, routeFor("$base/radius"))
+        assertEquals(FilterR, routeFor("$base/filter"))
+        assertEquals(DeviceLoginsR(), routeFor("$base/routers/logins"))
+        assertEquals(DeviceLoginsR("strange"), routeFor("$base/routers/logins?f=strange"))
+        assertEquals(DeviceLoginsR(), routeFor("$base/routers/logins?f=../x"))
+        assertEquals(MetroR(), routeFor("$base/metro"))
+        assertEquals(MetroR(lab = true), routeFor("$base/metro#capacity"))
+        assertEquals(OperationsR(), routeFor("$base/operations"))
+        assertEquals(OperationsR("restore"), routeFor("$base/operations?tab=restore"))
+        assertEquals(OperationsR(), routeFor("$base/operations?tab=unknown"))
+        assertEquals(BillsR, routeFor("$base/bills"))
+        assertEquals(CommissionsR(), routeFor("$base/distributors/commissions"))
+        assertEquals(CommissionsR("2026-11"), routeFor("$base/distributors/commissions?month=2026-11"))
+        assertEquals(CommissionsR(), routeFor("$base/distributors/commissions?month=bad"))
+        assertEquals(DistributorR(4), routeFor("$base/distributors/4"))
+        assertEquals(WhatIfR, routeFor("$base/whatif?q=tower&period=90"))
+        assertEquals(SubscriberR(9), routeFor("$base/subscribers/9#history"))
     }
 }

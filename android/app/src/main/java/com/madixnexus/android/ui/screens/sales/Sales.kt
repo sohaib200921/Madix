@@ -198,7 +198,7 @@ private fun Today(total: Double, qty: Int, currency: String, onSell: (() -> Unit
                     Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Lucide.Ticket, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    Icon(Lucide.Ticket, null, tint = Color.White, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("${Fmt.int(qty)} كرت", style = Theme.t.label, color = Color.White)
                 }
@@ -268,7 +268,7 @@ private fun SaleItem(row: SaleRow, currency: String, onClick: () -> Unit) {
                 }
                 Spacer(Modifier.height(3.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (row.type == "distributor") Lucide.Store else Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                    Icon(if (row.type == "distributor") Lucide.Store else Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
                         listOfNotNull(row.distributor ?: row.customer ?: saleType(row.type), Fmt.time(row.createdAt)).joinToString(" · "),

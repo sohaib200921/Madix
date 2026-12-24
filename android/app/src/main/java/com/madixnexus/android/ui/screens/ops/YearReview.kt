@@ -57,6 +57,7 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberParamLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
@@ -206,7 +207,7 @@ private fun Fact(icon: ImageVector, tint: Color, label: String, value: String, f
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 44.dp, iconSize = 21.dp)
+            IconOrb(icon, tint, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(label, style = Theme.t.caption, color = c.textDim)

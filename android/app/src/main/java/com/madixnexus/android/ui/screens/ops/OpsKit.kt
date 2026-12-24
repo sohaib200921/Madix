@@ -85,6 +85,9 @@ internal fun lucideIcon(name: String): ImageVector = when (name) {
     "wrench" -> Lucide.Wrench
     "sliders-horizontal" -> Lucide.SlidersHorizontal
     "undo-2" -> Lucide.Undo2
+    "sparkles" -> Lucide.Sparkles
+    "layers" -> Lucide.Layers
+    "user-x" -> Lucide.UserX
     else -> Lucide.ChartColumn
 }
 

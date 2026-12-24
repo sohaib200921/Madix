@@ -4,6 +4,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -19,16 +20,47 @@ object Fmt {
     private val serverFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
     private val dayFmt = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US)
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+    private val shortDayFmt = DateTimeFormatter.ofPattern("MM/dd", Locale.US)
 
-    fun int(v: Number?): String = if (v == null) "—" else num0.format(v.toLong())
-    fun num(v: Number?): String = if (v == null) "—" else num2.format(v.toDouble())
-    fun one(v: Double?): String = if (v == null) "—" else num1.format(v)
+    /** توقيت الشبكة كما أرسله الخادم: الأوقات الواردة منه محلية، فيُقاس عليها ولو اختلف توقيت الهاتف */
+    @Volatile var zone: ZoneOffset? = null
+
+    fun now(): LocalDateTime = zone?.let { LocalDateTime.now(it) } ?: LocalDateTime.now()
+    fun today(): LocalDate = now().toLocalDate()
+
+    fun int(v: Number?): String = if (v == null) "—" else minus(num0.format(v.toLong()))
+    fun num(v: Number?): String = if (v == null) "—" else minus(num2.format(v.toDouble()))
+    fun one(v: Double?): String = if (v == null) "—" else minus(num1.format(v))
+
+    /** السالب معزول باتجاه اليسار، وإلا انتقلت إشارته إلى يمين الرقم في السطر العربي */
+    private fun minus(s: String): String = if (s == "-0") "0" else if (s.startsWith('-')) ltr("−" + s.drop(1)) else s
 
     fun money(v: Number?, currency: String): String {
         if (v == null) return "—"
-        val s = num2.format(v.toDouble())
-        return if (currency.isBlank()) s else "$s $currency"
+        val s = num(v)
+        return if (currency.isBlank()) s else "$s\u00A0$currency"
     }
+
+    /**
+     * نص من الخادم فيه مبالغ وفترات معزولة من اليسار إلى اليمين: تُعاد إلى شكلها في التطبيق،
+     * العملة بعد الرقم باتجاه السطر، والفترة من بدايتها إلى نهايتها كما تُقرأ بالعربية
+     */
+    fun retell(s: String, currency: String): String {
+        if ('\u2066' !in s) return s
+        val dates = IsolatedRange.replace(s) { m -> "${date(m.groupValues[1])} — ${date(m.groupValues[2])}" }
+        if (currency.isBlank()) return dates
+        return Regex("\u2066([-−+]?)([\\d.,]+) " + Regex.escape(currency) + "\u2069").replace(dates) { m ->
+            val (sign, n) = m.destructured
+            (if (sign.isEmpty()) n else ltr((if (sign == "-") "−" else sign) + n)) + "\u00A0" + currency
+        }
+    }
+
+    private val IsolatedRange = Regex("\u2066(\\d{4}-\\d{2}-\\d{2}) — (\\d{4}-\\d{2}-\\d{2})\u2069")
+
+    /** قياسات سالبة داخل نص عربي من الخادم (-81 dBm): الإشارة تبقى يسار الرقم والوحدة بعده */
+    fun readings(s: String): String = Negative.replace(s) { ltr(it.value) }
+
+    private val Negative = Regex("(?<![\\w\u2066])[-−]\\d+(?:[.,]\\d+)*(?: ?(?:dBm|dB|ms|V|°C|%))?")
 
     /** مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم */
     fun ltr(s: String): String = "\u2066$s\u2069"
@@ -45,7 +77,7 @@ object Fmt {
     fun signedMoney(v: Number?, currency: String): String {
         if (v == null) return "—"
         val s = signed(v)
-        return if (currency.isBlank()) s else "$s $currency"
+        return if (currency.isBlank()) s else "$s\u00A0$currency"
     }
 
     /** اختصار الأرقام الكبيرة: 12.4K */
@@ -78,6 +110,20 @@ object Fmt {
             v >= 1e3 -> num1.format(v / 1e3) + " Kbps"
             else -> num0.format(v) + " bps"
         })
+    }
+
+    /** السرعة رقماً ووحدة منفصلين: 465 و Mbps */
+    fun rate(bps: Long?): Pair<String, String> {
+        val b = bps ?: return "—" to "Mbps"
+        fun trim(v: Double, digits: Int): String = String.format(Locale.US, "%.${digits}f", v).trimEnd('0').trimEnd('.')
+        return when {
+            b < 1_000_000 -> Math.round(b / 1000.0).toString() to "Kbps"
+            b < 1_000_000_000 -> {
+                val m = b / 1_000_000.0
+                (if (m < 100) trim(m, 1) else Math.round(m).toString()) to "Mbps"
+            }
+            else -> trim(b / 1_000_000_000.0, 2) to "Gbps"
+        }
     }
 
     /** مدة مختصرة: 3ي 4س، 2س 15د، 40د، 35ث */
@@ -131,10 +177,23 @@ object Fmt {
     fun date(s: String?): String = parse(s)?.format(dayFmt) ?: "—"
     fun date(t: LocalDateTime): String = t.format(dayFmt)
     fun time(s: String?): String = parse(s)?.format(timeFmt) ?: "—"
+    /** اليوم والشهر بلا سنة للجداول الضيقة: 12/24 */
+    fun dayMonth(s: String?): String = parse(s)?.format(shortDayFmt) ?: "—"
+
+    /** وقت حدث في سجل: الساعة وحدها لليوم، ومعها اليوم لما قبله، والتاريخ كاملاً لسنة أخرى */
+    fun stamp(s: String?, now: LocalDateTime = Fmt.now()): String {
+        val t = parse(s) ?: return "—"
+        return when {
+            t.toLocalDate() == now.toLocalDate() -> t.format(timeFmt)
+            t.year == now.year -> ltr("${t.format(shortDayFmt)}  ${t.format(timeFmt)}")
+            else -> ltr("${t.format(dayFmt)}  ${t.format(timeFmt)}")
+        }
+    }
+
     fun dateTime(s: String?): String = parse(s)?.let { "${it.format(dayFmt)}  ${it.format(timeFmt)}" } ?: "—"
 
     /** زمن نسبي: الآن، منذ 5 د، منذ 3 س، أمس 14:20، أو التاريخ */
-    fun ago(s: String?, now: LocalDateTime = LocalDateTime.now()): String {
+    fun ago(s: String?, now: LocalDateTime = Fmt.now()): String {
         val t = parse(s) ?: return "—"
         val sec = ChronoUnit.SECONDS.between(t, now)
         if (sec < 0) return dateTime(s)
@@ -149,7 +208,7 @@ object Fmt {
     }
 
     /** الوقت المتبقي حتى تاريخ: بعد 3ي، انتهى */
-    fun until(s: String?, now: LocalDateTime = LocalDateTime.now()): String {
+    fun until(s: String?, now: LocalDateTime = Fmt.now()): String {
         val t = parse(s) ?: return "—"
         val sec = ChronoUnit.SECONDS.between(now, t)
         return if (sec <= 0) "انتهى" else "بعد ${duration(sec)}"
@@ -185,7 +244,7 @@ object Fmt {
         return latin.toDoubleOrNull()
     }
 
-    fun greeting(hour: Int = LocalDateTime.now().hour): String = when (hour) {
+    fun greeting(hour: Int = Fmt.now().hour): String = when (hour) {
         in 5..11 -> "صباح الخير"
         in 12..17 -> "نهارك سعيد"
         else -> "مساء الخير"

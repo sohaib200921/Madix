@@ -48,8 +48,8 @@ import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Chips
+import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ExportSheet
@@ -296,7 +296,7 @@ private fun StockHero(
     val c = Theme.c
     Glass(modifier.fillMaxWidth(), tint = c.primary) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Warehouse, c.primary, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Warehouse, c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("قيمة المخزون", style = Theme.t.label, color = c.textDim)
@@ -327,11 +327,11 @@ private fun StockHero(
             Row {
                 Figure(
                     Fmt.int(sum.installed), "أجهزة مركّبة",
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressable(haptic = false) { onUnits("installed") }, color = c.success,
+                    Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onUnits("installed") }, color = c.success,
                 )
                 Figure(
                     Fmt.int(sum.faulty), "أجهزة تالفة",
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressable(haptic = false) { onUnits("faulty") },
+                    Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onUnits("faulty") },
                     color = if (sum.faulty > 0) c.danger else c.textDim,
                 )
             }
@@ -344,7 +344,7 @@ private fun LinkTile(icon: ImageVector, label: String, tint: Color, modifier: Mo
     val c = Theme.c
     Glass(modifier, onClick = onClick, shape = RoundedCornerShape(18.dp), padding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 34.dp, iconSize = 17.dp)
+            IconOrb(icon, tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
@@ -360,7 +360,7 @@ private fun StockRow(row: InventoryRow, currency: String, modifier: Modifier, on
     val min = row.minQty
     Glass(modifier.fillMaxWidth().alpha(if (row.active) 1f else 0.6f), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(stockIcon(row.category), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(stockIcon(row.category), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(row.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -562,7 +562,7 @@ private fun StockHead(d: InventoryDetail, currency: String) {
     val min = i.minQty
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(stockIcon(i.category), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(stockIcon(i.category), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("الرصيد", style = Theme.t.label, color = c.textDim)
@@ -621,7 +621,7 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
     val c = Theme.c
     val tint = unitColor(c, u.status)
     Row(Modifier.fillMaxWidth().pressable(haptic = false, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconOrb(unitIcon(u.status), tint, size = 36.dp, iconSize = 17.dp)
+        IconOrb(unitIcon(u.status), tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -643,7 +643,7 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
 internal fun MoveRow(m: Movement, showItem: Boolean, timeOnly: Boolean = false) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        IconOrb(moveIcon(m.type), moveColor(c, m.type), size = 36.dp, iconSize = 17.dp)
+        IconOrb(moveIcon(m.type), moveColor(c, m.type), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(if (showItem) m.item ?: m.label else m.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -827,7 +827,7 @@ private fun MoveSheet(
 
     Sheet(moveTitle(type), onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(moveIcon(type), moveColor(c, type), size = 40.dp, iconSize = 19.dp)
+            IconOrb(moveIcon(type), moveColor(c, type))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -893,7 +893,7 @@ private fun SerialsSheet(item: InventoryRow, currency: String, busy: Boolean, er
     var notes by rememberSaveable { mutableStateOf("") }
     Sheet("إدخال أجهزة", onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.ScanBarcode, c.success, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.ScanBarcode, c.success)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -948,7 +948,7 @@ internal fun UnitActionSheet(
     val ready = !install || site != null || router != null || subText.isNotBlank() || receiver.isNotBlank()
     Sheet(title, onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(icon, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -51,6 +51,7 @@ import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.AdsData
 import com.madixnexus.android.data.HsAd
 import com.madixnexus.android.data.PageAds
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
@@ -65,6 +66,7 @@ import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.ImagePick
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
@@ -80,7 +82,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.CopyCode
 import com.madixnexus.android.ui.screens.network.Figures
-import com.madixnexus.android.ui.screens.network.MiniAction
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
@@ -227,7 +228,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
 private fun Meta(icon: ImageVector, text: String, ltr: Boolean = false) {
     val c = Theme.c
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, style = Theme.t.caption.let { if (ltr) it.copy(textDirection = TextDirection.Ltr) else it }, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -495,7 +496,7 @@ private fun PreviewButton(icon: ImageVector, text: String, color: Color, solid: 
         Modifier.clip(RoundedCornerShape(12.dp)).background(if (solid) color else color.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (solid) Color.White else color, modifier = Modifier.size(15.dp))
+        Icon(icon, null, tint = if (solid) Color.White else color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(text, style = Theme.t.label, color = if (solid) Color.White else color)
     }

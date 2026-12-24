@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -53,8 +54,8 @@ import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Chips
+import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ErrorState
@@ -108,7 +109,7 @@ private fun isOpen(t: Task) = t.status == "new" || t.status == "in_progress"
 /** موعد المهمة بصيغة قريبة: اليوم، غداً، أمس، أو التاريخ */
 private fun dueText(due: String?): String {
     val d = runCatching { LocalDate.parse(due?.take(10)) }.getOrNull() ?: return Fmt.date(due)
-    val today = LocalDate.now()
+    val today = Fmt.today()
     return when (d) {
         today -> "اليوم"
         today.plusDays(1) -> "غداً"
@@ -193,7 +194,7 @@ private fun StatPill(icon: ImageVector, value: String, label: String, tint: Colo
             .pressable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 12.dp),
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(8.dp))
         Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
         Text(label, style = Theme.t.caption, color = if (on) tint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -219,7 +220,7 @@ private fun TaskItem(t: Task, modifier: Modifier, onClick: () -> Unit) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
             Row(Modifier.weight(1f).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
-                IconOrb(taskIcon(t.type), status.color, size = 40.dp, iconSize = 19.dp)
+                IconOrb(taskIcon(t.type), status.color)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.Top) {
@@ -230,7 +231,7 @@ private fun TaskItem(t: Task, modifier: Modifier, onClick: () -> Unit) {
                     if (where.isNotEmpty()) {
                         Spacer(Modifier.height(3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                            Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -399,7 +400,7 @@ private fun TaskHead(t: Task) {
     val status = Status.task(c, t.status)
     Glass(Modifier.fillMaxWidth(), tint = status.color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(taskIcon(t.type), status.color, size = 52.dp, iconSize = 24.dp)
+            IconOrb(taskIcon(t.type), status.color, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(status.label, style = Theme.t.title, color = status.color)
@@ -486,7 +487,7 @@ private fun Party(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 38.dp, iconSize = 18.dp)
+        IconOrb(icon, tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = Theme.t.caption, color = c.textDim)
@@ -511,7 +512,7 @@ private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn
             Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                 d.parts.forEachIndexed { i, p ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconOrb(Lucide.PackageMinus, c.info, size = 36.dp, iconSize = 17.dp)
+                        IconOrb(Lucide.PackageMinus, c.info, size = 36.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

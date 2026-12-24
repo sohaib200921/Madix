@@ -43,6 +43,7 @@ import com.madixnexus.android.data.AccountCounts
 import com.madixnexus.android.data.AccountFacts
 import com.madixnexus.android.data.AccountValues
 import com.madixnexus.android.data.SpecialAccount
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.RefreshOnReturn
@@ -84,6 +85,7 @@ import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.first
 
 // ---------------------------------------------------------------------
 // الحسابات الخاصة: كروت بأسماء يختارها المدير، لكل منها حدوده
@@ -268,7 +270,7 @@ private fun Usage(icon: ImageVector, text: String, fraction: Float, color: Color
     val c = Theme.c
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+            Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(5.dp))
             Text(text, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

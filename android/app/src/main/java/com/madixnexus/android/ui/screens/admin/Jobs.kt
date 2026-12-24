@@ -9,7 +9,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -59,6 +58,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
 import com.madixnexus.android.ui.components.RingGauge
@@ -299,9 +299,7 @@ private fun JobRow(job: Job, onClick: () -> Unit) {
     val type = JobTypes[job.type]
     Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(st.color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(type?.first ?: Lucide.Activity, null, tint = st.color, modifier = Modifier.size(20.dp))
-            }
+            IconOrb(type?.first ?: Lucide.Activity, st.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)

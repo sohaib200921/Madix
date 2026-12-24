@@ -1,5 +1,6 @@
 package com.madixnexus.android.ui.nav
 
+import com.madixnexus.android.ui.screens.network.matches
 import kotlinx.serialization.Serializable
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -118,6 +119,24 @@ import java.net.URLEncoder
 @Serializable data class TransferR(val plan: Long? = null)
 @Serializable data class InvoiceR(val id: Long)
 
+// صفحات خادم 2.8.0
+@Serializable data object ControlR
+@Serializable data class OperationsR(val tab: String? = null)
+/** lab: فتح مختبر السعة مباشرة (رابط /metro#capacity) */
+@Serializable data class MetroR(val lab: Boolean = false)
+@Serializable data object LinesR
+@Serializable data class LineR(val id: Long)
+@Serializable data class LineFormR(val id: Long? = null)
+@Serializable data object LinksR
+@Serializable data class LinkR(val id: Long)
+@Serializable data class LinkFormR(val id: Long? = null)
+@Serializable data object RadiusR
+@Serializable data object FilterR
+@Serializable data class DeviceLoginsR(val f: String? = null)
+@Serializable data object BillsR
+@Serializable data class CommissionsR(val month: String? = null)
+@Serializable data object WhatIfR
+
 // الإعدادات
 @Serializable data object SettingsR
 @Serializable data object AccountR
@@ -126,12 +145,15 @@ import java.net.URLEncoder
 @Serializable data object AboutR
 
 /** تحويل رابط من نتائج البحث أو التنبيهات إلى شاشة في التطبيق */
-fun routeFor(url: String): Any? {
+fun routeFor(link: String): Any? {
+    val fragment = link.substringAfter('#', "")
+    val url = link.substringBefore('#')
     val known = setOf(
         "cards", "check", "subscribers", "routers", "sales", "distributors", "maintenance", "outages", "power", "inventory",
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
+        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -172,6 +194,7 @@ fun routeFor(url: String): Any? {
         "routers" -> when {
             create -> RouterFormR()
             path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
+            path.getOrNull(1) == "logins" -> DeviceLoginsR(query["f"]?.takeIf { it in setOf("strange", "failed") })
             edit -> RouterFormR(id)
             id != null -> query["tab"]?.takeIf { it.isNotBlank() && it != "overview" }?.let { RouterTabR(id, it) } ?: RouterR(id)
             else -> RoutersR(area = query["area"]?.toLongOrNull())
@@ -182,6 +205,7 @@ fun routeFor(url: String): Any? {
             else -> SalesR()
         }
         "distributors" -> when {
+            path.getOrNull(1) == "commissions" -> CommissionsR(query["month"]?.takeIf { Regex("""\d{4}-\d{2}""").matches(it) })
             create -> DistributorFormR()
             edit -> DistributorFormR(id)
             id != null -> DistributorR(id)
@@ -215,6 +239,7 @@ fun routeFor(url: String): Any? {
         "alerts" -> AlertsR
         "reports" -> if (path.getOrNull(1) == "year") YearReviewR() else ReportsR
         "monitor" -> MonitorR
+        "whatif" -> WhatIfR
         "batches" -> if (id != null) BatchR(id) else BatchesR
         "categories" -> when {
             create -> CategoryFormR()
@@ -244,6 +269,9 @@ fun routeFor(url: String): Any? {
             id != null -> SiteR(id)
             else -> SitesR
         }
+        "metro" -> MetroR(lab = fragment == "capacity")
+        "bills" -> BillsR
+        "operations" -> OperationsR(query["tab"]?.takeIf { it in setOf("incidents", "renewals", "compare", "restore") })
         "tunnels" -> TunnelsR
         "cables" -> when (path.getOrNull(1)) {
             "checks" -> path.getOrNull(2)?.toLongOrNull()?.let { CableCheckR(it) } ?: CablesR()
@@ -275,6 +303,21 @@ fun routeFor(url: String): Any? {
             }
         }
         "server" -> ServerR
+        "control" -> ControlR
+        "lines" -> when {
+            create -> LineFormR()
+            edit -> LineFormR(id)
+            id != null -> LineR(id)
+            else -> LinesR
+        }
+        "links" -> when {
+            create -> LinkFormR()
+            edit -> LinkFormR(id)
+            id != null -> LinkR(id)
+            else -> LinksR
+        }
+        "radius" -> RadiusR
+        "filter" -> FilterR
         "inbox" -> if (id != null) ChatR(id) else InboxR(query["f"]?.takeIf { it in setOf("waiting", "open", "all") })
         "support" -> if (id != null) TicketR(id) else SupportR
         "billing" -> if (path.getOrNull(1) == "invoice") path.getOrNull(2)?.toLongOrNull()?.let { InvoiceR(it) } ?: BillingR else BillingR

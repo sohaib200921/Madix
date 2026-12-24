@@ -9,7 +9,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
@@ -60,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.pressable
@@ -70,7 +69,6 @@ import com.madixnexus.android.ui.screens.more.ProfileCard
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
 
 /** توحيد النص للبحث في القائمة كما في الموقع: بلا تشكيل ولا تطويل، وبتوحيد الألف والتاء المربوطة والياء والهمزات */
 internal fun menuNorm(s: String): String = s.lowercase()
@@ -79,12 +77,12 @@ internal fun menuNorm(s: String): String = s.lowercase()
     .replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
     .replace(Regex("\\s+"), " ").trim()
 
-/** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو اسم مجموعته */
+/** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو كلماته الأخرى أو اسم مجموعته */
 internal fun menuFilter(groups: List<ModuleGroup>, words: List<String>): List<ModuleGroup> =
     if (words.isEmpty()) groups
     else groups.mapNotNull { g ->
         val gn = menuNorm(g.title)
-        g.items.filter { m -> "${menuNorm(m.label)} $gn".let { hay -> words.all { it in hay } } }
+        g.items.filter { m -> "${menuNorm(m.label)} ${menuNorm(m.keys)} $gn".let { hay -> words.all { it in hay } } }
             .takeIf { it.isNotEmpty() }?.let { ModuleGroup(g.title, it) }
     }
 
@@ -188,14 +186,7 @@ private fun MenuRow(m: Module, badge: Int, words: List<String>, onClick: () -> U
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(m.tint.copy(alpha = 0.24f), m.tint.copy(alpha = 0.07f))))
-                .border(1.dp, m.tint.copy(alpha = 0.22f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(m.icon, null, tint = m.tint, modifier = Modifier.size(18.dp)) }
+        AppIcon(m.icon, m.tint, 36.dp)
         Spacer(Modifier.width(12.dp))
         Text(label, style = Theme.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (m.badge == "ai") Chip("AI", c.accent)
@@ -229,7 +220,7 @@ private fun MenuFooter() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Lucide.Calendar, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
-            Text(Fmt.date(LocalDateTime.now()), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
+            Text(Fmt.date(Fmt.now()), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
         }
         Text(
             "الإصدار ${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textDim,

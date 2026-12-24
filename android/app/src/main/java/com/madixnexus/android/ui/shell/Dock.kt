@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -75,6 +76,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.NoticeKind
 import com.madixnexus.android.ui.components.pressable
@@ -343,17 +345,7 @@ private val QuickCircle = 54.dp
 private fun QuickItem(a: QuickAction, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
     Column(modifier.widthIn(min = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .size(QuickCircle)
-                .shadow(10.dp, CircleShape, spotColor = a.tint)
-                .clip(CircleShape)
-                .background(c.surfaceHigh)
-                .background(Brush.linearGradient(listOf(a.tint.copy(alpha = 0.28f), a.tint.copy(alpha = 0.08f))))
-                .border(1.dp, a.tint.copy(alpha = 0.45f), CircleShape)
-                .pressable(scaleTo = 0.9f, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { Icon(a.icon, a.label, tint = a.tint, modifier = Modifier.size(23.dp)) }
+        AppIcon(a.icon, a.tint, QuickCircle, CircleShape, a.label, onClick)
         Spacer(Modifier.height(5.dp))
         Text(
             a.label, style = Theme.t.caption, color = c.text, maxLines = 1, textAlign = TextAlign.Center,

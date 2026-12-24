@@ -76,6 +76,7 @@ import com.madixnexus.android.data.PageTheme
 import com.madixnexus.android.data.ReadyCard
 import com.madixnexus.android.data.ReadyPage
 import com.madixnexus.android.data.SkippedFile
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
@@ -111,11 +112,14 @@ import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.Banner
+import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -773,7 +777,7 @@ private fun ThemeTile(t: PageTheme, on: Boolean, modifier: Modifier, onClick: ()
             }
             if (on) {
                 Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(16.dp).clip(CircleShape).background(Paper), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(11.dp))
+                    Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(12.dp))
                 }
             }
         }
@@ -803,8 +807,8 @@ private fun Swatch(color: Color, on: Boolean, icon: ImageVector? = null, iconTin
     ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight().clip(CircleShape).background(color).border(1.dp, c.stroke, CircleShape), contentAlignment = Alignment.Center) {
             when {
-                on -> Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(15.dp))
-                icon != null -> Icon(icon, null, tint = iconTint, modifier = Modifier.size(15.dp))
+                on -> Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                icon != null -> Icon(icon, null, tint = iconTint, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -816,9 +820,7 @@ private fun SwitchPanel(icon: ImageVector, title: String, checked: Boolean, onCh
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().pressable(haptic = false) { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(c.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = c.primary, modifier = Modifier.size(16.dp))
-            }
+            IconOrb(icon, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
             Switch(checked, onChange)

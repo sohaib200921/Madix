@@ -50,6 +50,7 @@ import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.RateUnits
 import com.madixnexus.android.ui.components.RoundIcon
@@ -70,6 +71,7 @@ import com.madixnexus.android.ui.nav.PlanFormR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 
@@ -127,9 +129,7 @@ private fun PlanCard(p: Plan, currency: String, onSubscribers: () -> Unit, onEdi
         Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(if (p.active) listOf(tint, Brand.Cyan) else listOf(c.stroke, c.stroke))))
         Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Icon(if (ppp) Lucide.Cable else Lucide.Wifi, null, tint = tint, modifier = Modifier.size(20.dp))
-                }
+                IconOrb(if (ppp) Lucide.Cable else Lucide.Wifi, tint, dim = !p.active)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = Theme.t.heading, color = if (p.active) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -162,7 +162,7 @@ private fun Spec(icon: ImageVector, text: String, color: Color) {
         Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, style = Theme.t.label.copy(textDirection = TextDirection.Ltr), color = color, maxLines = 1)
     }
@@ -392,7 +392,7 @@ fun PlanFormScreen(id: Long?) {
                 }
             }
             if (p != null) item(key = "danger") {
-                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp)) {
+                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp, horizontal = 16.dp)) {
                     SettingRow(Lucide.Trash2, "حذف الباقة", tint = c.danger, onClick = { delete = true })
                 }
             }

@@ -59,8 +59,10 @@ import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.RoundIcon
@@ -87,6 +89,7 @@ import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // مراقبة الكروت: النشطة الآن، المنتهية، ومحاولات الدخول الخاطئة
@@ -374,9 +377,7 @@ private fun WrongCard(log: WrongLogin, canBlock: Boolean, onOpen: (() -> Unit)?,
     val tint = if (log.reason == "wrong_password") c.warning else c.danger
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(if (log.reason == "wrong_password") Lucide.KeyRound else Lucide.CircleX, null, tint = tint, modifier = Modifier.size(19.dp))
-            }
+            IconOrb(if (log.reason == "wrong_password") Lucide.KeyRound else Lucide.CircleX, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(log.login, style = Theme.t.mono.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -386,9 +387,7 @@ private fun WrongCard(log: WrongLogin, canBlock: Boolean, onOpen: (() -> Unit)?,
                 )
             }
             if (canBlock && !log.mac.isNullOrBlank() && !log.macBlocked) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.10f)).pressable(onClick = onBlock), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.Ban, "حظر", tint = c.danger, modifier = Modifier.size(17.dp))
-                }
+                MiniAction(Lucide.Ban, "حظر", c.danger, onClick = onBlock)
             }
         }
         Spacer(Modifier.height(10.dp))

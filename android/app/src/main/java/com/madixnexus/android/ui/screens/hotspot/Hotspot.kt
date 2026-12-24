@@ -49,6 +49,7 @@ import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
@@ -72,7 +73,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.CopyCode
-import com.madixnexus.android.ui.screens.network.MiniAction
 import com.madixnexus.android.ui.theme.Theme
 import kotlin.math.roundToInt
 
@@ -256,7 +256,7 @@ private fun Shortcuts(d: HotspotHub, onOpen: (Any) -> Unit) {
     Grid(items) { s, m ->
         Glass(m, onClick = { onOpen(s.route) }, tint = s.tint) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconOrb(s.icon, s.tint, size = 38.dp, iconSize = 18.dp)
+                IconOrb(s.icon, s.tint, size = 36.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     BasicText(
@@ -283,7 +283,7 @@ private fun RoutersPanel(d: HotspotHub, run: Runner, onOpen: (HsRouter) -> Unit,
             if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(c.stroke))
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressable(enabled = d.can.routers) { onOpen(r) },
+                    Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).pressable(enabled = d.can.routers) { onOpen(r) },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StatusDot(statusColor(c, r.status), pulse = r.status == "online")
@@ -300,7 +300,7 @@ private fun RoutersPanel(d: HotspotHub, run: Runner, onOpen: (HsRouter) -> Unit,
                     if (r.key.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.KeyRound, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                            Icon(Lucide.KeyRound, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(5.dp))
                             Text("${r.key.take(8)}…", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim)
                         }

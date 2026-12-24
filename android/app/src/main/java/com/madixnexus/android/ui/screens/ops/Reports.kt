@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.CardSheet
@@ -66,6 +67,7 @@ import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.Heatmap
 import com.madixnexus.android.data.ReportChart
 import com.madixnexus.android.data.ReportColumn
+import com.madixnexus.android.data.ReportNote
 import com.madixnexus.android.data.ReportStat
 import com.madixnexus.android.data.ReportTable
 import com.madixnexus.android.ui.LocalApp
@@ -75,6 +77,7 @@ import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
@@ -91,6 +94,8 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.YearReviewR
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
+import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +106,6 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
-import java.time.LocalDateTime
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -153,9 +157,10 @@ fun ReportsScreen() {
             val body = r.report
             if (body.stats.isNotEmpty()) {
                 item(key = "stats:${r.type}") {
-                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, m) } }
+                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, r.currency, m) } }
                 }
             }
+            if (body.insights.isNotEmpty()) item(key = "notes:${r.type}") { NotesCard(body.insights, r.currency, Modifier.alpha(dim)) }
             body.chart?.let { ch -> item(key = "chart:${r.type}") { ChartCard(ch, r.currency, Modifier.alpha(dim)) } }
             body.heatmap?.let { h -> item(key = "heat:${r.type}") { HeatCard(h, Modifier.alpha(dim)) } }
             body.tables.forEachIndexed { i, t ->
@@ -203,7 +208,7 @@ private fun PrintSheet(r: FullReport, onDismiss: () -> Unit) {
                 val logo = s.network?.logo?.takeIf { it.isNotBlank() }?.let { url ->
                     runCatching { app.repo.image(url) }.getOrNull()?.let { CardSheet.decode(it, 400) }
                 }
-                val doc = reportDoc(r, s.network?.name.orEmpty(), logo, s.user?.name, LocalDateTime.now())
+                val doc = reportDoc(r, s.network?.name.orEmpty(), logo, s.user?.name, Fmt.now())
                 val bytes = withContext(Dispatchers.Default) { reportPdf(context, r, doc) }
                 val name = "report-${r.type}-${r.from}-${r.to}.pdf"
                 when (kind) {
@@ -238,7 +243,7 @@ internal fun periodText(from: String, to: String): String =
 private fun RangeSheet(from0: String, to0: String, onDismiss: () -> Unit, onApply: (String, String) -> Unit) {
     var from by rememberSaveable { mutableStateOf(from0) }
     var to by rememberSaveable { mutableStateOf(to0) }
-    val today = LocalDate.now()
+    val today = Fmt.today()
     Sheet("فترة مخصصة", onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DateField(from, { from = it }, "من", Modifier.weight(1f))
@@ -266,20 +271,38 @@ private fun RangeSheet(from0: String, to0: String, onDismiss: () -> Unit, onAppl
 // ---------------------------------------------------------------------
 
 @Composable
-private fun StatCard(st: ReportStat, modifier: Modifier) {
+private fun StatCard(st: ReportStat, currency: String, modifier: Modifier) {
     val c = Theme.c
     val tint = toneColor(c, st.tone)
-    val value = Share.plain(st.value)
+    val value = Fmt.retell(st.value, currency)
     Glass(modifier, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
-        IconOrb(lucideIcon(st.icon), tint, size = 34.dp, iconSize = 17.dp)
+        IconOrb(lucideIcon(st.icon), tint, size = 32.dp)
         Spacer(Modifier.height(12.dp))
         Text(
-            st.value, style = if (value.length > 12) Theme.t.heading else Theme.t.number, color = c.text,
+            value, style = if (Share.plain(value).length > 12) Theme.t.heading else Theme.t.number, color = c.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
         Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (st.meta.isNotBlank()) Text(Fmt.retell(st.meta, currency), style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** ملاحظات مكتوبة من أرقام الفترة (التقارير الذكية) */
+@Composable
+private fun NotesCard(notes: List<ReportNote>, currency: String, modifier: Modifier) {
+    val c = Theme.c
+    Box(modifier) {
+        Panel(Lucide.Sparkles, "ملاحظات الفترة") {
+            notes.forEachIndexed { i, n ->
+                if (i > 0) Hairline()
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconOrb(lucideIcon(n.icon), toneColor(c, n.tone), size = 32.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(Fmt.retell(n.text, currency), style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -389,7 +412,9 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         if (n == 0) return@Canvas
         val left = axisW.toPx()
         val top = 6.dp.toPx()
-        val bottomPad = 22.dp.toPx()
+        // تسميات قليلة طويلة (أسماء بنود لا تواريخ): تلتف على سطرين بدل أن تُبتر
+        val named = n <= 6 && ch.labels.any { it.length > 9 }
+        val bottomPad = (if (named) 36.dp else 22.dp).toPx()
         val w = size.width - left
         val h = size.height - top - bottomPad
         val bars = ch.datasets.withIndex().filter { !it.value.line }
@@ -459,10 +484,20 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         val step = max(1, ceil(n / 6.0).toInt())
         for (i in 0 until n step step) {
             val raw = ch.labels[i]
-            val label = if (raw.length > 9) raw.take(8) + "…" else raw
-            val layout = measurer.measure(label, t.caption.copy(color = if (selected == i) c.text else c.textFaint))
+            val label = if (!named && raw.length > 9) raw.take(8) + "…" else raw
+            val layout = measurer.measure(
+                label, t.caption.copy(color = if (selected == i) c.text else c.textFaint, textAlign = TextAlign.Center),
+                overflow = TextOverflow.Ellipsis, maxLines = if (named) 2 else 1,
+                constraints = if (named) Constraints(maxWidth = (slot - 4.dp.toPx()).toInt().coerceAtLeast(1)) else Constraints(),
+            )
             val cx = left + slot * i + slot / 2
-            drawText(layout, topLeft = Offset((cx - layout.size.width / 2f).coerceIn(left, size.width - layout.size.width), size.height - layout.size.height))
+            drawText(
+                layout,
+                topLeft = Offset(
+                    (cx - layout.size.width / 2f).coerceIn(left, size.width - layout.size.width),
+                    if (named) size.height - bottomPad + 5.dp.toPx() else size.height - layout.size.height,
+                ),
+            )
         }
     }
 }
@@ -485,7 +520,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
     }
     Glass(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Flame, c.danger, size = 34.dp, iconSize = 17.dp)
+            IconOrb(Lucide.Flame, c.danger, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(hm.title, style = Theme.t.heading, color = c.text)
@@ -568,7 +603,7 @@ internal fun cellText(v: JsonElement?, kind: String, currency: String): String {
         "pct" -> d?.let { Fmt.one(it) + "%" }
         "datetime" -> Fmt.dateTime(p.content)
         else -> null
-    } ?: Share.plain(p.content)
+    } ?: Share.plain(Fmt.retell(p.content, currency))
     return out.ifBlank { "—" }
 }
 
@@ -589,7 +624,7 @@ private fun TableCard(t: ReportTable, r: FullReport, index: Int, exporting: Bool
     Glass(modifier.fillMaxWidth().animateContentSize(), padding = PaddingValues(top = 14.dp, bottom = 6.dp)) {
         Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(t.title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.title, style = Theme.t.heading, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${Fmt.int(t.rows.size)} سطر", style = Theme.t.caption, color = c.textDim)
             }
             if (t.rows.isNotEmpty()) {

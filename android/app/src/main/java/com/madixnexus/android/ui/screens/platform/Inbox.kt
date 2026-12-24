@@ -52,6 +52,7 @@ import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.RoundIcon
@@ -259,10 +260,7 @@ private fun StateCard(chat: ChatInfo, busy: Boolean, onTake: () -> Unit, onBot: 
     val waiting = chat.needsHuman && chat.status == "open"
     Glass(Modifier.fillMaxWidth(), tint = if (waiting) c.danger else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(42.dp).clip(CircleShape).background((if (human) c.info else c.primary).copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(if (human) Lucide.UserCheck else Lucide.Bot, null, tint = if (human) c.info else c.primary, modifier = Modifier.size(20.dp)) }
+            IconOrb(if (human) Lucide.UserCheck else Lucide.Bot, if (human) c.info else c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (human) "مع شخص" else "مع المساعد الآلي", style = Theme.t.bodyStrong, color = c.text)
@@ -328,7 +326,7 @@ private fun Message(m: ChatMessage) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                 if (m.role == "bot") {
-                    Icon(Lucide.Bot, null, tint = c.primary, modifier = Modifier.size(13.dp))
+                    Icon(Lucide.Bot, null, tint = c.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
                 Text("$label · ${Fmt.time(m.at)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)

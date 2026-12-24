@@ -311,7 +311,7 @@ fun EmployeeFormScreen(id: Long?) {
                 }
             }
             if (emp != null && !self && !owner) item(key = "danger") {
-                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp)) {
+                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp, horizontal = 16.dp)) {
                     SettingRow(Lucide.LogOut, "إنهاء كل الجلسات", tint = c.warning, onClick = { danger = "logout" })
                     if (emp.twoFactor) SettingRow(Lucide.ShieldAlert, "إلغاء التحقق بخطوتين", tint = c.warning, onClick = { danger = "2fa" })
                     SettingRow(Lucide.Trash2, "حذف الموظف", tint = c.danger, onClick = { danger = "delete" })
@@ -390,7 +390,7 @@ private fun PermissionGroup(g: PermGroup, selected: Set<String>, onChange: (Set<
                         Box(
                             Modifier.size(20.dp).clip(mark).background(if (on) c.primary else Color.Transparent).border(1.5.dp, if (on) c.primary else c.strokeStrong, mark),
                             contentAlignment = Alignment.Center,
-                        ) { if (on) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                        ) { if (on) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
                         Spacer(Modifier.width(12.dp))
                         Text(p.label, style = Theme.t.body, color = if (on) c.text else c.textDim)
                     }

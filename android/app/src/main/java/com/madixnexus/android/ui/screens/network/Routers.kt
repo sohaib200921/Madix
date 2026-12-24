@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,9 +56,11 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
@@ -77,8 +78,20 @@ import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.nav.*
+import com.madixnexus.android.ui.nav.CablesR
+import com.madixnexus.android.ui.nav.CardR
+import com.madixnexus.android.ui.nav.JobR
+import com.madixnexus.android.ui.nav.PowerDetailR
+import com.madixnexus.android.ui.nav.RouterConnectR
+import com.madixnexus.android.ui.nav.RouterFormR
+import com.madixnexus.android.ui.nav.RouterR
+import com.madixnexus.android.ui.nav.RouterTabR
+import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.SessionsR
+import com.madixnexus.android.ui.nav.SubscriberR
+import com.madixnexus.android.ui.nav.TaskFormR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
@@ -166,9 +179,7 @@ private fun ChoiceTile(icon: ImageVector, title: String, text: String, tint: Col
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
-            }
+            IconOrb(icon, tint, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = Theme.t.bodyStrong, color = c.text)
@@ -503,9 +514,7 @@ private fun SectionTile(label: String, icon: ImageVector, color: Color, modifier
             .pressable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(17.dp))
-        }
+        IconOrb(icon, color, size = 32.dp)
         Spacer(Modifier.width(10.dp))
         Text(label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp), modifier = Modifier.weight(1f))
     }
@@ -616,9 +625,7 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
     val ppp = row.service == "ppp" || row.service == "pppoe"
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background((if (ppp) c.violet else c.accent).copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(if (ppp) Lucide.Cable else Lucide.Wifi, null, tint = if (ppp) c.violet else c.accent, modifier = Modifier.size(19.dp))
-            }
+            IconOrb(if (ppp) Lucide.Cable else Lucide.Wifi, if (ppp) c.violet else c.accent)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -630,12 +637,7 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (onDisconnect != null) {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.10f)).pressable(onClick = onDisconnect),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Lucide.Unplug, "قطع الاتصال", tint = c.danger, modifier = Modifier.size(17.dp)) }
-            }
+            if (onDisconnect != null) MiniAction(Lucide.Unplug, "قطع الاتصال", c.danger, onClick = onDisconnect)
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

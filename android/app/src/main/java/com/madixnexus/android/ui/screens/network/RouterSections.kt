@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,8 +64,10 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
@@ -86,8 +87,10 @@ import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // المنافذ
@@ -538,9 +541,7 @@ private fun ImportProfileRow(p: ProfileCount, kind: String, targets: List<IdName
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background((if (kind == "ppp") c.violet else c.accent).copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(if (kind == "ppp") Lucide.Cable else Lucide.Wifi, null, tint = if (kind == "ppp") c.violet else c.accent, modifier = Modifier.size(18.dp))
-            }
+            IconOrb(if (kind == "ppp") Lucide.Cable else Lucide.Wifi, if (kind == "ppp") c.violet else c.accent, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.profile, style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text)

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import java.time.Instant
@@ -130,9 +131,9 @@ fun DateField(value: String, onChange: (String) -> Unit, label: String, modifier
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(19.dp))
+            Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f))
+            Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
             if (clearable && value.isNotBlank()) {
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
             }
@@ -234,7 +235,7 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = c.textDim, modifier = Modifier.size(19.dp))
+            Icon(icon, null, tint = c.textDim, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -265,7 +266,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(19.dp))
+            Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
@@ -284,7 +285,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
             onDismissRequest = { step = 0 },
             confirmButton = {
                 TextButton({
-                    date = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() } ?: LocalDate.now().toString()
+                    date = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() } ?: Fmt.today().toString()
                     step = 2
                 }) { Text("التالي", color = c.primary, style = Theme.t.bodyStrong) }
             },
@@ -304,7 +305,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
     }
     if (step == 2) {
         val parts = value.substringAfter(' ', "").split(':')
-        val now = java.time.LocalTime.now()
+        val now = Fmt.now().toLocalTime()
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: now.hour, parts.getOrNull(1)?.toIntOrNull() ?: now.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { step = 0 },

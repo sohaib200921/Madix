@@ -10,6 +10,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
 import android.text.TextPaint
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
 import androidx.core.graphics.withClip
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Pdf
@@ -18,6 +21,7 @@ import com.madixnexus.android.core.PdfFonts
 import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.ReportChart
 import com.madixnexus.android.data.ReportColumn
+import com.madixnexus.android.data.ReportNote
 import com.madixnexus.android.data.ReportStat
 import com.madixnexus.android.data.ReportTable
 import java.time.LocalDateTime
@@ -217,6 +221,7 @@ private class ReportLayout(private val m: PdfCanvas, private val r: FullReport, 
     fun build(): List<List<Op>> {
         val body = r.report
         if (body.stats.isNotEmpty()) stats(body.stats)
+        if (body.insights.isNotEmpty()) notes(body.insights)
         body.chart?.takeIf { hasData(it) }?.let { chart(it) }
         val tables = body.tables.filter { it.rows.isNotEmpty() && it.columns.isNotEmpty() }
         if (tables.isEmpty()) empty() else tables.forEach { table(it) }
@@ -264,6 +269,26 @@ private class ReportLayout(private val m: PdfCanvas, private val r: FullReport, 
             y += h + gap
         }
         y += SECTION_GAP - gap
+    }
+
+    // ملاحظات الفترة: نقاط تحت عنوانها
+    private fun notes(notes: List<ReportNote>) {
+        val inner = WIDTH - 12f
+        val heights = notes.map { m.height(it.text, inner, 8.6f) }
+        val h = TITLE_H + heights.sumOf { it.toDouble() }.toFloat() + 4f * notes.size
+        if (!fits(h)) next()
+        val top = y
+        add {
+            rect(RIGHT - 3f, top + 2f, RIGHT, top + 13.25f, PRIMARY, 1.5f)
+            text("ملاحظات الفترة", LEFT, top, WIDTH - 9f, 9.75f, INK, fonts.bold, maxLines = 1)
+            var ty = top + TITLE_H
+            notes.forEachIndexed { i, n ->
+                rect(RIGHT - 5.5f, ty + 4.4f, RIGHT - 2f, ty + 7.9f, PRIMARY, 1.75f)
+                text(n.text, LEFT, ty, inner, 8.6f, TEXT2)
+                ty += heights[i] + 4f
+            }
+        }
+        y += h + SECTION_GAP
     }
 
     // الرسم في إطار، ووسيلة الإيضاح فوقه

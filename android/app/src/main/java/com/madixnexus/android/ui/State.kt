@@ -11,10 +11,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.AppContainer
@@ -84,6 +84,12 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
         val next = _params.value + values
         if (next == _params.value) return
         _params.value = next
+        refresh()
+    }
+
+    /** استبدال المعاملات كلها بتحميل واحد (سؤال جديد لا يحمل مدخلات السابق) */
+    fun replace(values: Params) {
+        _params.value = values
         refresh()
     }
 

@@ -185,7 +185,7 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
         tint = if (a.read) null else tint,
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(typeIcon(a.type), tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(typeIcon(a.type), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {

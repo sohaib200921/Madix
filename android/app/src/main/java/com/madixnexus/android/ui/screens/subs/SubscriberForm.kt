@@ -67,7 +67,6 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import java.time.LocalDateTime
 import kotlin.random.Random
 
 /** حقول النموذج تبقى عند تدوير الشاشة أو فتح منتقٍ */
@@ -276,7 +275,7 @@ fun SubscriberFormScreen(id: Long?) {
                             ChoiceRow("طريقة الدفع", d.options.methods.map { it.key }, vm.method, { k -> d.options.methods.firstOrNull { it.key == k }?.label ?: k }, { vm.method = it })
                         }
                         Spacer(Modifier.height(14.dp))
-                        val now = LocalDateTime.now()
+                        val now = Fmt.now()
                         Span(Fmt.date(now), Fmt.date(now.plusDays((plan?.days ?: 30).toLong() * vm.periods)))
                     }
                 }

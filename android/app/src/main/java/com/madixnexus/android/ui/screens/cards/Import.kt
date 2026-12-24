@@ -10,7 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,12 +46,15 @@ import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.ImportPreview
 import com.madixnexus.android.data.ShortOptions
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
@@ -69,6 +70,7 @@ import com.madixnexus.android.ui.nav.ImportR
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // ---------------------------------------------------------------------
@@ -306,10 +308,7 @@ private fun SourceTile(icon: ImageVector, title: String, hint: String, on: Boole
             .pressable(onClick = onClick)
             .padding(18.dp),
     ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(if (on) c.primary else c.surfaceHigh),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = if (on) Color.White else c.textDim, modifier = Modifier.size(22.dp)) }
+        if (on) AppIcon(icon, c.primary, 44.dp) else IconOrb(icon, c.textDim, size = 44.dp)
         Spacer(Modifier.height(14.dp))
         Text(title, style = Theme.t.heading, color = c.text)
         Text(hint, style = Theme.t.caption.copy(textDirection = TextDirection.Content), color = c.textDim)

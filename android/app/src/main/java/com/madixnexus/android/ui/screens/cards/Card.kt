@@ -299,7 +299,7 @@ private fun HeroPill(text: String, live: Boolean = false, faint: Boolean = false
 @Composable
 private fun MiniIcon(icon: ImageVector, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Theme.c.textDim, modifier = Modifier.size(19.dp))
+        Icon(icon, null, tint = Theme.c.textDim, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -419,7 +419,7 @@ internal fun NotesCard(notes: String) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.FileText, null, tint = c.accent, modifier = Modifier.size(17.dp))
+            Icon(Lucide.FileText, null, tint = c.accent, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("ملاحظات", style = Theme.t.label, color = c.textDim)
         }

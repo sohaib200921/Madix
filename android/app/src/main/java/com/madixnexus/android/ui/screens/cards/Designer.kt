@@ -104,10 +104,14 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.serializer
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -713,7 +717,7 @@ private fun LayersPanel(d: CardDesign, info: PrintInfo, selected: String?, onSel
                         .pressable(haptic = false) { onSelect(el.id) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(kindOf(el).first, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(17.dp))
+                    Icon(kindOf(el).first, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(layerName(el, info), style = Theme.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     LayerButton(Lucide.ArrowUp, i > 0) { onShift(el.id, true) }

@@ -42,18 +42,20 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberParamLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.first
 
 private data class CapTarget(val kind: String, val refId: Long, val name: String)
 
@@ -116,9 +118,7 @@ fun UsageScreen() {
                                     if (cp.auto) Tag("تلقائي", c.info)
                                 },
                                 trailing = if (u.can.limit) ({
-                                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.success.copy(alpha = 0.12f)).pressable { uncap = cp }, contentAlignment = Alignment.Center) {
-                                        Icon(Lucide.LockOpen, "رفع التقييد", tint = c.success, modifier = Modifier.size(18.dp))
-                                    }
+                                    MiniAction(Lucide.LockOpen, "رفع التقييد", c.success) { uncap = cp }
                                 }) else null,
                                 onClick = { open(cp.kind, cp.refId) },
                             )
@@ -158,11 +158,7 @@ private fun UsageCard(r: UsageRow, u: Usage, live: Boolean, onOpen: () -> Unit, 
                 Text(r.name ?: r.username, style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
                 Text(listOfNotNull(r.username.takeIf { r.name != null }, r.router, r.ip).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
-            if (onCap != null) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.warning.copy(alpha = 0.12f)).pressable(onClick = onCap), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.Gauge, "تحديد السرعة", tint = c.warning, modifier = Modifier.size(18.dp))
-                }
-            }
+            if (onCap != null) MiniAction(Lucide.Gauge, "تحديد السرعة", c.warning, onClick = onCap)
         }
         Spacer(Modifier.height(10.dp))
         if (!live) {

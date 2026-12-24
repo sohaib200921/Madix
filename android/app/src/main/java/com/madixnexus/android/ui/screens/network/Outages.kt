@@ -65,7 +65,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -280,7 +279,7 @@ fun OutageFormScreen(id: Long?) {
     var cause by rememberSaveable { mutableStateOf("power") }
     var router by rememberSaveable { mutableStateOf<Long?>(null) }
     var area by rememberSaveable { mutableStateOf<Long?>(null) }
-    var started by rememberSaveable { mutableStateOf(LocalDateTime.now().format(fmt)) }
+    var started by rememberSaveable { mutableStateOf(Fmt.now().format(fmt)) }
     var ended by rememberSaveable { mutableStateOf("") }
     var affected by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }

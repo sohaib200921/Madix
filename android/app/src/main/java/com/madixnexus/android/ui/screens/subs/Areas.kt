@@ -114,7 +114,7 @@ private fun AreaCard(a: Area, onOpen: (() -> Unit)?, onRouters: (() -> Unit)?, o
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(22.dp), padding = PaddingValues(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.MapPin, c.accent, size = 44.dp, iconSize = 21.dp)
+            IconOrb(Lucide.MapPin, c.accent, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(a.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

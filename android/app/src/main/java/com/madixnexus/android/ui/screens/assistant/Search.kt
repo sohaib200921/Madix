@@ -329,7 +329,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusR
             Box(
                 Modifier.padding(start = 6.dp).size(30.dp).clip(CircleShape).pressable(haptic = false) { onChange("") },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.X, null, tint = c.textFaint, modifier = Modifier.size(17.dp)) }
+            ) { Icon(Lucide.X, null, tint = c.textFaint, modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -366,7 +366,7 @@ private fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: M
             .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 36.dp, iconSize = 17.dp)
+        IconOrb(icon, tint, size = 36.dp)
         Spacer(Modifier.width(10.dp))
         Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
@@ -378,7 +378,7 @@ private fun ResultRow(item: SearchItem, term: String, modifier: Modifier, onClic
     val tint = kindColor(c, item.type)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = TileShape, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(kindIcon(item.type), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(kindIcon(item.type), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(highlight(item.title, term, tint), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

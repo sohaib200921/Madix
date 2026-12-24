@@ -118,7 +118,7 @@ fun SettingsScreen() {
         item(key = "security") {
             Section("الأمان") {
                 SettingRow(
-                    Lucide.Fingerprint, "الدخول بالبصمة",
+                    Lucide.Fingerprint, "الدخول بالبصمة", inset = 14.dp,
                     subtitle = if (!bioAvailable) "غير متاحة على هذا الجهاز" else if (s.bio != null) "مفعّلة" else null,
                     tint = c.accent,
                     trailing = {
@@ -126,21 +126,21 @@ fun SettingsScreen() {
                     },
                 )
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.MonitorSmartphone, "الأجهزة والجلسات", tint = c.primary, onClick = { nav.navigate(SecurityR) })
+                SettingRow(Lucide.MonitorSmartphone, "الأجهزة والجلسات", tint = c.primary, inset = 14.dp, onClick = { nav.navigate(SecurityR) })
             }
         }
         item(key = "network") {
             Section("الشبكة") {
                 if (s.has("networks")) {
-                    SettingRow(Lucide.Network, "تبديل الشبكة", subtitle = s.network?.name, tint = c.violet, onClick = { nav.navigate(NetworksR) })
+                    SettingRow(Lucide.Network, "تبديل الشبكة", subtitle = s.network?.name, tint = c.violet, inset = 14.dp, onClick = { nav.navigate(NetworksR) })
                     Hairline(Modifier.padding(horizontal = 14.dp))
                 }
-                SettingRow(Lucide.Globe, "الخادم", subtitle = s.server.substringAfter("://"), tint = c.info, trailing = null)
+                SettingRow(Lucide.Globe, "الخادم", subtitle = s.server.substringAfter("://"), tint = c.info, inset = 14.dp, trailing = null)
             }
         }
         item(key = "about") {
             Section(null) {
-                SettingRow(Lucide.Info, "حول التطبيق", subtitle = "الإصدار ${BuildConfig.VERSION_NAME}", tint = c.textDim, onClick = { nav.navigate(AboutR) })
+                SettingRow(Lucide.Info, "حول التطبيق", subtitle = "الإصدار ${BuildConfig.VERSION_NAME}", tint = c.textDim, inset = 14.dp, onClick = { nav.navigate(AboutR) })
             }
         }
         item(key = "logout") {

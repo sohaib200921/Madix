@@ -115,6 +115,7 @@ import com.madixnexus.android.data.MapNode
 import com.madixnexus.android.data.MapRouter
 import com.madixnexus.android.data.MapSite
 import com.madixnexus.android.data.MapSub
+import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.Backdrop
@@ -132,6 +133,7 @@ import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.SiteR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.subs.tint
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -256,8 +258,11 @@ private val SiteBottom = Color(0xFF1E3A8A)
 private val NodeColor = Color(0xFF0D9488)
 private val Picked = Color(0xFFF59E0B)
 
+/**
+ * خريطة الشبكة. [embedded]: داخل صفحة أخرى (غرفة التحكم): بلا شريط علوي، وبلا المشتركين في البداية، وتتحدّث وحدها.
+ */
 @Composable
-fun MapScreen(focus: String? = null) {
+fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val context = LocalContext.current
@@ -274,7 +279,7 @@ fun MapScreen(focus: String? = null) {
     val placed = remember(data) { data?.let(::place) }
     val cam = rememberSaveable(saver = Camera.Saver) { Camera() }
     var selected by remember { mutableStateOf<Node?>(null) }
-    var showSubs by rememberSaveable { mutableStateOf(true) }
+    var showSubs by rememberSaveable { mutableStateOf(!embedded) }
     var canvas by remember { mutableStateOf(IntSize.Zero) }
     var topBar by remember { mutableIntStateOf(0) }
     var focused by rememberSaveable(focus) { mutableStateOf(focus == null) }
@@ -429,6 +434,7 @@ fun MapScreen(focus: String? = null) {
         }
     }
     DisposableEffect(tiles) { onDispose { tiles.release() } }
+    Every(30_000, enabled = embedded) { loader.refresh(silent = true) }
 
     Backdrop {
         when {
@@ -555,7 +561,7 @@ fun MapScreen(focus: String? = null) {
         }
 
         // الشريط العلوي، بتدرّج يفصله عن الخريطة
-        Column(
+        if (!embedded) Column(
             Modifier
                 .fillMaxWidth()
                 .onSizeChanged { topBar = it.height }

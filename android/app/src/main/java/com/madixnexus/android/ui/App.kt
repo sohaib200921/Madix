@@ -39,7 +39,118 @@ import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.NoticeHost
 import com.madixnexus.android.ui.components.NoticeKind
 import com.madixnexus.android.ui.components.NoticeState
-import com.madixnexus.android.ui.nav.*
+import com.madixnexus.android.ui.nav.AboutR
+import com.madixnexus.android.ui.nav.AccountFormR
+import com.madixnexus.android.ui.nav.AccountR
+import com.madixnexus.android.ui.nav.AccountsR
+import com.madixnexus.android.ui.nav.AdFormR
+import com.madixnexus.android.ui.nav.AlertsR
+import com.madixnexus.android.ui.nav.AreasR
+import com.madixnexus.android.ui.nav.AssistantR
+import com.madixnexus.android.ui.nav.AuditR
+import com.madixnexus.android.ui.nav.BackupsR
+import com.madixnexus.android.ui.nav.BatchR
+import com.madixnexus.android.ui.nav.BatchesR
+import com.madixnexus.android.ui.nav.BillingR
+import com.madixnexus.android.ui.nav.BillsR
+import com.madixnexus.android.ui.nav.CableCheckR
+import com.madixnexus.android.ui.nav.CableTestR
+import com.madixnexus.android.ui.nav.CablesR
+import com.madixnexus.android.ui.nav.CardR
+import com.madixnexus.android.ui.nav.CardsR
+import com.madixnexus.android.ui.nav.CategoriesR
+import com.madixnexus.android.ui.nav.CategoryFormR
+import com.madixnexus.android.ui.nav.ChatR
+import com.madixnexus.android.ui.nav.CommissionsR
+import com.madixnexus.android.ui.nav.ControlR
+import com.madixnexus.android.ui.nav.DeviceLoginsR
+import com.madixnexus.android.ui.nav.DistributorFormR
+import com.madixnexus.android.ui.nav.DistributorR
+import com.madixnexus.android.ui.nav.DistributorsR
+import com.madixnexus.android.ui.nav.EmployeeFormR
+import com.madixnexus.android.ui.nav.EmployeesR
+import com.madixnexus.android.ui.nav.ExpensesR
+import com.madixnexus.android.ui.nav.FilterR
+import com.madixnexus.android.ui.nav.GenerateR
+import com.madixnexus.android.ui.nav.HistoryR
+import com.madixnexus.android.ui.nav.HotspotAdsR
+import com.madixnexus.android.ui.nav.HotspotR
+import com.madixnexus.android.ui.nav.ImportR
+import com.madixnexus.android.ui.nav.InboxR
+import com.madixnexus.android.ui.nav.InventoryItemR
+import com.madixnexus.android.ui.nav.InventoryMovesR
+import com.madixnexus.android.ui.nav.InventoryR
+import com.madixnexus.android.ui.nav.InventoryUnitR
+import com.madixnexus.android.ui.nav.InventoryUnitsR
+import com.madixnexus.android.ui.nav.InvoiceR
+import com.madixnexus.android.ui.nav.JobR
+import com.madixnexus.android.ui.nav.JobsR
+import com.madixnexus.android.ui.nav.LineFormR
+import com.madixnexus.android.ui.nav.LineR
+import com.madixnexus.android.ui.nav.LinesR
+import com.madixnexus.android.ui.nav.LinkFormR
+import com.madixnexus.android.ui.nav.LinkR
+import com.madixnexus.android.ui.nav.LinksR
+import com.madixnexus.android.ui.nav.LoginLogR
+import com.madixnexus.android.ui.nav.LoginPageR
+import com.madixnexus.android.ui.nav.LookupR
+import com.madixnexus.android.ui.nav.MainR
+import com.madixnexus.android.ui.nav.MapR
+import com.madixnexus.android.ui.nav.MetroR
+import com.madixnexus.android.ui.nav.ModuleSettingsR
+import com.madixnexus.android.ui.nav.MonitorR
+import com.madixnexus.android.ui.nav.NetDevicesR
+import com.madixnexus.android.ui.nav.NetworksR
+import com.madixnexus.android.ui.nav.NewSaleR
+import com.madixnexus.android.ui.nav.OperationsR
+import com.madixnexus.android.ui.nav.OutageFormR
+import com.madixnexus.android.ui.nav.OutageR
+import com.madixnexus.android.ui.nav.OutageSettingsR
+import com.madixnexus.android.ui.nav.OutagesR
+import com.madixnexus.android.ui.nav.PlanFormR
+import com.madixnexus.android.ui.nav.PlansR
+import com.madixnexus.android.ui.nav.PowerDetailR
+import com.madixnexus.android.ui.nav.PowerR
+import com.madixnexus.android.ui.nav.PrintR
+import com.madixnexus.android.ui.nav.RadiusR
+import com.madixnexus.android.ui.nav.ReportsR
+import com.madixnexus.android.ui.nav.RouterConnectR
+import com.madixnexus.android.ui.nav.RouterFormR
+import com.madixnexus.android.ui.nav.RouterR
+import com.madixnexus.android.ui.nav.RouterTabR
+import com.madixnexus.android.ui.nav.RoutersR
+import com.madixnexus.android.ui.nav.SaleR
+import com.madixnexus.android.ui.nav.SalesR
+import com.madixnexus.android.ui.nav.SearchR
+import com.madixnexus.android.ui.nav.SecurityR
+import com.madixnexus.android.ui.nav.ServerR
+import com.madixnexus.android.ui.nav.SessionsR
+import com.madixnexus.android.ui.nav.SettingsR
+import com.madixnexus.android.ui.nav.ShortenerR
+import com.madixnexus.android.ui.nav.SiteFormR
+import com.madixnexus.android.ui.nav.SiteR
+import com.madixnexus.android.ui.nav.SitesR
+import com.madixnexus.android.ui.nav.SmsLogR
+import com.madixnexus.android.ui.nav.SmsMessageR
+import com.madixnexus.android.ui.nav.SmsR
+import com.madixnexus.android.ui.nav.SmsSettingsR
+import com.madixnexus.android.ui.nav.SubscriberFormR
+import com.madixnexus.android.ui.nav.SubscriberR
+import com.madixnexus.android.ui.nav.SubscribersR
+import com.madixnexus.android.ui.nav.SupportR
+import com.madixnexus.android.ui.nav.SystemSettingsR
+import com.madixnexus.android.ui.nav.TaskFormR
+import com.madixnexus.android.ui.nav.TaskR
+import com.madixnexus.android.ui.nav.TasksR
+import com.madixnexus.android.ui.nav.TelegramLinksR
+import com.madixnexus.android.ui.nav.TelegramR
+import com.madixnexus.android.ui.nav.TemplateR
+import com.madixnexus.android.ui.nav.TicketR
+import com.madixnexus.android.ui.nav.TransferR
+import com.madixnexus.android.ui.nav.TunnelsR
+import com.madixnexus.android.ui.nav.UsageR
+import com.madixnexus.android.ui.nav.WhatIfR
+import com.madixnexus.android.ui.nav.YearReviewR
 import com.madixnexus.android.ui.screens.admin.AuditScreen
 import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
@@ -75,14 +186,25 @@ import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.android.ui.screens.network.CableCheckScreen
 import com.madixnexus.android.ui.screens.network.CableTestScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
+import com.madixnexus.android.ui.screens.network.ControlScreen
+import com.madixnexus.android.ui.screens.network.DeviceLoginsScreen
+import com.madixnexus.android.ui.screens.network.FilterScreen
 import com.madixnexus.android.ui.screens.network.HistoryScreen
+import com.madixnexus.android.ui.screens.network.LineFormScreen
+import com.madixnexus.android.ui.screens.network.LineScreen
+import com.madixnexus.android.ui.screens.network.LinesScreen
+import com.madixnexus.android.ui.screens.network.LinkFormScreen
+import com.madixnexus.android.ui.screens.network.LinkScreen
+import com.madixnexus.android.ui.screens.network.LinksScreen
 import com.madixnexus.android.ui.screens.network.MapScreen
+import com.madixnexus.android.ui.screens.network.MetroScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
 import com.madixnexus.android.ui.screens.network.OutageFormScreen
 import com.madixnexus.android.ui.screens.network.OutageScreen
 import com.madixnexus.android.ui.screens.network.OutagesScreen
 import com.madixnexus.android.ui.screens.network.PowerDetailScreen
 import com.madixnexus.android.ui.screens.network.PowerScreen
+import com.madixnexus.android.ui.screens.network.RadiusScreen
 import com.madixnexus.android.ui.screens.network.RouterConnectScreen
 import com.madixnexus.android.ui.screens.network.RouterFormScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
@@ -95,12 +217,14 @@ import com.madixnexus.android.ui.screens.network.SitesScreen
 import com.madixnexus.android.ui.screens.network.TunnelsScreen
 import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
+import com.madixnexus.android.ui.screens.ops.BillsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryItemScreen
 import com.madixnexus.android.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
 import com.madixnexus.android.ui.screens.ops.InventoryUnitScreen
 import com.madixnexus.android.ui.screens.ops.InventoryUnitsScreen
+import com.madixnexus.android.ui.screens.ops.OperationsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsLogScreen
 import com.madixnexus.android.ui.screens.ops.SmsMessageScreen
@@ -109,6 +233,7 @@ import com.madixnexus.android.ui.screens.ops.SmsSettingsScreen
 import com.madixnexus.android.ui.screens.ops.TaskFormScreen
 import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
+import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
 import com.madixnexus.android.ui.screens.platform.BillingScreen
 import com.madixnexus.android.ui.screens.platform.BlockedScreen
@@ -118,6 +243,7 @@ import com.madixnexus.android.ui.screens.platform.InvoiceScreen
 import com.madixnexus.android.ui.screens.platform.SupportScreen
 import com.madixnexus.android.ui.screens.platform.TicketScreen
 import com.madixnexus.android.ui.screens.platform.TransferScreen
+import com.madixnexus.android.ui.screens.sales.CommissionsScreen
 import com.madixnexus.android.ui.screens.sales.DistributorFormScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
@@ -271,6 +397,18 @@ private fun MainNav() {
             composable<OutageFormR> { OutageFormScreen(it.toRoute<OutageFormR>().id) }
             composable<UsageR> { UsageScreen() }
             composable<NetDevicesR> { NetDevicesScreen() }
+            composable<ControlR> { ControlScreen() }
+            composable<LinesR> { LinesScreen() }
+            composable<LineR> { LineScreen(it.toRoute<LineR>().id) }
+            composable<LineFormR> { LineFormScreen(it.toRoute<LineFormR>().id) }
+            composable<LinksR> { LinksScreen() }
+            composable<LinkR> { LinkScreen(it.toRoute<LinkR>().id) }
+            composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
+            composable<RadiusR> { RadiusScreen() }
+            composable<FilterR> { FilterScreen() }
+            composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
+            composable<MetroR> { MetroScreen(it.toRoute<MetroR>().lab) }
+            composable<OperationsR> { OperationsScreen(it.toRoute<OperationsR>().tab) }
 
             composable<CardsR> { val r = it.toRoute<CardsR>(); CardsScreen(batch = r.batch, status = r.status, category = r.category, title = r.title) }
             composable<CardR> { CardScreen(it.toRoute<CardR>().id) }
@@ -308,6 +446,7 @@ private fun MainNav() {
             composable<DistributorsR> { DistributorsScreen() }
             composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
             composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
+            composable<CommissionsR> { CommissionsScreen(it.toRoute<CommissionsR>().month) }
 
             composable<ReportsR> { ReportsScreen() }
             composable<YearReviewR> { YearReviewScreen(it.toRoute<YearReviewR>().year) }
@@ -316,6 +455,8 @@ private fun MainNav() {
             composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
             composable<TaskFormR> { val r = it.toRoute<TaskFormR>(); TaskFormScreen(r.id, r.router, r.site, r.subscriber) }
             composable<ExpensesR> { ExpensesScreen() }
+            composable<BillsR> { BillsScreen() }
+            composable<WhatIfR> { WhatIfScreen() }
             composable<InventoryR> { InventoryScreen() }
             composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }
             composable<InventoryUnitsR> { val r = it.toRoute<InventoryUnitsR>(); InventoryUnitsScreen(r.item, r.status) }

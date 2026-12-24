@@ -111,7 +111,7 @@ private fun TicketRow(t: Ticket, onClick: () -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), onClick = onClick, tint = if (t.unread) c.success else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.MessageCircle, if (t.unread) c.success else c.primary, size = 42.dp)
+            IconOrb(Lucide.MessageCircle, if (t.unread) c.success else c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.subject, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)

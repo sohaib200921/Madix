@@ -65,15 +65,19 @@ import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.RouterOptions
 import com.madixnexus.android.data.RouterTest
 import com.madixnexus.android.data.RouterValues
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocationFields
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.StatusDot
@@ -81,6 +85,8 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.coord
+import com.madixnexus.android.ui.components.iconPlate
+import com.madixnexus.android.ui.components.iconShape
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
@@ -406,7 +412,7 @@ private fun WizardSteps(current: Int, done: Boolean = false) {
                         .border(1.5.dp, color.copy(alpha = if (on || finished) 0.7f else 0.25f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (finished) Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(17.dp))
+                    if (finished) Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(18.dp))
                     else Text(Fmt.int(step), style = Theme.t.bodyStrong, color = color)
                 }
                 Spacer(Modifier.height(6.dp))
@@ -469,9 +475,7 @@ private fun ConnectStart() {
             if (d.count == 0) item(key = "hero") {
                 Glass(Modifier.fillMaxWidth(), tint = c.primary) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(Theme.c.brandBrush), contentAlignment = Alignment.Center) {
-                            Icon(Lucide.Router, null, tint = Color.White, modifier = Modifier.size(22.dp))
-                        }
+                        AppIcon(Lucide.Router, c.primary, 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Text("أهلاً بك! لنربط أول جهاز MikroTik", style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
                     }
@@ -528,9 +532,7 @@ private fun MethodCard(icon: ImageVector, title: String, text: String, selected:
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background((if (selected) c.primary else c.textDim).copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = if (selected) c.primary else c.textDim, modifier = Modifier.size(20.dp))
-        }
+        IconOrb(icon, if (selected) c.primary else c.textDim)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -547,7 +549,7 @@ private fun MethodCard(icon: ImageVector, title: String, text: String, selected:
             Modifier.size(22.dp).clip(CircleShape).background(if (selected) c.primary else Color.Transparent)
                 .border(1.5.dp, if (selected) c.primary else c.textFaint, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+        ) { if (selected) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
     }
 }
 
@@ -598,9 +600,7 @@ private fun ConnectProgress(id: Long) {
                 item(key = "done") {
                     Glass(Modifier.fillMaxWidth(), tint = c.success) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(64.dp).clip(CircleShape).background(c.success.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                                Icon(Lucide.CircleCheck, null, tint = c.success, modifier = Modifier.size(34.dp))
-                            }
+                            IconOrb(Lucide.CircleCheck, c.success, size = 64.dp)
                             Spacer(Modifier.height(12.dp))
                             Text("تم ربط ${d.router.name} وأصبح جاهزاً للكروت", style = Theme.t.heading, color = c.text, textAlign = TextAlign.Center)
                             if (s.can("cards.generate")) {
@@ -716,7 +716,7 @@ private fun StepRow(label: String, icon: ImageVector, state: String, detail: Str
         else -> c.textFaint
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(color.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).clip(iconShape(32.dp)).background(iconPlate(color, Theme.c.dark)), contentAlignment = Alignment.Center) {
             when (state) {
                 "done" -> Icon(Lucide.CircleCheck, null, tint = color, modifier = Modifier.size(18.dp))
                 "error" -> Icon(Lucide.TriangleAlert, null, tint = color, modifier = Modifier.size(18.dp))

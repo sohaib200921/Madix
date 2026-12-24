@@ -55,8 +55,10 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.network.DotLabel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -131,7 +133,7 @@ private fun Hero(d: ServerStatus) {
     val age = if (d.time > 0) (d.now - d.time) + (tick - fetched).coerceAtLeast(0) / 1000 else null
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Server, tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(Lucide.Server, tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = Theme.t.heading, color = c.text)
@@ -158,7 +160,7 @@ private fun Gauges(d: ServerStatus) {
     Grid(cells) { g, m ->
         Glass(m) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(g.icon, null, tint = c.textDim, modifier = Modifier.size(15.dp))
+                Icon(g.icon, null, tint = c.textDim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(g.label, style = Theme.t.label, color = c.textDim)
             }
@@ -176,7 +178,7 @@ private fun Gauges(d: ServerStatus) {
                     }
                     Spacer(Modifier.width(10.dp))
                 } else {
-                    IconOrb(Lucide.Clock, c.info, size = 46.dp)
+                    IconOrb(Lucide.Clock, c.info, size = 44.dp)
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(Modifier.weight(1f)) {
@@ -201,7 +203,7 @@ private fun ServicesPanel(d: ServerStatus) {
             Grid(shown) { (key, label, icon), m ->
                 val on = d.services[key] == true
                 Row(m.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = if (on) c.success else c.danger, modifier = Modifier.size(17.dp))
+                    Icon(icon, null, tint = if (on) c.success else c.danger, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(label, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     StatusDot(if (on) c.success else c.danger, pulse = !on)
@@ -233,7 +235,7 @@ private fun BackupPanel(d: ServerStatus) {
             Spacer(Modifier.height(8.dp))
             b.list.forEach { item ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Lucide.Archive, null, tint = c.textFaint, modifier = Modifier.size(15.dp))
+                    Icon(Lucide.Archive, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(Fmt.dateTime(stamp(item.time)), style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
                     Text("${Fmt.int(item.dbs)} قاعدة", style = Theme.t.caption, color = c.textDim)
@@ -297,7 +299,7 @@ private fun AlertsPanel(d: ServerStatus) {
                         else -> Lucide.Info to c.info
                     }
                     Row {
-                        IconOrb(icon, tint, size = 32.dp, iconSize = 16.dp)
+                        IconOrb(icon, tint, size = 32.dp)
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(a.text, style = Theme.t.body, color = c.text)

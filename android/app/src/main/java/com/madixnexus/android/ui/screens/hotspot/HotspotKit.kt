@@ -82,7 +82,7 @@ internal fun CheckRow(
                 .border(1.6.dp, if (checked) c.primary else if (enabled) c.strokeStrong else c.stroke, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(13.dp).scale(tick))
+            Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp).scale(tick))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

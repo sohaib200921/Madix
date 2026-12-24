@@ -102,6 +102,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -782,7 +783,7 @@ private fun Preferences(m: Metrics, ink: Ink, copy: Copy, onScene: Boolean, dark
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(m.prefGap)) {
             val language = @Composable {
                 PrefButton(m, ink, onScene, copy.switchTo, onLanguage) { tint ->
-                    Icon(Glyph.Globe, null, tint = tint, modifier = Modifier.size(19.dp))
+                    Icon(Glyph.Globe, null, tint = tint, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(m.prefInner))
                     BasicText(copy.switchTo, style = textStyle(if (copy.en) ArabicFace else LatinFace, m.prefFont, FontWeight.SemiBold, tint), maxLines = 1)
                 }
@@ -793,7 +794,7 @@ private fun Preferences(m: Metrics, ink: Ink, copy: Copy, onScene: Boolean, dark
             val theme = @Composable {
                 PrefButton(m, ink, onScene, if (dark) copy.lightMode else copy.darkMode, onTheme) { tint ->
                     Crossfade(dark, animationSpec = tween(260), label = "theme") { d ->
-                        Icon(if (d) Glyph.Sun else Glyph.Moon, null, tint = tint, modifier = Modifier.size(21.dp))
+                        Icon(if (d) Glyph.Sun else Glyph.Moon, null, tint = tint, modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -971,7 +972,7 @@ private fun InputBox(
             .padding(start = m.inputStart, end = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = iconTint, modifier = Modifier.size(21.dp))
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(m.inputGap))
         BasicTextField(
             value = value,
@@ -1025,7 +1026,7 @@ private fun RevealButton(ink: Ink, label: String, shown: Boolean, onClick: () ->
         contentAlignment = Alignment.Center,
     ) {
         Crossfade(shown, animationSpec = tween(200), label = "eye") { open ->
-            Icon(if (open) Glyph.Blind else Glyph.Eye, label, tint = tint, modifier = Modifier.size(21.dp))
+            Icon(if (open) Glyph.Blind else Glyph.Eye, label, tint = tint, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -1160,7 +1161,7 @@ private fun PrimaryButton(m: Metrics, copy: Copy, text: String, busy: Boolean, m
                     } else {
                         Icon(
                             Glyph.Arrow, null, tint = Color.White,
-                            modifier = Modifier.size(21.dp).graphicsLayer {
+                            modifier = Modifier.size(22.dp).graphicsLayer {
                                 rotationZ = if (copy.en) 180f else 0f
                                 translationX = (if (copy.en) 3f else -3f) * glow * density
                             },
@@ -1212,7 +1213,7 @@ private fun SecondaryButton(m: Metrics, ink: Ink, copy: Copy, text: String, icon
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(21.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(10.dp))
         BasicText(text, style = copy.style(15f, if (copy.en) FontWeight.Bold else W550, tint, 1.6f))
     }
@@ -1252,7 +1253,7 @@ private fun NetworkRow(m: Metrics, ink: Ink, copy: Copy, n: NetworkChoice, enabl
             .padding(horizontal = m.inputStart, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Lucide.Network, null, tint = if (hovered && enabled) ink.accent else ink.icon, modifier = Modifier.size(21.dp))
+        Icon(Lucide.Network, null, tint = if (hovered && enabled) ink.accent else ink.icon, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(m.inputGap))
         Column(Modifier.weight(1f)) {
             BasicText(n.name, style = textStyle(faceFor(n.name), 15f, FontWeight.Medium, ink.ink, 1.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1263,7 +1264,7 @@ private fun NetworkRow(m: Metrics, ink: Ink, copy: Copy, n: NetworkChoice, enabl
         Spacer(Modifier.width(8.dp))
         Icon(
             Glyph.Arrow, null, tint = ink.icon,
-            modifier = Modifier.size(19.dp).graphicsLayer { rotationZ = if (copy.en) 180f else 0f },
+            modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = if (copy.en) 180f else 0f },
         )
     }
 }

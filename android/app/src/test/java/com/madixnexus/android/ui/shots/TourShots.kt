@@ -3,22 +3,29 @@ package com.madixnexus.android.ui.shots
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -61,12 +68,23 @@ import com.madixnexus.android.ui.screens.hotspot.LoginLogScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
+import com.madixnexus.android.ui.screens.network.ControlScreen
+import com.madixnexus.android.ui.screens.network.DeviceLoginsScreen
+import com.madixnexus.android.ui.screens.network.FilterScreen
+import com.madixnexus.android.ui.screens.network.LineFormScreen
+import com.madixnexus.android.ui.screens.network.LineScreen
+import com.madixnexus.android.ui.screens.network.LinesScreen
+import com.madixnexus.android.ui.screens.network.LinkFormScreen
+import com.madixnexus.android.ui.screens.network.LinkScreen
+import com.madixnexus.android.ui.screens.network.LinksScreen
 import com.madixnexus.android.ui.screens.network.LocalTiles
 import com.madixnexus.android.ui.screens.network.MapScreen
+import com.madixnexus.android.ui.screens.network.MetroScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
 import com.madixnexus.android.ui.screens.network.NetworkScreen
 import com.madixnexus.android.ui.screens.network.OutagesScreen
 import com.madixnexus.android.ui.screens.network.PowerScreen
+import com.madixnexus.android.ui.screens.network.RadiusScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
 import com.madixnexus.android.ui.screens.network.RoutersScreen
 import com.madixnexus.android.ui.screens.network.SessionsScreen
@@ -74,11 +92,14 @@ import com.madixnexus.android.ui.screens.network.SitesScreen
 import com.madixnexus.android.ui.screens.network.TunnelsScreen
 import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
+import com.madixnexus.android.ui.screens.ops.BillsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
+import com.madixnexus.android.ui.screens.ops.OperationsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
+import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
 import com.madixnexus.android.ui.screens.platform.BillingScreen
 import com.madixnexus.android.ui.screens.platform.BlockedScreen
@@ -88,6 +109,7 @@ import com.madixnexus.android.ui.screens.platform.InvoiceScreen
 import com.madixnexus.android.ui.screens.platform.SupportScreen
 import com.madixnexus.android.ui.screens.platform.TicketScreen
 import com.madixnexus.android.ui.screens.platform.TransferScreen
+import com.madixnexus.android.ui.screens.sales.CommissionsScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
@@ -124,10 +146,32 @@ import java.io.File
  * تُتخطّى إن لم يكن الخادم يعمل. الصور في app/build/shots/tour/.
  * لتصوير شاشات بعينها: TOUR_ONLY=home,cards
  */
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
+class TourShots : Tour("tour") {
+    @Test fun light() = tour(ThemeMode.Light)
+
+    @Test fun dark() = tour(ThemeMode.Dark)
+}
+
+/** الصفحة كلها حتى آخرها على أضيق هاتف (360): تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/tall/ */
+@Config(sdk = [35], qualifiers = "w360dp-h2600dp-hdpi", application = android.app.Application::class)
+class TallShots : Tour("tall") {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
+/** لوح بالعرض: تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/wide/ */
+@Config(sdk = [35], qualifiers = "w1180dp-h820dp-hdpi", application = android.app.Application::class)
+class WideShots : Tour("wide") {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
-class TourShots {
+abstract class Tour(private val place: String) {
 
     @get:Rule val compose = createComposeRule()
 
@@ -143,12 +187,14 @@ class TourShots {
         runBlocking { LocalServer.signIn(app) }
     }
 
-    @Test fun light() = tour(ThemeMode.Light)
-
-    @Test fun dark() = tour(ThemeMode.Dark)
-
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "home" to { MainShell() },
+        "dash-online" to { MainShell() },
+        "dash-traffic" to { MainShell() },
+        "dash-routers" to { MainShell() },
+        "dash-subs" to { MainShell() },
+        "dash-cards" to { MainShell() },
+        "dash-money" to { MainShell() },
         "menu" to { MainShell() },
         "menu-search" to { MainShell() },
         "quick" to { MainShell() },
@@ -170,6 +216,31 @@ class TourShots {
         "outages" to { OutagesScreen() },
         "usage" to { UsageScreen() },
         "devices" to { NetDevicesScreen() },
+        "control" to { ControlScreen() },
+        "lines" to { LinesScreen() },
+        "lines-alerts" to { LinesScreen() },
+        "line" to { LineScreen(1) },
+        "line-weak" to { LineScreen(2) },
+        "line-quota" to { LineScreen(3) },
+        "line-down" to { LineScreen(4) },
+        "line-form" to { LineFormScreen(1) },
+        "line-new" to { LineFormScreen(null) },
+        "links" to { LinksScreen() },
+        "links-limits" to { LinksScreen() },
+        "link" to { LinkScreen(1) },
+        "link-weak" to { LinkScreen(2) },
+        "link-form" to { LinkFormScreen(1) },
+        "link-new" to { LinkFormScreen(null) },
+        "radius" to { RadiusScreen() },
+        "filter" to { FilterScreen() },
+        "logins" to { DeviceLoginsScreen(null) },
+        "logins-alert" to { DeviceLoginsScreen(null) },
+        "metro" to { MetroScreen() },
+        "metro-lab" to { MetroScreen(lab = true) },
+        "ops" to { OperationsScreen(null) },
+        "ops-renewals" to { OperationsScreen("renewals") },
+        "ops-compare" to { OperationsScreen("compare") },
+        "ops-restore" to { OperationsScreen("restore") },
         "card" to { CardScreen(240) },
         "monitor" to { MonitorScreen() },
         "generate" to { GenerateScreen(null) },
@@ -215,6 +286,10 @@ class TourShots {
         "alerts" to { AlertsScreen() },
         "tasks" to { TasksScreen() },
         "expenses" to { ExpensesScreen() },
+        "bills" to { BillsScreen() },
+        "bill-new" to { BillsScreen() },
+        "commissions" to { CommissionsScreen(null) },
+        "whatif" to { WhatIfScreen() },
         "inventory" to { InventoryScreen() },
         "sms" to { SmsScreen() },
         "employees" to { EmployeesScreen() },
@@ -236,13 +311,14 @@ class TourShots {
         "security" to { SecurityScreen() },
     )
 
-    private fun tour(mode: ThemeMode) {
+    protected fun tour(mode: ThemeMode, asked: Boolean = false) {
         val only = System.getenv("TOUR_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        if (asked) assumeTrue("بلا TOUR_ONLY", only.isNotEmpty())
         val list = screens().filter { only.isEmpty() || it.first in only }
         var current by mutableStateOf(list.first())
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
-                MadixTheme(mode) { key(current.first) { current.second() } }
+                MadixTheme(mode) { key(current.first) { Alone(current.second) } }
             }
         }
         val folder = mode.name.lowercase()
@@ -256,12 +332,20 @@ class TourShots {
                 Thread.sleep(2500)
                 settle()
             }
-            compose.onRoot().captureRoboImage("build/shots/tour/$folder/${screen.first}.png")
+            compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
             truncated().forEach { cut.appendLine("${screen.first}: $it") }
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
         // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
-        File("build/shots/tour/$folder/truncated.txt").apply { parentFile?.mkdirs() }.writeText(cut.toString())
+        File("build/shots/$place/$folder/truncated.txt").apply { parentFile?.mkdirs() }.writeText(cut.toString())
+    }
+
+    /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
+    @Composable
+    private fun Alone(content: @Composable () -> Unit) {
+        val owner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+        DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
     }
 
     private fun truncated(): List<String> =
@@ -274,13 +358,19 @@ class TourShots {
             }
             .distinct()
 
-    /** ما يُضغط في الشاشة قبل تصويرها: فتح القائمة الجانبية أو الإجراءات السريعة، والبحث في القائمة */
+    /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
+    private val taps = mapOf(
+        "menu" to "القائمة", "menu-search" to "القائمة", "quick" to "إجراءات سريعة",
+        "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
+        "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
+        "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
+    )
+
     private fun interact(name: String) {
-        when (name) {
-            "menu", "menu-search" -> compose.onNodeWithText("القائمة").performClick()
-            "quick" -> compose.onNodeWithContentDescription("إجراءات سريعة").performClick()
-            else -> return
-        }
+        val label = taps[name] ?: return
+        val target = hasContentDescription(label) or hasText(label)
+        if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+        compose.onAllNodes(target).onFirst().performClick()
         settle()
         if (name == "menu-search") {
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")

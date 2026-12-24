@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.launch
 
 /**
  * صورة تُرفع مع نموذج: معاينة المختارة أو الحالية على الخادم، واختيار أخرى من الهاتف، وإزالتها.
@@ -76,7 +77,7 @@ fun ImagePick(
                 local != null -> Image(local, label, Modifier.fillMaxSize().padding(if (fill) 0.dp else 10.dp), contentScale = scale)
                 remote != null -> AsyncImage(remote, label, Modifier.fillMaxSize().padding(if (fill) 0.dp else 10.dp), contentScale = scale)
                 else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Lucide.ImagePlus, null, tint = c.textFaint, modifier = Modifier.size(26.dp))
+                    Icon(Lucide.ImagePlus, null, tint = c.textFaint, modifier = Modifier.size(28.dp))
                     if (note != null) {
                         Spacer(Modifier.height(6.dp))
                         Text(note, style = Theme.t.caption, color = c.textFaint)

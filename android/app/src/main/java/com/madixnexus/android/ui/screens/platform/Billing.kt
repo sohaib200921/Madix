@@ -68,6 +68,7 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
@@ -89,6 +90,7 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -159,7 +161,7 @@ fun BillingScreen() {
                 item(key = "wa") {
                     Glass(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconOrb(Lucide.MessageCircle, Theme.c.success, size = 42.dp)
+                            IconOrb(Lucide.MessageCircle, Theme.c.success)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("تفعيل الاشتراك وتجديده عبر واتساب", style = Theme.t.bodyStrong, color = Theme.c.text)
@@ -320,7 +322,7 @@ private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
 private fun RequestRow(r: TransferRequest, busy: Boolean, onReceipt: () -> Unit) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconOrb(Lucide.Receipt, transferColor(c, r.status), size = 38.dp, iconSize = 18.dp)
+        IconOrb(Lucide.Receipt, transferColor(c, r.status), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(listOf(money(r.amount, r.currency), r.planName).filter { it.isNotBlank() }.joinToString(" · "), style = Theme.t.bodyStrong, color = c.text)
@@ -355,7 +357,7 @@ private fun PaymentRow(p: PlatformPayment, onOpen: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).pressable(onClick = onOpen).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(Lucide.Banknote, c.success, size = 38.dp, iconSize = 18.dp)
+        IconOrb(Lucide.Banknote, c.success, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(money(p.amount, p.currency), style = Theme.t.bodyStrong, color = c.text)
@@ -383,7 +385,7 @@ private fun EmailCard(current: String, onSaved: (String) -> Unit) {
     var email by rememberSaveable(current) { mutableStateOf(current) }
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Mail, c.info, size = 36.dp, iconSize = 17.dp)
+            IconOrb(Lucide.Mail, c.info, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Text("بريد الفواتير والتنبيهات", style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
             if (current.isNotBlank()) Tag("مضبوط", c.success)
@@ -550,10 +552,7 @@ private fun BankOption(b: BankAccount, selected: Boolean, onSelect: () -> Unit, 
             Text(b.number, style = Theme.t.bodyStrong.copy(textDirection = TextDirection.Ltr), color = c.text)
             if (b.details.isNotBlank()) Text(b.details, style = Theme.t.caption, color = c.textFaint)
         }
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = 0.10f)).pressable(onClick = onCopy),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Copy, "نسخ الرقم", tint = c.primary, modifier = Modifier.size(16.dp)) }
+        MiniAction(Lucide.Copy, "نسخ الرقم", c.primary, onClick = onCopy)
     }
 }
 
@@ -569,7 +568,7 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
                     .pressable(enabled = !reading, onClick = onPick).padding(vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconOrb(Lucide.Upload, c.primary, size = 46.dp)
+                IconOrb(Lucide.Upload, c.primary, size = 44.dp)
                 Spacer(Modifier.height(8.dp))
                 Text(if (reading) "جارٍ تجهيز الملف" else "صورة التحويل", style = Theme.t.bodyStrong, color = c.text)
                 Text("JPG · PNG · WebP · PDF", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
@@ -583,7 +582,7 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
                 if (preview != null) {
                     Image(preview.asImageBitmap(), null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
                 } else {
-                    IconOrb(Lucide.FileText, c.danger, size = 64.dp, iconSize = 26.dp)
+                    IconOrb(Lucide.FileText, c.danger, size = 64.dp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

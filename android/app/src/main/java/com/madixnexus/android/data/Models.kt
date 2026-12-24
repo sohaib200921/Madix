@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import androidx.compose.runtime.getValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -20,10 +21,14 @@ data class UserInfo(
     val username: String = "",
     @SerialName("is_owner") val isOwner: Boolean = false,
     val permissions: List<String> = emptyList(),
+    /** تبويبات مركز المتابعة المتاحة (فارغة حين لا تظهر الصفحة) */
+    @SerialName("ops_tabs") val opsTabs: List<String> = emptyList(),
 )
 
 @Serializable
 data class NetworkInfo(
+    /** فرق توقيت الشبكة عن UTC بالثواني (من الخادم 2.9.0) */
+    val tz: Int? = null,
     val name: String = "",
     val logo: String = "",
     val currency: String = "₪",
@@ -164,6 +169,19 @@ data class Dashboard(
     val routers: List<RouterRow> = emptyList(),
     val alerts: List<AlertRow> = emptyList(),
     val unread: Int = 0,
+    /** الترتيب حسب حالة الشبكة (null بلا الأبراج والمواقع) */
+    val focus: DashFocus? = null,
+)
+
+/** لوحة التحكم حسب حالة الشبكة: التفضيل، والحالة (incident أو busy أو normal) وأسماء الأجهزة */
+@Serializable
+data class DashFocus(
+    val enabled: Boolean = false,
+    val state: String = "normal",
+    val count: Int = 0,
+    val names: List<String> = emptyList(),
+    /** اشتراكات فعّالة على الأجهزة المنقطعة */
+    val affected: Int? = null,
 )
 
 @Serializable
@@ -1529,7 +1547,8 @@ data class AiResult(
 @Serializable data class Heatmap(val title: String = "", val max: Double = 0.0, val rows: List<HeatRow> = emptyList())
 @Serializable data class ReportColumn(val label: String = "", val kind: String = "text")
 @Serializable data class ReportTable(val title: String = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
-@Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
+@Serializable data class ReportNote(val icon: String = "", val tone: String = "", val text: String = "")
+@Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val insights: List<ReportNote> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
 
 @Serializable
 data class FullReport(

@@ -104,21 +104,6 @@ fun Modifier.softShadow(shape: Shape, tint: Color? = null, elevation: Dp = 10.dp
 private val ShadowInk = Color(0xFF1E3A8A)
 private val PaperShade = Color(0xFFF8FAFF)
 
-/** أيقونة داخل هالة ملونة */
-@Composable
-fun IconOrb(icon: ImageVector, tint: Color, size: Dp = 40.dp, iconSize: Dp = 20.dp, shape: Shape = RoundedCornerShape(size * 0.34f)) {
-    Box(
-        Modifier
-            .size(size)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.26f), tint.copy(alpha = 0.10f))))
-            .border(1.dp, tint.copy(alpha = 0.30f), shape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
-    }
-}
-
 /** نقطة حالة؛ النابضة للأجهزة المتصلة */
 @Composable
 fun StatusDot(color: Color, pulse: Boolean = false, size: Dp = 8.dp) {

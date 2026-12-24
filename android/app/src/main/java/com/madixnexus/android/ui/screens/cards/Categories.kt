@@ -49,6 +49,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.CategoryStat
 import com.madixnexus.android.data.CategoryValues
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
@@ -260,7 +261,7 @@ private fun TicketSpecs(cat: CategoryStat) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp), maxLines = 2) {
         specs.forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(11.dp))
+                Icon(icon, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(12.dp))
                 Spacer(Modifier.width(3.dp))
                 Text(text, style = Theme.t.caption, color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false)
             }
@@ -273,7 +274,7 @@ private fun TicketIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
         Modifier.padding(start = 4.dp).size(32.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).pressable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(15.dp)) }
+    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(16.dp)) }
 }
 
 @Composable

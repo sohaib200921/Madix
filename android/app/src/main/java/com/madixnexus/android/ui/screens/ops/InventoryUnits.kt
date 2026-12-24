@@ -75,6 +75,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 
 // ---------------------------------------------------------------------
@@ -165,7 +166,7 @@ private fun UnitCard(u: InvUnit, modifier: Modifier, onClick: () -> Unit) {
     val tint = unitColor(c, u.status)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(unitIcon(u.status), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(unitIcon(u.status), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -173,7 +174,7 @@ private fun UnitCard(u: InvUnit, modifier: Modifier, onClick: () -> Unit) {
                 unitPlace(u)?.let { place ->
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(place, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -341,7 +342,7 @@ private fun UnitHead(u: InvUnit, onItem: () -> Unit) {
     val tint = unitColor(c, u.status)
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(unitIcon(u.status), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(unitIcon(u.status), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.statusLabel.ifBlank { u.status }, style = Theme.t.title, color = tint)
@@ -383,7 +384,7 @@ private fun PlaceLine(p: Place) {
         Modifier.fillMaxWidth().then(if (click != null) Modifier.pressable(haptic = false, onClick = click) else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(p.icon, p.tint, size = 36.dp, iconSize = 17.dp)
+        IconOrb(p.icon, p.tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.label, style = Theme.t.caption, color = c.textDim)
@@ -432,7 +433,7 @@ fun InventoryMovesScreen(item: Long? = null) {
     val c = Theme.c
     val s by app.session.state.collectAsState()
     val currency = s.network?.currency ?: "₪"
-    val today = remember { LocalDate.now() }
+    val today = remember { Fmt.today() }
     val start = if (item != null) today.withDayOfYear(1) else today.withDayOfMonth(1)
     val pager = rememberPager(
         "inv-moves:${item ?: 0}",

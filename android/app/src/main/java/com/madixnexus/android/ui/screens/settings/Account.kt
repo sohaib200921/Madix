@@ -1,7 +1,5 @@
 package com.madixnexus.android.ui.screens.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -51,13 +50,13 @@ import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.SettingRow
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.MainR
@@ -216,13 +215,7 @@ fun SecurityScreen() {
 }
 
 @Composable
-private fun RevokeButton(onClick: () -> Unit) {
-    val c = Theme.c
-    Box(
-        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(c.danger.copy(alpha = 0.12f)).pressable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(Lucide.X, "إلغاء", tint = c.danger, modifier = Modifier.size(18.dp)) }
-}
+private fun RevokeButton(onClick: () -> Unit) = MiniAction(Lucide.X, "إلغاء", Theme.c.danger, onClick = onClick)
 
 // ---------------------------------------------------------------------
 // تبديل الشبكة
@@ -338,17 +331,17 @@ fun AboutScreen() {
         item(key = "licenses-title") { SectionTitle("التراخيص") }
         item(key = "licenses") {
             Section(null) {
-                SettingRow(Lucide.Type, "خط Alexandria", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("Alexandria", "alexandria-ofl.txt") })
+                SettingRow(Lucide.Type, "خط Alexandria", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("Alexandria", "alexandria-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
+                SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.Type, "خط Manrope", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("Manrope", "manrope-ofl.txt") })
+                SettingRow(Lucide.Type, "خط Manrope", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("Manrope", "manrope-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, trailing = null)
+                SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, inset = 14.dp, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.QrCode, "مولّد رموز QR (Kazuhiko Arase)", subtitle = "MIT License", tint = c.textDim, onClick = { open("QR Code Generator", "qrcode-generator-mit.txt") })
+                SettingRow(Lucide.QrCode, "مولّد رموز QR (Kazuhiko Arase)", subtitle = "MIT License", tint = c.textDim, inset = 14.dp, onClick = { open("QR Code Generator", "qrcode-generator-mit.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.CodeXml, "AndroidX · Kotlin · OkHttp · Coil", subtitle = "Apache License 2.0", tint = c.textDim, trailing = null)
+                SettingRow(Lucide.CodeXml, "AndroidX · Kotlin · OkHttp · Coil", subtitle = "Apache License 2.0", tint = c.textDim, inset = 14.dp, trailing = null)
             }
         }
     }

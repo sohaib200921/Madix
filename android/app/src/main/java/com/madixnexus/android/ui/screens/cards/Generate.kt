@@ -53,6 +53,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Status
@@ -295,9 +296,7 @@ internal fun Panel(icon: ImageVector, title: String, trailing: (@Composable RowS
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(c.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = c.primary, modifier = Modifier.size(16.dp))
-            }
+            IconOrb(icon, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
             trailing?.invoke(this)

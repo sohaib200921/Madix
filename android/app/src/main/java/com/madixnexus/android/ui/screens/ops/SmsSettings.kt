@@ -52,6 +52,7 @@ import com.madixnexus.android.core.double
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.SmsSettings
 import com.madixnexus.android.data.SmsTemplate
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
@@ -380,7 +381,7 @@ private fun LinkCard(hasKey: Boolean, link: SmsLink?, checking: Boolean, sender:
     }
     Glass(modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(if (!hasKey || link?.ok == false) Lucide.Unplug else Lucide.ShieldCheck, tint, size = 46.dp, iconSize = 22.dp)
+            IconOrb(if (!hasKey || link?.ok == false) Lucide.Unplug else Lucide.ShieldCheck, tint, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("TweetSMS", style = Theme.t.label, color = c.textDim)
@@ -425,9 +426,7 @@ private fun Section(
     val c = Theme.c
     Glass(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-            }
+            IconOrb(icon, tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (trailing != null) {
@@ -496,7 +495,7 @@ private fun TemplateRow(t: SmsTemplate, modifier: Modifier, onEdit: () -> Unit, 
     val c = Theme.c
     Glass(modifier.fillMaxWidth(), onClick = onEdit, padding = PaddingValues(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.FileText, c.primary, size = 38.dp, iconSize = 18.dp)
+            IconOrb(Lucide.FileText, c.primary, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

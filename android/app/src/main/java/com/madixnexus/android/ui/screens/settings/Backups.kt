@@ -31,6 +31,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.ListRow
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
@@ -40,11 +41,12 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.Figures
-import com.madixnexus.android.ui.screens.network.MiniAction
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
 // النسخ الاحتياطية: إنشاء، تنزيل، حذف، واستعادة لمالك النظام

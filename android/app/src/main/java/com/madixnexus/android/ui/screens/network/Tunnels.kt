@@ -39,6 +39,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Sheet
@@ -53,7 +54,9 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.RouterFormR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // الأنفاق الآمنة: ربط أجهزة MikroTik بلا عنوان IP عام

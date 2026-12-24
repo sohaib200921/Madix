@@ -30,6 +30,7 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.data.PlatformStatus
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
@@ -67,9 +68,7 @@ internal fun NoticeBar(
             .border(1.dp, tint.copy(alpha = 0.28f), shape).padding(start = 14.dp, end = if (onClose != null) 6.dp else 14.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        }
+        IconOrb(icon, tint, size = 32.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             title?.let { Text(it, style = Theme.t.bodyStrong, color = c.text) }
