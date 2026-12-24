@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,28 +79,12 @@ fun LocationFields(
     error: String? = null,
 ) {
     val context = LocalContext.current
-    val notice = LocalNotice.current
-    val scope = rememberCoroutineScope()
     val c = Theme.c
-    var locating by remember { mutableStateOf(false) }
-
-    fun locate() {
-        locating = true
-        scope.launch {
-            val loc = currentLocation(context)
-            locating = false
-            if (loc == null) {
-                notice.error(if (!locationEnabled(context)) "خدمة الموقع متوقفة على الهاتف." else "تعذّر تحديد الموقع الحالي.")
-            } else {
-                onLat(coord(loc.latitude))
-                onLng(coord(loc.longitude))
-            }
-        }
+    val locator = rememberLocator { loc ->
+        onLat(coord(loc.latitude))
+        onLng(coord(loc.longitude))
     }
-
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.any { it }) locate() else notice.error("لم يُمنح إذن الوصول إلى الموقع.")
-    }
+    val locating = locator.busy
 
     Column(modifier) {
         if (sites != null) {
@@ -115,10 +100,7 @@ fun LocationFields(
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ActionChip("موقعي الحالي", Lucide.Signal, {
-                if (hasLocationPermission(context)) locate()
-                else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            }, enabled = !locating)
+            ActionChip("موقعي الحالي", Lucide.LocateFixed, locator.find, enabled = !locating)
             if (locating) {
                 Box(Modifier.size(28.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = c.primary, strokeWidth = 2.dp)
@@ -136,6 +118,36 @@ fun LocationFields(
                 )
             }
         }
+    }
+}
+
+/** طلب مكان الهاتف: [busy] أثناء البحث، و[find] يطلب الإذن إن لزم ثم يبدأ */
+class Locator(val busy: Boolean, val find: () -> Unit)
+
+@Composable
+fun rememberLocator(onFound: (Location) -> Unit): Locator {
+    val context = LocalContext.current
+    val notice = LocalNotice.current
+    val scope = rememberCoroutineScope()
+    val found by rememberUpdatedState(onFound)
+    var busy by remember { mutableStateOf(false) }
+
+    fun locate() {
+        busy = true
+        scope.launch {
+            val loc = try { currentLocation(context) } finally { busy = false }
+            if (loc != null) found(loc)
+            else notice.error(if (!locationEnabled(context)) "خدمة الموقع متوقفة على الهاتف." else "تعذّر تحديد الموقع الحالي.")
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted.values.any { it }) locate() else notice.error("لم يُمنح إذن الوصول إلى الموقع.")
+    }
+    return Locator(busy) {
+        if (busy) return@Locator
+        if (hasLocationPermission(context)) locate()
+        else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 }
 

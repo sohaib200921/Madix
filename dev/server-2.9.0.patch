@@ -321,10 +321,10 @@ index 46c4b91..1b237c4 100644
  
      private static function i(mixed $v): ?int
 diff --git a/app/Controllers/MobileNetController.php b/app/Controllers/MobileNetController.php
-index b3c7686..8b6b77d 100644
+index b3c7686..6392359 100644
 --- a/app/Controllers/MobileNetController.php
 +++ b/app/Controllers/MobileNetController.php
-@@ -109,6 +109,26 @@ final class MobileNetController extends Controller
+@@ -109,6 +109,32 @@ final class MobileNetController extends Controller
          ]);
      }
  
@@ -336,8 +336,8 @@ index b3c7686..8b6b77d 100644
 +        $types = static fn (array $list): array => array_map(static fn ($k, $v) => ['key' => (string) $k, 'label' => is_array($v) ? (string) $v[0] : (string) $v], array_keys($list), $list);
 +        return json_response([
 +            'ok' => true,
-+            // null حتى يحفظ أحد عرضاً: يضبط التطبيق الخريطة على ما فيها
-+            'view' => Settings::get('map.zoom', '') !== '' ? ['lat' => $lat, 'lng' => $lng, 'zoom' => $zoom] : null,
++            // saved: حفظ أحد عرضاً افتراضياً؛ وإلا يضبط التطبيق الخريطة على ما فيها، وتبدأ الفارغة من هذا العرض
++            'view' => ['lat' => $lat, 'lng' => $lng, 'zoom' => $zoom, 'saved' => Settings::get('map.zoom', '') !== ''],
 +            'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'placed' => (bool) $r['placed']], DB::rows(
 +                "SELECT r.id, r.name, (COALESCE(r.lat, s.lat) IS NOT NULL) AS placed FROM routers r LEFT JOIN sites s ON s.id = r.site_id WHERE 1 = 1$scope ORDER BY placed, r.name",
 +                $params
@@ -346,6 +346,12 @@ index b3c7686..8b6b77d 100644
 +            'site_types' => $types(Geo::SITE_TYPES), 'link_types' => $types(Geo::LINK_TYPES),
 +            'can' => ['manage' => can('map.manage'), 'rename' => can('routers.manage'), 'subscribers' => can('map.manage') && can('subscribers.manage')],
 +        ]);
++    }
++
++    /** حالة أجهزة الخريطة ومرورها وحدها، للتحديث الدوري دون إعادة تنزيل النقاط والمشتركين */
++    public function mapLive(Request $request): Response
++    {
++        return json_response(['ok' => true, 'routers' => MapController::live()]);
 +    }
 +
      /** قيم نموذج التعديل (كلمة مرور API لا تُرسل أبداً) */
@@ -862,7 +868,7 @@ index 0000000..c4a1fb2
 +  <div class="flex gap-2 mt-2"><a class="btn btn-primary" href="intent://back#Intent;scheme=madixnexus;package=com.madixnexus.android;end"><?= icon('smartphone') ?>العودة إلى التطبيق</a></div>
 +</div>
 diff --git a/app/routes.php b/app/routes.php
-index 9305d5a..0e31f97 100644
+index 9305d5a..b7902ef 100644
 --- a/app/routes.php
 +++ b/app/routes.php
 @@ -223,6 +223,9 @@ return static function (Router $r): void {
@@ -883,7 +889,7 @@ index 9305d5a..0e31f97 100644
      $r->get($v . '/net-devices', [$mo, 'devices'], $app('devices.view'));
      $r->post($v . '/net-devices/block', [DeviceController::class, 'block'], $app('devices.block'));
      $r->post($v . '/net-devices/unblock', [DeviceController::class, 'unblock'], $app('devices.block'));
-@@ -253,17 +257,32 @@ return static function (Router $r): void {
+@@ -253,17 +257,33 @@ return static function (Router $r): void {
      $r->post($v . '/distributors/{id}', [DistributorController::class, 'update'], $app('distributors.manage'));
      $r->post($v . '/distributors/{id}/payment', [DistributorController::class, 'payment'], $app('distributors.payments'));
      $r->post($v . '/distributors/{id}/delete', [DistributorController::class, 'destroy'], $app('distributors.manage'));
@@ -902,6 +908,7 @@ index 9305d5a..0e31f97 100644
      $r->get($v . '/map', [MapController::class, 'data'], $app('map.view'));
 +    // أدوات الخريطة (2.9.0): الاستهلاك، إعادة تشغيل اليوم، والتعديل من التطبيق
 +    $r->get($v . '/map/options', [\App\Controllers\MobileNetController::class, 'mapOptions'], $app('map.view'));
++    $r->get($v . '/map/live', [\App\Controllers\MobileNetController::class, 'mapLive'], $app('map.view'));
 +    $r->get($v . '/map/heat', [MapController::class, 'heat'], $app('map.view'));
 +    $r->get($v . '/map/replay', [MapController::class, 'replay'], $app('map.view'));
 +    $r->post($v . '/map/position', [MapController::class, 'position'], $app('map.manage'));
@@ -916,7 +923,7 @@ index 9305d5a..0e31f97 100644
      $r->get($v . '/assistant', [$mo, 'assistantInfo'], $app('assistant.use'));
      $r->post($v . '/assistant', [$mo, 'assistantAsk'], $app('assistant.use'));
      $r->post($v . '/assistant/confirm', [$mo, 'assistantConfirm'], $app('assistant.use'));
-@@ -284,6 +303,10 @@ return static function (Router $r): void {
+@@ -284,6 +304,10 @@ return static function (Router $r): void {
      $r->post($v . '/inventory/{id}', [InventoryController::class, 'update'], $app('inventory.manage'));
      $r->post($v . '/inventory/{id}/delete', [InventoryController::class, 'destroy'], $app('inventory.manage'));
      $r->get($v . '/subscribers/lookup', [$mx, 'subscriberLookup'], $app(['subscribers.view', 'inventory.manage', 'maintenance.manage']));
@@ -927,7 +934,7 @@ index 9305d5a..0e31f97 100644
      $r->get($v . '/sms/recipients', [SmsController::class, 'recipients'], $app('sms.send'));
      $r->get($v . '/sms/settings', [$mx, 'smsSettings'], $app('sms.manage'));
      $r->post($v . '/sms/settings', [SmsController::class, 'settingsSave'], $app('sms.manage'));
-@@ -372,8 +395,12 @@ return static function (Router $r): void {
+@@ -372,8 +396,12 @@ return static function (Router $r): void {
      $r->post($v . '/telegram/report', [TelegramController::class, 'report'], $app('telegram.manage'));
      $r->get($v . '/telegram/links', [$ms, 'telegramLinks'], $app('telegram.manage'));
      $r->post($v . '/telegram/links/{id}/delete', [TelegramController::class, 'unlink'], $app('telegram.manage'));
@@ -940,7 +947,7 @@ index 9305d5a..0e31f97 100644
      $r->get($v . '/settings/system', [$ms, 'settings'], $app('settings.manage'));
      $r->post($v . '/settings', [SettingsController::class, 'update'], $app('settings.manage'));
      $r->get($v . '/settings/backups', [$ms, 'backups'], $app('backup.manage'));
-@@ -381,6 +408,15 @@ return static function (Router $r): void {
+@@ -381,6 +409,15 @@ return static function (Router $r): void {
      $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
      $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
      $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));

@@ -55,6 +55,8 @@ data class Session(
     /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
     val mapSatellite: Boolean = false,
     val mapLabels: Boolean = true,
+    /** طبقات الخريطة المخفية */
+    val mapHidden: Set<String> = emptySet(),
     /** صوت التنبيهات الجديدة في غرفة التحكم */
     val controlSound: Boolean = false,
     val bio: BioRecord? = null,
@@ -95,6 +97,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             mapSatellite = p[K.mapBase] == "satellite",
             mapLabels = p[K.mapLabels] != "0",
+            mapHidden = p[K.mapHidden].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             controlSound = p[K.controlSound] == "1",
             bio = p[K.bio]?.let { runCatching { AppJson.decodeFromString(BioRecord.serializer(), it) }.getOrNull() }?.takeIf { vault.bioReady() },
             lastUsername = p[K.lastUsername] ?: "",
@@ -207,6 +210,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(mapSatellite = on) }
     }
 
+    suspend fun setMapHidden(layers: Set<String>) {
+        edit { it[K.mapHidden] = layers.joinToString(",") }
+        _state.update { it.copy(mapHidden = layers) }
+    }
+
     suspend fun setMapLabels(on: Boolean) {
         edit { it[K.mapLabels] = if (on) "1" else "0" }
         _state.update { it.copy(mapLabels = on) }
@@ -242,6 +250,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val menuClosed = stringPreferencesKey("menu_closed")
         val mapBase = stringPreferencesKey("map_base")
         val mapLabels = stringPreferencesKey("map_labels")
+        val mapHidden = stringPreferencesKey("map_hidden")
         val controlSound = stringPreferencesKey("control_sound")
         val bio = stringPreferencesKey("bio")
         val lastUsername = stringPreferencesKey("last_username")

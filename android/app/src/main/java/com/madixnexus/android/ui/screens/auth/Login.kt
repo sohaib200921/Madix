@@ -3,7 +3,6 @@ package com.madixnexus.android.ui.screens.auth
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
-import android.provider.Settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -161,6 +160,7 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.findActivity
+import com.madixnexus.android.ui.components.motionAllowed
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
@@ -1654,13 +1654,6 @@ private fun rememberSceneArt(): SceneArt? {
             runCatching { SceneArt(decode(resources, R.drawable.login_scene), decode(resources, R.drawable.login_beacon)) }.getOrNull()
         }
     }.value
-}
-
-/** الحركة تتوقف حين يطفئ المستخدم الحركات من إعدادات الجهاز */
-@Composable
-private fun motionAllowed(): Boolean {
-    val context = LocalContext.current
-    return remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f }
 }
 
 @Composable

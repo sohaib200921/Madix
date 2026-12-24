@@ -377,6 +377,17 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "map" to { MapScreen() },
         "map-site" to { MapScreen("site:1") },
         "map-router" to { MapScreen("router:7") },
+        "map-link-card" to { MapScreen("link:1") },
+        "map-sub" to { MapScreen("sub:1") },
+        "map-node" to { MapScreen("node:" + node()) },
+        "map-layers" to { MapScreen() },
+        "map-search" to { MapScreen() },
+        "map-heat" to { MapScreen() },
+        "map-replay" to { MapScreen() },
+        "map-add" to { MapScreen() },
+        "map-aim" to { MapScreen("site:1") },
+        "map-place" to { MapScreen() },
+        "map-link" to { MapScreen("site:1") },
         "distributors" to { DistributorsScreen() },
         "distributor" to { DistributorScreen(1) },
         "distributor-form" to { DistributorFormScreen(1) },
@@ -503,7 +514,11 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
         "usage-settings" to "الكشف والتنبيه", "plans-order" to "ترتيب الباقات",
+        "map-layers" to "الطبقات", "map-search" to "بحث في الخريطة", "map-heat" to "الطبقات>الاستهلاك>تكبير", "map-replay" to "الطبقات>إعادة تشغيل اليوم>اليوم السابق",
+        "map-add" to "إضافة إلى الخريطة", "map-aim" to "تحريك", "map-place" to "إضافة إلى الخريطة>جهاز MikroTik>هنا", "map-link" to "رابط",
     )
+
+    private fun node(): Long = runBlocking { app.repo.map() }.nodes.first().id
 
     /** قائمة ملصوقة تُرتّب في جدول، ثم يُحفظ فيه خطأ أو يُفتح صف منه */
     private fun sorted(step: String) {
@@ -517,8 +532,16 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     private fun interact(name: String) {
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
-        // ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة
-        val tap = taps[name] ?: return
+        // خطوات متتابعة بينها >
+        taps[name]?.split('>')?.forEach(::tap) ?: return
+        if (name == "menu-search") {
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")
+            settle()
+        }
+    }
+
+    /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة */
+    private fun tap(tap: String) {
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1
         val part = tap.startsWith("~")
         val label = tap.removePrefix("~").removePrefix("$nth:")
@@ -526,10 +549,6 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
         compose.onAllNodes(target)[nth - 1].performClick()
         settle()
-        if (name == "menu-search") {
-            compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")
-            settle()
-        }
     }
 
     /** ينتظر انتهاء طلبات الشبكة وبلاطات الخريطة ثم الحركات الأولى */

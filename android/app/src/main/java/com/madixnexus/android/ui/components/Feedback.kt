@@ -363,25 +363,42 @@ fun <T> SearchPicker(
     detail: (T) -> String? = { null },
     hay: (T) -> String = text,
     value: (T) -> String = { o -> detail(o)?.let { "${text(o)}  $it" } ?: text(o) },
+    leading: (@Composable (T) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     PickerBox(label, selected?.let(value), "—", modifier, icon, error) { open = true }
-    if (open) {
-        var query by remember { mutableStateOf("") }
-        val shown = remember(options, query) {
-            val words = searchNorm(query).split(' ').filter { it.isNotEmpty() }
-            if (words.isEmpty()) options else options.filter { o -> searchNorm(hay(o)).let { h -> words.all { it in h } } }
+    if (open) SearchSheet(label, options, text, { onSelect(it); open = false }, { open = false }, selected, detail, hay, leading)
+}
+
+/** لوحة بحث في قائمة: يُبحث في [hay] بأي ترتيب للكلمات، و[leading] ما يسبق اسم كل صف */
+@Composable
+fun <T> SearchSheet(
+    title: String,
+    options: List<T>,
+    text: (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    selected: T? = null,
+    detail: (T) -> String? = { null },
+    hay: (T) -> String = text,
+    leading: (@Composable (T) -> Unit)? = null,
+) {
+    var query by remember { mutableStateOf("") }
+    // يُوحَّد النص مرة واحدة، فتبقى الكتابة سلسة في القوائم الطويلة
+    val hays = remember(options) { options.map { searchNorm(hay(it)) } }
+    val shown = remember(hays, query) {
+        val words = searchNorm(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) options else options.filterIndexed { i, _ -> words.all { it in hays[i] } }
+    }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (options.indexOf(selected) - 2).coerceAtLeast(0))
+    LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem(0) }
+    Sheet(title, onDismiss, scroll = false) {
+        SearchBox(query, { query = it }, onSubmit = { shown.firstOrNull()?.let(onSelect) })
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
+            items(shown) { o -> PickerRow(text(o), o == selected, detail(o), leading?.let { { it(o) } }) { onSelect(o) } }
         }
-        val list = rememberLazyListState(initialFirstVisibleItemIndex = (options.indexOf(selected) - 2).coerceAtLeast(0))
-        LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem(0) }
-        Sheet(label, onDismiss = { open = false }, scroll = false) {
-            SearchBox(query, { query = it }, onSubmit = { shown.firstOrNull()?.let { onSelect(it); open = false } })
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
-                items(shown) { o -> PickerRow(text(o), o == selected, detail(o)) { onSelect(o); open = false } }
-            }
-            if (shown.isEmpty()) EmptyState(Lucide.Search, "لا نتائج")
-        }
+        if (shown.isEmpty()) EmptyState(Lucide.Search, "لا نتائج")
     }
 }
 
@@ -439,7 +456,7 @@ fun <T> PickerChip(
 }
 
 @Composable
-fun PickerRow(text: String, on: Boolean, detail: String? = null, onClick: () -> Unit) {
+fun PickerRow(text: String, on: Boolean, detail: String? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
@@ -448,9 +465,13 @@ fun PickerRow(text: String, on: Boolean, detail: String? = null, onClick: () -> 
             .clip(RoundedCornerShape(14.dp))
             .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = if (leading == null) 14.dp else 10.dp, vertical = if (leading == null) 14.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(12.dp))
+        }
         Text(text, style = Theme.t.body, color = if (on) c.primary else c.text, modifier = Modifier.weight(1f))
         if (detail != null) Text(detail, style = Theme.t.label, color = if (on) c.primary else c.textDim, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
         if (on) Icon(Lucide.Check, null, tint = c.primary, modifier = Modifier.padding(start = 8.dp).size(18.dp))

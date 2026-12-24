@@ -1610,15 +1610,18 @@ data class Employee(
 data class MapSite(
     val id: Long = 0, val name: String = "", val type: String = "", val lat: Double = 0.0, val lng: Double = 0.0,
     val area: String? = null, val routers: Int = 0, val subscribers: Int = 0,
+    val height: Int? = null, val address: String? = null, val units: Int = 0,
 )
 
+/** [own] إحداثياته خاصة به؛ وإلا فهو في مكان موقعه */
 @Serializable
 data class MapRouter(
     val id: Long = 0, val name: String = "", val status: String = "", val lat: Double = 0.0, val lng: Double = 0.0,
     val clients: Int = 0, val cpu: Int? = null, val site: String? = null, @SerialName("site_id") val siteId: Long? = null, val bps: Long = 0,
+    val own: Boolean = false,
 )
 
-@Serializable data class MapSub(val id: Long = 0, val name: String = "", val plan: String? = null, val state: String = "", val online: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0)
+@Serializable data class MapSub(val id: Long = 0, val name: String = "", val plan: String? = null, val site: String? = null, val state: String = "", val online: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0)
 /** راوتر على الخريطة (طبقة «راوترات» في الموقع) */
 @Serializable data class MapNode(val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
 @Serializable data class MapEnd(val of: String = "site", val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
@@ -1633,6 +1636,7 @@ data class MapData(
     val subscribers: List<MapSub> = emptyList(),
     val nodes: List<MapNode> = emptyList(),
     val links: List<MapLink> = emptyList(),
+    val unplaced: Unplaced = Unplaced(),
 )
 
 @Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: String = "", val sub: String? = null, val url: String = "")

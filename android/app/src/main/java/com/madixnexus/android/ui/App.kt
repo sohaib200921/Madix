@@ -34,6 +34,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.NoticeHost
@@ -387,7 +388,7 @@ private fun MainNav() {
 
             composable<RoutersR> { val r = it.toRoute<RoutersR>(); RoutersScreen(r.area, r.title) }
             composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }
-            composable<RouterFormR> { it.toRoute<RouterFormR>().let { r -> RouterFormScreen(r.id, r.host, r.name) } }
+            composable<RouterFormR> { it.toRoute<RouterFormR>().let { r -> RouterFormScreen(r.id, r.host, r.name, r.lat, r.lng) } }
             composable<RouterConnectR> { RouterConnectScreen(it.toRoute<RouterConnectR>().id) }
             composable<RouterTabR> { it.toRoute<RouterTabR>().let { r -> RouterTabScreen(r.id, r.tab, r.name) } }
             composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
@@ -395,7 +396,7 @@ private fun MainNav() {
             composable<MapR> { MapScreen(it.toRoute<MapR>().focus) }
             composable<SitesR> { SitesScreen() }
             composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
-            composable<SiteFormR> { SiteFormScreen(it.toRoute<SiteFormR>().id) }
+            composable<SiteFormR> { it.toRoute<SiteFormR>().let { r -> SiteFormScreen(r.id, r.lat, r.lng) } }
             composable<TunnelsR> { TunnelsScreen() }
             composable<CablesR> { CablesScreen(it.toRoute<CablesR>().router) }
             composable<CableTestR> { it.toRoute<CableTestR>().let { r -> CableTestScreen(r.router, r.port, r.name) } }

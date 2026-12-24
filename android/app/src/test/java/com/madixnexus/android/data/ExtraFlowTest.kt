@@ -87,20 +87,20 @@ class ExtraFlowTest {
         val id = app.repo.distributors().items.first().id
         val before = app.repo.distributor(id)
         assertNotNull(before.defaultTarget)
-        val form = DistributorFormModel().apply { fill(before.distributor!!) }
+        val form = DistributorFormModel().apply { fill(before.distributor) }
         try {
             form.target = "750"
             form.commissionOff = true
             app.repo.distributorSave(id, form.body(commission = true))
-            app.repo.distributor(id).distributor!!.let {
+            app.repo.distributor(id).distributor.let {
                 assertEquals(750, it.targetCards)
                 assertTrue(it.commissionOff)
             }
         } finally {
-            app.repo.distributorSave(id, DistributorFormModel().apply { fill(before.distributor!!) }.body(commission = true))
+            app.repo.distributorSave(id, DistributorFormModel().apply { fill(before.distributor) }.body(commission = true))
         }
-        val after = app.repo.distributor(id).distributor!!
-        assertEquals(before.distributor!!.targetCards to before.distributor.commissionOff, after.targetCards to after.commissionOff)
+        val after = app.repo.distributor(id).distributor
+        assertEquals(before.distributor.targetCards to before.distributor.commissionOff, after.targetCards to after.commissionOff)
 
         val sheet = app.repo.download("distributors/$id/statement", mapOf("format" to "xlsx"))
         assertTrue(sheet.name.endsWith(".xlsx"))

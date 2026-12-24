@@ -11,7 +11,7 @@ import java.net.URLEncoder
 // الشبكة
 @Serializable data class RoutersR(val area: Long? = null, val title: String? = null)
 @Serializable data class RouterR(val id: Long)
-@Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null)
+@Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null, val lat: String? = null, val lng: String? = null)
 @Serializable data class RouterConnectR(val id: Long? = null)
 @Serializable data class RouterTabR(val id: Long, val tab: String, val name: String? = null)
 @Serializable data class SessionsR(val router: Long? = null)
@@ -19,7 +19,7 @@ import java.net.URLEncoder
 @Serializable data class MapR(val focus: String? = null)
 @Serializable data object SitesR
 @Serializable data class SiteR(val id: Long)
-@Serializable data class SiteFormR(val id: Long? = null)
+@Serializable data class SiteFormR(val id: Long? = null, val lat: String? = null, val lng: String? = null)
 @Serializable data object TunnelsR
 @Serializable data class CablesR(val router: Long? = null)
 @Serializable data class CableTestR(val router: Long, val port: String, val name: String? = null)
@@ -196,7 +196,7 @@ fun routeFor(link: String): Any? {
             else -> SubscribersR(area = query["area"]?.toLongOrNull())
         }
         "routers" -> when {
-            create -> RouterFormR()
+            create -> RouterFormR(lat = query["lat"], lng = query["lng"])
             path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
             path.getOrNull(1) == "logins" -> DeviceLoginsR(query["f"]?.takeIf { it in setOf("strange", "failed") })
             edit -> RouterFormR(id)
@@ -267,9 +267,9 @@ fun routeFor(link: String): Any? {
             "settings" -> SmsSettingsR
             else -> SmsR(query["text"]?.takeIf { it.isNotBlank() })
         }
-        "map" -> MapR(query["focus"]?.takeIf { Regex("(sub|site|router):\\d+").matches(it) })
+        "map" -> MapR(query["focus"]?.takeIf { Regex("(sub|site|router|node):\\d+").matches(it) })
         "sites" -> when {
-            create -> SiteFormR()
+            create -> SiteFormR(lat = query["lat"], lng = query["lng"])
             edit -> SiteFormR(id)
             id != null -> SiteR(id)
             else -> SitesR

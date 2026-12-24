@@ -24,6 +24,8 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
@@ -31,6 +33,9 @@ import kotlin.math.log2
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sinh
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 /** خلفيات الخريطة، من مصادر خريطة الموقع نفسها حين لا يكون فيه مفتاح Google */
@@ -63,8 +68,22 @@ fun mercY(lat: Double): Double {
     return (1.0 - ln(tan(r) + 1.0 / cos(r)) / PI) / 2.0
 }
 
+/** عكس الإسقاط: خط الطول والعرض من مربع العالم */
+fun lngOf(x: Double): Double = x * 360.0 - 180.0
+
+fun latOf(y: Double): Double = atan(sinh(PI * (1.0 - 2.0 * y))) * 180.0 / PI
+
 /** عرض العالم بالبكسل عند تكبير [zoom]، وكل بلاطة [tilePx] بكسل في مستواها */
 fun worldPx(zoom: Float, tilePx: Float): Double = tilePx * 2.0.pow(zoom.toDouble())
+
+/** أمتار البكسل الواحد عند خط العرض [lat] */
+fun metersPerPx(lat: Double, zoom: Float, tilePx: Float): Double = 40_075_016.0 * cos(lat * PI / 180.0) / worldPx(zoom, tilePx)
+
+/** المسافة على الأرض بالأمتار */
+fun metersBetween(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
+    val a = sin((lat2 - lat1) * PI / 360.0).pow(2) + cos(lat1 * PI / 180.0) * cos(lat2 * PI / 180.0) * sin((lng2 - lng1) * PI / 360.0).pow(2)
+    return 2 * 6_371_008.8 * asin(sqrt(a.coerceAtMost(1.0)))
+}
 
 /** البلاطات الظاهرة: مستواها z، ومجال الأعمدة x0..x1 والصفوف y0..y1 */
 data class TileRange(val z: Int, val x0: Int, val x1: Int, val y0: Int, val y1: Int)

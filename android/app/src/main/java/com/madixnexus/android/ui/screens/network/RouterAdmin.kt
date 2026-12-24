@@ -165,7 +165,7 @@ private data class RouterFormLoad(val options: RouterOptions, val router: Router
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null) {
+fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null, lat: String? = null, lng: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Theme.c
@@ -188,6 +188,9 @@ fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null) {
         d.router?.let { vm.fill(it) } ?: run {
             host?.let { vm.host = it }
             name?.let { vm.name = it }
+            // مكان اختاره على الخريطة
+            lat?.let { vm.lat = it }
+            lng?.let { vm.lng = it }
         }
     }
 

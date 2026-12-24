@@ -5,8 +5,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -24,6 +29,8 @@ import com.madixnexus.android.ui.shots.FakeTiles
 import com.madixnexus.android.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -35,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * صفحة الخريطة ببيانات الخادم المحلي (dev/local-server.sh) وبلاطات مولّدة: فتحها على موقع، والوصول من بطاقته
- * لأجهزته المرسومة فوقه، والرجوع لموقع الجهاز من بطاقته، والضغط على العلامة وعلى مكان فارغ.
+ * لأجهزته ثم الرجوع إليه، والطبقات، وتحريك عنصر، والاستهلاك وإعادة اليوم، وخريطة غرفة التحكم.
  * يُتخطّى إن لم يكن الخادم يعمل.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -76,15 +83,26 @@ class MapScreenTest {
         settle()
     }
 
-    @Test
-    fun siteCardReachesStackedDevicesAndBack() {
+    private fun open(focus: String? = null, embedded: Boolean = false) {
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
-                MadixTheme { MapScreen("site:1") }
+                MadixTheme { MapScreen(focus, embedded) }
             }
         }
         settle()
-        // الموقع المطلوب مختار، وفي بطاقته أجهزته المرسومة فوقه
+    }
+
+    private fun press(text: String) {
+        compose.onNode(hasText(text) or hasContentDescription(text)).performClick()
+        settle()
+    }
+
+    private fun gone(text: String) = compose.onAllNodesWithText(text).assertCountEquals(0)
+
+    @Test
+    fun siteCardReachesItsDevicesAndBack() {
+        open("site:1")
+        // الموقع المطلوب مختار، وفي بطاقته أجهزته
         compose.onNodeWithText("تفاصيل الموقع").assertExists()
         compose.onNodeWithText("الرمال الرئيسي").assertExists()
         compose.onNodeWithText("خانيونس الشرقي").performClick()
@@ -94,13 +112,82 @@ class MapScreenTest {
         compose.onNodeWithText("برج الرمال").performClick()
         settle()
         compose.onNodeWithText("تفاصيل الموقع").assertExists()
-        // الموقع في وسط العرض و42% من الطول: الضغط عليه يختار الجهاز المرسوم فوقه، كما في الموقع
-        tap(0.5f, 0.42f)
-        compose.onNodeWithText("تفاصيل الجهاز").assertExists()
-        compose.onNodeWithText("خانيونس الشرقي").assertExists()
-        // مكان فارغ يغلق البطاقة
+        // مكان فارغ يغلق البطاقة، والضغط على علامة الموقع يفتحها: أجهزته لا تغطيها
         tap(0.8f, 0.3f)
-        compose.onAllNodesWithText("تفاصيل الجهاز").assertCountEquals(0)
-        compose.onAllNodesWithText("تفاصيل الموقع").assertCountEquals(0)
+        gone("تفاصيل الجهاز")
+        gone("تفاصيل الموقع")
+        tap(0.5f, 0.42f)
+        compose.onNodeWithText("تفاصيل الموقع").assertExists()
+    }
+
+    @Test
+    fun layersHideAndReturn() {
+        open("site:1")
+        press("الطبقات")
+        compose.onNodeWithText("حفظ هذا العرض كافتراضي").assertExists()
+        press("المواقع")
+        // إخفاء طبقة العنصر المختار يغلق بطاقته، ويبقى الاختيار محفوظاً في الجهاز
+        gone("تفاصيل الموقع")
+        assertEquals(setOf("sites"), app.session.current.mapHidden)
+        press("المواقع")
+        assertEquals(emptySet<String>(), app.session.current.mapHidden)
+        compose.onNodeWithText("تفاصيل الموقع").assertExists()
+    }
+
+    @Test
+    fun aimingMovesNothingUntilSaved() {
+        open("site:1")
+        press("تحريك")
+        compose.onNodeWithText("حفظ المكان").assertExists()
+        gone("تفاصيل الموقع")
+        press("إلغاء")
+        gone("حفظ المكان")
+        val before = runBlocking { app.repo.map() }.sites.first { it.id == 1L }
+
+        // نقل فعلي بضغطة على مكان آخر، ثم التراجع من الرسالة
+        press("بحث في الخريطة")
+        compose.onAllNodesWithText("برج الرمال").onLast().performClick()
+        settle()
+        press("تحريك")
+        tap(0.75f, 0.35f)
+        press("حفظ المكان")
+        val moved = runBlocking { app.repo.map() }.sites.first { it.id == 1L }
+        try {
+            assertTrue(moved.lng > before.lng && moved.lat > before.lat)
+            compose.onNodeWithText("تفاصيل الموقع").assertExists()
+        } finally {
+            runBlocking { app.repo.mapMove("site", 1, before.lat, before.lng) }
+        }
+    }
+
+    @Test
+    fun heatAndReplayOpenAndClose() {
+        open()
+        press("الطبقات")
+        press("الاستهلاك")
+        compose.onNodeWithText("آخر 24 ساعة").assertExists()
+        press("الطبقات")
+        press("إعادة تشغيل اليوم")
+        gone("آخر 24 ساعة")
+        val at = compose.onNodeWithContentDescription("الوقت")
+        at.performTouchInput { click(Offset(1f, height / 2f)) }
+        settle()
+        compose.onNodeWithText("00:00").assertExists()
+        press("اليوم السابق")
+        // اليوم الماضي يبدأ من أوله
+        compose.onNodeWithText("00:00").assertExists()
+        press("إغلاق")
+        compose.onAllNodesWithContentDescription("الوقت").assertCountEquals(0)
+    }
+
+    /** خريطة غرفة التحكم بلا شريط علوي ولا أدوات، ومع ذلك تُفتح على الشبكة كلها */
+    @Test
+    fun embeddedMapOpensOnTheNetwork() {
+        open(embedded = true)
+        compose.onAllNodesWithContentDescription("الطبقات").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("إضافة إلى الخريطة").assertCountEquals(0)
+        // كل الشبكة ظاهرة: علامة على الأقل في وسط الشاشة الأفقي تُفتح بالضغط على اسمها
+        compose.onNodeWithContentDescription("كل الشبكة").assertExists()
+        assertTrue("لم تُطلب بلاطات حول الشبكة", tiles.version > 0)
     }
 }

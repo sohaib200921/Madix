@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -140,31 +141,45 @@ fun DateField(value: String, onChange: (String) -> Unit, label: String, modifier
         }
         if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
     }
-    if (open) {
-        val initial = runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
-        val state = rememberDatePickerState(initialSelectedDateMillis = initial ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                TextButton({
-                    state.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) }
-                    open = false
-                }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
-            },
-            dismissButton = { TextButton({ open = false }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-            colors = DatePickerDefaults.colors(containerColor = c.surface),
-        ) {
-            DatePicker(
-                state = state,
-                showModeToggle = false,
-                colors = DatePickerDefaults.colors(
-                    containerColor = c.surface, titleContentColor = c.textDim, headlineContentColor = c.text,
-                    weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
-                    todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
-                    yearContentColor = c.text, selectedYearContainerColor = c.primary,
-                ),
-            )
-        }
+    if (open) DateDialog(value, { onChange(it); open = false }, { open = false })
+}
+
+/** نافذة اختيار يوم؛ [min] و[max] أول يوم وآخر يوم يمكن اختياره */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateDialog(value: String, onPick: (String) -> Unit, onDismiss: () -> Unit, min: String? = null, max: String? = null) {
+    val c = Theme.c
+    fun ms(day: String?): Long? = day?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
+    val first = remember(min) { ms(min) ?: Long.MIN_VALUE }
+    val last = remember(max) { ms(max) ?: Long.MAX_VALUE }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = ms(value) ?: System.currentTimeMillis(),
+        selectableDates = remember(first, last) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in first..last
+            }
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({
+                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) } ?: onDismiss()
+            }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
+        colors = DatePickerDefaults.colors(containerColor = c.surface),
+    ) {
+        DatePicker(
+            state = state,
+            showModeToggle = false,
+            colors = DatePickerDefaults.colors(
+                containerColor = c.surface, titleContentColor = c.textDim, headlineContentColor = c.text,
+                weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
+                todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
+                yearContentColor = c.text, selectedYearContainerColor = c.primary,
+            ),
+        )
     }
 }
 

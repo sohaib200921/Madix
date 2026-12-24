@@ -421,8 +421,9 @@ class SiteFormModel : ViewModel() {
 
 private data class SiteFormLoad(val list: SitesList, val site: SiteRow?)
 
+/** [lat] و[lng] مكان اختاره المستخدم على الخريطة، فيعود إليها بعد الحفظ والموقع الجديد مختار */
 @Composable
-fun SiteFormScreen(id: Long?) {
+fun SiteFormScreen(id: Long?, lat: String? = null, lng: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val run = rememberRunner()
@@ -440,14 +441,20 @@ fun SiteFormScreen(id: Long?) {
         val d = load.data ?: return@LaunchedEffect
         if (vm.ready) return@LaunchedEffect
         vm.ready = true
-        d.site?.let { vm.fill(it) }
+        d.site?.let { vm.fill(it) } ?: run {
+            lat?.let { vm.lat = it }
+            lng?.let { vm.lng = it }
+        }
     }
 
     fun save() {
         run.run("save", onDone = { r ->
             app.changed()
             val newId = r.newId ?: r.raw.long("id")
-            if (id == null && newId != null) nav.navigate(SiteR(newId)) { popUpTo<SiteFormR> { inclusive = true } } else nav.popBackStack()
+            if (lat != null && newId != null) {
+                nav.previousBackStackEntry?.savedStateHandle?.set(MAP_PICK, "site:$newId")
+                nav.popBackStack()
+            } else if (id == null && newId != null) nav.navigate(SiteR(newId)) { popUpTo<SiteFormR> { inclusive = true } } else nav.popBackStack()
         }) { app.repo.siteSave(id, vm.body()) }
     }
 

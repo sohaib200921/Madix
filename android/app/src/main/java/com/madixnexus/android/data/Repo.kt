@@ -136,6 +136,24 @@ class Repo(private val api: ApiClient) {
     suspend fun powerDetail(id: Long, range: String): PowerDetail = get("power/$id", mapOf("range" to range))
     suspend fun powerUpdate(id: Long, body: Map<String, Any?>) = act("power/$id", body)
     suspend fun map(): MapData = get("map")
+    suspend fun mapOptions(): MapOptions = get("map/options")
+    suspend fun mapLive(): List<MapLive> = get<MapLiveList>("map/live").routers
+    suspend fun mapHeat(): MapHeat = MapHeat.of(api.get("map/heat"))
+    suspend fun mapReplay(date: String?): MapReplay = MapReplay.of(api.get("map/replay", mapOf("date" to date)))
+    /** [type]: site أو router أو subscriber أو node */
+    suspend fun mapMove(type: String, id: Long, lat: Double, lng: Double) = act("map/position", mapOf("type" to type, "id" to id, "lat" to lat, "lng" to lng))
+    suspend fun mapSaveView(lat: Double, lng: Double, zoom: Int) = act("map/view", mapOf("lat" to lat, "lng" to lng, "zoom" to zoom))
+    suspend fun mapRouterPlace(id: Long, name: String, lat: Double, lng: Double) =
+        act("map/router", mapOf("id" to id, "name" to name, "lat" to "$lat", "lng" to "$lng"))
+    suspend fun mapRouterRemove(id: Long) = act("map/router/$id/remove")
+    /** إضافة راوتر بمكانه، أو تعديل اسم موجود */
+    suspend fun mapNodeSave(id: Long?, name: String, lat: Double? = null, lng: Double? = null) =
+        act(if (id == null) "map/nodes" else "map/nodes/$id", mapOf("name" to name, "lat" to lat?.toString(), "lng" to lng?.toString()))
+    suspend fun mapNodeDelete(id: Long) = act("map/nodes/$id/delete")
+    suspend fun mapLinkAdd(a: String, b: String, type: String, capacity: String, label: String) =
+        act("map/links", mapOf("a" to a, "b" to b, "type" to type, "capacity" to capacity, "label" to label))
+    /** رابط بين موقعين برقمه، وغيره بصيغة "m3" */
+    suspend fun mapLinkDelete(id: String) = act(if (id.startsWith("m")) "map/links/${id.drop(1)}/delete" else "sites/links/$id/delete")
     suspend fun usage(days: Int): Usage = get("usage", mapOf("days" to days))
     suspend fun cap(body: Map<String, Any?>) = act("usage/cap", body)
     suspend fun uncap(kind: String, refId: Long) = act("usage/uncap", mapOf("kind" to kind, "ref_id" to refId))
