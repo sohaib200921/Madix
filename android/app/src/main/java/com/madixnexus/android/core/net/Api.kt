@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.serializer
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -83,6 +84,11 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         }
         .build()
 
+    /** أوامر تطول على الخادم (نسخة احتياطية ورفعها، استعادة، تقرير PDF، رفع ملف كبير): مهلة أطول من الطلب العادي */
+    private val patient: OkHttpClient by lazy {
+        http.newBuilder().readTimeout(4, TimeUnit.MINUTES).callTimeout(6, TimeUnit.MINUTES).build()
+    }
+
     fun url(path: String, root: Boolean = false, query: Map<String, Any?> = emptyMap(), override: Endpoint? = null): HttpUrl {
         val e = override ?: endpoint()
         val base = e.server.trimEnd('/').toHttpUrlOrNull() ?: throw ApiException(0, "عنوان الخادم غير صالح.")
@@ -106,7 +112,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         return execute(req, authed = e.token != null)
     }
 
-    suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
+    suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null, long: Boolean = false): JsonObject {
         val e = override ?: endpoint()
         val req = Request.Builder()
             .url(url(path, root, override = e))
@@ -115,7 +121,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             .auth(e)
             .lang(e)
             .build()
-        return execute(req, authed = e.token != null)
+        return execute(req, authed = e.token != null, long)
     }
 
     /** طلب multipart: حقول نصية مع ملف اختياري */
@@ -123,7 +129,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         upload(path, fields.toList(), listOfNotNull(file))
 
     /** طلب multipart بحقول قد يتكرر اسمها (مثل routers[]) وعدة ملفات */
-    suspend fun upload(path: String, fields: List<Pair<String, String>>, files: List<Upload>): JsonObject {
+    suspend fun upload(path: String, fields: List<Pair<String, String>>, files: List<Upload>, long: Boolean = false): JsonObject {
         val e = endpoint()
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             fields.forEach { (k, v) -> addFormDataPart(k, v) }
@@ -137,7 +143,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             .header("Idempotency-Key", idempotencyKey())
             .auth(e)
             .build()
-        return execute(req, authed = e.token != null)
+        return execute(req, authed = e.token != null, long)
     }
 
     suspend fun <T> get(strategy: DeserializationStrategy<T>, path: String, query: Map<String, Any?> = emptyMap()): T =
@@ -186,14 +192,14 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         }
     }
 
-    private suspend fun call(request: Request): Response = try {
-        http.newCall(request).await()
+    private suspend fun call(request: Request, long: Boolean = false): Response = try {
+        (if (long) patient else http).newCall(request).await()
     } catch (e: IOException) {
         throw OfflineException(e)
     }
 
-    private suspend fun execute(request: Request, authed: Boolean): JsonObject = withContext(Dispatchers.IO) {
-        call(request).use { r -> parse(r, r.body.string(), authed) }
+    private suspend fun execute(request: Request, authed: Boolean, long: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
+        call(request, long).use { r -> parse(r, r.body.string(), authed) }
     }
 
     private fun parse(r: Response, text: String, authed: Boolean): JsonObject {

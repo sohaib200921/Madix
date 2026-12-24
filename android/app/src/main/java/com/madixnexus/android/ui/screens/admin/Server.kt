@@ -55,10 +55,8 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.network.DotLabel
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -334,8 +332,8 @@ private fun NotifyPanel(d: ServerStatus, run: Runner, onSaved: () -> Unit) {
         offsite = cfg.offsite
     }
 
-    Panel(Lucide.Bot, "تيليجرام", trailing = { if (cfg.tokenSet) Tag("الرمز محفوظ", c.success, icon = Lucide.Key) }) {
-        Field(token, { token = it.trim() }, "رمز البوت", icon = Lucide.Key, password = true, ltr = true, error = run.err("tg_token"))
+    Panel(Lucide.Bot, "تيليجرام", trailing = { if (cfg.tokenSet) Tag("الرمز محفوظ", c.success, icon = Lucide.KeyRound) }) {
+        Field(token, { token = it.trim() }, "رمز البوت", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err("tg_token"))
         if (cfg.tokenSet) {
             Spacer(Modifier.height(8.dp))
             ActionChip("حذف الرمز المحفوظ", Lucide.Trash2, { clear = true }, tint = c.danger, enabled = run.busy == null)

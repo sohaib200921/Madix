@@ -1,6 +1,5 @@
 package com.madixnexus.android.data
 
-import androidx.compose.runtime.getValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 

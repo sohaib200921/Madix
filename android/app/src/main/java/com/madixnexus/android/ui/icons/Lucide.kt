@@ -276,4 +276,11 @@ object Lucide {
     val Inbox: ImageVector by lazy { lucide("Inbox", "M22 12L16 12L14 15L10 15L8 12L2 12", "TM5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z") }
     val LifeBuoy: ImageVector by lazy { lucide("LifeBuoy", "TM2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z", "m4.93 4.93 4.24 4.24", "m14.83 9.17 4.24-4.24", "m14.83 14.83 4.24 4.24", "m9.17 14.83-4.24 4.24") }
     val Paperclip: ImageVector by lazy { lucide("Paperclip", "m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48") }
+    val BatteryLow: ImageVector by lazy { lucide("BatteryLow", "M22 14v-4", "M6 14v-4", "TM4 6H16A2 2 0 0 1 18 8V16A2 2 0 0 1 16 18H4A2 2 0 0 1 2 16V8A2 2 0 0 1 4 6Z") }
+    val Cloud: ImageVector by lazy { lucide("Cloud", "TM17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9") }
+    val CloudCheck: ImageVector by lazy { lucide("CloudCheck", "m17 15-5.5 5.5L9 18", "TM5.516 16.07A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 3.501 7.327") }
+    val CloudOff: ImageVector by lazy { lucide("CloudOff", "GM17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z", "M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057", "M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78", "m2 2 20 20") }
+    val MapPinCheck: ImageVector by lazy { lucide("MapPinCheck", "TM19.43 12.935c.357-.967.57-1.955.57-2.935a8 8 0 0 0-16 0c0 4.993 5.539 10.193 7.399 11.799a1 1 0 0 0 1.202 0 32 32 0 0 0 .813-.728", "M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0Z", "m16 18 2 2 4-4") }
+    val Images: ImageVector by lazy { lucide("Images", "m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16", "M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2", "FM12 7a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "TM10 2H20A2 2 0 0 1 22 4V14A2 2 0 0 1 20 16H10A2 2 0 0 1 8 14V4A2 2 0 0 1 10 2Z") }
+    val NotebookPen: ImageVector by lazy { lucide("NotebookPen", "TM13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4", "M2 6h4", "M2 10h4", "M2 14h4", "M2 18h4", "M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z") }
 }

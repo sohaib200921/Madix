@@ -97,10 +97,8 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
-import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------
@@ -405,15 +403,15 @@ fun SmsScreen(text: String? = null) {
                 }
             }
             item(key = "options") {
-                Glass(Modifier.fillMaxWidth().padding(bottom = 14.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                     ToggleRow("إرسال في موعد لاحق", later, { later = it }, icon = Lucide.CalendarClock)
                     AnimatedVisibility(later) {
-                        DateTimeField(at, { at = it }, "الموعد", Modifier.padding(top = 4.dp, bottom = 10.dp), error = run.err("date"))
+                        DateTimeField(at, { at = it }, "الموعد", Modifier.padding(top = 10.dp), error = run.err("date"))
                     }
-                    Hairline()
+                    Spacer(Modifier.height(10.dp))
                     ToggleRow("حفظ النص كقالب", keep, { keep = it }, icon = Lucide.Save)
                     AnimatedVisibility(keep) {
-                        Field(keepName, { keepName = it.take(80) }, "اسم القالب", Modifier.padding(top = 4.dp, bottom = 10.dp), icon = Lucide.FileText)
+                        Field(keepName, { keepName = it.take(80) }, "اسم القالب", Modifier.padding(top = 10.dp), icon = Lucide.FileText)
                     }
                 }
             }

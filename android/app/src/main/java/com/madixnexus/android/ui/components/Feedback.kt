@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -265,10 +268,10 @@ fun Confirm(
     }
 }
 
-/** لوحة سفلية بعنوان ومحتوى قابل للتمرير */
+/** لوحة سفلية بعنوان ومحتوى قابل للتمرير؛ scroll = false حين يكون في المحتوى قائمة تمرّر نفسها */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(title: String, onDismiss: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val c = Theme.c
     val state = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     // النافذة تُقاس أول مرة باتجاه لغة الهاتف ثم باتجاه التطبيق، فتبقى المبالغ في الصفوف متساوية الارتفاع مقلوبة: الاتجاه ثابت من البداية
@@ -285,7 +288,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 20.dp),
@@ -301,29 +304,7 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
 @Composable
 fun <T> Picker(label: String, options: List<T>, selected: T?, text: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, error: String? = null, allowNone: String? = null, onNone: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
-    val c = Theme.c
-    Column(modifier.fillMaxWidth()) {
-        Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
-                .clickable { open = true }
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(10.dp))
-            }
-            Text(selected?.let(text) ?: (allowNone ?: "—"), style = Theme.t.body, color = if (selected == null) c.textFaint else c.text, modifier = Modifier.weight(1f))
-            Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
-        }
-        if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
-    }
+    PickerBox(label, selected?.let(text), allowNone ?: "—", modifier, icon, error) { open = true }
     if (open) {
         Sheet(label, onDismiss = { open = false }) {
             if (allowNone != null) {
@@ -335,6 +316,79 @@ fun <T> Picker(label: String, options: List<T>, selected: T?, text: (T) -> Strin
         }
     }
 }
+
+/** إطار الاختيار: تسميته وقيمته الحالية، ولمسه يفتح لوحته */
+@Composable
+fun PickerBox(label: String, value: String?, none: String, modifier: Modifier = Modifier, icon: ImageVector? = null, error: String? = null, onOpen: () -> Unit) {
+    val c = Theme.c
+    Column(modifier.fillMaxWidth()) {
+        Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.surfaceHigh)
+                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
+                .clickable(onClickLabel = label, onClick = onOpen)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(value ?: none, style = Theme.t.body, color = if (value == null) c.textFaint else c.text, modifier = Modifier.weight(1f))
+            Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
+        }
+        if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+    }
+}
+
+/**
+ * اختيار من قائمة طويلة (كالدول): بحث أعلى اللوحة، والصفوف تُبنى عند ظهورها، وتفتح عند المختار.
+ * [hay] النص الذي يُبحث فيه، و[detail] قيمة قصيرة في طرف الصف.
+ */
+@Composable
+fun <T> SearchPicker(
+    label: String,
+    options: List<T>,
+    selected: T?,
+    text: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    error: String? = null,
+    detail: (T) -> String? = { null },
+    hay: (T) -> String = text,
+) {
+    var open by remember { mutableStateOf(false) }
+    PickerBox(label, selected?.let { o -> detail(o)?.let { "${text(o)}  $it" } ?: text(o) }, "—", modifier, icon, error) { open = true }
+    if (open) {
+        var query by remember { mutableStateOf("") }
+        val shown = remember(options, query) {
+            val words = searchNorm(query).split(' ').filter { it.isNotEmpty() }
+            if (words.isEmpty()) options else options.filter { o -> searchNorm(hay(o)).let { h -> words.all { it in h } } }
+        }
+        val list = rememberLazyListState(initialFirstVisibleItemIndex = (options.indexOf(selected) - 2).coerceAtLeast(0))
+        LaunchedEffect(query) { if (query.isNotEmpty()) list.scrollToItem(0) }
+        Sheet(label, onDismiss = { open = false }, scroll = false) {
+            SearchBox(query, { query = it }, onSubmit = { shown.firstOrNull()?.let { onSelect(it); open = false } })
+            Spacer(Modifier.height(8.dp))
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), state = list) {
+                items(shown) { o -> PickerRow(text(o), o == selected, detail(o)) { onSelect(o); open = false } }
+            }
+            if (shown.isEmpty()) EmptyState(Lucide.Search, "لا نتائج")
+        }
+    }
+}
+
+/** توحيد النص للبحث: بلا تشكيل ولا تطويل، وبتوحيد الألف والتاء المربوطة والياء والهمزات */
+fun searchNorm(s: String): String = s.lowercase()
+    .replace(Regex("[ً-ْـ]"), "")
+    .replace(Regex("[أإآٱ]"), "ا")
+    .replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
+    .replace(Regex("\\s+"), " ").trim()
 
 /** اختيار مختصر على شكل شريحة: تظهر التسمية، ثم القيمة المختارة بلون العلامة */
 @Composable
@@ -383,7 +437,7 @@ fun <T> PickerChip(
 }
 
 @Composable
-private fun PickerRow(text: String, on: Boolean, onClick: () -> Unit) {
+fun PickerRow(text: String, on: Boolean, detail: String? = null, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
@@ -396,7 +450,8 @@ private fun PickerRow(text: String, on: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(text, style = Theme.t.body, color = if (on) c.primary else c.text, modifier = Modifier.weight(1f))
-        if (on) Icon(Lucide.Check, null, tint = c.primary, modifier = Modifier.size(18.dp))
+        if (detail != null) Text(detail, style = Theme.t.label, color = if (on) c.primary else c.textDim, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+        if (on) Icon(Lucide.Check, null, tint = c.primary, modifier = Modifier.padding(start = 8.dp).size(18.dp))
     }
 }
 

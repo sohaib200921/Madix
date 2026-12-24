@@ -243,6 +243,12 @@ data class SettingField(
     val ltr: Boolean = false,
     /** يظهر الحقل فقط حين يكون مفتاح التبديل المسمّى هنا مفعّلاً */
     @SerialName("when") val showWhen: String? = null,
+    /** مثال يظهر داخل الحقل الفارغ */
+    val placeholder: String = "",
+    /** تنبيه تحت الحقل، مثل قناة إرسال لم تُضبط بعد */
+    val warn: String? = null,
+    /** صفحة ضبط هذه القناة: telegram أو sms */
+    val open: String? = null,
 )
 
 @Serializable data class SettingNotice(val level: String = "info", val text: String = "")
@@ -256,6 +262,8 @@ data class ModuleSettings(
     val notice: SettingNotice? = null,
     val sections: List<SettingsSection> = emptyList(),
     val badge: SettingBadge? = null,
+    /** أسماء تُرسل مع الحفظ بقيمة 1: بدونها يعدّ الخادم أقسامها غير مرسلة ولا يغيّرها */
+    val forms: List<String> = emptyList(),
 ) {
     /** كل الحقول، من الأقسام إن وُجدت */
     val all: List<SettingField> get() = fields + sections.flatMap { it.fields }

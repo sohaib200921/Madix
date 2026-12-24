@@ -1,25 +1,3 @@
-From a1cedb2ccee64a6078483c6dec8c49a2681136fd Mon Sep 17 00:00:00 2001
-From: dev <dev@localhost>
-Date: Thu, 24 Dec 2026 20:17:46 +0000
-Subject: [PATCH] 2.9.0 (wip): app API for Drive backups, outage alerts,
- temperatures, SMS providers, staff Telegram and field work
-
----
- app/Controllers/FieldController.php        |  27 ++--
- app/Controllers/GoogleDriveController.php  |  11 +-
- app/Controllers/MobileAuthController.php   |  35 ++++++
- app/Controllers/MobileController.php       |   3 +-
- app/Controllers/MobileExtraController.php  |  47 ++++++-
- app/Controllers/MobileFleetController.php  |   2 +-
- app/Controllers/MobileOpsController.php    |  73 ++++++++++-
- app/Controllers/MobileSystemController.php | 136 ++++++++++++++++++++-
- app/Lang/en.php                            |  11 ++
- app/Services/GoogleDrive.php               |  15 ++-
- app/Views/settings/gdrive-app.php          |  10 ++
- app/routes.php                             |  16 +++
- 12 files changed, 358 insertions(+), 28 deletions(-)
- create mode 100644 app/Views/settings/gdrive-app.php
-
 diff --git a/app/Controllers/FieldController.php b/app/Controllers/FieldController.php
 index 11e5a38..d7be827 100644
 --- a/app/Controllers/FieldController.php
@@ -437,7 +415,7 @@ index 819d0cf..fe7a59f 100644
      {
          return json_response([
 diff --git a/app/Controllers/MobileSystemController.php b/app/Controllers/MobileSystemController.php
-index 81e1654..3d32b15 100644
+index 81e1654..1222b41 100644
 --- a/app/Controllers/MobileSystemController.php
 +++ b/app/Controllers/MobileSystemController.php
 @@ -15,11 +15,17 @@ use App\Core\Settings;
@@ -485,7 +463,7 @@ index 81e1654..3d32b15 100644
      /** المشتركون المرتبطون بالبوت (البحث بالاسم أو اسم المستخدم أو الهاتف أو معرّف المحادثة) */
      public function telegramLinks(Request $request): Response
      {
-@@ -118,19 +141,31 @@ final class MobileSystemController extends Controller
+@@ -118,22 +141,36 @@ final class MobileSystemController extends Controller
      // إعدادات الانقطاعات
      // ------------------------------------------------------------------
  
@@ -516,11 +494,21 @@ index 81e1654..3d32b15 100644
 +        if ($more) {
 +            $sections[] = self::outageAlertSection($flag);
 +        }
++        $comp = Settings::bool('outages.comp_enabled');
          if ($owner) {
              $sections[] = [
                  'key' => 'comp', 'title' => 'تعويض المشتركين', 'icon' => 'hand-coins',
-@@ -150,7 +185,39 @@ final class MobileSystemController extends Controller
-             'badge' => ['text' => Settings::bool('outages.comp_enabled') ? 'التعويض مفعّل' : 'التعويض مطفأ', 'on' => Settings::bool('outages.comp_enabled')],
++                'badge' => ['text' => $comp ? 'مفعّل' : 'مطفأ', 'on' => $comp],
+                 'fields' => [
+                     self::plain('comp_enabled', 'تفعيل تعويض المشتركين عن الانقطاعات', 'bool', $flag('outages.comp_enabled')),
+                     self::plain('min_hours', 'أقل مدة انقطاع تستحق التعويض', 'decimal', $num($rule['min_hours']), min: 0, max: 720, suffix: 'ساعة', when: 'comp_enabled'),
+@@ -147,10 +184,43 @@ final class MobileSystemController extends Controller
+             'ok' => true,
+             'title' => 'إعدادات الانقطاعات',
+             'notice' => $owner ? null : ['level' => 'info', 'text' => 'تعويض المشتركين يفعّله مالك الشبكة فقط.'],
+-            'badge' => ['text' => Settings::bool('outages.comp_enabled') ? 'التعويض مفعّل' : 'التعويض مطفأ', 'on' => Settings::bool('outages.comp_enabled')],
++            // شارة القسم تكفي التطبيق الجديد
++            'badge' => $more && $owner ? null : ['text' => $comp ? 'التعويض مفعّل' : 'التعويض مطفأ', 'on' => $comp],
              'sections' => $sections,
              'fields' => [],
 -        ]);
@@ -560,7 +548,7 @@ index 81e1654..3d32b15 100644
      }
  
      // ------------------------------------------------------------------
-@@ -259,6 +326,69 @@ final class MobileSystemController extends Controller
+@@ -259,6 +329,69 @@ final class MobileSystemController extends Controller
          ]);
      }
  
@@ -753,6 +741,3 @@ index 9305d5a..787332e 100644
      // الإصدار 7 — طباعة الكروت (التطبيق يرسم PDF بقوالب الموقع) ومصمّم القوالب
      $mpr = \App\Controllers\MobilePrintController::class;
      $r->get($v . '/print', [$mpr, 'index'], $app(['cards.print', 'print.templates']));
--- 
-2.43.0
-

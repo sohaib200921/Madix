@@ -62,6 +62,7 @@ import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.searchNorm
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.screens.more.ModuleGroup
@@ -70,19 +71,12 @@ import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
 
-/** توحيد النص للبحث في القائمة كما في الموقع: بلا تشكيل ولا تطويل، وبتوحيد الألف والتاء المربوطة والياء والهمزات */
-internal fun menuNorm(s: String): String = s.lowercase()
-    .replace(Regex("[ً-ْـ]"), "")
-    .replace(Regex("[أإآٱ]"), "ا")
-    .replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
-    .replace(Regex("\\s+"), " ").trim()
-
 /** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو كلماته الأخرى أو اسم مجموعته */
 internal fun menuFilter(groups: List<ModuleGroup>, words: List<String>): List<ModuleGroup> =
     if (words.isEmpty()) groups
     else groups.mapNotNull { g ->
-        val gn = menuNorm(g.title)
-        g.items.filter { m -> "${menuNorm(m.label)} ${menuNorm(m.keys)} $gn".let { hay -> words.all { it in hay } } }
+        val gn = searchNorm(g.title)
+        g.items.filter { m -> "${searchNorm(m.label)} ${searchNorm(m.keys)} $gn".let { hay -> words.all { it in hay } } }
             .takeIf { it.isNotEmpty() }?.let { ModuleGroup(g.title, it) }
     }
 
@@ -99,7 +93,7 @@ fun SideMenu(drawer: DrawerState, tabs: List<Tab>, onOpen: (Any) -> Unit, onSett
     val c = Theme.c
     val groups = remember(s.user, s.features, c, tabs) { modulesFor(s, c, tabs) }
     var query by rememberSaveable { mutableStateOf("") }
-    val words = remember(query) { menuNorm(query).split(' ').filter { it.isNotEmpty() } }
+    val words = remember(query) { searchNorm(query).split(' ').filter { it.isNotEmpty() } }
     val shown = remember(groups, words) { menuFilter(groups, words) }
     fun count(m: Module): Int = when (m.badge) {
         "inbox" -> status?.inboxWaiting ?: 0
@@ -232,7 +226,7 @@ private fun MenuFooter() {
 
 /** تمييز الكلمات المطابقة في اسم القسم؛ لا تمييز إن غيّر التوحيد طول النص (كالتشكيل) فلا تتطابق المواضع */
 internal fun highlight(text: String, words: List<String>, style: SpanStyle): AnnotatedString {
-    val n = menuNorm(text)
+    val n = searchNorm(text)
     if (words.isEmpty() || n.length != text.length) return AnnotatedString(text)
     val marks = words.mapNotNull { w -> n.indexOf(w).takeIf { it >= 0 }?.let { it until it + w.length } }.sortedBy { it.first }
     return buildAnnotatedString {

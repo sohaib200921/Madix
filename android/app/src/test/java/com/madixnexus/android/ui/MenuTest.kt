@@ -11,7 +11,7 @@ import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.screens.more.ModuleGroup
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.menuFilter
-import com.madixnexus.android.ui.shell.menuNorm
+import com.madixnexus.android.ui.components.searchNorm
 import com.madixnexus.android.ui.theme.LightPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,7 +28,7 @@ class MenuTest {
         ModuleGroup("أدوات الشبكة", listOf(Module("RADIUS", Lucide.ShieldCheck, Color.Blue, RadiusR, keys = "User Manager راديوس السيرفر"))),
     )
 
-    private fun find(q: String) = menuFilter(groups, menuNorm(q).split(' ').filter { it.isNotEmpty() }).flatMap { it.items }.map { it.label }
+    private fun find(q: String) = menuFilter(groups, searchNorm(q).split(' ').filter { it.isNotEmpty() }).flatMap { it.items }.map { it.label }
 
     @Test
     fun searchMatchesNamesKeywordsAndGroups() {

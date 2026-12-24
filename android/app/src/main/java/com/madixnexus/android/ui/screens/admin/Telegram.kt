@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,9 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.data.TelegramData
 import com.madixnexus.android.data.TgChat
 import com.madixnexus.android.data.TgLink
+import com.madixnexus.android.data.TgStaff
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.components.ActionBar
@@ -48,6 +51,7 @@ import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
@@ -71,6 +75,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
@@ -89,6 +94,7 @@ private const val Enabled = "notify__telegram_enabled"
 private const val Token = "notify__telegram_token"
 private const val Chat = "notify__telegram_chat"
 private const val CustomerToken = "telegram__customer_token"
+private const val Actions = "telegram__actions"
 
 @Composable
 fun TelegramScreen() {
@@ -101,6 +107,8 @@ fun TelegramScreen() {
     val load by state
     val data = load.data
     var chats by remember { mutableStateOf<List<TgChat>>(emptyList()) }
+    var month by rememberSaveable { mutableStateOf("") }
+    var unlink by remember { mutableStateOf<TgStaff?>(null) }
 
     LaunchedEffect(data) {
         val d = data ?: return@LaunchedEffect
@@ -135,7 +143,7 @@ fun TelegramScreen() {
                 Panel(Lucide.Bot, "البوت") {
                     ToggleRow("تفعيل البوت والتنبيهات", flag(Enabled), { set(Enabled, if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[Token].orEmpty(), { set(Token, it.trim()) }, "رمز البوت (Bot Token)", icon = Lucide.Key, password = true, ltr = true, error = run.err(Token))
+                    Field(v[Token].orEmpty(), { set(Token, it.trim()) }, "رمز البوت (Bot Token)", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err(Token))
                     Spacer(Modifier.height(12.dp))
                     Field(v[Chat].orEmpty(), { set(Chat, it) }, "معرّفات المحادثات (Chat ID)", icon = Lucide.MessageCircle, ltr = true, error = run.err(Chat))
                     Spacer(Modifier.height(8.dp))
@@ -157,6 +165,10 @@ fun TelegramScreen() {
                     }
                     Spacer(Modifier.height(12.dp))
                     ToggleRow("الرد على الأوامر (التقارير، أجهزة MikroTik، فحص الكروت، المشتركين...)", flag("telegram__commands"), { set("telegram__commands", if (it) "1" else "0") })
+                    if (Actions in d.values) {
+                        Spacer(Modifier.height(12.dp))
+                        ToggleRow("أوامر التنفيذ للموظفين المربوطين (توليد كروت مع PDF، إيقاف كرت، تجديد اشتراك، إعادة تشغيل جهاز MikroTik)", flag(Actions), { set(Actions, if (it) "1" else "0") })
+                    }
                 }
             }
             item(key = "reports") {
@@ -190,13 +202,28 @@ fun TelegramScreen() {
                         Spacer(Modifier.width(8.dp))
                         TimeField(v["telegram__monthly_time"].orEmpty(), { set("telegram__monthly_time", it) }, error = run.err("telegram__monthly_time") != null)
                     }
+                    d.monthlyPdf?.let { pdf ->
+                        // الشهر المرسل الآن: السابق الكامل ما لم يُختر غيره
+                        val picked = pdf.months.firstOrNull { it.key == month } ?: pdf.months.getOrNull(1) ?: pdf.months.firstOrNull()
+                        Spacer(Modifier.height(10.dp))
+                        Schedule("التقرير الشهري PDF", "telegram__monthly_pdf", v, ::set, run, "monthly_pdf", { app.repo.telegramReport(it, picked?.key.orEmpty()) }, enabled = pdf.available && picked != null) {
+                            PickerChip("الشهر", pdf.months, picked, { it.label }, { month = it.key }, icon = Lucide.CalendarDays)
+                        }
+                        if (!pdf.available) {
+                            Spacer(Modifier.height(10.dp))
+                            Banner(Lucide.TriangleAlert, "إنشاء التقرير الشهري غير متاح على هذا الخادم. تحقّق من دعم GD وFreeType وJPEG وخطوط Cairo.", c.warning)
+                        } else if (pdf.retryAt != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Banner(Lucide.TriangleAlert, "لم يكتمل إرسال التقرير الشهري. موعد إعادة المحاولة بعد ${Fmt.dateTime(pdf.retryAt)}", c.warning)
+                        }
+                    }
                 }
             }
             item(key = "customers") {
                 Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag("@${d.customerBot}", c.info) }) {
                     ToggleRow("خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)", flag("telegram__customers"), { set("telegram__customers", if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[CustomerToken].orEmpty(), { set(CustomerToken, it.trim()) }, "رمز بوت منفصل للزبائن (فارغ: نفس بوت الإدارة)", icon = Lucide.Key, password = true, ltr = true, error = run.err(CustomerToken))
+                    Field(v[CustomerToken].orEmpty(), { set(CustomerToken, it.trim()) }, "رمز بوت منفصل للزبائن (فارغ: نفس بوت الإدارة)", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err(CustomerToken))
                     Spacer(Modifier.height(8.dp))
                     ActionChip("اختبار الرمز", Lucide.Send, {
                         run.run(key = "ctest") { app.repo.telegramCustomerTest(v[CustomerToken].orEmpty().trim()) }
@@ -211,7 +238,51 @@ fun TelegramScreen() {
                     ToggleRow("إرسال تذكير الانتهاء وإشعار التجديد للمشتركين المرتبطين", flag("telegram__remind"), { set("telegram__remind", if (it) "1" else "0") })
                 }
             }
+            val staff = d.staff
+            if (staff != null && (staff.isNotEmpty() || d.values[Actions] == "1")) {
+                item(key = "staff") {
+                    Panel(Lucide.UserRoundCheck, "الموظفون المربوطون", trailing = { if (staff.isNotEmpty()) Tag(Fmt.int(staff.size), c.primary) }) {
+                        if (staff.isEmpty()) Text("لم يربط أي موظف حسابه بعد. يربط كل موظف حسابه من صفحة «الحساب».", style = Theme.t.body, color = c.textDim)
+                        staff.forEachIndexed { i, m ->
+                            if (i > 0) Hairline()
+                            StaffRow(m, enabled = run.busy == null) { unlink = m }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    unlink?.let { m ->
+        Confirm("إلغاء ربط تيليجرام لهذا الموظف؟", m.name, "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
+            unlink = null
+            run.run(key = "staff:${m.id}", onDone = { loader.patch { d -> d.copy(staff = d.staff?.filterNot { it.id == m.id }) } }) { app.repo.telegramStaffUnlink(m.id) }
+        }
+    }
+}
+
+/** موظف ربط حسابه: اسمه وحسابه في تيليجرام، ومتى ربطه وآخر أمر نفّذه */
+@Composable
+private fun StaffRow(m: TgStaff, enabled: Boolean, onUnlink: () -> Unit) {
+    val c = Theme.c
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (!m.active) {
+                    Spacer(Modifier.width(8.dp))
+                    Tag("غير فعّال", c.warning)
+                }
+            }
+            if (m.tgName.isNotBlank()) Text(Fmt.ltr(m.tgName), style = Theme.t.label, color = c.info, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "تاريخ الربط ${Fmt.date(m.linkedAt)}" + (m.lastUsedAt?.let { " · آخر أمر ${Fmt.ago(it)}" } ?: ""),
+                style = Theme.t.caption, color = c.textDim, maxLines = 2,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        MiniAction(Lucide.Link2Off, "إلغاء الربط", c.danger, enabled = enabled, onClick = onUnlink)
     }
 }
 
@@ -268,7 +339,7 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
 @Composable
 private fun Schedule(
     title: String, key: String, v: Map<String, String>, set: (String, String) -> Unit, run: Runner, type: String,
-    send: suspend (String) -> com.madixnexus.android.data.ActionResult, time: @Composable () -> Unit,
+    send: suspend (String) -> ActionResult, enabled: Boolean = true, time: @Composable () -> Unit,
 ) {
     val c = Theme.c
     val on = v[key] == "1"
@@ -280,7 +351,7 @@ private fun Schedule(
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { time() }
-            MiniAction(Lucide.Send, "إرسال الآن", c.primary, enabled = run.busy == null) {
+            MiniAction(Lucide.Send, "إرسال الآن", c.primary, enabled = enabled && run.busy == null) {
                 run.run(key = "report:$type") { send(type) }
             }
         }

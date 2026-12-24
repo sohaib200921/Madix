@@ -83,6 +83,7 @@ import com.madixnexus.android.ui.screens.network.MetroScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
 import com.madixnexus.android.ui.screens.network.NetworkScreen
 import com.madixnexus.android.ui.screens.network.OutagesScreen
+import com.madixnexus.android.ui.screens.network.PowerDetailScreen
 import com.madixnexus.android.ui.screens.network.PowerScreen
 import com.madixnexus.android.ui.screens.network.RadiusScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
@@ -98,6 +99,7 @@ import com.madixnexus.android.ui.screens.ops.InventoryScreen
 import com.madixnexus.android.ui.screens.ops.OperationsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
+import com.madixnexus.android.ui.screens.ops.SmsSettingsScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
@@ -213,6 +215,8 @@ abstract class Tour(private val place: String) {
         "tunnels" to { TunnelsScreen() },
         "cables" to { CablesScreen() },
         "power" to { PowerScreen() },
+        "power-detail" to { PowerDetailScreen(1) },
+        "power-limits" to { PowerDetailScreen(1) },
         "outages" to { OutagesScreen() },
         "usage" to { UsageScreen() },
         "devices" to { NetDevicesScreen() },
@@ -270,6 +274,7 @@ abstract class Tour(private val place: String) {
         "system" to { SystemSettingsScreen(null) },
         "system-general" to { SystemSettingsScreen("general") },
         "backups" to { BackupsScreen() },
+        "drive" to { BackupsScreen() },
         "sub-settings" to { ModuleSettingsScreen("subscribers") },
         "subscriber" to { SubscriberScreen(20) },
         "plans" to { PlansScreen() },
@@ -292,6 +297,9 @@ abstract class Tour(private val place: String) {
         "whatif" to { WhatIfScreen() },
         "inventory" to { InventoryScreen() },
         "sms" to { SmsScreen() },
+        "sms-settings" to { SmsSettingsScreen() },
+        "sms-country" to { SmsSettingsScreen() },
+        "sms-provider" to { SmsSettingsScreen() },
         "employees" to { EmployeesScreen() },
         "audit" to { AuditScreen() },
         "jobs" to { JobsScreen() },
@@ -308,6 +316,7 @@ abstract class Tour(private val place: String) {
         "expired" to { BlockedScreen(AccountBlocked("انتهت مدة الاشتراك", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", false, null)) },
         "settings" to { SettingsScreen() },
         "account" to { AccountScreen() },
+        "account-code" to { AccountScreen() },
         "security" to { SecurityScreen() },
     )
 
@@ -364,11 +373,14 @@ abstract class Tour(private val place: String) {
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
+        "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "TweetSMS", "account-code" to "ربط حسابي",
     )
 
     private fun interact(name: String) {
-        val label = taps[name] ?: return
-        val target = hasContentDescription(label) or hasText(label)
+        // ~ في أوله: جزء من النص يكفي
+        val part = taps[name]?.startsWith("~") == true
+        val label = taps[name]?.removePrefix("~") ?: return
+        val target = hasContentDescription(label) or hasText(label, substring = part)
         if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
         compose.onAllNodes(target).onFirst().performClick()
         settle()

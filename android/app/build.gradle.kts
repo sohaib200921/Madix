@@ -88,7 +88,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
-            all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware") }
+            all {
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // -Pforks=3: أصناف الاختبار على عدة عمليات معاً (كل عملية نحو 2GB)
+                it.maxParallelForks = providers.gradleProperty("forks").map(String::toInt).getOrElse(1)
+            }
         }
     }
 

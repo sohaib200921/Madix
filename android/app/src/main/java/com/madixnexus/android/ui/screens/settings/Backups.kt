@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,13 +39,13 @@ import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
+import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
@@ -55,8 +59,20 @@ import kotlinx.coroutines.launch
 /** حد ملف النسخة المرفوع كما في إعداد PHP على الخادم */
 private const val BackupMax = 32L * 1024 * 1024
 
+/** النسخ المحفوظة على الخادم، وبجانبها Google Drive حين يدعمه الخادم */
 @Composable
 fun BackupsScreen() {
+    val session by LocalApp.current.session.state.collectAsState()
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val drive = session.has("gdrive")
+    val tabs: LazyListScope.() -> Unit = {
+        if (drive) item(key = "tabs") { Segmented(listOf("على الخادم", "Google Drive"), tab, { tab = it }) }
+    }
+    if (drive && tab == 1) DriveBackups(tabs) else ServerBackups(tabs)
+}
+
+@Composable
+private fun ServerBackups(tabs: LazyListScope.() -> Unit) {
     val app = LocalApp.current
     val c = Theme.c
     val context = LocalContext.current
@@ -80,6 +96,7 @@ fun BackupsScreen() {
             }
         }) else null,
     ) {
+        tabs()
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 76.dp) { d ->
             item(key = "figures") {
                 Figures(

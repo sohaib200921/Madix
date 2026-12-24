@@ -65,6 +65,9 @@ object Fmt {
     /** مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم */
     fun ltr(s: String): String = "\u2066$s\u2069"
 
+    /** وحدة قياس بجانب رقمها: اللاتينية والرموز (°C) تُعزل باتجاهها، والعربية كما هي */
+    fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)
+
     /** رقم بإشارته: +5 أو −12.5 */
     fun signed(v: Number?, suffix: String = ""): String {
         if (v == null) return "—"

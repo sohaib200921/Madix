@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.AuditPage
@@ -37,8 +36,9 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.DayHeader
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.DateField
+import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -46,8 +46,8 @@ import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
-import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.dayHeads
+import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberPager
@@ -112,11 +112,14 @@ private fun AuditItem(row: AuditRow, c: Palette) {
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             Text(row.summary.ifBlank { row.actionLabel }, style = Theme.t.body, color = c.text)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Chips {
                 if (row.actionLabel.isNotBlank()) Tag(row.actionLabel, color)
                 row.employee?.let { Tag(it, c.textDim, icon = Lucide.User) }
-                Text(Fmt.time(row.createdAt), style = Theme.t.caption, color = c.textFaint)
-                row.ip?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint) }
+                // الوقت والعنوان قطعة واحدة: تنزل معاً إلى سطر جديد إن ضاق السطر
+                Text(
+                    listOfNotNull(Fmt.time(row.createdAt), row.ip?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString("  "),
+                    style = Theme.t.caption, color = c.textFaint, maxLines = 1, softWrap = false, modifier = Modifier.padding(vertical = 4.dp),
+                )
             }
         }
     }

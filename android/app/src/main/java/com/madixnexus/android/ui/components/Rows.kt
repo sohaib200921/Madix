@@ -130,6 +130,27 @@ fun TileRows(tiles: List<@Composable (Modifier) -> Unit>, columns: Int) {
     }
 }
 
+/** رقم في بلاطة صغيرة يصفّي القائمة تحته: أيقونته وقيمته وتسميته، وإطار بلونه حين يكون مختاراً */
+@Composable
+fun StatPill(icon: ImageVector, value: String, label: String, tint: Color, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = Theme.c
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(c.surface)
+            .background(tint.copy(alpha = if (on) 0.20f else if (c.dark) 0.08f else 0.06f))
+            .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, shape)
+            .pressable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
+        Text(label, style = Theme.t.caption, color = if (on) tint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** شبكة من عمودين لبلاطات متساوية */
 @Composable
 fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, cell: @Composable (T, Modifier) -> Unit) {
@@ -291,6 +312,13 @@ object Status {
         "warn" -> StatusStyle("منخفض", p.warning)
         "crit" -> StatusStyle("حرج", p.danger)
         "unsupported" -> StatusStyle("غير مدعوم", p.textFaint)
+        else -> StatusStyle("لا قراءة", p.textFaint)
+    }
+
+    fun heat(p: Palette, state: String?): StatusStyle = when (state) {
+        "ok" -> StatusStyle("طبيعية", p.success)
+        "warn" -> StatusStyle("مرتفعة", p.warning)
+        "crit" -> StatusStyle("خطرة", p.danger)
         else -> StatusStyle("لا قراءة", p.textFaint)
     }
 

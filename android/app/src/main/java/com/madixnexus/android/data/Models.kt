@@ -1,6 +1,5 @@
 package com.madixnexus.android.data
 
-import androidx.compose.runtime.getValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -828,6 +827,39 @@ data class SmsDetail(
 
 @Serializable data class SmsAuto(val key: String = "", val label: String = "", val enabled: Boolean = false, val text: String = "")
 
+/** الدولة التي تُرسل إليها الرسائل، ورمزها الدولي يُضاف للأرقام المحلية */
+@Serializable data class SmsCountry(val code: String = "", val name: String = "", val en: String = "", val dial: String = "")
+
+/** حقل من بيانات المزوّد؛ السري منها لا يعود من الخادم، و[stored] تعني أنه محفوظ هناك */
+@Serializable
+data class SmsProviderField(
+    val key: String = "",
+    val label: String = "",
+    val secret: Boolean = false,
+    val optional: Boolean = false,
+    val multiline: Boolean = false,
+    val max: Int = 500,
+    val placeholder: String = "",
+    val hint: String = "",
+    val options: List<KeyLabel> = emptyList(),
+    val value: String = "",
+    val stored: Boolean = false,
+)
+
+@Serializable
+data class SmsProvider(
+    val id: String = "",
+    val name: String = "",
+    val site: String = "",
+    /** TweetSMS: مفتاحه واسم المرسل في حقول الإعدادات الأساسية */
+    val special: Boolean = false,
+    /** بوابة يصف المستخدم طلبها بنفسه */
+    val custom: Boolean = false,
+    /** فارغة: يعمل في كل الدول */
+    val countries: List<String> = emptyList(),
+    val fields: List<SmsProviderField> = emptyList(),
+)
+
 @Serializable
 data class SmsSettings(
     @SerialName("has_key") val hasKey: Boolean = false,
@@ -836,7 +868,21 @@ data class SmsSettings(
     val auto: List<SmsAuto> = emptyList(),
     val placeholders: List<String> = emptyList(),
     val templates: List<SmsTemplate> = emptyList(),
-)
+    /** null: خادم أقدم لا يعرف إلا TweetSMS */
+    val enabled: Boolean? = null,
+    val configured: Boolean = false,
+    /** ما ينقص ليكتمل ضبط المزوّد */
+    val missing: List<String> = emptyList(),
+    val country: String = "",
+    val provider: String = "",
+    val countries: List<SmsCountry> = emptyList(),
+    val providers: List<SmsProvider> = emptyList(),
+) {
+    /** المزوّد المختار؛ null في خادم أقدم */
+    val current: SmsProvider? get() = providers.firstOrNull { it.id == provider }
+    /** هل الإرسال جاهز: يعرفه الخادم الجديد، وفي الأقدم وجود المفتاح */
+    val ready: Boolean get() = if (providers.isEmpty()) hasKey else configured
+}
 
 @Serializable data class PickedSub(val id: String = "", val label: String = "", val sub: String = "", val phone: String = "")
 @Serializable data class PickList(val items: List<PickedSub> = emptyList())
@@ -1013,6 +1059,20 @@ data class Account(
     val sessions: List<DeviceSession> = emptyList(),
     val trusted: List<DeviceSession> = emptyList(),
     val logins: List<LoginEntry> = emptyList(),
+    /** ربط حساب الموظف بأوامر تيليجرام؛ null: خادم أقدم */
+    val telegram: AccountTelegram? = null,
+)
+
+/** ربط الموظف بأوامر التنفيذ من تيليجرام */
+@Serializable
+data class AccountTelegram(
+    val linked: Boolean = false,
+    /** الأوامر مفعّلة على الشبكة والبوت مضبوط */
+    val enabled: Boolean = false,
+    val name: String = "",
+    @SerialName("linked_at") val linkedAt: String? = null,
+    @SerialName("last_used_at") val lastUsedAt: String? = null,
+    val bot: String = "",
 )
 
 @Serializable data class NetworkItem(val id: Long = 0, val slug: String = "", val name: String = "", val usable: Boolean = true, val current: Boolean = false)
@@ -1022,7 +1082,8 @@ data class Account(
 // الطاقة والانقطاعات والصيانة
 // ---------------------------------------------------------------------
 
-@Serializable data class PowerCounts(val ok: Int = 0, val warn: Int = 0, val crit: Int = 0, val unsupported: Int = 0)
+/** hot: أجهزة تجاوزت حد الحرارة؛ null في خادم لا يراقبها */
+@Serializable data class PowerCounts(val ok: Int = 0, val warn: Int = 0, val crit: Int = 0, val unsupported: Int = 0, val hot: Int? = null)
 
 @Serializable
 data class PowerRow(
@@ -1039,6 +1100,12 @@ data class PowerRow(
     val max24: Double? = null,
     val spark: List<Double> = emptyList(),
     val eta: Long? = null,
+    /** حالة الحرارة: ok وwarn وcrit؛ null بلا قراءة */
+    @SerialName("t_state") val heat: String? = null,
+    @SerialName("t_max24") val heatMax24: Double? = null,
+    /** حدود خاصة بهذا الجهاز؛ null: الحدود العامة */
+    @SerialName("t_warn") val heatWarn: Double? = null,
+    @SerialName("t_crit") val heatCrit: Double? = null,
 )
 
 @Serializable data class PowerList(val counts: PowerCounts = PowerCounts(), val items: List<PowerRow> = emptyList(), val states: List<KeyLabel> = emptyList(), val can: ManageCan = ManageCan())
@@ -1052,7 +1119,15 @@ data class PowerSeries(
     val count: Int = 0,
     val low: Double? = null,
     val high: Double? = null,
+    @SerialName("t_labels") val heatLabels: List<String> = emptyList(),
+    @SerialName("t_avg") val heatAvg: List<Double> = emptyList(),
+    @SerialName("t_max") val heatMax: List<Double> = emptyList(),
+    @SerialName("t_low") val heatLow: Double? = null,
+    @SerialName("t_high") val heatHigh: Double? = null,
 )
+
+/** حدود الحرارة [تحذير، خطر]: السارية على الجهاز، والعامة للشبكة */
+@Serializable data class PowerHeat(val limits: List<Double> = emptyList(), val general: List<Double> = emptyList())
 
 @Serializable data class PowerReading(val voltage: Double? = null, val temperature: Double? = null, @SerialName("created_at") val createdAt: String? = null)
 
@@ -1065,6 +1140,8 @@ data class PowerDetail(
     val eta: Long? = null,
     val last: PowerReading? = null,
     val can: ManageCan = ManageCan(),
+    /** null: خادم أقدم بلا حدود حرارة */
+    @SerialName("temp") val heat: PowerHeat? = null,
 )
 
 @Serializable
@@ -1157,6 +1234,8 @@ data class Task(
     val lat: Double? = null,
     val lng: Double? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    /** مسندة إلى الموظف نفسه (في قائمة العمل الميداني) */
+    val mine: Boolean = false,
 )
 
 @Serializable data class TaskStats(val new: Int = 0, val progress: Int = 0, val late: Int = 0, val done: Int = 0)
@@ -1191,6 +1270,31 @@ data class TaskDetail(
     val types: List<KeyLabel> = emptyList(),
     val priorities: List<KeyLabel> = emptyList(),
     val statuses: List<KeyLabel> = emptyList(),
+    /** زيارات الفنيين الميدانية */
+    val reports: List<VisitReport> = emptyList(),
+)
+
+/** زيارة ميدانية وصلت الخادم: ملاحظة، قطعة صُرفت، وصورة */
+@Serializable
+data class VisitReport(
+    val id: Long = 0,
+    val by: String? = null,
+    val note: String = "",
+    val item: String? = null,
+    val unit: String = "",
+    val qty: Double = 0.0,
+    val photo: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** كل ما يحتاجه الفني بلا إنترنت: مهامه المفتوحة وأصناف المخزون */
+@Serializable
+data class FieldTasks(
+    /** صاحب الجلسة على الخادم: تُرفض زيارة محفوظة لغيره */
+    val actor: String = "",
+    val tasks: List<Task> = emptyList(),
+    val items: List<StockItem> = emptyList(),
+    val types: List<KeyLabel> = emptyList(),
 )
 
 @Serializable

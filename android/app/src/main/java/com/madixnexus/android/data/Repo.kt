@@ -8,8 +8,6 @@ import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.core.net.formFields
 import com.madixnexus.android.core.str
-import com.madixnexus.android.ui.screens.cards.bytes
-import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
@@ -27,14 +25,15 @@ class Repo(private val api: ApiClient) {
     private suspend fun <T> load(s: KSerializer<T>, path: String, query: Map<String, Any?> = emptyMap()): T = api.get(s, path, query)
     private suspend inline fun <reified T> get(path: String, query: Map<String, Any?> = emptyMap()): T = load(serializer<T>(), path, query)
 
-    suspend fun act(path: String, body: Map<String, Any?> = emptyMap()): ActionResult {
-        val r = api.post(path, body)
+    /** long: أمر يطول على الخادم فينتظره التطبيق دقائق */
+    suspend fun act(path: String, body: Map<String, Any?> = emptyMap(), long: Boolean = false): ActionResult {
+        val r = api.post(path, body, long = long)
         return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
     }
 
     /** أمر بملفات مرفقة (multipart) بالحقول نفسها التي يرسلها act */
-    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>): ActionResult {
-        val r = api.upload(path, formFields(body), files)
+    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>, long: Boolean = false): ActionResult {
+        val r = api.upload(path, formFields(body), files, long)
         return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
     }
 
@@ -53,6 +52,9 @@ class Repo(private val api: ApiClient) {
     suspend fun accountUpdate(body: Map<String, Any?>) = act("account", body)
     suspend fun revokeSession(id: Long) = act("account/sessions/$id/revoke")
     suspend fun revokeTrusted(id: Long) = act("account/trusted/$id/revoke")
+    /** رمز ربط الحساب ببوت تيليجرام: code وseconds */
+    suspend fun accountTelegramCode(): JsonObject = api.post("account/telegram/code")
+    suspend fun accountTelegramUnlink() = act("account/telegram/unlink")
     suspend fun networks(): NetworksList = get("networks")
     suspend fun switchNetwork(id: Long, code: String? = null): LoginResult =
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("networks/$id/switch", mapOf("code" to code)))
@@ -130,7 +132,7 @@ class Repo(private val api: ApiClient) {
     suspend fun yearReview(year: Int?): YearReview = get("reports/year", mapOf("year" to year))
     suspend fun power(): PowerList = get("power")
     suspend fun powerDetail(id: Long, range: String): PowerDetail = get("power/$id", mapOf("range" to range))
-    suspend fun powerUpdate(id: Long, warn: String, crit: String) = act("power/$id", mapOf("voltage_warn" to warn, "voltage_crit" to crit))
+    suspend fun powerUpdate(id: Long, body: Map<String, Any?>) = act("power/$id", body)
     suspend fun map(): MapData = get("map")
     suspend fun usage(days: Int): Usage = get("usage", mapOf("days" to days))
     suspend fun cap(body: Map<String, Any?>) = act("usage/cap", body)
@@ -262,21 +264,31 @@ class Repo(private val api: ApiClient) {
     suspend fun telegramDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("telegram/detect", mapOf("token" to token)))
     suspend fun telegramCustomerTest(token: String) = act("telegram/customer-test", mapOf("token" to token))
     suspend fun telegramConnect() = act("telegram/connect")
-    suspend fun telegramReport(type: String) = act("telegram/report", mapOf("type" to type))
+    suspend fun telegramReport(type: String, month: String? = null) = act("telegram/report", mapOf("type" to type, "month" to month), long = month != null)
+    suspend fun telegramStaffUnlink(id: Long) = act("telegram/staff/$id/unlink")
     suspend fun telegramLinks(page: Int, q: String): TgLinksPage = get("telegram/links", mapOf("page" to page, "q" to q))
     suspend fun telegramUnlink(id: Long) = act("telegram/links/$id/delete")
 
     // إعدادات الانقطاعات والنظام، النسخ الاحتياطي، والخادم
-    suspend fun outageSettings(): ModuleSettings = get("outages/settings")
+    suspend fun outageSettings(): ModuleSettings = get("outages/settings", mapOf("alerts" to 1))
     suspend fun outageSettingsSave(body: Map<String, Any?>) = act("outages/settings", body)
     suspend fun systemSettings(): SystemSettings = get("settings/system")
     suspend fun systemSave(section: String, body: Map<String, Any?>, files: List<Upload> = emptyList()) =
         if (files.isEmpty()) act("settings", body + ("section" to section)) else send("settings", body + ("section" to section), files)
     suspend fun backups(): BackupsData = get("settings/backups")
-    suspend fun backupCreate() = act("settings/backup")
+    suspend fun backupCreate() = act("settings/backup", long = true)
     suspend fun backupDownload(name: String) = download("settings/backup/download", mapOf("file" to name))
     suspend fun backupDelete(name: String) = act("settings/backup/delete", mapOf("file" to name))
-    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files)
+    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files, long = true)
+    suspend fun drive(): DriveData = get("settings/gdrive")
+    /** رابط موافقة Google، يُفتح في متصفح الهاتف */
+    suspend fun driveConnect(): JsonObject = api.post("settings/gdrive/connect")
+    suspend fun driveSave(body: Map<String, Any?>) = act("settings/gdrive", body)
+    suspend fun driveNow() = act("settings/gdrive/now", long = true)
+    suspend fun driveDelete(id: String) = act("settings/gdrive/delete", mapOf("id" to id))
+    suspend fun driveRestore(id: String, confirm: String) = act("settings/gdrive/restore", mapOf("id" to id, "confirm" to confirm), long = true)
+    suspend fun driveDisconnect() = act("settings/gdrive/disconnect")
+    suspend fun driveClient(id: String, secret: String) = act("settings/gdrive/client", mapOf("client_id" to id, "client_secret" to secret))
     suspend fun server(): ServerStatus = get("server")
     suspend fun serverBackup() = act("server/backup")
     suspend fun serverSettings(body: Map<String, Any?>) = act("server/settings", body)
@@ -360,6 +372,11 @@ class Repo(private val api: ApiClient) {
     suspend fun taskAddPart(id: Long, itemId: Long, qty: String) = act("maintenance/$id/parts", mapOf("item_id" to itemId, "qty" to qty))
     suspend fun taskRemovePart(id: Long, partId: Long) = act("maintenance/$id/parts/$partId/delete")
     suspend fun taskDelete(id: Long) = act("maintenance/$id/delete")
+
+    // العمل الميداني
+    suspend fun fieldTasks(): FieldTasks = get("field/tasks")
+    suspend fun fieldSync(task: Long, fields: Map<String, String>, photo: Upload?): JsonObject = api.upload("field/sync/$task", fields, photo)
+    suspend fun fieldPhoto(task: Long, report: Long): Download = api.download("field/photo/$task/$report")
     suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
     suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = api.download(path, query, body)
     suspend fun expenseSave(body: Map<String, Any?>) = act("expenses", body)

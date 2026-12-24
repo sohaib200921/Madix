@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,9 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.arr
 import com.madixnexus.android.core.double
 import com.madixnexus.android.core.str
+import com.madixnexus.android.data.KeyLabel
+import com.madixnexus.android.data.SmsCountry
+import com.madixnexus.android.data.SmsProvider
 import com.madixnexus.android.data.SmsSettings
 import com.madixnexus.android.data.SmsTemplate
 import com.madixnexus.android.data.body
@@ -66,12 +71,17 @@ import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNotice
+import com.madixnexus.android.ui.components.Picker
+import com.madixnexus.android.ui.components.PickerBox
+import com.madixnexus.android.ui.components.PickerRow
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
+import com.madixnexus.android.ui.components.SearchPicker
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Switch
+import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
@@ -106,12 +116,28 @@ class SmsSettingsModel : ViewModel() {
     val enabled = mutableStateMapOf<String, Boolean>()
     val texts = mutableStateMapOf<String, TextFieldValue>()
 
+    /** تشغيل الرسائل النصية والدولة والمزوّد، وبيانات كل مزوّد بمفتاح «المزوّد/الحقل» */
+    var on by mutableStateOf(false)
+    var country by mutableStateOf("")
+    var provider by mutableStateOf("")
+    val fields = mutableStateMapOf<String, String>()
+
+    /** المزوّد المختار في النموذج؛ null في خادم أقدم لا يعرف إلا TweetSMS */
+    val chosen: SmsProvider? get() = base?.providers?.firstOrNull { it.id == provider }
+    /** حقول TweetSMS الأساسية: مفتاحه واسم المرسل */
+    val tweet: Boolean get() = base?.providers.isNullOrEmpty() || chosen?.special == true
+
     fun fill(d: SmsSettings) {
         base = d
         apiKey = ""
         removeKey = false
         sender = d.sender
         remindDays = d.remindDays
+        on = d.enabled == true
+        country = d.country
+        provider = d.provider
+        fields.clear()
+        d.providers.forEach { p -> p.fields.forEach { f -> fields["${p.id}/${f.key}"] = if (f.secret) "" else f.value } }
         enabled.clear()
         texts.clear()
         d.auto.forEach { a ->
@@ -123,9 +149,16 @@ class SmsSettingsModel : ViewModel() {
     val dirty: Boolean
         get() {
             val d = base ?: return false
-            return apiKey.isNotBlank() || removeKey || sender.trim() != d.sender || remindDays != d.remindDays ||
+            return apiKey.isNotBlank() || removeKey || sender.trim() != d.sender || remindDays != d.remindDays || gatewayDirty(d) ||
                 d.auto.any { a -> enabled[a.key] != a.enabled || texts[a.key]?.text != a.text }
         }
+
+    private fun gatewayDirty(d: SmsSettings): Boolean {
+        if (d.providers.isEmpty()) return false
+        if (on != (d.enabled == true) || country != d.country || provider != d.provider) return true
+        val p = chosen ?: return false
+        return p.fields.any { f -> fields["${p.id}/${f.key}"].orEmpty().trim() != if (f.secret) "" else f.value.trim() }
+    }
 
     fun body(): Map<String, Any?> {
         val d = base ?: return emptyMap()
@@ -134,6 +167,13 @@ class SmsSettingsModel : ViewModel() {
             put("remove_key", removeKey && apiKey.isBlank())
             put("sender", sender.trim())
             put("remind_days", remindDays.coerceIn(1, 30))
+            if (d.providers.isNotEmpty()) {
+                put("country", country)
+                put("provider", provider)
+                put("enabled", on)
+                // حقل سري فارغ: يبقى المحفوظ على الخادم
+                chosen?.takeIf { !it.special }?.let { p -> put("pf", mapOf(p.id to p.fields.associate { f -> f.key to fields["${p.id}/${f.key}"].orEmpty().trim() })) }
+            }
             d.auto.forEach { a ->
                 put("auto_${a.key}", enabled[a.key] == true)
                 put("text_${a.key}", texts[a.key]?.text?.trim().orEmpty())
@@ -206,14 +246,15 @@ fun SmsSettingsScreen() {
         }
     }
 
-    val hasKey = load.data?.hasKey == true
+    // الرصيد وأسماء المرسل يعرضها TweetSMS وحده؛ غيره رصيده في لوحة المزوّد
+    val hasKey = load.data?.let { it.hasKey && it.current?.special != false } == true
     LaunchedEffect(hasKey) {
         if (!hasKey) link = null else if (link == null) check(false)
     }
 
     fun save() {
         val body = vm.body()
-        val keyChanged = vm.apiKey.isNotBlank() || vm.removeKey
+        val keyChanged = vm.apiKey.isNotBlank() || vm.removeKey || vm.provider != vm.base?.provider
         var fresh: SmsSettings? = null
         run.run("save", onDone = {
             val f = fresh
@@ -227,7 +268,7 @@ fun SmsSettingsScreen() {
             }
             if (keyChanged) {
                 link = null
-                if (f?.hasKey == true) check(false)
+                if (f?.hasKey == true && f.current?.special != false) check(false)
             }
         }) {
             val r = app.repo.smsSettingsSave(body)
@@ -255,10 +296,13 @@ fun SmsSettingsScreen() {
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 130.dp) { s ->
             item(key = "link") {
-                LinkCard(s.hasKey, link, checking, s.sender, Modifier.padding(bottom = 14.dp)) { check(true) }
+                LinkCard(s, link, checking, Modifier.padding(bottom = 14.dp)) { check(true) }
             }
-            item(key = "connect") {
-                Section(Lucide.KeyRound, "الربط", Modifier.padding(bottom = 14.dp)) {
+            if (s.providers.isNotEmpty()) {
+                item(key = "gateway") { GatewayCard(vm, s, run::err, Modifier.padding(bottom = 14.dp)) }
+            }
+            if (vm.tweet) item(key = "connect") {
+                Section(Lucide.KeyRound, if (s.providers.isEmpty()) "الربط" else "TweetSMS", Modifier.padding(bottom = 14.dp)) {
                     Spacer(Modifier.height(14.dp))
                     Field(
                         vm.apiKey, { vm.apiKey = it.trim().take(200) }, if (s.hasKey) "مفتاح ربط جديد" else "مفتاح الربط (API Key)",
@@ -277,7 +321,11 @@ fun SmsSettingsScreen() {
                         Spacer(Modifier.height(10.dp))
                         Chips { senders.forEach { n -> SenderChip(n, n == vm.sender.trim()) { vm.sender = n } } }
                     }
+                    vm.chosen?.let { ProviderSite(it) }
                 }
+            }
+            vm.chosen?.takeIf { !it.special }?.let { p ->
+                item(key = "provider:${p.id}") { ProviderFields(vm, p, run::err, Modifier.padding(bottom = 14.dp)) }
             }
             item(key = "auto-title") { SectionTitle("الرسائل التلقائية") }
             s.auto.forEach { a ->
@@ -323,7 +371,7 @@ fun SmsSettingsScreen() {
                             keyboard = KeyboardType.Phone, ltr = true, imeAction = ImeAction.Send, onDone = { if (valid) sendTest() },
                         )
                         Spacer(Modifier.width(10.dp))
-                        Button("إرسال", { sendTest() }, icon = Lucide.Send, loading = run.isBusy("test"), enabled = valid && s.hasKey)
+                        Button("إرسال", { sendTest() }, icon = Lucide.Send, loading = run.isBusy("test"), enabled = valid && s.ready)
                     }
                 }
             }
@@ -363,31 +411,36 @@ fun SmsSettingsScreen() {
     }
 }
 
-/** حالة الربط مع TweetSMS: الرصيد والمرسل وزر الفحص */
+/** حالة الإرسال: المزوّد وهل ضبطه كامل والرسائل تعمل، ومع TweetSMS رصيده والمرسل وزر الفحص */
 @Composable
-private fun LinkCard(hasKey: Boolean, link: SmsLink?, checking: Boolean, sender: String, modifier: Modifier, onCheck: () -> Unit) {
+private fun LinkCard(s: SmsSettings, link: SmsLink?, checking: Boolean, modifier: Modifier, onCheck: () -> Unit) {
     val c = Theme.c
+    val tweet = s.current?.special != false
+    val stopped = s.enabled == false
     val tint = when {
-        !hasKey -> c.warning
+        !s.ready -> c.warning
+        stopped -> c.textDim
+        !tweet || link?.ok == true -> c.success
         link == null -> c.info
-        link.ok -> c.success
         else -> c.danger
     }
     val title = when {
-        !hasKey -> "غير مربوط"
+        !s.ready -> if (s.providers.isEmpty()) "غير مربوط" else "غير مضبوط"
+        stopped -> "الرسائل متوقفة"
+        !tweet -> "مفعّلة"
         link == null -> if (checking) "جارٍ الفحص…" else "مربوط"
         link.ok -> "الربط يعمل"
         else -> "تعذّر الاتصال"
     }
     Glass(modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(if (!hasKey || link?.ok == false) Lucide.Unplug else Lucide.ShieldCheck, tint, size = 44.dp)
+            IconOrb(if (!s.ready || stopped || link?.ok == false) Lucide.Unplug else Lucide.ShieldCheck, tint, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("TweetSMS", style = Theme.t.label, color = c.textDim)
+                Text(s.current?.name ?: if (s.providers.isEmpty()) "TweetSMS" else "مزوّد الرسائل", style = Theme.t.label, color = c.textDim)
                 Text(title, style = Theme.t.heading, color = c.text, maxLines = 1)
             }
-            if (hasKey) {
+            if (tweet && s.hasKey) {
                 Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
                     if (checking) {
                         CircularProgressIndicator(Modifier.size(22.dp), color = tint, strokeWidth = 2.2.dp)
@@ -397,13 +450,17 @@ private fun LinkCard(hasKey: Boolean, link: SmsLink?, checking: Boolean, sender:
                 }
             }
         }
-        if (hasKey) {
+        if (!s.ready && s.missing.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Chips { s.missing.forEach { Tag(it, c.warning, icon = Lucide.TriangleAlert) } }
+        }
+        if (tweet && s.hasKey) {
             Spacer(Modifier.height(14.dp))
             Hairline()
             Spacer(Modifier.height(12.dp))
             Row {
                 Figure(link?.balance ?: if (checking) "…" else "—", "رصيد الرسائل", Modifier.weight(1f), color = if (link?.ok == true) c.text else c.textDim)
-                Figure(sender.ifBlank { "—" }, "المرسل", Modifier.weight(1f))
+                Figure(s.sender.ifBlank { "—" }, "المرسل", Modifier.weight(1f))
             }
             if (link?.ok == false) {
                 Spacer(Modifier.height(10.dp))
@@ -411,6 +468,84 @@ private fun LinkCard(hasKey: Boolean, link: SmsLink?, checking: Boolean, sender:
             }
         }
     }
+}
+
+/** تشغيل الرسائل، والدولة التي تُرسل إليها، والمزوّد */
+@Composable
+private fun GatewayCard(vm: SmsSettingsModel, s: SmsSettings, err: (String) -> String?, modifier: Modifier) {
+    var pick by remember { mutableStateOf(false) }
+    Section(Lucide.Globe, "مزوّد الرسائل", modifier) {
+        Spacer(Modifier.height(14.dp))
+        ToggleRow("تشغيل الرسائل النصية", vm.on, { vm.on = it }, icon = Lucide.MessageSquare)
+        Spacer(Modifier.height(12.dp))
+        SearchPicker(
+            "الدولة", s.countries, s.countries.firstOrNull { it.code == vm.country }, SmsCountry::name, { vm.country = it.code },
+            icon = Lucide.MapPin, error = err("country"), detail = { Fmt.ltr("+${it.dial}") }, hay = { "${it.name} ${it.en} ${it.code} +${it.dial}" },
+        )
+        Spacer(Modifier.height(12.dp))
+        PickerBox("المزوّد", vm.chosen?.name, "اختر المزوّد", icon = Lucide.Send, error = err("provider")) { pick = true }
+    }
+    if (pick) ProviderSheet(s.providers, vm.country, vm.provider, { pick = false }) { vm.provider = it.id; pick = false }
+}
+
+/** المزوّدون في ثلاث مجموعات: مزوّدو الدولة، ثم العالميون، ثم بوابة مخصصة */
+internal fun providerGroups(all: List<SmsProvider>, country: String): List<Pair<String, List<SmsProvider>>> = listOf(
+    "مزوّدو دولتك" to all.filter { !it.custom && country in it.countries },
+    "مزوّدون عالميون (كل الدول)" to all.filter { !it.custom && it.countries.isEmpty() },
+    "غير ذلك" to all.filter { it.custom },
+).filter { it.second.isNotEmpty() }
+
+@Composable
+private fun ProviderSheet(all: List<SmsProvider>, country: String, selected: String, onDismiss: () -> Unit, onPick: (SmsProvider) -> Unit) {
+    val c = Theme.c
+    val groups = remember(all, country) {
+        val g = providerGroups(all, country)
+        // المزوّد المحفوظ لدولة أخرى يبقى ظاهراً حتى يُختار غيره
+        val lost = all.firstOrNull { it.id == selected && g.none { (_, list) -> it in list } }
+        if (lost == null) g else listOf("المزوّد الحالي" to listOf(lost)) + g
+    }
+    Sheet("المزوّد", onDismiss) {
+        groups.forEachIndexed { i, (title, list) ->
+            Text(title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = if (i == 0) 0.dp else 14.dp, bottom = 4.dp))
+            list.forEach { p -> PickerRow(p.name, p.id == selected, siteName(p.site).ifBlank { null }?.let(Fmt::ltr)) { onPick(p) } }
+        }
+    }
+}
+
+private fun siteName(url: String): String = url.substringAfter("://").removePrefix("www.").trimEnd('/')
+
+/** بيانات المزوّد كما يصفها الخادم؛ الحقل السري المحفوظ يظهر نقاطاً ولا يُعرض */
+@Composable
+private fun ProviderFields(vm: SmsSettingsModel, p: SmsProvider, err: (String) -> String?, modifier: Modifier) {
+    val c = Theme.c
+    Section(Lucide.KeyRound, p.name, modifier) {
+        p.fields.forEachIndexed { i, f ->
+            val key = "${p.id}/${f.key}"
+            val value = vm.fields[key].orEmpty()
+            val label = if (f.optional) "${f.label} (اختياري)" else f.label
+            Spacer(Modifier.height(if (i == 0) 14.dp else 12.dp))
+            if (f.options.isNotEmpty()) {
+                Picker(label, f.options, f.options.firstOrNull { it.key == value }, KeyLabel::label, { vm.fields[key] = it.key }, error = err("pf_${f.key}"))
+            } else {
+                Field(
+                    value, { v -> vm.fields[key] = v.take(if (f.multiline) 2000 else f.max) }, label, password = f.secret, ltr = true,
+                    singleLine = !f.multiline, minLines = if (f.multiline) 3 else 1, error = err("pf_${f.key}"),
+                    placeholder = if (f.secret && f.stored) "••••••••••••" else f.placeholder.ifBlank { null },
+                )
+            }
+            if (f.hint.isNotBlank()) Text(f.hint, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+        }
+        ProviderSite(p)
+    }
+}
+
+/** موقع المزوّد (الحساب وبيانات الربط)، يفتح في متصفح الهاتف */
+@Composable
+private fun ProviderSite(p: SmsProvider) {
+    val context = LocalContext.current
+    if (p.site.isBlank()) return
+    Spacer(Modifier.height(12.dp))
+    ActionChip(Fmt.ltr(siteName(p.site)), Lucide.ExternalLink, { Launch.web(context, p.site) }, tint = Theme.c.info)
 }
 
 /** بطاقة قسم: رأس بأيقونة وعنوان وعنصر طرفي، ثم المحتوى */

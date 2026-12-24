@@ -1,5 +1,9 @@
 package com.madixnexus.android.ui.screens.settings
 
+import android.net.Uri
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,13 +36,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
+import com.madixnexus.android.data.AccountTelegram
 import com.madixnexus.android.data.DeviceSession
 import com.madixnexus.android.data.NetworkItem
+import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.CodeField
@@ -46,23 +57,32 @@ import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
+import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.MiniAction
+import com.madixnexus.android.ui.components.RoundIcon
+import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.SettingRow
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.MainR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 // ---------------------------------------------------------------------
 // الحساب
@@ -83,10 +103,30 @@ fun AccountScreen() {
     var newPass by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
     var filled by rememberSaveable { mutableStateOf(false) }
+    // رمز الربط بتيليجرام ولحظة انتهائه (بساعة الجهاز منذ إقلاعه)
+    var code by rememberSaveable { mutableStateOf<String?>(null) }
+    var codeUntil by rememberSaveable { mutableLongStateOf(0L) }
+    var unlink by remember { mutableStateOf(false) }
 
     LaunchedEffect(load.data) {
         val a = load.data?.account ?: return@LaunchedEffect
         if (!filled) { name = a.name; phone = a.phone; email = a.email; filled = true }
+    }
+
+    // الربط يكتمل في تيليجرام: تُفحص الحالة ما دام الرمز معروضاً وعند العودة إلى التطبيق
+    val linked = load.data?.telegram?.linked == true
+    RefreshOnReturn { loader.refresh(silent = true) }
+    Every(4_000, enabled = code != null) { loader.refresh(silent = true) }
+    LaunchedEffect(linked) {
+        if (linked && code != null) {
+            code = null
+            notice.show("تم ربط حسابك بتيليجرام")
+        }
+    }
+
+    fun newCode() = run.fetch(key = "tg-code", block = { app.repo.accountTelegramCode() }) { r ->
+        codeUntil = SystemClock.elapsedRealtime() + (r.long("seconds") ?: 600) * 1000
+        code = r.str("code")
     }
 
     Screen(
@@ -143,6 +183,112 @@ fun AccountScreen() {
                     Field(confirm, { confirm = it }, "تأكيد كلمة المرور", icon = Lucide.KeyRound, password = true, ltr = true, imeAction = ImeAction.Done, error = run.err("new_password_confirmation"))
                 }
             }
+            data.telegram?.let { t ->
+                item(key = "telegram") { TelegramCard(t, run, onLink = ::newCode, onUnlink = { unlink = true }) }
+            }
+        }
+    }
+
+    code?.let { value ->
+        TelegramCodeSheet(value, codeUntil, load.data?.telegram?.bot.orEmpty(), run.isBusy("tg-code"), onNew = ::newCode, onDismiss = { code = null })
+    }
+    if (unlink) {
+        Confirm("إلغاء ربط حسابك على تيليجرام؟", confirm = "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = false }) {
+            unlink = false
+            run.run(key = "tg-unlink", onDone = { loader.refresh(silent = true) }) { app.repo.accountTelegramUnlink() }
+        }
+    }
+}
+
+/** أوامر التنفيذ من تيليجرام بحساب الموظف وصلاحياته: حالة الربط، وربطه برمز مؤقت أو إلغاؤه */
+@Composable
+private fun TelegramCard(t: AccountTelegram, run: Runner, onLink: () -> Unit, onUnlink: () -> Unit) {
+    val c = Theme.c
+    val tint = if (t.linked && t.enabled) c.success else if (t.linked) c.warning else c.info
+    Glass(Modifier.fillMaxWidth(), tint = if (t.linked) tint else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(Lucide.Bot, tint, size = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("أوامر تيليجرام", style = Theme.t.heading, color = c.text)
+                if (t.linked && t.name.isNotBlank()) {
+                    Text(Fmt.ltr(t.name), style = Theme.t.label, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            Tag(if (t.linked) "مربوط" else "غير مربوط", if (t.linked) tint else c.textDim, icon = if (t.linked) Lucide.CircleCheck else null)
+        }
+        Spacer(Modifier.height(12.dp))
+        if (t.linked) {
+            Hairline()
+            InfoRow("تاريخ الربط", Fmt.dateTime(t.linkedAt))
+            Hairline()
+            InfoRow("آخر أمر", if (t.lastUsedAt == null) "—" else Fmt.ago(t.lastUsedAt))
+        } else {
+            Text("توليد الكروت وإيقافها وتجديد الاشتراكات من تيليجرام بصلاحياتك", style = Theme.t.body, color = c.textDim)
+        }
+        if (!t.enabled) {
+            Spacer(Modifier.height(8.dp))
+            Tag("أوامر التنفيذ مطفأة على هذه الشبكة حالياً.", c.warning, icon = Lucide.TriangleAlert)
+        }
+        if (t.linked) {
+            Spacer(Modifier.height(12.dp))
+            Button("إلغاء الربط", onUnlink, Modifier.fillMaxWidth(), icon = Lucide.Link2Off, tone = Tone.Neutral, loading = run.isBusy("tg-unlink"), height = 46.dp)
+        } else if (t.enabled) {
+            Spacer(Modifier.height(14.dp))
+            Button("ربط حسابي", onLink, Modifier.fillMaxWidth(), icon = Lucide.Link, loading = run.isBusy("tg-code"), height = 48.dp)
+        }
+    }
+}
+
+/** رسالة الربط التي تُرسل للبوت، ومدة صلاحيتها؛ زر البوت يفتح محادثته والرسالة مكتوبة فيها */
+@Composable
+private fun TelegramCodeSheet(code: String, until: Long, bot: String, busy: Boolean, onNew: () -> Unit, onDismiss: () -> Unit) {
+    val c = Theme.c
+    val context = LocalContext.current
+    val copy = rememberCopy()
+    val command = "/link $code"
+    fun left() = ((until - SystemClock.elapsedRealtime() + 999) / 1000).coerceAtLeast(0)
+    var seconds by remember(until) { mutableLongStateOf(left()) }
+    LaunchedEffect(until) {
+        while (seconds > 0) {
+            delay(1_000)
+            seconds = left()
+        }
+    }
+    val live = seconds > 0
+    Sheet("ربط حسابي", onDismiss) {
+        Text("أرسل هذا للبوت في المحادثة الخاصة", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(c.surfaceHigh)
+                .border(1.dp, if (live) c.info.copy(alpha = 0.45f) else c.stroke, RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                Fmt.ltr(command), style = Theme.t.mono.copy(fontSize = 20.sp, lineHeight = 28.sp), color = if (live) c.text else c.textFaint,
+                modifier = Modifier.weight(1f), maxLines = 1,
+            )
+            if (live) RoundIcon(Lucide.Copy, { copy(command) }, tint = c.info, label = "نسخ")
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.Clock, null, tint = if (live) c.textDim else c.danger, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(
+                if (live) "صالح لمدة ${Fmt.ltr("%d:%02d".format(Locale.US, seconds / 60, seconds % 60))}" else "انتهت صلاحية الرمز",
+                style = Theme.t.label, color = if (live) c.textDim else c.danger,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Banner(Lucide.ShieldAlert, "يجب أن تكون محادثتك مع البوت ضمن المحادثات المسموح لها في إعدادات البوت.", c.warning)
+        Spacer(Modifier.height(18.dp))
+        when {
+            !live -> Button("رمز جديد", onNew, Modifier.fillMaxWidth(), icon = Lucide.RefreshCw, loading = busy)
+            bot.isNotBlank() -> Button("فتح البوت", { Launch.web(context, "https://t.me/${Uri.encode(bot)}?text=${Uri.encode(command)}") }, Modifier.fillMaxWidth(), icon = Lucide.Send)
         }
     }
 }

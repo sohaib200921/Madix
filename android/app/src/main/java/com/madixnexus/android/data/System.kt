@@ -25,6 +25,25 @@ data class TelegramData(
     val ai: TgAi? = null,
     val days: List<String> = emptyList(),
     val stats: TgStats = TgStats(),
+    /** التقرير الشهري كملف PDF؛ null: خادم أقدم */
+    @SerialName("monthly_pdf") val monthlyPdf: TgMonthlyPdf? = null,
+    /** الموظفون الذين ربطوا حساباتهم لتنفيذ الأوامر؛ null: خادم أقدم */
+    val staff: List<TgStaff>? = null,
+)
+
+/** أشهر التقرير المتاحة (الأحدث أولاً)، ووقت إعادة المحاولة إن تعذّر إرسال تقرير الشهر */
+@Serializable
+data class TgMonthlyPdf(val available: Boolean = false, val months: List<KeyLabel> = emptyList(), @SerialName("retry_at") val retryAt: String? = null)
+
+@Serializable
+data class TgStaff(
+    val id: Long = 0,
+    val name: String = "",
+    val username: String = "",
+    val active: Boolean = true,
+    @SerialName("tg_name") val tgName: String = "",
+    @SerialName("linked_at") val linkedAt: String? = null,
+    @SerialName("last_used_at") val lastUsedAt: String? = null,
 )
 
 @Serializable
@@ -60,7 +79,15 @@ data class TgLinksPage(
 // إعدادات بأقسام -------------------------------------------------------
 
 @Serializable
-data class SettingsSection(val key: String = "", val title: String = "", val icon: String = "", val fields: List<SettingField> = emptyList())
+data class SettingsSection(
+    val key: String = "",
+    val title: String = "",
+    val icon: String = "",
+    val fields: List<SettingField> = emptyList(),
+    val badge: SettingBadge? = null,
+    /** مسار رسالة تجريبية تُرسل بقيم القسم الحالية قبل حفظها */
+    val test: String? = null,
+)
 
 @Serializable
 data class SettingBadge(val text: String = "", val on: Boolean = false)
@@ -98,6 +125,48 @@ data class BackupsData(
     val keep: Int = 14,
     @SerialName("can_restore") val canRestore: Boolean = false,
     @SerialName("confirm_word") val confirmWord: String = "استعادة",
+)
+
+// Google Drive ---------------------------------------------------------
+
+@Serializable
+data class DriveSchedule(
+    val enabled: Boolean = false,
+    val frequency: String = "daily",
+    /** يوم الأسبوع كما في الخادم: 0 الأحد حتى 6 السبت */
+    val weekday: String = "0",
+    val time: String = "03:00",
+    val keep: Int = 14,
+)
+
+@Serializable
+data class DriveLast(val at: String? = null, val name: String = "", val size: Long = 0, val error: String = "")
+
+@Serializable
+data class DriveFile(val id: String = "", val name: String = "", val size: Long = 0, val time: String = "")
+
+/** بيانات OAuth للتثبيت المستقل: صاحب الخادم يضعها بنفسه */
+@Serializable
+data class DriveClient(val id: String = "", @SerialName("has_secret") val hasSecret: Boolean = false, val redirect: String = "")
+
+/** النسخ إلى Google Drive: الحساب المربوط، موعد النسخ، والملفات المحفوظة هناك */
+@Serializable
+data class DriveData(
+    /** المنصة (أو صاحب الخادم) وضعت بيانات Google */
+    val ready: Boolean = false,
+    val connected: Boolean = false,
+    val account: String = "",
+    /** نتيجة آخر محاولة ربط، تظهر مرة واحدة */
+    val notice: SettingNotice? = null,
+    val schedule: DriveSchedule = DriveSchedule(),
+    val frequencies: List<KeyLabel> = emptyList(),
+    val days: List<KeyLabel> = emptyList(),
+    val last: DriveLast = DriveLast(),
+    val files: List<DriveFile> = emptyList(),
+    @SerialName("files_error") val filesError: String? = null,
+    @SerialName("can_restore") val canRestore: Boolean = false,
+    @SerialName("confirm_word") val confirmWord: String = "استعادة",
+    val client: DriveClient? = null,
 )
 
 // الخادم ---------------------------------------------------------------
