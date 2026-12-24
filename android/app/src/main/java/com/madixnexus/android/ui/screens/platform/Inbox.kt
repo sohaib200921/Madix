@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ChatDetail
 import com.madixnexus.android.data.ChatInfo
 import com.madixnexus.android.data.ChatMessage
@@ -72,6 +73,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // رسائل المشتركين على واتساب المنصة: يرد المساعد الآلي، وما يحتاج شخصاً يُحوَّل لصاحب الشبكة
@@ -204,7 +206,7 @@ fun ChatScreen(id: Long) {
 
     Screen(
         d?.chat?.name ?: "المحادثة",
-        subtitle = d?.chat?.let { listOf(it.channelLabel, Fmt.ltr(it.phone)).filter { s -> s.isNotBlank() }.joinToString(" · ") },
+        subtitle = d?.chat?.let { listOf(it.channelLabel, Fmt.ltr(it.phone)).filter { s -> s.isNotBlank() }.dots() },
         state = list,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (d != null) RoundIcon(Lucide.Info, { info = true }) },
@@ -274,7 +276,7 @@ private fun StateCard(chat: ChatInfo, busy: Boolean, onTake: () -> Unit, onBot: 
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (human) {
-                Button("إعادتها للمساعد الآلي", onBot, Modifier.weight(1f), icon = Lucide.Bot, tone = Tone.Neutral, height = 44.dp, enabled = !busy)
+                Button("إعادتها للمساعد", onBot, Modifier.weight(1f), icon = Lucide.Bot, tone = Tone.Neutral, height = 44.dp, enabled = !busy)
             } else {
                 Button("استلام المحادثة", onTake, Modifier.weight(1f), icon = Lucide.UserCheck, height = 44.dp, enabled = !busy)
             }
@@ -309,7 +311,7 @@ private fun Message(m: ChatMessage) {
     val label = when (m.role) {
         "user" -> "المشترك"
         "bot" -> "المساعد الآلي"
-        else -> listOfNotNull(m.sender.takeIf { it.isNotBlank() && m.side != "admin" }, if (m.side == "network") "صاحب الشبكة" else "فريق المنصة").joinToString(" · ")
+        else -> listOfNotNull(m.sender.takeIf { it.isNotBlank() && m.side != "admin" }, if (m.side == "network") "صاحب الشبكة" else "فريق المنصة").dots()
     }
     val shape = if (subscriber) RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     else RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
@@ -329,7 +331,7 @@ private fun Message(m: ChatMessage) {
                     Icon(Lucide.Bot, null, tint = c.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
-                Text("$label · ${Fmt.time(m.at)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(dots(label, Fmt.time(m.at)), style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(
                 Modifier.widthIn(max = 320.dp).clip(shape).background(bg)

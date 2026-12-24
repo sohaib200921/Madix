@@ -67,8 +67,10 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.screens.more.ModuleGroup
 import com.madixnexus.android.ui.screens.more.ProfileCard
+import com.madixnexus.android.ui.screens.more.moduleBadges
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو كلماته الأخرى أو اسم مجموعته */
@@ -89,17 +91,12 @@ fun SideMenu(drawer: DrawerState, tabs: List<Tab>, onOpen: (Any) -> Unit, onSett
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val s by app.session.state.collectAsState()
-    val status by app.platform.status.collectAsState()
     val c = Theme.c
     val groups = remember(s.user, s.features, c, tabs) { modulesFor(s, c, tabs) }
     var query by rememberSaveable { mutableStateOf("") }
     val words = remember(query) { searchNorm(query).split(' ').filter { it.isNotEmpty() } }
     val shown = remember(groups, words) { menuFilter(groups, words) }
-    fun count(m: Module): Int = when (m.badge) {
-        "inbox" -> status?.inboxWaiting ?: 0
-        "support" -> status?.supportUnread ?: 0
-        else -> 0
-    }
+    val badges = moduleBadges()
     val focus = LocalFocusManager.current
     var searching by remember { mutableStateOf(false) }
     // بعد إغلاق القائمة يُمسح البحث ويُترك حقله، فلا تبقى لوحة المفاتيح فوق الصفحة
@@ -139,7 +136,7 @@ fun SideMenu(drawer: DrawerState, tabs: List<Tab>, onOpen: (Any) -> Unit, onSett
                     }
                     AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                         Column {
-                            g.items.forEach { m -> MenuRow(m, count(m), words) { onOpen(m.route) } }
+                            g.items.forEach { m -> MenuRow(m, badges[m.badge] ?: 0, words) { onOpen(m.route) } }
                         }
                     }
                 }

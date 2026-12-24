@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.Expense
 import com.madixnexus.android.data.ExpensesPage
 import com.madixnexus.android.data.IdName
@@ -52,6 +53,7 @@ import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
@@ -74,6 +76,7 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -259,7 +262,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(Fmt.money(m.spent, currency), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), color = c.text, maxLines = 1)
+        FitText(Fmt.money(m.spent, currency), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), c.text)
         if (profit != null) {
             Spacer(Modifier.height(14.dp))
             Balance(profit.income, m.spent)
@@ -380,7 +383,7 @@ private fun ExpenseItem(x: Expense, currency: String, modifier: Modifier, onClic
             Column(Modifier.weight(1f)) {
                 Text(x.description?.takeIf { it.isNotBlank() } ?: x.categoryLabel, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(x.categoryLabel.takeIf { !x.description.isNullOrBlank() }, x.site, x.by).joinToString(" · ").ifBlank { Fmt.date(x.spentOn) },
+                    listOfNotNull(x.categoryLabel.takeIf { !x.description.isNullOrBlank() }, x.site, x.by).dots().ifBlank { Fmt.date(x.spentOn) },
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

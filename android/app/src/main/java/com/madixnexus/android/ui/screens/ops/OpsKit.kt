@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.Repo
 import com.madixnexus.android.data.SubLookup
@@ -234,7 +235,7 @@ internal fun SubscriberField(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.name.ifBlank { r.username }, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(r.username, r.phone?.takeIf { it.isNotBlank() }).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                            Text(listOfNotNull(r.username, r.phone?.takeIf { it.isNotBlank() }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
                         }
                     }
                     if (i < shown.lastIndex) Hairline()

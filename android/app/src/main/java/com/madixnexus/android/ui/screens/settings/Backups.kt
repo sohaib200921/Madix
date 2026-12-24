@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.BackupFile
 import com.madixnexus.android.data.BackupsData
@@ -135,7 +136,7 @@ private fun ServerBackups(tabs: LazyListScope.() -> Unit) {
 private fun BackupRow(b: BackupFile, d: BackupsData, run: Runner, onShare: () -> Unit, onRestore: () -> Unit, onDelete: () -> Unit) {
     val c = Theme.c
     ListRow(
-        Fmt.dateTime(b.time), subtitle = "${Fmt.bytes(b.size)} · ${Fmt.ago(b.time)}", icon = Lucide.Archive, tint = c.success,
+        Fmt.date(b.time), subtitle = dots(Fmt.time(b.time), Fmt.bytes(b.size)), icon = Lucide.Archive, tint = c.success,
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MiniAction(Lucide.Download, "تنزيل", c.primary, enabled = run.busy == null, onClick = onShare)

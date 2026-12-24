@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.YearReview
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Constellation
@@ -57,9 +58,9 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberParamLoader
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** ملخص السنة: لوحة بأرقام العام تُشارَك صورة، وتفاصيل أقوى الشهور والباقات والأبراج */
@@ -109,7 +110,7 @@ fun YearReviewScreen(year: Int?) {
                         val (name, pair) = best
                         val qty = pair?.getOrNull(0) ?: 0.0
                         val amount = pair?.getOrNull(1)
-                        Fact(Lucide.Crown, c.warning, "أقوى شهر", name, listOfNotNull("${Fmt.int(qty.toLong())} كرت", amount?.let { Fmt.money(it, currency) }).joinToString(" · "))
+                        Fact(Lucide.Crown, c.warning, "أقوى شهر", name, listOfNotNull("${Fmt.int(qty.toLong())} كرت", amount?.let { Fmt.money(it, currency) }).dots())
                     }
                     y.topCategory?.let { Fact(Lucide.Ticket, c.violet, "الباقة الأكثر مبيعاً", it.name, "${Fmt.int(it.qty)} كرت") }
                     y.tower?.let { Fact(Lucide.RadioTower, c.accent, "أحسن برج", it.name, "${Fmt.int(it.logins)} دخول · ${Fmt.bytes(it.bytes)}") }

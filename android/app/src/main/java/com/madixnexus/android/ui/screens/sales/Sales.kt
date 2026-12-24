@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.CardRow
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.SaleRow
@@ -71,6 +72,7 @@ import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
@@ -104,6 +106,7 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -192,7 +195,7 @@ private fun Today(total: Double, qty: Int, currency: String, onSell: (() -> Unit
             Column(Modifier.weight(1f)) {
                 Text("مبيعات اليوم", style = Theme.t.label, color = Color.White.copy(alpha = 0.82f))
                 Spacer(Modifier.height(4.dp))
-                Text(Fmt.money(total, currency), style = Theme.t.display, color = Color.White, maxLines = 1)
+                FitText(Fmt.money(total, currency), Theme.t.display, Color.White)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -241,7 +244,7 @@ private fun Divider() {
 @Composable
 private fun Cell(value: String, label: String, modifier: Modifier, color: Color = Theme.c.text) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = Theme.t.number.copy(fontSize = 19.sp), color = color, maxLines = 1)
+        FitText(value, Theme.t.number.copy(fontSize = 19.sp), color)
         Spacer(Modifier.height(4.dp))
         Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
     }
@@ -271,7 +274,7 @@ private fun SaleItem(row: SaleRow, currency: String, onClick: () -> Unit) {
                     Icon(if (row.type == "distributor") Lucide.Store else Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        listOfNotNull(row.distributor ?: row.customer ?: saleType(row.type), Fmt.time(row.createdAt)).joinToString(" · "),
+                        listOfNotNull(row.distributor ?: row.customer ?: saleType(row.type), Fmt.time(row.createdAt)).dots(),
                         style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -438,11 +441,7 @@ private fun Receipt(sale: SaleRow, currency: String) {
                     Text(sale.category, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    Fmt.money(sale.total, currency),
-                    style = Theme.t.display.copy(fontSize = 34.sp, lineHeight = 40.sp, textDecoration = if (cancelled) TextDecoration.LineThrough else null),
-                    color = if (cancelled) c.textDim else c.text, maxLines = 1,
-                )
+                FitText(Fmt.money(sale.total, currency), Theme.t.display.copy(fontSize = 34.sp, lineHeight = 40.sp, textDecoration = if (cancelled) TextDecoration.LineThrough else null), if (cancelled) c.textDim else c.text)
                 Spacer(Modifier.height(8.dp))
                 Tag(if (cancelled) "ملغاة" else "مكتملة", if (cancelled) c.danger else c.success, icon = if (cancelled) Lucide.CircleX else Lucide.CircleCheck)
             }

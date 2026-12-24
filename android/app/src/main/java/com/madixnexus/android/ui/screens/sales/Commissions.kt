@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.CommissionRow
 import com.madixnexus.android.data.CommissionsBoard
 import com.madixnexus.android.ui.LocalApp
@@ -126,7 +127,7 @@ fun CommissionsScreen(initial: String?) {
     }
     settling?.let { r ->
         Confirm(
-            "تسوية عمولة هذا الشهر وخصمها مما على الموزع؟", message = "${r.name} · ${Fmt.money(r.earned, currency)}",
+            "تسوية عمولة هذا الشهر وخصمها مما على الموزع؟", message = dots(r.name, Fmt.money(r.earned, currency)),
             confirm = "تسوية", icon = Lucide.HandCoins, onDismiss = { settling = null },
         ) {
             settling = null
@@ -298,7 +299,7 @@ private fun Who(r: CommissionRow, modifier: Modifier, onOpen: (CommissionRow) ->
             modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onOpen(r) },
         )
         val sub = listOfNotNull("موقوف".takeIf { !r.active }, "بلا عمولة".takeIf { r.off })
-        if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+        if (sub.isNotEmpty()) Text(sub.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
     }
 }
 

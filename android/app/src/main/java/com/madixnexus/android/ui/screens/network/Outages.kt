@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.CompRow
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.KeyLabel
@@ -43,6 +44,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.InfoCard
@@ -65,6 +67,8 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -144,7 +148,7 @@ private fun OutageCard(o: Outage, onClick: () -> Unit) {
     val tint = causeColor(c, o.cause)
     ListRow(
         o.title.ifBlank { o.causeLabel },
-        subtitle = listOfNotNull(o.router, o.area).joinToString(" · ").ifBlank { null },
+        subtitle = listOfNotNull(o.router, o.area).dots().ifBlank { null },
         icon = causeIcon(o.cause), tint = tint,
         accent = if (open) c.danger else null,
         meta = {
@@ -176,7 +180,7 @@ fun OutageScreen(id: Long) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (open) "انقطاع جارٍ" else "انقطاع منتهٍ", style = Theme.t.label, color = if (open) c.danger else c.textDim)
-                            Text(Fmt.duration(o.duration), style = Theme.t.hero, color = c.text)
+                            FitText(Fmt.duration(o.duration), Theme.t.hero, c.text)
                         }
                         Tag(o.causeLabel, causeColor(c, o.cause), icon = causeIcon(o.cause))
                     }
@@ -210,7 +214,7 @@ fun OutageScreen(id: Long) {
                         when {
                             o.compensated -> {
                                 Text("تم التعويض ${o.compensatedDays ?: 0} يوم لـ ${o.compensatedCount ?: 0} مشترك", style = Theme.t.bodyStrong, color = c.success)
-                                Text(listOfNotNull(Fmt.dateTime(o.compensatedAt), o.compensator, if (o.compensatedAuto) "تلقائي" else null).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                                Text(listOfNotNull(Fmt.dateTime(o.compensatedAt), o.compensator, if (o.compensatedAuto) "تلقائي" else null).dots(), style = Theme.t.caption, color = c.textDim)
                             }
                             p == null -> Text("القاعدة: ${Fmt.num(d.rule.minHours)} ساعات فأكثر، يوم لكل ${Fmt.num(d.rule.hoursPerDay)} ساعة، حتى ${d.rule.maxDays} أيام", style = Theme.t.body, color = c.textDim)
                             !p.eligible -> Text(p.reason ?: "غير مستحق", style = Theme.t.body, color = c.textDim)

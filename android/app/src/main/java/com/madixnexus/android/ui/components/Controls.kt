@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -411,9 +412,9 @@ fun SettingRow(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
 @Composable
 fun BigStat(value: String, label: String, modifier: Modifier = Modifier, color: Color = Theme.c.text, style: TextStyle = Theme.t.number) {
     Column(modifier) {
-        Text(value, style = style, color = color, maxLines = 1)
+        FitText(value, style, color)
         Spacer(Modifier.height(4.dp))
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
+        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

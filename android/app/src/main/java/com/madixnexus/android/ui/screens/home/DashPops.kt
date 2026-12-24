@@ -27,11 +27,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.DashDetails
 import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.ui.components.BarChart
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Skeleton
@@ -51,7 +53,8 @@ import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.max
@@ -159,7 +162,7 @@ internal fun DashPopSheet(
                         val state = if (up) r.cpu?.let { "CPU ${Fmt.ltr("$it%")}" } else "منقطع ${Fmt.ago(r.lastSeen)}"
                         Line(
                             dot = if (up) c.success else c.danger, name = r.name,
-                            sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).joinToString(" · "),
+                            sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).dots(),
                             onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +193,7 @@ internal fun DashPopSheet(
                             val left = Fmt.parse(s.expiresAt)?.let { ChronoUnit.SECONDS.between(Fmt.now(), it) }
                             Line(
                                 dot = null, name = s.name,
-                                sub = listOfNotNull(s.plan?.takeIf { it.isNotBlank() }, s.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                                sub = listOfNotNull(s.plan?.takeIf { it.isNotBlank() }, s.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                                 onClick = { go(SubscriberR(s.id)) },
                             ) {
                                 if (left == null || left <= 0) Tag("منتهي", c.danger) else Tag(Fmt.duration(left), c.warning)
@@ -296,7 +299,7 @@ private fun KpiCell(k: Kpi, main: Boolean, modifier: Modifier, big: Boolean = fa
     ) {
         Text(k.label, style = if (big) Theme.t.label else Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(k.value, style = if (big) Theme.t.display else Theme.t.heading, color = k.color ?: c.text, maxLines = 1)
+        FitText(k.value, if (big) Theme.t.display else Theme.t.heading, k.color ?: c.text)
         if (k.foot != null) Text(k.foot, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
     }
 }

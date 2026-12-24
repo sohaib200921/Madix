@@ -50,6 +50,7 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.BankAccount
@@ -65,6 +66,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -90,7 +92,7 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -266,7 +268,7 @@ private fun Hero(d: BillingData) {
                 val span = ((current?.months ?: 1) * 30).coerceAtLeast(a.daysLeft)
                 RingGauge((a.daysLeft.toFloat() / span.coerceAtLeast(1)).coerceIn(0.02f, 1f), size = 92.dp, thickness = 8.dp, color = Color.White) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), style = Theme.t.number, color = Color.White)
+                        FitText(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), Theme.t.number, Color.White)
                         Text("يوم", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
                     }
                 }
@@ -301,7 +303,7 @@ private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.num(p.price), style = Theme.t.display.copy(textDirection = TextDirection.Ltr), color = c.text)
+            FitText(Fmt.num(p.price), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
             Spacer(Modifier.width(6.dp))
             Text("$currency / ${p.monthsLabel}", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
         }
@@ -325,9 +327,9 @@ private fun RequestRow(r: TransferRequest, busy: Boolean, onReceipt: () -> Unit)
         IconOrb(Lucide.Receipt, transferColor(c, r.status), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(listOf(money(r.amount, r.currency), r.planName).filter { it.isNotBlank() }.joinToString(" · "), style = Theme.t.bodyStrong, color = c.text)
+            Text(listOf(money(r.amount, r.currency), r.planName).filter { it.isNotBlank() }.dots(), style = Theme.t.bodyStrong, color = c.text)
             Text(
-                listOfNotNull(Fmt.dateTime(r.createdAt), r.monthsLabel.takeIf { it.isNotBlank() }, r.reference?.let { "رقم العملية ${Fmt.ltr(it)}" }).joinToString(" · "),
+                listOfNotNull(Fmt.dateTime(r.createdAt), r.monthsLabel.takeIf { it.isNotBlank() }, r.reference?.let { "رقم العملية ${Fmt.ltr(it)}" }).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
             r.adminNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.danger) }
@@ -362,7 +364,7 @@ private fun PaymentRow(p: PlatformPayment, onOpen: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(money(p.amount, p.currency), style = Theme.t.bodyStrong, color = c.text)
             Text(
-                listOfNotNull(Fmt.date(p.createdAt), p.paidUntil?.let { "حتى ${Fmt.ltr(Fmt.date(it))}" }, p.invoiceNo.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                listOfNotNull(Fmt.date(p.createdAt), p.paidUntil?.let { "حتى ${Fmt.ltr(Fmt.date(it))}" }, p.invoiceNo.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
         }

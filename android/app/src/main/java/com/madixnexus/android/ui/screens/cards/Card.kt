@@ -77,6 +77,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.InfoCard
@@ -103,6 +104,7 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlin.random.Random
 
 // ---------------------------------------------------------------------
@@ -275,7 +277,7 @@ private fun TicketHero(card: CardRow, currency: String, copy: (String) -> Unit) 
                 Spacer(Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text("السعر", style = Theme.t.caption, color = c.textFaint)
-                    Text(Fmt.money(price, currency), style = Theme.t.number, color = c.text)
+                    FitText(Fmt.money(price, currency), Theme.t.number, c.text)
                 }
             }
         }

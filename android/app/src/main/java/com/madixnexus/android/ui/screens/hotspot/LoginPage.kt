@@ -64,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.ActionResult
@@ -112,13 +113,13 @@ import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.Banner
-import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -847,7 +848,7 @@ private fun ReadyCardRow(card: ReadyCard, onChange: ((ReadyCard) -> ReadyCard) -
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(card.name, style = Theme.t.bodyStrong, color = if (card.on) c.text else c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (meta.isNotEmpty()) Text(meta.joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                if (meta.isNotEmpty()) Text(meta.dots(), style = Theme.t.caption, color = c.textDim)
             }
             Spacer(Modifier.width(8.dp))
             Text(card.priceText, style = Theme.t.bodyStrong, color = if (card.on) tint else c.textFaint)
@@ -942,7 +943,7 @@ private fun MineCard(p: CustomPage) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(p.name, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text)
-                Text(listOfNotNull(p.from.ifBlank { null }, p.at?.let { Fmt.ago(it) }, kb(p.size)).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                Text(listOfNotNull(p.from.ifBlank { null }, p.at?.let { Fmt.ago(it) }, kb(p.size)).dots(), style = Theme.t.caption, color = c.textDim)
             }
         }
         if (d != null) {
@@ -1022,7 +1023,7 @@ private fun FileRow(f: CustomFile, busy: Boolean, enabled: Boolean, onDownload: 
         Column(Modifier.weight(1f)) {
             Text(f.path, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(listOfNotNull(RoleLabels[f.role], kb(f.size)).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                Text(listOfNotNull(RoleLabels[f.role], kb(f.size)).dots(), style = Theme.t.caption, color = c.textDim)
                 when (f.linked) {
                     true -> Tag("مربوطة", c.success, Modifier.padding(start = 6.dp), icon = Lucide.Link)
                     false -> Tag("مربوطة يدوياً", c.warning, Modifier.padding(start = 6.dp), icon = Lucide.Link)
@@ -1169,7 +1170,7 @@ private fun PageRouterRow(r: PageRouter) {
                 )
                 r.stateLabel?.takeIf { it.isNotBlank() }?.let { Tag(it, tone) }
             }
-            if (bits.isNotEmpty()) Text(bits.joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+            if (bits.isNotEmpty()) Text(bits.dots(), style = Theme.t.caption, color = c.textDim)
             r.why?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.danger) }
         }
     }

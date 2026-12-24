@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.RadiusInfo
 import com.madixnexus.android.data.RadiusRouter
 import com.madixnexus.android.data.body
@@ -58,6 +59,8 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // RADIUS (User Manager): حالة السيرفر، والأجهزة المربوطة، والإعدادات، كما في الموقع.
@@ -277,7 +280,7 @@ private fun RadiusRouterName(r: RadiusRouter, isServer: Boolean, modifier: Modif
             }
         }
         Text(
-            listOfNotNull(r.host?.let { Fmt.ltr(it) }, r.version?.let { Fmt.ltr("RouterOS " + it.substringBefore(" (")) }).joinToString(" · "),
+            listOfNotNull(r.host?.let { Fmt.ltr(it) }, r.version?.let { Fmt.ltr("RouterOS " + it.substringBefore(" (")) }).dots(),
             style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }

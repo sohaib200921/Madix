@@ -73,6 +73,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.CableCounter
 import com.madixnexus.android.data.CableFinding
 import com.madixnexus.android.data.CableHistory
@@ -98,6 +99,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
@@ -127,6 +129,7 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -447,7 +450,7 @@ private fun PeerLine(peer: CablePeer?) {
         else -> Lucide.ArrowLeftRight
     }
     val text = if (peer.kind == "many") "خلفه ${Fmt.int(peer.macs)} جهازاً"
-    else listOfNotNull(peer.name, peer.remotePort.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · ")
+    else listOfNotNull(peer.name, peer.remotePort.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots()
     val tint = if (peer.remembered) c.textFaint else c.info
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
@@ -845,7 +848,7 @@ private fun Verdict(r: CableResult, routerName: String?) {
                 Spacer(Modifier.height(2.dp))
                 Text(r.headline, style = Theme.t.heading, color = c.text)
                 Spacer(Modifier.height(6.dp))
-                Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                Text(sub.dots(), style = Theme.t.caption, color = c.textDim)
             }
         }
     }
@@ -861,7 +864,7 @@ private fun CableRoute(r: CableResult, routerName: String?, onRouter: (Long) -> 
     Glass(Modifier.fillMaxWidth()) {
         RouteEnd(
             Lucide.Router, c.primary, r.router.ifBlank { routerName ?: "جهاز MikroTik" },
-            listOfNotNull("المنفذ ${Fmt.ltr(r.port)}", r.comment.takeIf { it.isNotBlank() }).joinToString(" · "),
+            listOfNotNull("المنفذ ${Fmt.ltr(r.port)}", r.comment.takeIf { it.isNotBlank() }).dots(),
         )
         Row(Modifier.padding(start = 17.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.width(6.dp).fillMaxHeight()) {
@@ -946,7 +949,7 @@ private fun PairsView(r: CableResult) {
             Icon(Lucide.Ruler, null, tint = c.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Text(if (r.length != null) "طول الكابل" else "آخر طول مقاس لهذا الكابل", style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(1f))
-            Text(metres(len), style = Theme.t.number, color = c.text)
+            FitText(metres(len), Theme.t.number, c.text)
         }
     }
 }

@@ -1,6 +1,6 @@
 package com.madixnexus.android.ui.nav
 
-import com.madixnexus.android.ui.screens.network.matches
+import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.Serializable
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -84,6 +84,9 @@ import java.net.URLEncoder
 @Serializable data object TasksR
 @Serializable data class TaskR(val id: Long)
 @Serializable data class TaskFormR(val id: Long? = null, val router: Long? = null, val site: Long? = null, val subscriber: String? = null)
+/** الفني الميداني: مهامه المحفوظة على الجهاز، ومهمة منها مع نموذج الزيارة */
+@Serializable data object FieldR
+@Serializable data class FieldTaskR(val id: Long)
 @Serializable data object ExpensesR
 @Serializable data object InventoryR
 @Serializable data class InventoryItemR(val id: Long)
@@ -153,7 +156,7 @@ fun routeFor(link: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
-        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif",
+        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif", "field",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -217,6 +220,7 @@ fun routeFor(link: String): Any? {
             id != null -> TaskR(id)
             else -> TasksR
         }
+        "field" -> query["task"]?.toLongOrNull()?.let { FieldTaskR(it) } ?: FieldR
         "outages" -> when {
             path.getOrNull(1) == "settings" -> OutageSettingsR
             create -> OutageFormR()

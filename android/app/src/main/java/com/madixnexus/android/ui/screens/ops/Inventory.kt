@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.InvUnit
 import com.madixnexus.android.data.InventoryDetail
@@ -56,6 +57,7 @@ import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Figure
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
@@ -87,6 +89,8 @@ import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // أيقونات وألوان المخزون
@@ -163,7 +167,7 @@ internal fun unitIcon(status: String): ImageVector = when (status) {
 }
 
 /** مكان الجهاز: البرج أو المشترك أو جهاز MikroTik */
-internal fun unitPlace(u: InvUnit): String? = listOfNotNull(u.site, u.subscriber, u.router).joinToString(" · ").ifEmpty { null }
+internal fun unitPlace(u: InvUnit): String? = listOfNotNull(u.site, u.subscriber, u.router).dots().ifEmpty { null }
 
 private val StockStates = listOf("" to "النشطة", "low" to "منخفضة", "inactive" to "موقوفة")
 
@@ -236,7 +240,7 @@ fun InventoryScreen() {
                 item(key = "cats") {
                     Rail(
                         listOf(KeyLabel("", "الكل")) + cats, { it.key == active },
-                        { if (it.key.isEmpty()) "الكل · ${d.items.size}" else "${it.label} · ${counts[it.key] ?: 0}" },
+                        { if (it.key.isEmpty()) "الكل · ${Fmt.int(d.items.size)}" else dots(it.label, Fmt.int(counts[it.key] ?: 0)) },
                         { category = it.key }, Modifier.padding(bottom = 12.dp),
                         icon = { if (it.key.isEmpty()) Lucide.Boxes else stockIcon(it.key) }, small = true,
                     )
@@ -319,7 +323,7 @@ private fun StockHero(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(Fmt.money(sum.value, currency), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), color = c.text, maxLines = 1)
+        FitText(Fmt.money(sum.value, currency), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), c.text)
         if (serials) {
             Spacer(Modifier.height(14.dp))
             Hairline()
@@ -365,11 +369,11 @@ private fun StockRow(row: InventoryRow, currency: String, modifier: Modifier, on
             Column(Modifier.weight(1f)) {
                 Text(row.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = listOfNotNull(row.categoryLabel, row.sku?.takeIf { it.isNotBlank() }, row.cost?.let { Fmt.money(it * row.qty, currency) })
-                Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(Fmt.num(row.qty), style = Theme.t.number, color = if (row.low) c.warning else c.text, maxLines = 1)
+                FitText(Fmt.num(row.qty), Theme.t.number, if (row.low) c.warning else c.text)
                 Text(row.unit, style = Theme.t.caption, color = c.textDim)
             }
         }
@@ -414,7 +418,7 @@ fun InventoryItemScreen(id: Long) {
 
     Screen(
         load.data?.item?.name ?: "الصنف",
-        subtitle = load.data?.item?.let { i -> listOfNotNull(i.categoryLabel, i.sku?.takeIf { it.isNotBlank() }).joinToString(" · ") },
+        subtitle = load.data?.item?.let { i -> listOfNotNull(i.categoryLabel, i.sku?.takeIf { it.isNotBlank() }).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }) },
     ) {
@@ -442,7 +446,7 @@ fun InventoryItemScreen(id: Long) {
                         val opts = listOf(KeyLabel("", "الكل")) + d.statuses.filter { (d.unitCounts[it.key] ?: 0) > 0 }
                         Rail(
                             opts, { it.key == unitFilter },
-                            { if (it.key.isEmpty()) "الكل · ${Fmt.int(total)}" else "${it.label} · ${Fmt.int(d.unitCounts[it.key] ?: 0)}" },
+                            { if (it.key.isEmpty()) "الكل · ${Fmt.int(total)}" else dots(it.label, Fmt.int(d.unitCounts[it.key] ?: 0)) },
                             { unitFilter = it.key }, small = true,
                         )
                     }
@@ -567,7 +571,7 @@ private fun StockHead(d: InventoryDetail, currency: String) {
             Column(Modifier.weight(1f)) {
                 Text("الرصيد", style = Theme.t.label, color = c.textDim)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(Fmt.num(i.qty), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.7f), color = if (i.low) c.warning else c.text, maxLines = 1)
+                    FitText(Fmt.num(i.qty), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.7f), if (i.low) c.warning else c.text)
                     Spacer(Modifier.width(6.dp))
                     Text(i.unit, style = Theme.t.body, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
                 }
@@ -625,7 +629,7 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(if (showItem) u.item else null, u.statusLabel.ifBlank { null }, unitPlace(u)).joinToString(" · ")
+            val sub = listOfNotNull(if (showItem) u.item else null, u.statusLabel.ifBlank { null }, unitPlace(u)).dots()
             Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onAction != null) {
@@ -652,11 +656,11 @@ internal fun MoveRow(m: Movement, showItem: Boolean, timeOnly: Boolean = false) 
                 m.serial?.let { Fmt.ltr(it) },
                 m.site, m.subscriber,
                 m.receiver?.takeIf { it.isNotBlank() }?.let { "المستلم $it" },
-            ).joinToString(" · ")
+            ).dots()
             if (where.isNotEmpty()) Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             m.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             Text(
-                listOfNotNull(m.employee, if (timeOnly) Fmt.time(m.createdAt) else Fmt.dateTime(m.createdAt)).joinToString(" · "),
+                listOfNotNull(m.employee, if (timeOnly) Fmt.time(m.createdAt) else Fmt.dateTime(m.createdAt)).dots(),
                 style = Theme.t.caption, color = c.textFaint, maxLines = 1,
             )
         }
@@ -952,7 +956,7 @@ internal fun UnitActionSheet(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(u.item, u.statusLabel.ifBlank { null }).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(listOfNotNull(u.item, u.statusLabel.ifBlank { null }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
         }
         if (install) {

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import androidx.compose.foundation.layout.size
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import com.madixnexus.android.core.net.Upload
@@ -92,7 +93,8 @@ object Picked {
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("الملف المختار ليس صورة.")
         if (type in Accepted && size in 1..max.toLong() && max(bounds.outWidth, bounds.outHeight) <= edge) {
             val raw = read(context, uri, max.toLong())
-            if (raw != null && raw.isNotEmpty()) return@withContext Upload(field, name ?: "$base.${Ext[type]}", type, raw)
+            // صورة مقلوبة الاتجاه (وسم EXIF) تُعاد كتابتها: الخادم لا يقرأ الوسم
+            if (raw != null && raw.isNotEmpty() && Exif.orientation(raw) == 1) return@withContext Upload(field, name ?: "$base.${Ext[type]}", type, raw)
         }
         val bitmap = decode(context, uri, bounds.outWidth, bounds.outHeight, edge)
         val png = alpha && bitmap.hasAlpha()
@@ -129,7 +131,22 @@ object Picked {
             out.toByteArray()
         } ?: error("تعذّرت قراءة الملف.")
 
-    /** فك الصورة بحجم قريب من المطلوب، مع تدوير صور الكاميرا كما التُقطت (أندرويد 9+) */
+    /** صورة في الذاكرة بحجم قريب من [edge] لأطول ضلع وباتجاهها الصحيح؛ null إن لم تكن صورة */
+    fun preview(bytes: ByteArray, edge: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample(max(bounds.outWidth, bounds.outHeight), edge) }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { Exif.apply(it, Exif.orientation(bytes)) }
+    }.getOrNull()
+
+    /** أكبر تصغير (من قوى 2) يبقى معه الضلع الأطول فوق المطلوب */
+    private fun sample(longest: Int, edge: Int): Int {
+        var n = 1
+        while (longest / (n * 2) >= edge) n *= 2
+        return n
+    }
+
+    /** فك الصورة بحجم قريب من المطلوب، مع تدوير صور الكاميرا كما التُقطت */
     private fun decode(context: Context, uri: Uri, width: Int, height: Int, edge: Int): Bitmap {
         val longest = max(width, height)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -141,10 +158,20 @@ object Picked {
                 if (m > edge) d.setTargetSize((w.toLong() * edge / m).toInt().coerceAtLeast(1), (h.toLong() * edge / m).toInt().coerceAtLeast(1))
             }
         }
-        var sample = 1
-        while (longest / (sample * 2) >= edge) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: error("تعذّرت قراءة الصورة.")
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample(longest, edge) }
+        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: error("تعذّرت قراءة الصورة.")
+        // وسم الاتجاه في أول الملف
+        val head = context.contentResolver.openInputStream(uri)?.use { input ->
+            val buf = ByteArray(128 * 1024)
+            var n = 0
+            while (n < buf.size) {
+                val got = input.read(buf, n, buf.size - n)
+                if (got < 0) break
+                n += got
+            }
+            buf.copyOf(n)
+        }
+        return Exif.apply(bitmap, head?.let(Exif::orientation) ?: 1)
     }
 
     private fun scaled(b: Bitmap, edge: Int): Bitmap {

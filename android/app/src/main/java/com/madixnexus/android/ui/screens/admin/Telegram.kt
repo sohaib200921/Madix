@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.data.TelegramData
 import com.madixnexus.android.data.TgChat
@@ -79,6 +80,8 @@ import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // بوت تيليجرام: الإدارة والتقارير المجدولة وخدمة الزبائن
@@ -390,7 +393,7 @@ fun TelegramLinksScreen() {
                 else -> c.info
             }
             ListRow(
-                l.name, subtitle = listOf(l.username, l.plan).filter { it.isNotBlank() }.joinToString(" · "),
+                l.name, subtitle = listOf(l.username, l.plan).filter { it.isNotBlank() }.dots(),
                 icon = Lucide.User, tint = tint, onClick = { nav.navigate(SubscriberR(l.subscriberId)) },
                 meta = {
                     Tag(l.stateLabel.ifBlank { l.state }, tint)

@@ -136,7 +136,7 @@ fun Screen(
                         // المسافة تحت العنوان واحدة في كل الصفحات، حتى التي تباعد عناصرها بنفسها
                         Column(Modifier.fillMaxWidth().padding(bottom = (16.dp - spacing).coerceAtLeast(4.dp)).graphicsLayer { alpha = 1f - barAlpha }) {
                             Text(title, style = Theme.t.display, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (subtitle != null) Text(subtitle, style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (subtitle != null) Text(subtitle, style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

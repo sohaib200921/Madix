@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.Job
 import com.madixnexus.android.data.JobState
 import com.madixnexus.android.ui.LocalApp
@@ -302,9 +303,9 @@ private fun JobRow(job: Job, onClick: () -> Unit) {
             IconOrb(type?.first ?: Lucide.Activity, st.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(job.employee, Fmt.ago(job.createdAt)).joinToString(" · "),
+                    listOfNotNull(job.employee, Fmt.ago(job.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

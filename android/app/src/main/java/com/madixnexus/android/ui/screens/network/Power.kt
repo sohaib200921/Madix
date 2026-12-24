@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.PowerDetail
 import com.madixnexus.android.data.PowerRow
 import com.madixnexus.android.ui.LocalApp
@@ -42,6 +43,7 @@ import com.madixnexus.android.ui.components.ChartSeries
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
@@ -65,6 +67,8 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.max
 import kotlin.math.min
 
@@ -124,7 +128,7 @@ private fun PowerCard(r: PowerRow, onClick: () -> Unit) {
                 Text(r.site ?: Status.router(c, r.status).label, style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(volts(r.voltage), style = Theme.t.number, color = st.color)
+                FitText(volts(r.voltage), Theme.t.number, st.color)
                 Tag(st.label, st.color)
             }
         }
@@ -138,7 +142,7 @@ private fun PowerCard(r: PowerRow, onClick: () -> Unit) {
             if (r.temperature != null || r.heatMax24 != null) {
                 val now = r.temperature?.let { if (hot) "${degrees(it)} ${heat.label}" else degrees(it) }
                 val peak = r.heatMax24?.let { "أعلى 24س: ${degrees(it)}" }
-                Tag(listOfNotNull(now, peak).joinToString(" · "), if (hot) heat.color else c.textDim, icon = Lucide.Thermometer)
+                Tag(listOfNotNull(now, peak).dots(), if (hot) heat.color else c.textDim, icon = Lucide.Thermometer)
             }
             r.eta?.let { Tag("نفاد خلال ${Fmt.duration(it)}", c.danger, icon = Lucide.Hourglass) }
         }
@@ -249,7 +253,7 @@ private fun Reading(icon: ImageVector, label: String, value: Double?, unit: Stri
         // القيمة ووحدتها تُقرآن من اليسار إلى اليمين
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.End) {
-                Text(value?.let { Fmt.one(it) } ?: "—", style = Theme.t.display, color = color, maxLines = 1)
+                FitText(value?.let { Fmt.one(it) } ?: "—", Theme.t.display, color)
                 Spacer(Modifier.width(5.dp))
                 Text(unit, style = Theme.t.heading, color = c.textDim, modifier = Modifier.padding(bottom = 3.dp))
             }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
 import com.madixnexus.android.core.arr
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.ProfileCount
@@ -87,8 +88,9 @@ import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -152,7 +154,7 @@ private fun IfaceRow(i: RouterIface, canToggle: Boolean, onToggle: () -> Unit, o
     }
     LiveRow(
         i.name, Lucide.EthernetPort, tint, dim = i.disabled,
-        subtitle = listOfNotNull(i.type.ifBlank { null }, i.mac, i.comment.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(i.type.ifBlank { null }, i.mac, i.comment.ifBlank { null }).dots(),
         actions = if (canToggle && !i.dynamic) ({
             when {
                 i.disabled -> MiniAction(Lucide.Play, "تشغيل", c.success, onClick = onToggle)
@@ -244,10 +246,10 @@ internal fun NeighborsTab(id: Long, name: String?) {
                 item(key = "n$i") {
                     LiveRow(
                         n.identity ?: n.mac ?: n.address ?: "—", Lucide.RadioTower, c.info, mono = n.identity == null,
-                        subtitle = listOfNotNull(n.address, n.mac.takeIf { n.identity != null }).joinToString(" · "),
+                        subtitle = listOfNotNull(n.address, n.mac.takeIf { n.identity != null }).dots(),
                         tags = {
                             if (n.`interface`.isNotBlank()) Tag(n.`interface`, c.accent, icon = Lucide.EthernetPort)
-                            listOfNotNull(n.platform, n.board).joinToString(" · ").ifBlank { null }?.let { Tag(it, c.violet, icon = Lucide.Router) }
+                            listOfNotNull(n.platform, n.board).dots().ifBlank { null }?.let { Tag(it, c.violet, icon = Lucide.Router) }
                             n.version?.let { Tag(it, c.textDim) }
                             n.uptime?.let { Tag(it, c.success, icon = Lucide.Clock) }
                         },
@@ -811,7 +813,7 @@ internal fun HotspotTab(id: Long, name: String?) {
                 item(key = "s$i") {
                     LiveRow(
                         s.name, Lucide.Server, if (s.disabled) c.textFaint else c.primary, dim = s.disabled,
-                        subtitle = listOfNotNull(s.`interface`, s.pool).joinToString(" · "),
+                        subtitle = listOfNotNull(s.`interface`, s.pool).dots(),
                         tags = {
                             if (s.disabled) Tag("معطّل", c.danger)
                             if (s.profile.isNotBlank()) Tag(s.profile, c.info, icon = Lucide.SlidersHorizontal)

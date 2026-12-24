@@ -67,10 +67,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.madixnexus.android.core.Share
 import com.madixnexus.android.data.Info
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** هيكل متلألئ أثناء التحميل */
@@ -347,7 +349,7 @@ fun PickerBox(label: String, value: String?, none: String, modifier: Modifier = 
 
 /**
  * اختيار من قائمة طويلة (كالدول): بحث أعلى اللوحة، والصفوف تُبنى عند ظهورها، وتفتح عند المختار.
- * [hay] النص الذي يُبحث فيه، و[detail] قيمة قصيرة في طرف الصف.
+ * [hay] النص الذي يُبحث فيه، و[detail] قيمة قصيرة في طرف الصف، و[value] المختار كما يظهر في الإطار.
  */
 @Composable
 fun <T> SearchPicker(
@@ -361,9 +363,10 @@ fun <T> SearchPicker(
     error: String? = null,
     detail: (T) -> String? = { null },
     hay: (T) -> String = text,
+    value: (T) -> String = { o -> detail(o)?.let { "${text(o)}  $it" } ?: text(o) },
 ) {
     var open by remember { mutableStateOf(false) }
-    PickerBox(label, selected?.let { o -> detail(o)?.let { "${text(o)}  $it" } ?: text(o) }, "—", modifier, icon, error) { open = true }
+    PickerBox(label, selected?.let(value), "—", modifier, icon, error) { open = true }
     if (open) {
         var query by remember { mutableStateOf("") }
         val shown = remember(options, query) {
@@ -384,7 +387,7 @@ fun <T> SearchPicker(
 }
 
 /** توحيد النص للبحث: بلا تشكيل ولا تطويل، وبتوحيد الألف والتاء المربوطة والياء والهمزات */
-fun searchNorm(s: String): String = s.lowercase()
+fun searchNorm(s: String): String = Share.plain(s).lowercase()
     .replace(Regex("[ً-ْـ]"), "")
     .replace(Regex("[أإآٱ]"), "ا")
     .replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')

@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,10 +87,17 @@ fun ListRow(
 @Composable
 fun Trail(value: String, label: String? = null, color: Color = Theme.c.text) {
     Column(horizontalAlignment = Alignment.End) {
-        Text(value, style = Theme.t.heading, color = color, maxLines = 1)
+        FitText(value, Theme.t.heading, color)
         if (label != null) Text(label, style = Theme.t.caption, color = Theme.c.textFaint, maxLines = 1)
     }
 }
+
+/** رقم أو مبلغ في سطر واحد: يصغر حتى يظهر كاملاً بوحدته وعملته، فلا يُقطع منه شيء */
+@Composable
+fun FitText(value: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) = Text(
+    value, modifier, color = color, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize),
+)
 
 /** بلاطة إحصائية للشبكات (Bento)، و[name] لقيمة هي اسم لا رقم */
 @Composable
@@ -105,11 +113,7 @@ fun StatTile(icon: ImageVector, label: String, value: String, tint: Color, modif
         if (name) {
             Text(value, style = Theme.t.heading, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         } else {
-            // المبلغ الكبير يصغر ليظهر كاملاً
-            Text(
-                value, style = Theme.t.number, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Theme.t.number.fontSize),
-            )
+            FitText(value, Theme.t.number, c.text)
         }
         Spacer(Modifier.height(2.dp))
         Text(label, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -146,7 +150,7 @@ fun StatPill(icon: ImageVector, value: String, label: String, tint: Color, on: B
     ) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.height(8.dp))
-        Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
+        FitText(value, Theme.t.number, c.text)
         Text(label, style = Theme.t.caption, color = if (on) tint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -216,8 +220,8 @@ data class Act(val label: String, val icon: ImageVector, val tint: Color, val en
 @Composable
 fun Figure(value: String, label: String, modifier: Modifier = Modifier, color: Color = Theme.c.text) {
     Column(modifier.widthIn(min = 60.dp)) {
-        Text(value, style = Theme.t.number, color = color, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
+        FitText(value, Theme.t.number, color)
+        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

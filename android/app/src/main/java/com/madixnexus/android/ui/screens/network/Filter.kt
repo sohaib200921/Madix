@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.FilterInfo
 import com.madixnexus.android.data.FilterPlan
 import com.madixnexus.android.data.FilterProvider
@@ -63,6 +64,7 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // الشبكة الآمنة (فلترة المحتوى): حالة الفلترة على كل جهاز MikroTik، والإعدادات.
@@ -317,7 +319,7 @@ private fun FilterRouterSub(r: FilterRouter) {
     val sub = listOfNotNull(
         r.version?.let { Fmt.ltr("RouterOS " + it.replace(Regex("\\s*\\(.*$"), "")) },
         if (r.status != "online") "غير متصل" else null,
-    ).joinToString(" · ")
+    ).dots()
     if (sub.isNotEmpty()) Text(sub, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 

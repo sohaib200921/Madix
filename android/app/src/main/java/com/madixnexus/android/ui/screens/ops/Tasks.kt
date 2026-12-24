@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.StockItem
@@ -48,6 +49,7 @@ import com.madixnexus.android.data.TaskDetail
 import com.madixnexus.android.data.TaskPart
 import com.madixnexus.android.data.TaskStats
 import com.madixnexus.android.data.TasksPage
+import com.madixnexus.android.data.VisitReport
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
@@ -67,6 +69,7 @@ import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
+import com.madixnexus.android.ui.components.RemotePhoto
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
@@ -83,6 +86,8 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
+import com.madixnexus.android.ui.nav.FieldR
+import com.madixnexus.android.ui.nav.FieldTaskR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.TaskFormR
@@ -92,6 +97,8 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 private val TaskStates = listOf("open" to "المفتوحة", "done" to "المنتهية", "cancelled" to "الملغاة", "all" to "الكل")
@@ -105,10 +112,10 @@ internal fun taskIcon(type: String): ImageVector = when (type) {
     else -> Lucide.ListTodo
 }
 
-private fun isOpen(t: Task) = t.status == "new" || t.status == "in_progress"
+internal fun isOpen(t: Task) = t.status == "new" || t.status == "in_progress"
 
 /** موعد المهمة بصيغة قريبة: اليوم، غداً، أمس، أو التاريخ */
-private fun dueText(due: String?): String {
+internal fun dueText(due: String?): String {
     val d = runCatching { LocalDate.parse(due?.take(10)) }.getOrNull() ?: return Fmt.date(due)
     val today = Fmt.today()
     return when (d) {
@@ -122,7 +129,7 @@ private fun dueText(due: String?): String {
 /** أين تُنفَّذ المهمة: البرج، الجهاز، المشترك، وصف المكان */
 private fun whereText(t: Task): String = listOfNotNull(
     t.site, t.router?.let { "جهاز $it" }, t.subscriber?.let { "المشترك $it" }, t.location,
-).filter { it.isNotBlank() }.joinToString(" · ")
+).filter { it.isNotBlank() }.dots()
 
 // ---------------------------------------------------------------------
 // قائمة المهام
@@ -142,6 +149,8 @@ fun TasksScreen() {
     val f by pager.filters.collectAsState()
     val meta = st.extra as? TasksPage
     val state = f.s("state").ifBlank { "open" }
+    val session by app.session.state.collectAsState()
+    val field by app.field.state.collectAsState()
     var filters by rememberSaveable { mutableStateOf(false) }
     RefreshOnReturn { pager.refresh(silent = true) }
 
@@ -150,6 +159,7 @@ fun TasksScreen() {
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} مهمة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
+            if (canField(session)) RoundIcon(Lucide.MapPinCheck, { nav.navigate(FieldR) }, badge = field.visits.size, label = "الفني الميداني")
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = TaskFilters.count { f.s(it).isNotBlank() })
             if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(TaskFormR()) }, tint = c.primary)
         },
@@ -182,8 +192,9 @@ private fun TaskStatsRow(st: TaskStats, state: String, modifier: Modifier, onPic
     }
 }
 
+/** [pending] زيارات لها على هذا الجهاز لم تصل الخادم */
 @Composable
-private fun TaskItem(t: Task, modifier: Modifier, onClick: () -> Unit) {
+internal fun TaskItem(t: Task, modifier: Modifier, pending: Int = 0, onClick: () -> Unit) {
     val c = Theme.c
     val status = Status.task(c, t.status)
     val open = isOpen(t)
@@ -224,6 +235,7 @@ private fun TaskItem(t: Task, modifier: Modifier, onClick: () -> Unit) {
                         if (t.dueOn != null && t.status != "cancelled") Tag(dueText(t.dueOn), if (t.late) c.danger else c.textDim, icon = Lucide.CalendarClock)
                         Tag(t.assignee ?: "غير مسندة", if (t.assignee != null) c.textDim else c.textFaint, icon = Lucide.UserRoundCheck)
                         if (t.parts > 0) Tag("${Fmt.int(t.parts)} قطعة", c.textDim, icon = Lucide.Package)
+                        if (pending > 0) Tag("${visitCount(pending)} بانتظار المزامنة", c.warning, icon = Lucide.CloudUpload)
                     }
                 }
             }
@@ -291,6 +303,7 @@ fun TaskScreen(id: Long) {
                                 if (t.status == "new") Button("بدء التنفيذ", { status("in_progress") }, Modifier.weight(1f), icon = Lucide.CirclePlay, loading = run.isBusy("in_progress"))
                                 Button("إنهاء المهمة", { sheet = "done" }, Modifier.weight(1f), icon = Lucide.CircleCheck, tone = Tone.Success)
                             }
+                            if (s.has("field")) Button("تسجيل زيارة", { nav.navigate(FieldTaskR(id)) }, Modifier.fillMaxWidth(), icon = Lucide.MapPinCheck, tone = Tone.Neutral, height = 48.dp)
                             if (d.can.manage) Button("إلغاء المهمة", { confirm = "cancel" }, Modifier.fillMaxWidth(), icon = Lucide.CircleStop, tone = Tone.Danger, loading = run.isBusy("cancelled"), height = 48.dp)
                         } else {
                             Button("إعادة فتح", { status("new") }, Modifier.fillMaxWidth(), icon = Lucide.RotateCcw, tone = Tone.Neutral, loading = run.isBusy("new"))
@@ -305,7 +318,7 @@ fun TaskScreen(id: Long) {
                         "الموعد" to t.dueOn?.let { Fmt.date(it) + if (t.late) " · متأخرة" else "" },
                         "بدأت" to t.startedAt?.let { Fmt.dateTime(it) },
                         "انتهت" to t.doneAt?.let { Fmt.dateTime(it) },
-                        "أنشأها" to listOfNotNull(t.creator, Fmt.dateTime(t.createdAt)).joinToString(" · "),
+                        "أنشأها" to listOfNotNull(t.creator, Fmt.dateTime(t.createdAt)).dots(),
                     ).filter { !it.second.isNullOrBlank() },
                 )
             }
@@ -332,6 +345,10 @@ fun TaskScreen(id: Long) {
                         }
                     }
                 }
+            }
+            if (d.reports.isNotEmpty()) {
+                item(key = "visits-title") { SectionTitle("الزيارات الميدانية") { Tag(Fmt.int(d.reports.size), c.primary) } }
+                item(key = "visits") { VisitReports(id, d.reports) }
             }
             item(key = "parts-title") {
                 val cost = d.parts.sumOf { it.qty * (it.unitCost ?: 0.0) }
@@ -406,15 +423,15 @@ private fun TaskHead(t: Task) {
     }
 }
 
-/** الفنّي والمشترك والجهاز والمكان، مع الاتصال والخريطة */
+/** الفنّي (إلا إن كان صاحب الهاتف نفسه) والمشترك والجهاز والمكان، مع الاتصال والخريطة */
 @Composable
-private fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, onSubscriber: (Long) -> Unit, onRouter: (Long) -> Unit) {
+internal fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, tech: Boolean = true, onSubscriber: (Long) -> Unit, onRouter: (Long) -> Unit) {
     val c = Theme.c
     val ctx = LocalContext.current
     val techPhone = t.assigneePhone?.takeIf { it.isNotBlank() }
     val subPhone = t.subscriberPhone?.takeIf { it.isNotBlank() }
     val rows = buildList<@Composable () -> Unit> {
-        add {
+        if (tech) add {
             Party(
                 Lucide.UserRoundCheck, c.primary, "الفنّي", t.assignee ?: "غير مسندة", techPhone,
                 dim = t.assignee == null,
@@ -423,7 +440,7 @@ private fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, onSubscribe
         }
         if (t.subscriber != null) add {
             Party(
-                Lucide.User, c.violet, "المشترك", t.subscriber, listOfNotNull(t.subscriberUsername, subPhone).joinToString(" · ").ifBlank { null },
+                Lucide.User, c.violet, "المشترك", t.subscriber, listOfNotNull(t.subscriberUsername, subPhone).dots().ifBlank { null },
                 onClick = t.subscriberId?.takeIf { canSub }?.let { sid -> { onSubscriber(sid) } },
                 trailing = if (subPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, subPhone) }, tint = c.success, size = 38.dp) }) else null,
             )
@@ -433,14 +450,21 @@ private fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, onSubscribe
         }
         val lat = t.lat
         val lng = t.lng
-        if (t.site != null || !t.location.isNullOrBlank() || (lat != null && lng != null)) add {
+        val url = t.mapUrl?.takeIf { it.isNotBlank() }
+        val map: (() -> Unit)? = when {
+            lat != null && lng != null -> ({ Launch.map(ctx, lat, lng, t.site ?: t.title) })
+            url != null -> ({ Launch.web(ctx, url) })
+            else -> null
+        }
+        if (t.site != null || !t.location.isNullOrBlank() || map != null) add {
             Party(
                 Lucide.MapPin, c.accent, if (t.site != null) "البرج أو الموقع" else "المكان",
-                t.site ?: t.location ?: "على الخريطة", if (t.site != null) t.location else null,
-                trailing = if (lat != null && lng != null) ({ RoundIcon(Lucide.Map, { Launch.map(ctx, lat, lng, t.site ?: t.title) }, tint = c.accent, size = 38.dp) }) else null,
+                t.site ?: t.location?.ifBlank { null } ?: "على الخريطة", if (t.site != null) t.location else null,
+                trailing = if (map != null) ({ RoundIcon(Lucide.Map, map, tint = c.accent, size = 38.dp, label = "الخريطة") }) else null,
             )
         }
     }
+    if (rows.isEmpty()) return
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, row ->
             row()
@@ -484,6 +508,40 @@ private fun Party(
     }
 }
 
+/** ما سجّله الفنيون من الموقع: الملاحظة والقطعة والصورة، الأحدث أولاً */
+@Composable
+private fun VisitReports(task: Long, reports: List<VisitReport>) {
+    val app = LocalApp.current
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+        reports.forEachIndexed { i, r ->
+            if (i > 0) Hairline()
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconOrb(Lucide.MapPinCheck, c.accent, size = 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.by ?: "موظف محذوف", style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Fmt.ago(r.createdAt), style = Theme.t.caption, color = c.textDim)
+                    }
+                }
+                if (r.note.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(r.note, style = Theme.t.body, color = c.text)
+                }
+                r.item?.let {
+                    Spacer(Modifier.height(10.dp))
+                    PartLine(it, "${Fmt.num(r.qty)} ${unitLabel(r.unit)}")
+                }
+                if (r.photo) {
+                    Spacer(Modifier.height(10.dp))
+                    RemotePhoto("$task/${r.id}", "visit-$task-${r.id}.jpg", Modifier.fillMaxWidth().height(180.dp)) { app.repo.fieldPhoto(task, r.id).bytes }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn: (TaskPart) -> Unit) {
     val c = Theme.c
@@ -498,7 +556,7 @@ private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                listOfNotNull("${Fmt.num(p.qty)} ${unitLabel(p.unit)}", p.by, Fmt.ago(p.createdAt)).joinToString(" · "),
+                                listOfNotNull("${Fmt.num(p.qty)} ${unitLabel(p.unit)}", p.by, Fmt.ago(p.createdAt)).dots(),
                                 style = Theme.t.caption, color = c.textDim, maxLines = 1,
                             )
                         }
@@ -532,7 +590,7 @@ private fun HistoryCard(d: TaskDetail) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(h.summary, style = Theme.t.body, color = c.text)
-                    Text(listOfNotNull(h.name, Fmt.ago(h.createdAt)).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                    Text(listOfNotNull(h.name, Fmt.ago(h.createdAt)).dots(), style = Theme.t.caption, color = c.textDim)
                 }
             }
         }
@@ -555,7 +613,7 @@ private fun PartSheet(items: List<StockItem>, busy: Boolean, error: String?, onD
     var qty by rememberSaveable { mutableStateOf("1") }
     val item = picked
     Sheet("صرف من المخزون", onDismiss) {
-        Picker("الصنف", items, item, { "${it.name} · ${Fmt.num(it.quantity)} ${unitLabel(it.unit)}" }, { picked = it }, icon = Lucide.Package)
+        Picker("الصنف", items, item, { dots(it.name, "${Fmt.num(it.quantity)} ${unitLabel(it.unit)}") }, { picked = it }, icon = Lucide.Package)
         Spacer(Modifier.height(12.dp))
         Field(
             qty, { qty = it }, "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true, error = error,

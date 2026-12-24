@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,8 +36,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.Diagnosis
@@ -54,6 +53,7 @@ import com.madixnexus.android.ui.components.AreaChart
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.IconOrb
@@ -91,10 +91,11 @@ import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.TaskFormR
 import com.madixnexus.android.ui.rememberLoader
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
 @Composable
@@ -206,7 +207,7 @@ private fun Summary(all: List<RouterRow>) {
 @Composable
 private fun Pill(value: String, label: String, color: Color, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text(value, style = Theme.t.number, color = color)
+        FitText(value, Theme.t.number, color)
         Text(label, style = Theme.t.caption, color = Theme.c.textDim)
     }
 }
@@ -222,7 +223,7 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(r.site ?: r.area, r.host).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (r.connecting) Tag("قيد الربط", c.warning, icon = Lucide.Waypoints) else Tag("معطّل", c.textDim, icon = Lucide.Power)
             }
@@ -235,10 +236,10 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(r.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(r.site ?: r.area, r.host).joinToString(" · ").ifBlank { st.label }, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(r.site ?: r.area, r.host).dots().ifBlank { st.label }, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(Fmt.int(r.hotspot + r.ppp), style = Theme.t.number, color = if (r.online) c.text else c.textFaint)
+                FitText(Fmt.int(r.hotspot + r.ppp), Theme.t.number, if (r.online) c.text else c.textFaint)
                 Text("متصل", style = Theme.t.caption, color = c.textFaint)
             }
         }
@@ -326,7 +327,7 @@ fun RouterScreen(id: Long) {
 
     Screen(
         name ?: "جهاز MikroTik",
-        subtitle = load.data?.router?.let { listOfNotNull(it.model, it.host).joinToString(" · ") },
+        subtitle = load.data?.router?.let { listOfNotNull(it.model, it.host).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(RouterFormR(id)) }) },
     ) {
@@ -445,7 +446,7 @@ fun RouterScreen(id: Long) {
                         "الطراز" to r.model,
                         "الإصدار" to r.version,
                         "الرقم التسلسلي" to r.serial,
-                        "المعمارية" to listOfNotNull(r.architecture, r.cpuCount?.let { "$it نواة" }).joinToString(" · "),
+                        "المعمارية" to listOfNotNull(r.architecture, r.cpuCount?.let { "$it نواة" }).dots(),
                         "الذاكرة" to r.memoryTotal?.let { Fmt.bytes(it) },
                         "التخزين" to if (r.hddTotal != null) "${Fmt.bytes(r.hddFree)} متاح من ${Fmt.bytes(r.hddTotal)}" else null,
                         "الحرارة" to r.temperature?.let { "${Fmt.one(it)}°" },
@@ -516,7 +517,7 @@ private fun SectionTile(label: String, icon: ImageVector, color: Color, modifier
     ) {
         IconOrb(icon, color, size = 32.dp)
         Spacer(Modifier.width(10.dp))
-        Text(label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp), modifier = Modifier.weight(1f))
+        Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 
@@ -633,7 +634,7 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
                     row.category?.let { Spacer(Modifier.width(6.dp)); Tag(it, c.info) }
                 }
                 Text(
-                    listOfNotNull(row.owner ?: row.device, row.ip, row.router.takeIf { history }).joinToString(" · ").ifBlank { row.mac ?: "" },
+                    listOfNotNull(row.owner ?: row.device, row.ip, row.router.takeIf { history }).dots().ifBlank { row.mac ?: "" },
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

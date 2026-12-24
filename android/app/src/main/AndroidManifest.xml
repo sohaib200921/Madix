@@ -42,6 +42,11 @@
                 <data android:scheme="madixnexus" android:host="back" />
             </intent-filter>
         </activity>
+        <!-- إرسال الزيارات الميدانية المنتظرة حين تعود الشبكة -->
+        <service
+            android:name=".core.field.FieldJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

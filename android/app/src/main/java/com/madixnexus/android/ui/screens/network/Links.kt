@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.LinkDetail
 import com.madixnexus.android.data.LinkDiscovery
 import com.madixnexus.android.data.LinkOptions
@@ -91,6 +92,7 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.
@@ -178,7 +180,7 @@ private fun LinkCard(l: LinkRow, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(l.router?.takeIf { it.isNotBlank() }, l.address.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                    listOfNotNull(l.router?.takeIf { it.isNotBlank() }, l.address.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 l.site?.takeIf { it.isNotBlank() }?.let { site ->
@@ -504,7 +506,7 @@ private fun LinkHistoryPhone(d: LinkDetail) {
     }
     FoldedRows(d.samples, 12) { r ->
         val main = if (r.bad) c.danger else c.text
-        val radio = listOfNotNull(r.snr?.let { "$it dB" }, r.ccq?.let { "$it%" }).joinToString(" · ")
+        val radio = listOfNotNull(r.snr?.let { "$it dB" }, r.ccq?.let { "$it%" }).dots()
         val cells = listOfNotNull(
             Fmt.time(r.at) to Fmt.ltr(Fmt.dayMonth(r.at)),
             if (d.wireless) dbm(r.signal) to (if (radio.isEmpty()) null else Fmt.ltr(radio)) else null,
@@ -702,7 +704,7 @@ fun LinkFormScreen(id: Long?) {
                                 f.wireless.forEachIndexed { i, w ->
                                     val key = "w$i"
                                     FoundChip(
-                                        listOfNotNull(w.signal?.let { dbm(it) } ?: w.mac, w.iface?.let { Fmt.ltr(it) }).joinToString(" · "),
+                                        listOfNotNull(w.signal?.let { dbm(it) } ?: w.mac, w.iface?.let { Fmt.ltr(it) }).dots(),
                                         w.ip ?: w.mac, vm.picked == key,
                                     ) {
                                         vm.picked = key

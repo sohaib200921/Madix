@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.LoginAttempt
@@ -52,6 +53,7 @@ import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // سجل الدخول: كل محاولة من صفحة Hot Spot أو من جهاز MikroTik
@@ -149,7 +151,7 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (device.isNotEmpty()) {
                             Text(
-                                device.joinToString(" · "), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim,
+                                device.dots(), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             Spacer(Modifier.width(8.dp))

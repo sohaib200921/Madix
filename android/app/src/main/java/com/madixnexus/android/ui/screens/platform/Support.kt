@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.Ticket
 import com.madixnexus.android.data.TicketMessage
@@ -59,6 +60,7 @@ import com.madixnexus.android.ui.nav.TicketR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // الدعم: تذاكر من صاحب الشبكة إلى فريق المنصة
@@ -116,7 +118,7 @@ private fun TicketRow(t: Ticket, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(t.subject, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOf(t.categoryLabel, Fmt.ago(t.lastMessageAt)).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOf(t.categoryLabel, Fmt.ago(t.lastMessageAt)).filter { it.isNotBlank() }.dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -233,7 +235,7 @@ private fun ThreadMessage(m: TicketMessage) {
                     Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.success))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("${m.sender} · ${Fmt.dateTime(m.at)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                Text(dots(m.sender, Fmt.dateTime(m.at)), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
             }
             Box(
                 Modifier.widthIn(max = 330.dp).clip(shape).background(if (m.mine) c.primary else c.surface)

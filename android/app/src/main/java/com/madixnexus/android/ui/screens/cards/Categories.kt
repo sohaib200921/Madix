@@ -59,6 +59,7 @@ import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Figure
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.LocalNav
@@ -88,6 +89,8 @@ import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الفئات: كل فئة تذكرة ملوّنة بمخزونها
@@ -153,7 +156,7 @@ private fun StockStrip(items: List<CategoryStat>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("المخزون المتاح", style = Theme.t.label, color = c.textDim)
-                Text(Fmt.int(available), style = Theme.t.display, color = c.text)
+                FitText(Fmt.int(available), Theme.t.display, c.text)
             }
             if (low > 0) Tag("${Fmt.int(low)} منخفضة", c.warning, icon = Lucide.TriangleAlert)
         }
@@ -220,7 +223,7 @@ internal fun CategoryTicket(
                     if (!cat.active) Flag(Lucide.Pause, Color.White)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(Fmt.num(cat.price), style = Theme.t.number, color = Color.White)
+                    FitText(Fmt.num(cat.price), Theme.t.number, Color.White)
                     Spacer(Modifier.width(4.dp))
                     Text(currency, style = Theme.t.label, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 2.dp))
                 }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.NetDevicesPage
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
@@ -37,6 +38,7 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 /** أجهزة العملاء على الشبكة: آخر ظهور، الحظر وفكّه */
 @Composable
@@ -68,7 +70,7 @@ fun NetDevicesScreen() {
             extra.blocked.forEach { b ->
                 item(key = "b${b.mac}") {
                     ListRow(
-                        b.hostname ?: b.mac, subtitle = listOfNotNull(b.mac.takeIf { b.hostname != null }, b.reason).joinToString(" · ").ifBlank { null },
+                        b.hostname ?: b.mac, subtitle = listOfNotNull(b.mac.takeIf { b.hostname != null }, b.reason).dots().ifBlank { null },
                         icon = Lucide.ShieldBan, tint = c.danger,
                         meta = { Tag(Fmt.ago(b.createdAt), c.textDim, icon = Lucide.Clock); b.by?.let { Tag(it, c.textDim, icon = Lucide.User) } },
                         trailing = if (canBlock) ({ MiniAction(Lucide.LockOpen, "فك الحظر", c.success) { unblock = b.mac } }) else null,
@@ -79,7 +81,7 @@ fun NetDevicesScreen() {
             paged(st, pager::more, pager::retry, Lucide.MonitorSmartphone, "لا توجد أجهزة", key = { it.mac }) { d ->
                 ListRow(
                     d.hostname?.takeIf { it.isNotBlank() } ?: d.mac,
-                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip, d.router).joinToString(" · "),
+                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip, d.router).dots(),
                     leading = {
                         IconOrb(if (d.blocked) Lucide.ShieldBan else Lucide.Smartphone, if (d.blocked) c.danger else c.info)
                     },

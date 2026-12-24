@@ -42,11 +42,13 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ReadyCard
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Body
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // معاينة أصلية للصفحة الجاهزة: الرأس والشريط والنموذج والبطاقات وصفحات ما بعد الدخول
@@ -340,7 +342,7 @@ private fun CardsBody(spec: PreviewSpec, color: Color, family: FontFamily) {
                         }
                     }
                     val facts = listOf(card.time, card.validity, card.data, card.speed).filter { it.isNotBlank() && it != "—" }
-                    if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = txt(family, 10.sp, color = PageDim), maxLines = 2)
+                    if (facts.isNotEmpty()) Text(facts.dots(), style = txt(family, 10.sp, color = PageDim), maxLines = 2)
                     if (card.desc.isNotBlank()) Text(card.desc, style = txt(family, 10.sp, color = PageDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))

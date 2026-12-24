@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.Duration
 import com.madixnexus.android.data.SpeedCap
@@ -53,9 +54,9 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberParamLoader
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 private data class CapTarget(val kind: String, val refId: Long, val name: String)
 
@@ -156,7 +157,7 @@ private fun UsageCard(r: UsageRow, u: Usage, live: Boolean, onOpen: () -> Unit, 
             }
             Column(Modifier.weight(1f)) {
                 Text(r.name ?: r.username, style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
-                Text(listOfNotNull(r.username.takeIf { r.name != null }, r.router, r.ip).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(listOfNotNull(r.username.takeIf { r.name != null }, r.router, r.ip).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
             if (onCap != null) MiniAction(Lucide.Gauge, "تحديد السرعة", c.warning, onClick = onCap)
         }

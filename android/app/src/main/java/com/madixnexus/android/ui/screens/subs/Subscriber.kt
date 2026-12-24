@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.SessionRow
 import com.madixnexus.android.data.SubscriberDetail
@@ -94,6 +95,8 @@ import com.madixnexus.android.ui.screens.network.SessionCard
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // تفاصيل المشترك
@@ -478,13 +481,13 @@ private fun TxRow(tx: Transaction, currency: String, methods: List<KeyLabel>) {
         tx.method?.takeIf { tx.type == "payment" }?.let { m -> methods.firstOrNull { it.key == m }?.label ?: m },
         tx.notes?.takeIf { it.isNotBlank() },
         tx.employee,
-    ).joinToString(" · ")
+    ).dots()
     Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconOrb(st.icon, st.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(listOfNotNull(st.label, tx.plan).joinToString(" · "), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(st.label, tx.plan).dots(), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (detail.isNotBlank()) Text(detail, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))

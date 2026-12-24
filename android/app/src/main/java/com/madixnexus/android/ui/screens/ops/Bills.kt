@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.BillRow
 import com.madixnexus.android.data.BillsList
 import com.madixnexus.android.data.PickItem
@@ -158,7 +159,7 @@ fun BillsScreen() {
     }
     paying?.let { b ->
         Confirm(
-            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = "${b.name} · ${Fmt.money(b.amount, currency)}",
+            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = dots(b.name, Fmt.money(b.amount, currency)),
             confirm = "تسجيل الدفع", icon = Lucide.Check, onDismiss = { paying = null },
         ) {
             paying = null
@@ -303,7 +304,7 @@ private fun BillName(b: BillRow, modifier: Modifier) {
             b.party?.takeIf { it.isNotBlank() },
             b.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) },
         )
-        if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotEmpty()) Text(sub.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

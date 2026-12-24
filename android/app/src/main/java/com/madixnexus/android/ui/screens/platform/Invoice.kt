@@ -44,6 +44,7 @@ import com.madixnexus.android.data.InvoiceData
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.InfoRow
@@ -62,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import kotlin.math.max
 
 // ---------------------------------------------------------------------
 // فاتورة دفعة الاشتراك: مستند PDF أصلي بتصميم فاتورة المنصة، يُعرض ويُشارك ويُطبع
@@ -132,7 +134,7 @@ private fun Summary(d: InvoiceData) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الإجمالي المدفوع", style = Theme.t.label, color = c.textDim)
-                Text(amountText(inv.amount, inv.currency), style = Theme.t.display.copy(textDirection = TextDirection.Ltr), color = c.text)
+                FitText(amountText(inv.amount, inv.currency), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
             }
             Tag("مدفوعة", c.success, icon = Lucide.CircleCheck, solid = true)
         }

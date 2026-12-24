@@ -13,7 +13,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.lifecycleScope
 import com.madixnexus.android.core.NightMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
@@ -42,10 +41,11 @@ class MainActivity : FragmentActivity() {
         )
         val app = container
         splash.setKeepOnScreenCondition { !app.session.current.loaded }
-        if (!app.session.current.loaded) {
-            lifecycleScope.launch {
-                app.session.load()
-                app.lock.coldStart()
+        // الجلسة قد تكون محمّلة من مهمة خلفية سبقت فتح التطبيق، والتحديث يكتمل ولو أُعيد إنشاء النشاط
+        if (!app.opened) {
+            app.opened = true
+            app.scope.launch {
+                app.boot()
                 if (app.session.current.signedIn) {
                     app.auth.refreshFeatures()
                     app.auth.refreshIdentity()

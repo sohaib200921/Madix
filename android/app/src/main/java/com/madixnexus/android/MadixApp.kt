@@ -12,10 +12,14 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.madixnexus.android.core.AppLock
 import com.madixnexus.android.core.AuthManager
 import com.madixnexus.android.core.PlatformState
+import com.madixnexus.android.core.field.FieldJob
+import com.madixnexus.android.core.field.FieldWork
 import com.madixnexus.android.core.map.TileStore
 import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.Endpoint
+import com.madixnexus.android.core.net.Reach
 import com.madixnexus.android.core.store.KeystoreVault
+import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.core.store.Vault
 import com.madixnexus.android.data.Repo
@@ -24,7 +28,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
 class AppContainer(context: Context, vault: Vault) {
@@ -41,6 +51,14 @@ class AppContainer(context: Context, vault: Vault) {
         TileStore(TileStore.client(context.applicationContext.cacheDir, "MadixNexus/${BuildConfig.VERSION_NAME} (Android; +https://madix.org)"))
     }
 
+    /** العمل الميداني بلا إنترنت: مهام محفوظة على الجهاز وزيارات تُرسل حين يصل الخادم */
+    internal val files = File(context.applicationContext.filesDir, "field")
+    val field = FieldWork(
+        files, scope,
+        fetch = { repo.fieldTasks() }, send = { v, photo -> repo.fieldVisit(v, photo) },
+        later = { on -> FieldJob.schedule(context.applicationContext, on) },
+    )
+
     private val _expired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     /** يُبث عند رفض الخادم لرمز الدخول */
     val expired: SharedFlow<Unit> = _expired
@@ -50,7 +68,31 @@ class AppContainer(context: Context, vault: Vault) {
     val changes: SharedFlow<Unit> = _changes
     fun changed() { _changes.tryEmit(Unit) }
 
+    /** أول فتح للتطبيق في هذا التشغيل: يحدّث أقسام الخادم وبيانات الموظف مرة واحدة */
+    var opened = false
+
+    private val booting = Mutex()
+
+    /**
+     * تحميل الجلسة مرة واحدة لكل تشغيل، من النشاط أو من مهمة الخلفية أيهما سبق،
+     * ومعه قفل البصمة: فتح التطبيق بعد مهمة خلفية يطلب البصمة كأي تشغيل جديد.
+     */
+    suspend fun boot() {
+        booting.withLock {
+            if (!session.current.loaded) {
+                session.load()
+                lock.coldStart()
+            }
+        }
+        field.open(session.current.fieldOwner())
+    }
+
+    private fun Session.fieldOwner(): String? = user?.takeIf { signedIn }?.let { FieldWork.owner(server, tenant, it.id) }
+
     init {
+        // تبديل الحساب أو الشبكة أو الخروج: لكل حساب مهامه وزياراته
+        scope.launch { session.state.filter { it.loaded }.map { it.fieldOwner() }.distinctUntilChanged().collect { field.open(it) } }
+        scope.launch { field.sent.collect { changed() } }
         api.onBlocked = { body -> scope.launch { platform.onBlocked(body) } }
         api.onUnauthorized = {
             scope.launch {
@@ -71,9 +113,14 @@ class MadixApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         container = AppContainer(this, KeystoreVault())
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = container.lock.onForeground()
+            override fun onStart(owner: LifecycleOwner) {
+                container.lock.onForeground()
+                container.scope.launch { container.field.retry() }
+            }
+
             override fun onStop(owner: LifecycleOwner) = container.lock.onBackground()
         })
+        Reach.watch(this) { up -> container.field.network(up) }
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

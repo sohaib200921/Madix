@@ -63,6 +63,7 @@ import com.madixnexus.android.core.CardSheet
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Pdf
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.Heatmap
 import com.madixnexus.android.data.ReportChart
@@ -75,6 +76,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ExportSheet
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
@@ -95,10 +97,11 @@ import com.madixnexus.android.ui.nav.YearReviewR
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -278,10 +281,7 @@ private fun StatCard(st: ReportStat, currency: String, modifier: Modifier) {
     Glass(modifier, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
         IconOrb(lucideIcon(st.icon), tint, size = 32.dp)
         Spacer(Modifier.height(12.dp))
-        Text(
-            value, style = if (Share.plain(value).length > 12) Theme.t.heading else Theme.t.number, color = c.text,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        FitText(value, Theme.t.number, c.text)
         Spacer(Modifier.height(2.dp))
         Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (st.meta.isNotBlank()) Text(Fmt.retell(st.meta, currency), style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -528,7 +528,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                 val text = if (p != null) {
                     val row = hm.rows[p.first]
                     val v = row.values.getOrNull(p.second)
-                    "${row.label} · ${"%02d:00".format(p.second)} · " + (v?.let { "${Fmt.one(it)} متصل" } ?: "—")
+                    dots(row.label, "%02d:00".format(p.second), v?.let { "${Fmt.one(it)} متصل" } ?: "—")
                 } else "الأعلى ${Fmt.one(hm.max)} متصل"
                 Text(text, style = Theme.t.caption, color = if (p != null) c.accent else c.textDim)
             }

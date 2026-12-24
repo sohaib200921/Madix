@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.DeviceLogin
 import com.madixnexus.android.data.DeviceLoginsPage
 import com.madixnexus.android.data.KnownAddress
@@ -71,6 +72,8 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الدخول إلى أجهزة MikroTik: من دخل، ومن أين، والدخول غير المعتاد والمحاولات الفاشلة.
@@ -315,7 +318,7 @@ private fun LoginCard(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 LoginResultTag(r)
             }
-            Text(listOfNotNull(r.router, r.via?.let { Fmt.ltr(it) }).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(r.router, r.via?.let { Fmt.ltr(it) }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.address?.let { Fmt.ltr(it) } ?: "—", style = Theme.t.body, color = if (r.address == null) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))

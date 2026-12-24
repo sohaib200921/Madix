@@ -33,6 +33,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.DriveClient
 import com.madixnexus.android.data.DriveData
@@ -167,7 +168,7 @@ internal fun DriveBackups(tabs: LazyListScope.() -> Unit) {
                 if (d.files.isEmpty() && d.filesError == null) item(key = "empty") { EmptyState(Lucide.Cloud, "لا توجد نسخ في Google Drive بعد.") }
                 items(d.files, key = { it.id }) { f ->
                     ListRow(
-                        Fmt.dateTime(f.time), subtitle = "${Fmt.bytes(f.size)} · ${Fmt.ago(f.time)}", icon = Lucide.Cloud, tint = c.info,
+                        Fmt.date(f.time), subtitle = dots(Fmt.time(f.time), Fmt.bytes(f.size)), icon = Lucide.Cloud, tint = c.info,
                         trailing = {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (d.canRestore) MiniAction(Lucide.RotateCcw, "استعادة", c.warning, enabled = run.busy == null) { restore = f }

@@ -47,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.AdsData
 import com.madixnexus.android.data.HsAd
@@ -57,6 +58,7 @@ import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
@@ -85,6 +87,8 @@ import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // إعلانات صفحة Hot Spot: عروض الشبكة ومحلات المنطقة على صفحة الدخول
@@ -170,7 +174,7 @@ private fun AdFigures(items: List<HsAd>) {
         val off = items.count { it.state == "off" }
         if (scheduled + expired + off > 0 || views > 0) {
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chips {
                 if (views > 0) Tag("نسبة الضغط ${Fmt.one(clicks * 100.0 / views)}%", c.violet, icon = Lucide.MousePointer2)
                 if (scheduled > 0) Tag("مجدول ${Fmt.int(scheduled)}", c.info)
                 if (off > 0) Tag("موقوف ${Fmt.int(off)}", c.warning)
@@ -199,7 +203,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
                 Text(a.title, style = Theme.t.bodyStrong, color = if (a.active) c.text else c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Tag(a.stateLabel.ifBlank { a.state }, tint)
-                val sub = listOf(a.advertiser, a.body).filter { it.isNotBlank() }.joinToString(" · ")
+                val sub = listOf(a.advertiser, a.body).filter { it.isNotBlank() }.dots()
                 if (sub.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -208,8 +212,15 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
         }
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (a.startsOn != null || a.endsOn != null) Meta(Lucide.CalendarDays, "${a.startsOn ?: "…"} → ${a.endsOn ?: "…"}", ltr = true)
-            else Meta(Lucide.CalendarDays, "بلا مدة محددة")
+            Meta(
+                Lucide.CalendarDays,
+                when {
+                    a.startsOn != null && a.endsOn != null -> "${Fmt.date(a.startsOn)} — ${Fmt.date(a.endsOn)}"
+                    a.endsOn != null -> "حتى ${Fmt.date(a.endsOn)}"
+                    a.startsOn != null -> "من ${Fmt.date(a.startsOn)}"
+                    else -> "بلا مدة محددة"
+                },
+            )
             Meta(Lucide.Router, a.routerNames.joinToString("، ").ifBlank { "كل أجهزة MikroTik" })
             if (a.phone.isNotBlank()) Meta(Lucide.Phone, a.phone, ltr = true)
             Meta(Lucide.Eye, Fmt.int(a.views))

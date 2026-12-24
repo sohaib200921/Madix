@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.LineDetail
@@ -90,11 +91,10 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 // ---------------------------------------------------------------------
@@ -217,7 +217,7 @@ private fun LineCard(l: LineRow, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(l.provider?.takeIf { it.isNotBlank() }, Fmt.ltr(l.iface)).joinToString(" · "),
+                    listOfNotNull(l.provider?.takeIf { it.isNotBlank() }, Fmt.ltr(l.iface)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

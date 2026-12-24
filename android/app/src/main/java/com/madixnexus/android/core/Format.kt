@@ -2,8 +2,10 @@ package com.madixnexus.android.core
 
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -37,9 +39,11 @@ object Fmt {
 
     fun money(v: Number?, currency: String): String {
         if (v == null) return "—"
-        val s = num(v)
-        return if (currency.isBlank()) s else "$s\u00A0$currency"
+        return priced(num(v), currency)
     }
+
+    /** الرقم وعملته لا يفترقان في سطرين، والعملة اللاتينية (USD) تبقى بعد رقمها */
+    private fun priced(n: String, currency: String): String = if (currency.isBlank()) n else iso("$n\u00A0$currency")
 
     /**
      * نص من الخادم فيه مبالغ وفترات معزولة من اليسار إلى اليمين: تُعاد إلى شكلها في التطبيق،
@@ -65,6 +69,16 @@ object Fmt {
     /** مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم */
     fun ltr(s: String): String = "\u2066$s\u2069"
 
+    /**
+     * اسم أو قيمة قد تكون لاتينية (LiteBeam 5AC) بجانب غيرها في سطر عربي: تُعزل فلا تسحب الرقم الذي يليها
+     * إلى اتجاهها. العربي وحده والأرقام وحدها كما هي.
+     */
+    fun iso(s: String): String = when {
+        s.none { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } -> s
+        s.any { it in '\u0600'..'\u06FF' } -> "\u2067$s\u2069"
+        else -> ltr(s)
+    }
+
     /** وحدة قياس بجانب رقمها: اللاتينية والرموز (°C) تُعزل باتجاهها، والعربية كما هي */
     fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)
 
@@ -80,7 +94,7 @@ object Fmt {
     fun signedMoney(v: Number?, currency: String): String {
         if (v == null) return "—"
         val s = signed(v)
-        return if (currency.isBlank()) s else "$s\u00A0$currency"
+        return priced(s, currency)
     }
 
     /** اختصار الأرقام الكبيرة: 12.4K */
@@ -177,6 +191,9 @@ object Fmt {
             ?: runCatching { LocalDate.parse(s.take(10)).atStartOfDay() }.getOrNull()
     }
 
+    /** وقت محفوظ على الجهاز (ملّي ثانية) بصيغة أوقات الخادم وتوقيت الشبكة، لتأخذه بقية الدوال */
+    fun at(ms: Long): String = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone ?: ZoneId.systemDefault()).format(serverFmt)
+
     fun date(s: String?): String = parse(s)?.format(dayFmt) ?: "—"
     fun date(t: LocalDateTime): String = t.format(dayFmt)
     fun time(s: String?): String = parse(s)?.format(timeFmt) ?: "—"
@@ -253,3 +270,8 @@ object Fmt {
         else -> "مساء الخير"
     }
 }
+
+/** أجزاء سطر واحد تفصلها نقطة (اسم · قيمة · وقت)، كل جزء معزول عن اتجاه جاره */
+fun Iterable<String>.dots(): String = joinToString(" · ") { Fmt.iso(it) }
+
+fun dots(vararg parts: String): String = parts.asIterable().dots()

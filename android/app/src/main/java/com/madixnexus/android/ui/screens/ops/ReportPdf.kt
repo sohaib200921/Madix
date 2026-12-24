@@ -18,12 +18,15 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Pdf
 import com.madixnexus.android.core.PdfCanvas
 import com.madixnexus.android.core.PdfFonts
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.ReportChart
 import com.madixnexus.android.data.ReportColumn
 import com.madixnexus.android.data.ReportNote
 import com.madixnexus.android.data.ReportStat
 import com.madixnexus.android.data.ReportTable
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -47,7 +50,7 @@ internal fun reportDoc(r: FullReport, network: String, logo: Bitmap?, user: Stri
         network = network.ifBlank { "Madix Nexus" },
         logo = logo,
         title = "تقرير " + (r.types.firstOrNull { it.key == r.type }?.label ?: ""),
-        period = listOfNotNull(periodText(r.from, r.to).takeIf { it.isNotBlank() }, preset).joinToString(" · "),
+        period = listOfNotNull(periodText(r.from, r.to).takeIf { it.isNotBlank() }, preset).dots(),
         prepared = "أُعدّ في " + Fmt.ltr(now.format(PreparedFmt)) + (user?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
     )
 }

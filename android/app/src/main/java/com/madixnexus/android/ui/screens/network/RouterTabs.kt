@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.DhcpLease
 import com.madixnexus.android.data.HsActive
 import com.madixnexus.android.data.HsHost
@@ -58,6 +59,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -80,10 +82,10 @@ import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberParamLoader
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
@@ -185,9 +187,9 @@ internal fun LiveRow(
 internal fun Figures(vararg items: Triple<String, String, Color>) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEach { (value, label, color) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(value, style = Theme.t.number, color = color, maxLines = 1)
-                Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                FitText(value, Theme.t.number, color)
+                Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -293,7 +295,7 @@ private fun HotspotRow(a: HsActive, canCut: Boolean, canBlock: Boolean, onOpen: 
     val c = Theme.c
     LiveRow(
         a.user, Lucide.Wifi, c.accent,
-        subtitle = listOfNotNull(a.device, a.address.ifBlank { null }, a.mac.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(a.device, a.address.ifBlank { null }, a.mac.ifBlank { null }).dots(),
         onClick = onOpen,
         actions = if (canCut || (canBlock && a.mac.isNotBlank())) ({
             if (canBlock && a.mac.isNotBlank()) MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock)
@@ -315,7 +317,7 @@ private fun PppRow(p: PppActive, canCut: Boolean, onOpen: (() -> Unit)?, onCut: 
     val c = Theme.c
     LiveRow(
         p.user, Lucide.Cable, c.violet,
-        subtitle = listOfNotNull(p.address.ifBlank { null }, p.mac.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(p.address.ifBlank { null }, p.mac.ifBlank { null }).dots(),
         onClick = onOpen,
         actions = if (canCut) ({ MiniAction(Lucide.Unplug, "قطع", c.danger, onClick = onCut) }) else null,
         tags = {
@@ -381,7 +383,7 @@ private fun HostRow(h: HsHost, canBlock: Boolean, onBlock: () -> Unit) {
     }
     LiveRow(
         h.name ?: h.mac, Lucide.Smartphone, color, mono = h.name == null,
-        subtitle = listOfNotNull(h.address.ifBlank { null }, h.mac.takeIf { h.name != null }).joinToString(" · "),
+        subtitle = listOfNotNull(h.address.ifBlank { null }, h.mac.takeIf { h.name != null }).dots(),
         actions = if (canBlock && h.mac.isNotBlank()) ({ MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock) }) else null,
         tags = {
             Tag(label, color)
@@ -399,7 +401,7 @@ private fun LeaseRow(l: DhcpLease, canBlock: Boolean, onBlock: () -> Unit) {
     val bound = l.status == "bound"
     LiveRow(
         l.name ?: l.mac, Lucide.Network, if (bound) c.info else c.textDim, mono = l.name == null, dim = !bound,
-        subtitle = listOfNotNull(l.address.ifBlank { null }, l.mac.takeIf { l.name != null }).joinToString(" · "),
+        subtitle = listOfNotNull(l.address.ifBlank { null }, l.mac.takeIf { l.name != null }).dots(),
         actions = if (canBlock && l.mac.isNotBlank()) ({ MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock) }) else null,
         tags = {
             Tag(if (bound) "مرتبط" else l.status.ifBlank { "—" }, if (bound) c.success else c.warning)
@@ -498,7 +500,7 @@ private fun UserRow(u: LocalUser, onClick: () -> Unit) {
     val c = Theme.c
     LiveRow(
         u.name, if (u.managed) Lucide.Ticket else Lucide.User, if (u.managed) c.violet else c.accent, dim = u.disabled,
-        subtitle = listOfNotNull(u.comment.ifBlank { null }, u.mac).joinToString(" · "),
+        subtitle = listOfNotNull(u.comment.ifBlank { null }, u.mac).dots(),
         onClick = onClick,
         tags = {
             OwnerTag(u.owner, u.ownerId)
@@ -610,7 +612,7 @@ private fun SecretRow(s: PppSecret, onOpen: (() -> Unit)?, onToggle: () -> Unit)
     val c = Theme.c
     LiveRow(
         s.name, Lucide.Cable, c.violet, dim = s.disabled,
-        subtitle = listOfNotNull(s.remoteAddress, s.callerId).joinToString(" · "),
+        subtitle = listOfNotNull(s.remoteAddress, s.callerId).dots(),
         onClick = onOpen,
         actions = { MiniAction(Lucide.Power, if (s.disabled) "تفعيل" else "تعطيل", if (s.disabled) c.success else c.danger, onClick = onToggle) },
         tags = {
@@ -628,7 +630,7 @@ private fun ProfileRow(p: PppProfile) {
     val c = Theme.c
     LiveRow(
         p.name, Lucide.Gauge, c.info,
-        subtitle = listOfNotNull(p.local?.let { "المحلي $it" }, p.remote?.let { "البعيد $it" }).joinToString(" · "),
+        subtitle = listOfNotNull(p.local?.let { "المحلي $it" }, p.remote?.let { "البعيد $it" }).dots(),
         tags = {
             p.rate?.takeIf { it.isNotBlank() }?.let { Tag(it, c.accent, icon = Lucide.Gauge) }
             p.dns?.takeIf { it.isNotBlank() }?.let { Tag("DNS $it", c.textDim) }
@@ -696,7 +698,7 @@ private fun BindingRow(b: IpBinding, onRemove: () -> Unit) {
     }
     LiveRow(
         b.mac ?: b.address ?: "—", if (b.type == "blocked") Lucide.Ban else Lucide.Link, color, dim = b.disabled,
-        subtitle = listOfNotNull(b.address.takeIf { b.mac != null }, b.comment.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(b.address.takeIf { b.mac != null }, b.comment.ifBlank { null }).dots(),
         actions = { MiniAction(Lucide.Trash2, "حذف", c.danger, onClick = onRemove) },
         tags = {
             Tag(label, color)
@@ -804,7 +806,7 @@ private fun WalledIpRow(w: WalledIp, onRemove: () -> Unit) {
     val allow = w.action == "accept"
     LiveRow(
         w.address ?: w.host ?: "—", Lucide.Network, if (allow) c.success else c.danger,
-        subtitle = listOfNotNull(w.host.takeIf { w.address != null }, w.comment.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(w.host.takeIf { w.address != null }, w.comment.ifBlank { null }).dots(),
         actions = { MiniAction(Lucide.Trash2, "حذف", c.danger, onClick = onRemove) },
         tags = { Tag(if (allow) "مسموح" else "محظور", if (allow) c.success else c.danger) },
     )

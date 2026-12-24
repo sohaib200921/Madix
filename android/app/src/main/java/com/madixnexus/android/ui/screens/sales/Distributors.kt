@@ -44,6 +44,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.DistStats
 import com.madixnexus.android.data.Distributor
 import com.madixnexus.android.data.DistributorDetail
@@ -58,11 +59,13 @@ import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.IconOrb
@@ -94,6 +97,8 @@ import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------
@@ -141,12 +146,12 @@ private fun Owed(items: List<DistributorRow>, currency: String) {
             Column(Modifier.weight(1f)) {
                 Text("مستحق على الموزعين", style = Theme.t.label, color = c.textDim)
                 Spacer(Modifier.height(4.dp))
-                Text(Fmt.money(owed, currency), style = Theme.t.display, color = if (owed > 0) c.violet else c.text, maxLines = 1)
+                FitText(Fmt.money(owed, currency), Theme.t.display, if (owed > 0) c.violet else c.text)
             }
             IconOrb(Lucide.HandCoins, c.violet, size = 52.dp)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             Tag("${Fmt.int(debtors)} عليهم مستحقات", c.violet, icon = Lucide.Users)
             if (credit > 0.004) Tag("لهم ${Fmt.money(credit, currency)}", c.success, icon = Lucide.Wallet)
             Tag("${Fmt.int(items.sumOf { it.sold })} كرت", c.info, icon = Lucide.Ticket)
@@ -170,7 +175,7 @@ private fun DistributorCard(row: DistributorRow, currency: String, onClick: () -
                     }
                 }
                 Text(
-                    listOfNotNull(row.area, row.phone).joinToString(" · ").ifBlank { "${Fmt.int(row.sold)} كرت" },
+                    listOfNotNull(row.area, row.phone).dots().ifBlank { "${Fmt.int(row.sold)} كرت" },
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -284,7 +289,7 @@ private fun Hero(d: Distributor, currency: String) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(d.name, style = Theme.t.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(d.area, d.address).joinToString(" · ").ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(d.area, d.address).dots().ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -296,10 +301,7 @@ private fun Hero(d: Distributor, currency: String) {
                 },
                 style = Theme.t.label, color = Color.White.copy(alpha = 0.8f),
             )
-            Text(
-                if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد",
-                style = Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), color = Color.White, maxLines = 1,
-            )
+            FitText(if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), Color.White)
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (d.discountPercent > 0) HeroPill("خصم ${Fmt.num(d.discountPercent)}%", Lucide.Percent)
@@ -397,7 +399,7 @@ private fun StatementItem(row: StatementRow, currency: String, onOpen: (() -> Un
             IconOrb(icon, tint, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(row.description, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.description, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Fmt.dateTime(row.date), style = Theme.t.caption, color = c.textFaint)
             }
             Spacer(Modifier.width(10.dp))

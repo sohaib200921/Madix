@@ -41,6 +41,7 @@ import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.AccountTelegram
@@ -313,7 +314,7 @@ fun SecurityScreen() {
             data.sessions.forEach { d ->
                 item(key = "s${d.id}") {
                     ListRow(
-                        d.name.ifBlank { "جهاز" }, subtitle = listOfNotNull(Fmt.ago(d.lastUsedAt ?: d.createdAt), d.lastIp).joinToString(" · "),
+                        d.name.ifBlank { "جهاز" }, subtitle = listOfNotNull(Fmt.ago(d.lastUsedAt ?: d.createdAt), d.lastIp).dots(),
                         icon = if (d.platform == "android") Lucide.Smartphone else Lucide.Monitor, tint = if (d.current) c.success else c.primary,
                         meta = { if (d.current) Tag("هذا الجهاز", c.success) },
                         trailing = { if (!d.current) RevokeButton { revoke = "session" to d } },
@@ -341,7 +342,7 @@ fun SecurityScreen() {
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(l.summary, style = Theme.t.body, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(listOfNotNull(Fmt.dateTime(l.createdAt), l.ip).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                                    Text(listOfNotNull(Fmt.dateTime(l.createdAt), l.ip).dots(), style = Theme.t.caption, color = c.textDim)
                                 }
                             }
                             if (i < data.logins.lastIndex) Hairline()

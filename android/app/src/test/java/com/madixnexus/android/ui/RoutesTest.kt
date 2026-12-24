@@ -21,6 +21,8 @@ import com.madixnexus.android.ui.nav.CommissionsR
 import com.madixnexus.android.ui.nav.ControlR
 import com.madixnexus.android.ui.nav.DeviceLoginsR
 import com.madixnexus.android.ui.nav.DistributorR
+import com.madixnexus.android.ui.nav.FieldR
+import com.madixnexus.android.ui.nav.FieldTaskR
 import com.madixnexus.android.ui.nav.FilterR
 import com.madixnexus.android.ui.nav.HotspotAdsR
 import com.madixnexus.android.ui.nav.HotspotR
@@ -88,6 +90,14 @@ class RoutesTest {
         assertEquals(RouterFormR(7), routeFor("$base/routers/7/edit"))
         assertEquals(RouterConnectR(12), routeFor("$base/routers/connect/12"))
         assertEquals(RouterConnectR(null), routeFor("$base/routers/connect"))
+    }
+
+    @Test
+    fun fieldLinks() {
+        val base = "https://madix.org/galaxy-net"
+        assertEquals(FieldR, routeFor("$base/field"))
+        assertEquals(FieldTaskR(5), routeFor("$base/field?task=5"))
+        assertEquals(FieldR, routeFor("$base/field?task=x"))
     }
 
     @Test

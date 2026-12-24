@@ -51,6 +51,7 @@ import com.madixnexus.android.core.CardSheet
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Pdf
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.long
 import com.madixnexus.android.data.PrintCards
 import com.madixnexus.android.data.PrintInfo
@@ -86,6 +87,8 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -111,7 +114,7 @@ internal suspend fun printImages(app: AppContainer, info: PrintInfo): Map<String
 /** وصف القالب المختصر: الورق والشبكة وعدد الكروت في الصفحة */
 internal fun templateLine(t: PrintTemplate): String {
     val paper = if (t.paper == "custom") "${Fmt.num(t.paperWidth)}×${Fmt.num(t.paperHeight)} ملم" else t.paper
-    return "$paper · ${t.cols}×${t.rows} · ${Fmt.int(t.perPage)} كرت/صفحة"
+    return dots(paper, "${t.cols}×${t.rows}", "${Fmt.int(t.perPage)} كرت/صفحة")
 }
 
 @Composable

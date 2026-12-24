@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.InvUnit
 import com.madixnexus.android.data.KeyLabel
@@ -75,7 +76,8 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 // ---------------------------------------------------------------------
@@ -170,7 +172,7 @@ private fun UnitCard(u: InvUnit, modifier: Modifier, onClick: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(u.item, u.mac).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(u.item, u.mac).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 unitPlace(u)?.let { place ->
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -260,7 +262,7 @@ fun InventoryUnitScreen(id: Long) {
                         u.site?.let { Place(Lucide.RadioTower, "الموقع", it, c.violet, null) },
                         u.subscriber?.let { name ->
                             Place(
-                                Lucide.User, "المشترك", listOfNotNull(name, u.subscriberUsername).joinToString(" · "), c.primary,
+                                Lucide.User, "المشترك", listOfNotNull(name, u.subscriberUsername).dots(), c.primary,
                                 if (sid != null && s.can("subscribers.view")) ({ nav.navigate(SubscriberR(sid)) }) else null,
                             )
                         },

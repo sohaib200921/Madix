@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.AccountCounts
 import com.madixnexus.android.data.AccountFacts
 import com.madixnexus.android.data.AccountValues
@@ -54,6 +55,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
@@ -85,7 +87,8 @@ import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الحسابات الخاصة: كروت بأسماء يختارها المدير، لكل منها حدوده
@@ -170,7 +173,7 @@ private fun AccountsOverview(k: AccountCounts, selected: String, onState: (Strin
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(k.total), style = Theme.t.display, color = c.text, maxLines = 1)
+                FitText(Fmt.int(k.total), Theme.t.display, c.text)
                 Text("حساب خاص", style = Theme.t.label, color = c.textDim)
             }
             parts.forEach { (key, n, color) ->
@@ -258,7 +261,7 @@ private fun AccountItem(a: SpecialAccount, busy: Boolean, onClick: () -> Unit, o
                 listOfNotNull(
                     expires?.let { e -> Fmt.until(e).let { u -> if (ended || u == "انتهى") "انتهى ${Fmt.date(e)}" else "ينتهي $u" } },
                     a.lastLoginAt?.let { "آخر دخول ${Fmt.ago(it)}" },
-                ).joinToString(" · "),
+                ).dots(),
                 style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

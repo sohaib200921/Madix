@@ -50,6 +50,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.madixnexus.android.core.Chime
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ControlAlert
 import com.madixnexus.android.data.ControlAlerts
 import com.madixnexus.android.data.ControlLine
@@ -62,6 +63,7 @@ import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Figure
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
@@ -87,6 +89,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -334,7 +337,7 @@ private fun OnlineCard(d: ControlRoom, onClick: () -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.int(d.online.total), style = Theme.t.hero, color = c.text, maxLines = 1, modifier = Modifier.weight(1f))
+            FitText(Fmt.int(d.online.total), Theme.t.hero, c.text, Modifier.weight(1f))
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 Figure(Fmt.int(d.online.hotspot), "Hot Spot")
                 Figure(Fmt.int(d.online.ppp), "PPP")
@@ -463,7 +466,7 @@ private fun AlertLines(a: ControlAlerts) {
 @Composable
 private fun More(label: String, count: Int, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth().pressable(onClick = onClick).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Text("$label · ${Fmt.int(count)}", style = Theme.t.label, color = Theme.c.primary)
+        Text(dots(label, Fmt.int(count)), style = Theme.t.label, color = Theme.c.primary)
     }
 }
 
@@ -489,7 +492,7 @@ private fun RouterLine(r: ControlRouter, onClick: () -> Unit) {
         if (r.status == "online") {
             Column(horizontalAlignment = Alignment.End) {
                 Text("${Fmt.int(r.clients)} متصل", style = Theme.t.label, color = c.text)
-                Text(listOfNotNull(r.cpu?.let { "المعالج $it%" }, Fmt.bps(r.bps)).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                Text(listOfNotNull(r.cpu?.let { "المعالج $it%" }, Fmt.bps(r.bps)).dots(), style = Theme.t.caption, color = c.textDim)
             }
         } else {
             Column(horizontalAlignment = Alignment.End) {
@@ -515,7 +518,7 @@ private fun LineLine(l: ControlLine, onClick: () -> Unit) {
             Text(st.label, style = Theme.t.label, color = st.color)
             // خط لم يُفحص بعد لا سرعة له ولا ping
             val known = l.state in setOf("up", "degraded", "down")
-            if (known) Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { Fmt.ltr("${Fmt.one(it)} ms") }).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+            if (known) Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { Fmt.ltr("${Fmt.one(it)} ms") }).dots(), style = Theme.t.caption, color = c.textDim)
         }
     }
 }

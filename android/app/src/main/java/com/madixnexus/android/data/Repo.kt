@@ -1,6 +1,7 @@
 package com.madixnexus.android.data
 
 import com.madixnexus.android.core.AppJson
+import com.madixnexus.android.core.field.Visit
 import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Download
@@ -375,7 +376,14 @@ class Repo(private val api: ApiClient) {
 
     // العمل الميداني
     suspend fun fieldTasks(): FieldTasks = get("field/tasks")
-    suspend fun fieldSync(task: Long, fields: Map<String, String>, photo: Upload?): JsonObject = api.upload("field/sync/$task", fields, photo)
+
+    /** إرسال زيارة سُجّلت على الجهاز. الرد يحمل رقمها نفسه، وإلا فلم تُسجّل */
+    suspend fun fieldVisit(v: Visit, photo: ByteArray?) {
+        val fields = listOf("actor" to v.actor, "receipt" to v.receipt, "note" to v.note, "item" to v.item.toString(), "qty" to v.qty)
+        // الشبكة في الميدان بطيئة غالباً: مهلة أطول من الطلب العادي
+        val r = api.upload("field/sync/${v.task}", fields, listOfNotNull(photo?.let { Upload("photo", "visit.jpg", "image/jpeg", it) }), long = true)
+        if (r.str("receipt") != v.receipt) throw ApiException(200, "رد غير متوقع من الخادم.")
+    }
     suspend fun fieldPhoto(task: Long, report: Long): Download = api.download("field/photo/$task/$report")
     suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
     suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = api.download(path, query, body)

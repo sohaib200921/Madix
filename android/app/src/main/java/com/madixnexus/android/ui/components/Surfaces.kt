@@ -145,7 +145,7 @@ fun Tag(text: String, color: Color, modifier: Modifier = Modifier, icon: ImageVe
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(12.dp))
-        Text(text, style = Theme.t.label, color = fg, maxLines = 1)
+        Text(text, style = Theme.t.label, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

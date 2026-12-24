@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.Batch
 import com.madixnexus.android.data.Category
 import com.madixnexus.android.data.IdName
@@ -58,6 +59,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -88,6 +90,8 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -267,7 +271,7 @@ private fun Pulse(meta: MonitorPage?) {
 private fun PulseCell(value: Int?, label: String, color: Color, modifier: Modifier, live: Boolean = false) {
     Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(value?.let { Fmt.int(it) } ?: "—", style = Theme.t.number, color = color)
+            FitText(value?.let { Fmt.int(it) } ?: "—", Theme.t.number, color)
             if (live && (value ?: 0) > 0) {
                 Spacer(Modifier.width(6.dp))
                 StatusDot(color, pulse = true, size = 6.dp)
@@ -306,7 +310,7 @@ private fun LiveCard(card: MonitorCard, ended: Boolean, selecting: Boolean, sele
             Column(Modifier.weight(1f)) {
                 Text(card.username, style = Theme.t.mono.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1)
                 Text(
-                    listOfNotNull(card.category.takeIf { it.isNotBlank() }, card.device ?: card.lastMac, card.router).joinToString(" · "),
+                    listOfNotNull(card.category.takeIf { it.isNotBlank() }, card.device ?: card.lastMac, card.router).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -382,7 +386,7 @@ private fun WrongCard(log: WrongLogin, canBlock: Boolean, onOpen: (() -> Unit)?,
             Column(Modifier.weight(1f)) {
                 Text(log.login, style = Theme.t.mono.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(WrongReasons[log.reason] ?: log.reason, log.router).joinToString(" · "),
+                    listOfNotNull(WrongReasons[log.reason] ?: log.reason, log.router).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -507,12 +511,12 @@ private fun BatchCard(b: Batch, onClick: () -> Unit) {
                     "مستخدمة ${Fmt.int(b.used)} · مطبوعة ${Fmt.int(b.printed)} · مختصرة ${Fmt.int(b.shortCodes)}",
                     style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp),
                 )
-                val meta = listOfNotNull(b.employee, b.createdAt?.let { Fmt.date(it) }).joinToString(" · ")
+                val meta = listOfNotNull(b.employee, b.createdAt?.let { Fmt.date(it) }).dots()
                 if (meta.isNotEmpty()) Text(meta, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 2.dp))
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(Fmt.int(b.available), style = Theme.t.number, color = c.text)
+                FitText(Fmt.int(b.available), Theme.t.number, c.text)
                 Text("من ${Fmt.int(b.cards)}", style = Theme.t.caption, color = c.textFaint)
             }
         }

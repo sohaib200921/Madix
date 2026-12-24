@@ -14,7 +14,9 @@ object Share {
     private fun safe(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-").trim('-').ifBlank { "export" }
 
     /** حذف محارف العزل الاتجاهي (U+2066 و U+2069) التي يضيفها الخادم حول الأرقام */
-    fun plain(s: String): String = s.replace("\u2066", "").replace("\u2069", "").replace("\u200F", "").replace("\u200E", "")
+    fun plain(s: String): String = s.replace(Marks, "").replace('\u00A0', ' ')
+
+    private val Marks = Regex("[\u200E\u200F\u2066-\u2069]")
 
     private fun cell(s: String): String {
         val v = plain(s)

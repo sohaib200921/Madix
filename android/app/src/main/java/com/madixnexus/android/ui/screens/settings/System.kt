@@ -33,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.CronInfo
 import com.madixnexus.android.data.SettingsSection
@@ -64,6 +65,7 @@ import com.madixnexus.android.ui.screens.network.CopyCode
 import com.madixnexus.android.ui.screens.network.DotLabel
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // إعدادات النظام: هوية الشبكة، أقسام الإعدادات، والمهام المجدولة
@@ -157,7 +159,7 @@ private fun summary(s: SettingsSection): String {
     val on = toggles.count { it.value == "1" }
     fun has(vararg keys: String) = keys.all { !v[it].isNullOrBlank() }
     return when {
-        s.key == "general" && has("general__timezone") -> listOf(v["general__timezone"].orEmpty(), v["general__currency"].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        s.key == "general" && has("general__timezone") -> listOf(v["general__timezone"].orEmpty(), v["general__currency"].orEmpty()).filter { it.isNotBlank() }.dots()
         s.key == "security" && has("security__idle_minutes", "security__login_max_attempts") ->
             "الخمول ${v["security__idle_minutes"]} دقيقة · محاولات الدخول ${v["security__login_max_attempts"]}"
         s.key == "sync" && has("sync__interval") -> "مزامنة كل ${v["sync__interval"]} دقيقة"

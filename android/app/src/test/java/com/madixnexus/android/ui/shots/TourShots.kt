@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -31,6 +32,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.LocalServer
+import com.madixnexus.android.core.field.FieldStore
+import com.madixnexus.android.core.field.FieldWork
+import com.madixnexus.android.core.field.SavedTasks
+import com.madixnexus.android.core.field.Visit
 import com.madixnexus.android.core.map.TileStore
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
@@ -95,11 +100,14 @@ import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
 import com.madixnexus.android.ui.screens.ops.BillsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
+import com.madixnexus.android.ui.screens.ops.FieldScreen
+import com.madixnexus.android.ui.screens.ops.FieldTaskScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
 import com.madixnexus.android.ui.screens.ops.OperationsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
 import com.madixnexus.android.ui.screens.ops.SmsSettingsScreen
+import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
@@ -141,6 +149,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
@@ -171,9 +181,17 @@ class WideShots : Tour("wide") {
     @Test fun dark() = tour(ThemeMode.Dark, asked = true)
 }
 
+/** الفني الميداني بلا اتصال: مهام محفوظة وزيارات تنتظر. تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/offline/ */
+@Config(sdk = [35], qualifiers = "w360dp-h2600dp-hdpi", application = android.app.Application::class)
+class OfflineShots : Tour("offline", offline = true) {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-abstract class Tour(private val place: String) {
+abstract class Tour(private val place: String, private val offline: Boolean = false) {
 
     @get:Rule val compose = createComposeRule()
 
@@ -187,6 +205,61 @@ abstract class Tour(private val place: String) {
         assumeTrue("الخادم المحلي لا يعمل", LocalServer.up())
         app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
         runBlocking { LocalServer.signIn(app) }
+        if (offline) leaveCoverage()
+    }
+
+    /** فتح بيانات الحساب يكتمل على خيط الواجهة، فلا يُنتظر داخل runBlocking الذي يحجزه */
+    private fun awaitField(owner: String) {
+        val end = System.currentTimeMillis() + 10_000
+        while (app.field.state.value.owner != owner && System.currentTimeMillis() < end) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(15)
+        }
+        check(app.field.state.value.owner == owner) { "لم تُفتح بيانات العمل الميداني" }
+    }
+
+    /** المهام محفوظة من الخادم، ثم لا خادم على العنوان: كما لو خرج الفني من التغطية وسجّل زيارتين */
+    private fun leaveCoverage() {
+        val tasks = runBlocking { app.repo.fieldTasks() }
+        val s = app.session.current
+        val nowhere = "http://127.0.0.1:9"
+        val owner = FieldWork.owner(nowhere, s.tenant, s.user!!.id)
+        FieldStore(File(app.files, owner)).run {
+            saveTasks(SavedTasks(System.currentTimeMillis() - 42 * 60_000, tasks))
+            visits().forEach { remove(it.receipt) }
+        }
+        runBlocking { app.session.signIn(nowhere, s.tenant, s.token!!, s.user, s.network!!, "owner1") }
+        awaitField(owner)
+        val t = tasks.tasks.first { it.mine }
+        val part = tasks.items.first()
+        val now = System.currentTimeMillis()
+        val done = Visit("1".repeat(32), t.id, t.title, tasks.actor, "تم تركيب الراوتر وضبط الشبكة، والمشترك جرّب السرعة.", part.id, part.name, part.unit, "2", true, now - 9 * 60_000)
+        val refused = Visit("2".repeat(32), t.id, t.title, tasks.actor, "", part.id, part.name, part.unit, "40", false, now - 5 * 60_000, "الكمية المتوفرة من الصنف لا تكفي.")
+        runBlocking {
+            app.field.add(done, sitePhoto())
+            app.field.add(refused, null)
+        }
+    }
+
+    /** صورة مرسومة تقوم مقام صورة الكاميرا */
+    private fun sitePhoto(): ByteArray {
+        val b = createBitmap(1200, 900)
+        val canvas = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, 900f, 0xFF6FB1F2.toInt(), 0xFFF6E3C4.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, 1200f, 900f, p)
+        p.shader = null
+        p.color = 0xFF8A7B6A.toInt()
+        listOf(0f to 640f, 260f to 560f, 760f to 610f, 980f to 520f).forEach { (x, y) -> canvas.drawRect(x, y, x + 240f, 900f, p) }
+        p.color = 0xFF3B4252.toInt()
+        p.strokeWidth = 12f
+        canvas.drawLine(560f, 900f, 610f, 180f, p)
+        canvas.drawLine(680f, 900f, 630f, 180f, p)
+        for (i in 0..6) canvas.drawLine(568f + i * 6, 820f - i * 92, 672f - i * 6, 760f - i * 92, p)
+        p.color = 0xFFF1F5F9.toInt()
+        canvas.drawCircle(560f, 300f, 54f, p)
+        canvas.drawCircle(690f, 390f, 44f, p)
+        return ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
     }
 
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
@@ -290,6 +363,10 @@ abstract class Tour(private val place: String) {
         "year" to { YearReviewScreen(null) },
         "alerts" to { AlertsScreen() },
         "tasks" to { TasksScreen() },
+        "task" to { TaskScreen(1) },
+        "field" to { FieldScreen() },
+        "field-task" to { FieldTaskScreen(1) },
+        "field-draft" to { FieldTaskScreen(3) },
         "expenses" to { ExpensesScreen() },
         "bills" to { BillsScreen() },
         "bill-new" to { BillsScreen() },
@@ -333,6 +410,11 @@ abstract class Tour(private val place: String) {
         val folder = mode.name.lowercase()
         val cut = StringBuilder()
         list.forEach { screen ->
+            if (screen.first == "field-draft") runBlocking {
+                val part = app.repo.fieldTasks().items.first()
+                app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = part.id, itemName = part.name, unit = part.unit, qty = "1"))
+                app.field.saveDraftPhoto(3, sitePhoto())
+            }
             current = screen
             settle()
             interact(screen.first)
@@ -363,7 +445,8 @@ abstract class Tour(private val place: String) {
             .mapNotNull { node ->
                 val out = mutableListOf<TextLayoutResult>()
                 val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
-                out.firstOrNull()?.takeIf { r -> (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
+                // المنقوط، والمقطوع بلا نقاط لأن سطوره أكثر من المسموح
+                out.firstOrNull()?.takeIf { r -> r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
             }
             .distinct()
 
@@ -373,16 +456,18 @@ abstract class Tour(private val place: String) {
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
-        "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "TweetSMS", "account-code" to "ربط حسابي",
+        "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
     )
 
     private fun interact(name: String) {
-        // ~ في أوله: جزء من النص يكفي
-        val part = taps[name]?.startsWith("~") == true
-        val label = taps[name]?.removePrefix("~") ?: return
+        // ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة
+        val tap = taps[name] ?: return
+        val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1
+        val part = tap.startsWith("~")
+        val label = tap.removePrefix("~").removePrefix("$nth:")
         val target = hasContentDescription(label) or hasText(label, substring = part)
         if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
-        compose.onAllNodes(target).onFirst().performClick()
+        compose.onAllNodes(target)[nth - 1].performClick()
         settle()
         if (name == "menu-search") {
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")

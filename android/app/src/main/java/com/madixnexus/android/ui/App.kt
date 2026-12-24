@@ -70,6 +70,8 @@ import com.madixnexus.android.ui.nav.DistributorsR
 import com.madixnexus.android.ui.nav.EmployeeFormR
 import com.madixnexus.android.ui.nav.EmployeesR
 import com.madixnexus.android.ui.nav.ExpensesR
+import com.madixnexus.android.ui.nav.FieldR
+import com.madixnexus.android.ui.nav.FieldTaskR
 import com.madixnexus.android.ui.nav.FilterR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.HistoryR
@@ -219,6 +221,8 @@ import com.madixnexus.android.ui.screens.network.UsageScreen
 import com.madixnexus.android.ui.screens.ops.AlertsScreen
 import com.madixnexus.android.ui.screens.ops.BillsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
+import com.madixnexus.android.ui.screens.ops.FieldScreen
+import com.madixnexus.android.ui.screens.ops.FieldTaskScreen
 import com.madixnexus.android.ui.screens.ops.InventoryItemScreen
 import com.madixnexus.android.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
@@ -235,6 +239,7 @@ import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
+import com.madixnexus.android.ui.screens.ops.visitCount
 import com.madixnexus.android.ui.screens.platform.BillingScreen
 import com.madixnexus.android.ui.screens.platform.BlockedScreen
 import com.madixnexus.android.ui.screens.platform.ChatScreen
@@ -284,6 +289,9 @@ fun MadixRoot() {
 
     LaunchedEffect(Unit) {
         app.expired.collect { notice.show("انتهت الجلسة، سجّل الدخول من جديد.", NoticeKind.Info) }
+    }
+    LaunchedEffect(Unit) {
+        app.field.sent.collect { n -> notice.show("وصلت الخادم ${visitCount(n)}.") }
     }
 
     // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل.
@@ -452,6 +460,8 @@ private fun MainNav() {
             composable<YearReviewR> { YearReviewScreen(it.toRoute<YearReviewR>().year) }
             composable<AlertsR> { AlertsScreen() }
             composable<TasksR> { TasksScreen() }
+            composable<FieldR> { FieldScreen() }
+            composable<FieldTaskR> { FieldTaskScreen(it.toRoute<FieldTaskR>().id) }
             composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
             composable<TaskFormR> { val r = it.toRoute<TaskFormR>(); TaskFormScreen(r.id, r.router, r.site, r.subscriber) }
             composable<ExpensesR> { ExpensesScreen() }

@@ -38,12 +38,14 @@ import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.ShortBatch
 import com.madixnexus.android.data.ShortLookup
 import com.madixnexus.android.data.ShortenerData
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
@@ -249,7 +251,7 @@ private fun Coverage(d: ShortenerData) {
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(d.withShort), style = Theme.t.display, color = c.text, maxLines = 1)
+                FitText(Fmt.int(d.withShort), Theme.t.display, c.text)
                 Text("كرت له رقم مختصر", style = Theme.t.label, color = c.textDim)
                 Spacer(Modifier.height(4.dp))
                 Text("${Fmt.int(d.total - d.withShort)} بدون", style = Theme.t.caption, color = c.textFaint)
@@ -287,15 +289,12 @@ private fun LookupResult(l: ShortLookup, onOpen: (() -> Unit)?, onCopy: (String)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الرقم المختصر", style = Theme.t.caption, color = c.textDim)
-                Text(
-                    l.shortCode ?: "—", style = Theme.t.number.copy(textDirection = TextDirection.Ltr), color = c.text,
-                    modifier = Modifier.pressable(haptic = false) { l.shortCode?.let(onCopy) },
-                )
+                FitText(l.shortCode ?: "—", Theme.t.number.copy(textDirection = TextDirection.Ltr), c.text, Modifier.pressable(haptic = false) { l.shortCode?.let(onCopy) })
             }
             l.shortPassword?.let { pw ->
                 Column(horizontalAlignment = Alignment.End) {
                     Text("كلمة المرور", style = Theme.t.caption, color = c.textDim)
-                    Text(pw, style = Theme.t.number.copy(textDirection = TextDirection.Ltr), color = c.violet)
+                    FitText(pw, Theme.t.number.copy(textDirection = TextDirection.Ltr), c.violet)
                 }
             }
         }

@@ -63,6 +63,7 @@ import com.madixnexus.android.ui.nav.DeviceLoginsR
 import com.madixnexus.android.ui.nav.DistributorsR
 import com.madixnexus.android.ui.nav.EmployeesR
 import com.madixnexus.android.ui.nav.ExpensesR
+import com.madixnexus.android.ui.nav.FieldR
 import com.madixnexus.android.ui.nav.FilterR
 import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.HistoryR
@@ -107,6 +108,7 @@ import com.madixnexus.android.ui.nav.TelegramR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.UsageR
 import com.madixnexus.android.ui.nav.WhatIfR
+import com.madixnexus.android.ui.screens.ops.canField
 import com.madixnexus.android.ui.screens.platform.PlatformBanners
 import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.Tab
@@ -114,9 +116,10 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 /**
- * قسم في المزيد؛ [badge] مفتاح عدّاد من حالة المنصة (inbox أو support)، أو ai لشارة المساعد في القائمة الجانبية.
+ * قسم في المزيد؛ [badge] مفتاح عدّاده ([moduleBadges])، أو ai لشارة المساعد في القائمة الجانبية.
  * [keys] كلمات أخرى يجده بها بحث القائمة.
  */
 data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any, val badge: String? = null, val keys: String = "")
@@ -193,6 +196,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
     }
     val ops = buildList {
         if (s.can("maintenance.view", "maintenance.work", "maintenance.manage") && f("maintenance")) add(Module("الصيانة", Lucide.Wrench, c.warning, TasksR))
+        if (canField(s)) add(Module("الفني الميداني", Lucide.MapPinCheck, c.accent, FieldR, badge = "field", keys = "زيارة صورة من الموقع قطعة بلا إنترنت بدون إنترنت مزامنة"))
         if (s.can("inventory.view")) add(Module("المخزون", Lucide.Warehouse, c.info, InventoryR))
         if (s.can("sms.send", "sms.log", "sms.manage")) {
             add(Module("الرسائل", Lucide.MessageSquare, c.success, if (s.can("sms.send")) SmsR() else if (s.can("sms.log")) SmsLogR else SmsSettingsR))
@@ -221,6 +225,15 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
     ).filter { it.items.isNotEmpty() }
 }
 
+/** عدّادات الأقسام: رسائل المشتركين والدعم من المنصة، والزيارات الميدانية التي لم تُرسل بعد */
+@Composable
+internal fun moduleBadges(): Map<String, Int> {
+    val app = LocalApp.current
+    val status by app.platform.status.collectAsState()
+    val field by app.field.state.collectAsState()
+    return mapOf("inbox" to (status?.inboxWaiting ?: 0), "support" to (status?.supportUnread ?: 0), "field" to field.visits.size)
+}
+
 @Composable
 fun MoreScreen(tabs: List<Tab>) {
     val app = LocalApp.current
@@ -230,11 +243,7 @@ fun MoreScreen(tabs: List<Tab>) {
     val groups = remember(s.user, s.features, c, tabs) { modulesFor(s, c, tabs) }
     val status by app.platform.status.collectAsState()
     val dismissed by app.platform.dismissed.collectAsState()
-    fun count(m: Module): Int = when (m.badge) {
-        "inbox" -> status?.inboxWaiting ?: 0
-        "support" -> status?.supportUnread ?: 0
-        else -> 0
-    }
+    val badges = moduleBadges()
 
     RefreshOnReturn { app.platform.refresh() }
 
@@ -246,7 +255,7 @@ fun MoreScreen(tabs: List<Tab>) {
                 Column {
                     Text(g.title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp))
                     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, count(m), mod) { nav.navigate(m.route) } }
+                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, badges[m.badge] ?: 0, mod) { nav.navigate(m.route) } }
                     }
                 }
             }

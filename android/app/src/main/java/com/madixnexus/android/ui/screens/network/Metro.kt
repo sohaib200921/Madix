@@ -82,6 +82,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.CapacityRow
 import com.madixnexus.android.data.MetroCapacity
@@ -121,6 +122,8 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -963,7 +966,7 @@ private fun EventsPanel(vm: MetroVm, d: MetroWindow, clock: ServerClock, onJump:
                     Text(e.title, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        listOfNotNull(d.sites[e.site]?.name, e.device).joinToString(" · "),
+                        listOfNotNull(d.sites[e.site]?.name, e.device).dots(),
                         style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -993,7 +996,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
         }
         val device = n.gateway?.let { d.devices[it] }
         val note = when {
-            device != null -> device.name + " · " + (n.reading.sample?.let { Fmt.ltr(clock.time(it.t)) } ?: Missing)
+            device != null -> dots(device.name, n.reading.sample?.let { clock.time(it.t) } ?: Missing)
             n.site.devices.size > 1 -> "جهاز القياس غير محدد"
             else -> Missing
         }
@@ -1035,7 +1038,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             }
             n.parent?.let { p -> scene.nodes[p]?.let { Text("الرئيسي · ${it.name}", style = Theme.t.body, color = c.text) } }
             n.backup?.let { b ->
-                scene.nodes[b]?.let { Text("الاحتياطي · ${it.name} · ${StatusLabels[it.state].orEmpty()}", style = Theme.t.body, color = c.violet) }
+                scene.nodes[b]?.let { Text(dots("الاحتياطي", it.name, StatusLabels[it.state].orEmpty()), style = Theme.t.body, color = c.violet) }
             }
             val metrics = buildList {
                 add("الجلسات" to fmt(n.reading.clients))

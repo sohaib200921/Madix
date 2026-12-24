@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.long
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.KeyLabel
@@ -82,6 +83,8 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الأبراج والمواقع
@@ -156,7 +159,7 @@ private fun SiteCard(s: SiteRow, typeLabel: String, onClick: () -> Unit) {
     val tint = siteTint(s.type)
     LiveRow(
         s.name, siteIcon(s.type), tint, mono = false,
-        subtitle = listOfNotNull(s.area, s.address).joinToString(" · ").ifBlank { null },
+        subtitle = listOfNotNull(s.area, s.address).dots().ifBlank { null },
         onClick = onClick,
         tags = {
             Tag(typeLabel, tint)
@@ -193,7 +196,7 @@ fun SiteScreen(id: Long) {
     val d0 = load.data
     Screen(
         d0?.site?.name ?: "الموقع",
-        subtitle = d0?.let { d -> listOfNotNull(label(d.types, d.site.type), d.site.area).joinToString(" · ") },
+        subtitle = d0?.let { d -> listOfNotNull(label(d.types, d.site.type), d.site.area).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (d0?.canManage == true) RoundIcon(Lucide.Pencil, { nav.navigate(SiteFormR(id)) }) },
     ) {
@@ -207,7 +210,7 @@ fun SiteScreen(id: Long) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(site.name, style = Theme.t.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(label(d.types, site.type), site.area).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                            Text(listOfNotNull(label(d.types, site.type), site.area).dots(), style = Theme.t.caption, color = c.textDim)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -287,7 +290,7 @@ fun SiteScreen(id: Long) {
                         val st = Status.subscriber(c, x.status)
                         LiveRow(
                             x.name, Lucide.User, st.color, mono = false,
-                            subtitle = listOfNotNull(x.phone, x.plan.ifBlank { null }).joinToString(" · "),
+                            subtitle = listOfNotNull(x.phone, x.plan.ifBlank { null }).dots(),
                             onClick = { nav.navigate(SubscriberR(x.id)) },
                             tags = {
                                 Tag(st.label, st.color)
@@ -303,7 +306,7 @@ fun SiteScreen(id: Long) {
                     item(key = "u${u.id}") {
                         LiveRow(
                             u.item, Lucide.Box, c.info, mono = false,
-                            subtitle = listOfNotNull(u.serial, u.mac).joinToString(" · "),
+                            subtitle = listOfNotNull(u.serial, u.mac).dots(),
                             onClick = { nav.navigate(InventoryUnitR(u.id)) },
                         )
                     }

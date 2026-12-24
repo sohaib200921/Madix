@@ -51,6 +51,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.LocalNav
@@ -71,6 +72,7 @@ import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
 
 class NewSaleModel : ViewModel() {
     var ready = false
@@ -190,7 +192,7 @@ fun NewSaleScreen(distributor: Long?, category: Long? = null, ids: String? = nul
                     EmptyState(
                         Lucide.CircleAlert,
                         if (groups.isEmpty()) "لا توجد كروت متاحة للبيع ضمن التحديد" else "الكروت المحددة من أكثر من باقة",
-                        detail = groups.takeIf { it.isNotEmpty() }?.joinToString("  ·  ") { "${it.name}: ${Fmt.int(it.n)}" },
+                        detail = groups.takeIf { it.isNotEmpty() }?.joinToString("  ·  ") { "${Fmt.iso(it.name)}: ${Fmt.int(it.n)}" },
                     )
                 }
                 return@loaded
@@ -291,7 +293,7 @@ private fun Bill(qty: Int, unit: Double, discount: Double, total: Double, paid: 
         Hairline()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("الإجمالي", style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
-            Text(Fmt.money(total, currency), style = Theme.t.number, color = c.primary)
+            FitText(Fmt.money(total, currency), Theme.t.number, c.primary)
         }
         if (dist != null) {
             BillLine("المدفوع", Fmt.money(paid, currency), c.success)
@@ -348,7 +350,7 @@ private fun CategoryTile(k: SaleCategory, currency: String, on: Boolean, onClick
         Column(Modifier.fillMaxSize()) {
             Text(k.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            Text(Fmt.money(k.price, currency), style = Theme.t.number, color = Color.White, maxLines = 1)
+            FitText(Fmt.money(k.price, currency), Theme.t.number, Color.White)
             Text("المتاح ${Fmt.int(k.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
         }
         if (on) {

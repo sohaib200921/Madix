@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.AlertRow
 import com.madixnexus.android.data.DashFocus
 import com.madixnexus.android.data.Dashboard
@@ -58,6 +59,7 @@ import com.madixnexus.android.ui.components.BarChart
 import com.madixnexus.android.ui.components.CardShape
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.ErrorState
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.IconOrb
@@ -95,6 +97,7 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -312,7 +315,7 @@ private fun FocusNotice(f: DashFocus, paths: Boolean, tasks: Boolean, go: (Any) 
         Column(Modifier.weight(1f)) {
             Text("${if (incident) "أجهزة منقطعة" else "ضغط على السعة"} · ${Fmt.int(f.count)}", style = Theme.t.bodyStrong, color = c.text)
             if (f.names.isNotEmpty()) {
-                Text(f.names.joinToString(" · "), style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(f.names.dots(), style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             val affected = f.affected
             if (incident && affected != null) {
@@ -354,7 +357,7 @@ private fun Pulse(d: Dashboard, rx: Long?, onTraffic: () -> Unit, onClick: () ->
                 Icon(Lucide.ChevronLeft, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.height(6.dp))
-            Text(Fmt.int(online), style = Theme.t.hero, color = Color.White)
+            FitText(Fmt.int(online), Theme.t.hero, Color.White)
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Mini("هوتسبوت", Fmt.int(k.onlineHotspot), Lucide.Wifi)
@@ -432,7 +435,7 @@ private fun Subscribers(d: Dashboard, onAll: () -> Unit, onState: (String?) -> U
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(8.dp)) {
         Row(Modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick = onAll).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(k.subsTotal), style = Theme.t.display, color = c.text)
+                FitText(Fmt.int(k.subsTotal), Theme.t.display, c.text)
                 Text("إجمالي المشتركين", style = Theme.t.caption, color = c.textDim)
             }
             IconOrb(Lucide.Users, c.primary, size = 44.dp)
@@ -472,11 +475,11 @@ private fun Money(d: Dashboard, currency: String, onSales: () -> Unit) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text("مبيعات اليوم", style = Theme.t.caption, color = c.textDim)
-                Text(Fmt.money(k.salesToday, currency), style = Theme.t.number, color = c.text)
+                FitText(Fmt.money(k.salesToday, currency), Theme.t.number, c.text)
             }
             Column(Modifier.weight(1f)) {
                 Text("المقبوض اليوم", style = Theme.t.caption, color = c.textDim)
-                Text(Fmt.money(k.collectedToday, currency), style = Theme.t.number, color = c.success)
+                FitText(Fmt.money(k.collectedToday, currency), Theme.t.number, c.success)
             }
         }
         if (k.debts > 0) {
@@ -553,8 +556,8 @@ private fun Alerts(list: List<AlertRow>, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    a.message?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    a.message?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(Fmt.ago(a.createdAt), style = Theme.t.caption, color = c.textFaint)

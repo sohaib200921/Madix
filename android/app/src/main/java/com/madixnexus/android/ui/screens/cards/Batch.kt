@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.BatchCard
 import com.madixnexus.android.data.BatchDetail
 import com.madixnexus.android.data.BatchInfo
@@ -61,6 +62,7 @@ import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 /**
  * صفحة الدفعة كما في الموقع: إحصاءات كروتها وأول عشرة منها، اسمها وملاحظاتها، أجهزة MikroTik التي تعمل عليها،
@@ -97,7 +99,7 @@ fun BatchScreen(id: Long) {
 
     Screen(
         b?.name ?: "الدفعة",
-        subtitle = b?.let { listOfNotNull(it.category, Fmt.money(it.price, currency), it.createdAt?.let { t -> Fmt.date(t) }, it.employee).joinToString(" · ") },
+        subtitle = b?.let { listOfNotNull(it.category, Fmt.money(it.price, currency), it.createdAt?.let { t -> Fmt.date(t) }, it.employee).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
             if (d?.can?.export == true) RoundIcon(Lucide.FileSpreadsheet, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)

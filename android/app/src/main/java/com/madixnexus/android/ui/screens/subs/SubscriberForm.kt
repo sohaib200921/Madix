@@ -48,6 +48,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocationFields
 import com.madixnexus.android.ui.components.Picker
@@ -67,6 +68,8 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 /** حقول النموذج تبقى عند تدوير الشاشة أو فتح منتقٍ */
@@ -312,7 +315,7 @@ private fun PlanTile(p: PlanLite, currency: String, on: Boolean, onClick: () -> 
                 Text(p.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.weight(1f))
-            Text(Fmt.money(p.price, currency), style = Theme.t.number, color = Color.White, maxLines = 1)
+            FitText(Fmt.money(p.price, currency), Theme.t.number, Color.White)
             Text("${Fmt.int(p.days)} ${daysWord(p.days)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
         }
         if (on) {

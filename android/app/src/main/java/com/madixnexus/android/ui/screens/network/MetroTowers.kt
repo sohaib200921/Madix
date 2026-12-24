@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.MetroModel
 import com.madixnexus.android.data.MetroNode
 import com.madixnexus.android.data.MetroScene
@@ -55,6 +56,8 @@ import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -239,7 +242,7 @@ internal fun TowerStage(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit)
                     "الحرارة " + (r.power?.temp?.let { Fmt.ltr(MetroModel.number(it) + " °C") } ?: "—"),
                     "الإشارة " + (r.link?.dbm?.let { Fmt.ltr(MetroModel.number(it) + " dBm") } ?: "—"),
                     "تنزيل " + (r.rx?.let { Fmt.ltr("%.2f Mbps".format(java.util.Locale.US, it)) } ?: "—"),
-                ).joinToString(" · "),
+                ).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
         }

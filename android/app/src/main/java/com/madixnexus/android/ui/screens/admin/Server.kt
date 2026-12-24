@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ServerStatus
 import com.madixnexus.android.data.TgChat
 import com.madixnexus.android.ui.Every
@@ -57,6 +58,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.DotLabel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -135,7 +137,7 @@ private fun Hero(d: ServerStatus) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = Theme.t.heading, color = c.text)
-                val host = listOf(d.host.domain.ifBlank { d.host.ip }, if (d.host.domain.isNotBlank()) d.host.ip else "").filter { it.isNotBlank() }.joinToString(" · ")
+                val host = listOf(d.host.domain.ifBlank { d.host.ip }, if (d.host.domain.isNotBlank()) d.host.ip else "").filter { it.isNotBlank() }.dots()
                 if (host.isNotBlank()) Text(host, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))

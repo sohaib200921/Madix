@@ -52,6 +52,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -71,6 +72,8 @@ import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 private data class GenData(val categories: List<Category>, val options: GenerateOptions, val routers: List<RouterRow>)
@@ -324,7 +327,7 @@ private fun CategoryTile(cat: Category, on: Boolean, onClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Text(cat.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            Text(Fmt.num(cat.price), style = Theme.t.number, color = Color.White)
+            FitText(Fmt.num(cat.price), Theme.t.number, Color.White)
             Text("متاح ${Fmt.int(cat.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
         }
         if (on) {

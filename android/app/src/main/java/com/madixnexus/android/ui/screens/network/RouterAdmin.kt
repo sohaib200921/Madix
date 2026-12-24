@@ -60,6 +60,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.ConnectStatus
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.RouterOptions
@@ -103,6 +104,7 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // إضافة جهاز MikroTik وتعديله
@@ -250,7 +252,7 @@ fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null) {
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             d.options.tunnels.forEach { t ->
-                                ActionChip("${t.name} · ${t.address}", Lucide.Waypoints, { vm.host = t.address }, tint = if (vm.host == t.address) c.success else c.accent)
+                                ActionChip(dots(t.name, t.address), Lucide.Waypoints, { vm.host = t.address }, tint = if (vm.host == t.address) c.success else c.accent)
                             }
                         }
                     }
@@ -337,7 +339,7 @@ private fun TestResult(test: RouterTest?, error: String?, wan: String, onWan: (S
             Tag(Fmt.ltr("${t.latency} ms"), c.success)
         }
         Spacer(Modifier.height(8.dp))
-        Text(listOfNotNull(t.board, t.version?.let { "RouterOS $it" }).joinToString(" · "), style = Theme.t.body, color = c.textDim)
+        Text(listOfNotNull(t.board, t.version?.let { "RouterOS $it" }).dots(), style = Theme.t.body, color = c.textDim)
         t.uptime?.let { Text("مدة التشغيل: $it", style = Theme.t.caption, color = c.textDim) }
         if (t.interfaces.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))

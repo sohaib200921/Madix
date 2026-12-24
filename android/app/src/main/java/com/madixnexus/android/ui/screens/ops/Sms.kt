@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.double
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
@@ -68,6 +69,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
@@ -99,6 +101,8 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------
@@ -360,7 +364,7 @@ fun SmsScreen(text: String? = null) {
                         listOfNotNull(
                             n.subscribers.takeIf { it > 0 }?.let { "${Fmt.int(it)} مشترك" },
                             n.numbers.takeIf { it > 0 }?.let { "${Fmt.int(it)} رقم" },
-                        ).joinToString(" · "),
+                        ).dots(),
                         style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp),
                     )
                 }
@@ -464,7 +468,7 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("رصيد الرسائل", style = Theme.t.label, color = c.textDim)
-                Text(balance ?: "…", style = Theme.t.number, color = c.text, maxLines = 1)
+                FitText(balance ?: "…", Theme.t.number, c.text)
             }
             if (info.sender.isNotBlank()) {
                 Column(horizontalAlignment = Alignment.End) {
@@ -517,7 +521,7 @@ private fun PickBox(picked: List<PickedSub>, modifier: Modifier, onAdd: (PickedS
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOf(r.sub, r.phone).filter { it.isNotBlank() }.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                            Text(listOf(r.sub, r.phone).filter { it.isNotBlank() }.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
                         }
                     }
                     if (i < shown.lastIndex) Hairline()
@@ -677,7 +681,7 @@ private fun SmsCard(m: SmsRow, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(m.audience?.takeIf { it.isNotBlank() } ?: kindLabel(m.kind), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).joinToString(" · "),
+                    listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -842,7 +846,7 @@ private fun MessageHead(d: SmsDetail) {
             Column(Modifier.weight(1f)) {
                 Text(if (scheduled) "مجدولة" else status.label, style = Theme.t.title, color = tint)
                 Text(
-                    if (scheduled) Fmt.dateTime(m.scheduled) else listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).joinToString(" · "),
+                    if (scheduled) Fmt.dateTime(m.scheduled) else listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -857,19 +861,19 @@ private fun MessageHead(d: SmsDetail) {
         Spacer(Modifier.height(12.dp))
         Row {
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.recipients), style = Theme.t.number, color = c.text)
+                FitText(Fmt.int(m.recipients), Theme.t.number, c.text)
                 Text("مستلم", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.sent), style = Theme.t.number, color = if (m.sent > 0) c.success else c.textDim)
+                FitText(Fmt.int(m.sent), Theme.t.number, if (m.sent > 0) c.success else c.textDim)
                 Text("أُرسلت", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.failed), style = Theme.t.number, color = if (m.failed > 0) c.danger else c.textDim)
+                FitText(Fmt.int(m.failed), Theme.t.number, if (m.failed > 0) c.danger else c.textDim)
                 Text("فشلت", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(d.segments), style = Theme.t.number, color = c.text)
+                FitText(Fmt.int(d.segments), Theme.t.number, c.text)
                 Text(if (d.segments == 1) "مقطع" else "مقاطع", style = Theme.t.caption, color = c.textDim)
             }
         }

@@ -49,6 +49,7 @@ import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -71,9 +72,9 @@ import com.madixnexus.android.ui.nav.PlanFormR
 import com.madixnexus.android.ui.nav.SubscribersR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.cards.bytes
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 private const val GiB = 1_073_741_824L
 private const val MiB = 1_048_576L
@@ -139,7 +140,7 @@ private fun PlanCard(p: Plan, currency: String, onSubscribers: () -> Unit, onEdi
             }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(Fmt.money(p.price, currency), style = Theme.t.number, color = c.text)
+                FitText(Fmt.money(p.price, currency), Theme.t.number, c.text)
                 Spacer(Modifier.width(6.dp))
                 Text("/ ${Fmt.int(p.days)} ${daysWord(p.days)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
                 Spacer(Modifier.weight(1f))

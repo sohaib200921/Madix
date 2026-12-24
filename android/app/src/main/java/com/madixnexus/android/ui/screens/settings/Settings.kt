@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Biometric
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.ui.LocalApp
@@ -159,7 +160,11 @@ fun SettingsScreen() {
         disable = false
         scope.launch { app.auth.disableBiometric(); notice.show("تم إيقاف الدخول بالبصمة.") }
     }
-    if (logout) Confirm("تسجيل الخروج؟", confirm = "خروج", danger = true, icon = Lucide.LogOut, onDismiss = { logout = false }) {
+    val unsent = app.field.state.collectAsState().value.visits.size
+    if (logout) Confirm(
+        "تسجيل الخروج؟", if (unsent > 0) "زيارات ميدانية لم تُرسل بعد: ${Fmt.int(unsent)}. تبقى على هذا الجهاز وتُرسل حين تدخل بالحساب نفسه." else null,
+        confirm = "خروج", danger = true, icon = Lucide.LogOut, onDismiss = { logout = false },
+    ) {
         logout = false
         scope.launch { app.auth.logout(); app.lock.reset() }
     }

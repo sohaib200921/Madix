@@ -46,9 +46,11 @@ import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.ExportSheet
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
@@ -76,6 +78,7 @@ import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 private val States = listOf(
     "" to "الكل", "active" to "فعّالون", "expiring" to "ينتهون قريباً", "expired" to "منتهون",
@@ -175,7 +178,7 @@ private fun Overview(k: SubscriberCounts, selected: String, onState: (String) ->
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(k.all), style = Theme.t.display, color = c.text, maxLines = 1)
+                FitText(Fmt.int(k.all), Theme.t.display, c.text)
                 Text("مشترك", style = Theme.t.label, color = c.textDim)
             }
             Pulse(Fmt.int(k.online), "متصل الآن", Brand.Mint, live = true, on = selected == "online") { onState("online") }
@@ -275,7 +278,7 @@ private fun SubscriberItem(row: SubscriberRow, currency: String, onClick: () -> 
                 }
                 if (row.area != null || row.balance > 0.004 || row.balance < -0.004) {
                     Spacer(Modifier.height(7.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Chips {
                         row.area?.let { Tag(it, c.textDim, icon = Lucide.MapPin) }
                         BalanceTag(row.balance, currency)
                     }
