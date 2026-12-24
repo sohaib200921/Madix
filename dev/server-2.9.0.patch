@@ -1,0 +1,758 @@
+From a1cedb2ccee64a6078483c6dec8c49a2681136fd Mon Sep 17 00:00:00 2001
+From: dev <dev@localhost>
+Date: Thu, 24 Dec 2026 20:17:46 +0000
+Subject: [PATCH] 2.9.0 (wip): app API for Drive backups, outage alerts,
+ temperatures, SMS providers, staff Telegram and field work
+
+---
+ app/Controllers/FieldController.php        |  27 ++--
+ app/Controllers/GoogleDriveController.php  |  11 +-
+ app/Controllers/MobileAuthController.php   |  35 ++++++
+ app/Controllers/MobileController.php       |   3 +-
+ app/Controllers/MobileExtraController.php  |  47 ++++++-
+ app/Controllers/MobileFleetController.php  |   2 +-
+ app/Controllers/MobileOpsController.php    |  73 ++++++++++-
+ app/Controllers/MobileSystemController.php | 136 ++++++++++++++++++++-
+ app/Lang/en.php                            |  11 ++
+ app/Services/GoogleDrive.php               |  15 ++-
+ app/Views/settings/gdrive-app.php          |  10 ++
+ app/routes.php                             |  16 +++
+ 12 files changed, 358 insertions(+), 28 deletions(-)
+ create mode 100644 app/Views/settings/gdrive-app.php
+
+diff --git a/app/Controllers/FieldController.php b/app/Controllers/FieldController.php
+index 11e5a38..d7be827 100644
+--- a/app/Controllers/FieldController.php
++++ b/app/Controllers/FieldController.php
+@@ -9,7 +9,8 @@ use RuntimeException;
+ 
+ final class FieldController extends Controller
+ {
+-    private function actor(): string
++    /** صاحب التقرير: لا يُرسل ما سُجّل على هاتف بحساب موظف آخر */
++    public static function actor(): string
+     {
+         return (Tenant::id()??0).'-'.Auth::id();
+     }
+@@ -43,7 +44,7 @@ final class FieldController extends Controller
+         unset($item);
+         $task=['id'=>$id,'title'=>I18n::keep($t['title']),'status'=>$t['status'],'where'=>I18n::keep(Maintenance::where($t)),'map'=>Maintenance::mapUrl($t),
+             'description'=>I18n::keep($t['description']),'due'=>$t['due_on'],'items'=>$items];
+-        return Response::json(['actor'=>$this->actor(),'task'=>$task,'csrf'=>Csrf::token()],200,['Cache-Control'=>'no-store']);
++        return Response::json(['actor'=>self::actor(),'task'=>$task,'csrf'=>Csrf::token()],200,['Cache-Control'=>'no-store']);
+     }
+ 
+     private static function photo(?array $file): ?string
+@@ -51,39 +52,39 @@ final class FieldController extends Controller
+         if (!$file) return null;
+         $info=@getimagesize($file['tmp_name']);
+         if (!$info || $file['size']>1100000 || $info[0]>1600 || $info[1]>1600 ||
+-            !in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true)) throw new DomainException();
++            !in_array($info[2],[IMAGETYPE_JPEG,IMAGETYPE_PNG,IMAGETYPE_WEBP],true)) throw new DomainException('الصورة غير صالحة.');
+         $image=@imagecreatefromstring(file_get_contents($file['tmp_name']));
+-        if (!$image) throw new DomainException();
++        if (!$image) throw new DomainException('الصورة غير صالحة.');
+         ob_start();
+         imagejpeg($image,null,78);
+         $body=ob_get_clean();
+-        if (!$body || strlen($body)>1000000) throw new DomainException();
++        if (!$body || strlen($body)>1000000) throw new DomainException('الصورة غير صالحة.');
+         return base64_encode($body);
+     }
+ 
+     public function save(Request $request,int $id): Response
+     {
+-        if (!Fleet::enabled() || $request->str('actor')!==$this->actor()) abort(403);
++        if (!Fleet::enabled() || $request->str('actor')!==self::actor()) abort(403);
+         $receipt=$request->str('receipt');
+         $note=trim($request->str('note'));
+         $item=$request->int('item');
+         $qty=$request->str('qty');
+         if (!preg_match('/^[a-f0-9]{32}$/D',$receipt) || mb_strlen($note)>2400 || $request->uploadError('photo')
+-            || ($item && (!preg_match('/^\d{1,7}(\.\d{1,2})?$/D',$qty) || (float)$qty<=0))) return Response::json(['ok'=>false],422);
++            || ($item && (!preg_match('/^\d{1,7}(\.\d{1,2})?$/D',$qty) || (float)$qty<=0))) return Response::json(['ok'=>false,'message'=>'بيانات التقرير غير صحيحة.'],422);
+         try {
+             $this->task($id);
+             $photo=self::photo($request->file('photo'));
+-            if (!$photo && !$item && $note==='') throw new DomainException();
++            if (!$photo && !$item && $note==='') throw new DomainException('اكتب ملاحظة أو أضف قطعة أو صورة.');
+             $digest=hash('sha256',serialize([$id,$note,$item,$qty,$photo]));
+             $saved=DB::transaction(function() use($id,$receipt,$note,$item,$qty,$photo,$digest) {
+-                if (!DB::value('SELECT id FROM maintenance_tasks WHERE id=? FOR UPDATE',[$id])) throw new DomainException();
++                if (!DB::value('SELECT id FROM maintenance_tasks WHERE id=? FOR UPDATE',[$id])) throw new DomainException('المهمة محذوفة.');
+                 $task=$this->task($id);
+                 $old=DB::row('SELECT id,payload_digest FROM field_reports WHERE employee_id=? AND receipt=? FOR UPDATE',[Auth::id(),$receipt]);
+                 if ($old) {
+-                    if ($old['payload_digest']!==$digest) throw new DomainException();
++                    if ($old['payload_digest']!==$digest) throw new DomainException('أُرسل هذا التقرير من قبل بمحتوى آخر.');
+                     return (int)$old['id'];
+                 }
+-                if (!in_array($task['status'],['new','in_progress'],true)) throw new DomainException();
++                if (!in_array($task['status'],['new','in_progress'],true)) throw new DomainException('المهمة مغلقة.');
+                 if ($item) Maintenance::addPart($task,$item,(float)$qty);
+                 return DB::insert('field_reports',['task_id'=>$id,'employee_id'=>Auth::id(),'receipt'=>$receipt,
+                     'payload_digest'=>$digest,'note'=>$note,'item_id'=>$item?:null,'qty'=>$item?$qty:null,'photo'=>$photo,'synced_at'=>now()]);
+@@ -91,8 +92,8 @@ final class FieldController extends Controller
+             return Response::json(['ok'=>true,'id'=>$saved,'receipt'=>$receipt]);
+         } catch (\App\Core\HttpException|\PDOException $e) {
+             throw $e;
+-        } catch (DomainException|RuntimeException) {
+-            return Response::json(['ok'=>false],409);
++        } catch (DomainException|RuntimeException $e) {
++            return Response::json(['ok'=>false,'message'=>$e->getMessage()?:'تعذّر حفظ التقرير.'],409);
+         }
+     }
+ 
+diff --git a/app/Controllers/GoogleDriveController.php b/app/Controllers/GoogleDriveController.php
+index f975fed..b0f31c9 100644
+--- a/app/Controllers/GoogleDriveController.php
++++ b/app/Controllers/GoogleDriveController.php
+@@ -56,16 +56,25 @@ final class GoogleDriveController extends Controller
+             $target = rtrim(Platform::rootUrl(), '/') . '/' . $tenant['slug'] . '/settings?tab=backup';
+         }
+         $error = $request->str('error');
++        $app = GoogleDrive::fromApp($state['nonce']);
++        $done = false;
++        $failed = '';
+         try {
+             if ($error !== '') {
+                 // رفض الموافقة: لا يُستهلك الرمز إلا إن طابق
+                 throw new \RuntimeException($error === 'access_denied' ? 'لم تتم الموافقة على الوصول إلى Google Drive.' : 'رفض Google الطلب: ' . mb_substr($error, 0, 80));
+             }
+             GoogleDrive::complete($state['nonce'], $request->str('code'));
++            $done = true;
+             Settings::set('gdrive.flash', 'ok:تم ربط Google Drive.');
+             Audit::log('backup.gdrive', 'ربط Google Drive ' . GoogleDrive::account(), 'backup');
+         } catch (Throwable $e) {
+-            Settings::set('gdrive.flash', 'error:' . mb_substr($e->getMessage(), 0, 300));
++            $failed = mb_substr($e->getMessage(), 0, 300);
++            Settings::set('gdrive.flash', 'error:' . $failed);
++        }
++        if ($app) {
++            // المتصفح فتحه تطبيق الجوال وقد لا يكون داخلاً إلى الموقع: صفحة صغيرة بالنتيجة وزر العودة إليه
++            return view('settings/gdrive-app', ['connected' => $done, 'message' => $failed], 'public');
+         }
+         return Response::redirect($target);
+     }
+diff --git a/app/Controllers/MobileAuthController.php b/app/Controllers/MobileAuthController.php
+index 0d28424..f5c5bef 100644
+--- a/app/Controllers/MobileAuthController.php
++++ b/app/Controllers/MobileAuthController.php
+@@ -11,9 +11,12 @@ use App\Core\Migrator;
+ use App\Core\Platform;
+ use App\Core\Request;
+ use App\Core\Response;
++use App\Core\Settings;
+ use App\Core\Tenant;
+ use App\Core\Throttle;
+ use App\Services\Prefs;
++use App\Services\TelegramActions;
++use App\Services\TelegramStaff;
+ use App\Services\TrustedDevices;
+ use App\Services\TwoFactor;
+ 
+@@ -188,9 +191,41 @@ final class MobileAuthController extends Controller
+             'sessions' => $tokens,
+             'trusted' => $trusted,
+             'logins' => $logins,
++            'telegram' => self::telegram((int) $emp['id']),
+         ]);
+     }
+ 
++    /** ربط الموظف بأوامر تيليجرام: لا يظهر إن كانت الأوامر مطفأة ولم يُربط من قبل */
++    private static function telegram(int $id): ?array
++    {
++        $row = TelegramStaff::forEmployee($id);
++        $linked = $row !== null && $row['tg_user_id'] !== null;
++        $enabled = TelegramActions::enabled();
++        if (!$linked && !$enabled) {
++            return null;
++        }
++        return [
++            'linked' => $linked, 'enabled' => $enabled, 'name' => $linked ? (string) $row['tg_name'] : '', 'linked_at' => $linked ? $row['linked_at'] : null,
++            'last_used_at' => $linked ? $row['last_used_at'] : null, 'bot' => (string) Settings::get('telegram.bot_username', ''),
++        ];
++    }
++
++    /** رمز ربط جديد يُرسل إلى البوت، ويلغي الرمز السابق. يظهر في هذا الرد وحده (المحفوظ بصمته) */
++    public function telegramCode(Request $request): Response
++    {
++        if (!TelegramActions::enabled()) {
++            return json_response(['ok' => false, 'message' => 'أوامر التنفيذ من تيليجرام غير مفعّلة.'], 422);
++        }
++        return json_response(['ok' => true, 'code' => TelegramStaff::newCode((int) Auth::id()), 'seconds' => TelegramStaff::CODE_TTL]);
++    }
++
++    public function telegramUnlink(Request $request): Response
++    {
++        TelegramStaff::cancelCode((int) Auth::id());
++        TelegramStaff::unlink((int) Auth::id());
++        return json_response(['ok' => true, 'message' => 'تم إلغاء ربط تيليجرام.']);
++    }
++
+     public function accountUpdate(Request $request): Response
+     {
+         $emp = Auth::user();
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index b084e28..35fee6f 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -28,7 +28,7 @@ final class MobileController extends Controller
+     public const FEATURES = [
+         'biometric', 'account', 'networks', 'undo', 'search', 'power', 'outages', 'maintenance', 'expenses', 'usage', 'net_devices',
+         'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
+-        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings',
++        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings', 'gdrive',
+     ];
+ 
+     /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة، وصفحة الخادم) */
+@@ -91,6 +91,7 @@ final class MobileController extends Controller
+             'accent'   => $palette[2],
+             'oled'     => $theme['oled'] === '1',
+             'backdrop' => self::backdrop($theme),
++            'tz'       => (int) date('Z'),
+         ];
+     }
+ 
+diff --git a/app/Controllers/MobileExtraController.php b/app/Controllers/MobileExtraController.php
+index 959f08b..6ca2d9c 100644
+--- a/app/Controllers/MobileExtraController.php
++++ b/app/Controllers/MobileExtraController.php
+@@ -10,9 +10,12 @@ use App\Core\Response;
+ use App\Core\Settings;
+ use App\Services\Geo;
+ use App\Services\Inventory;
++use App\Services\SmsGateway;
++use App\Services\SmsProviders;
+ use App\Services\SmsService;
+ use App\Services\YearSummary;
+ use App\Support\ArabicSearch;
++use App\Support\Countries;
+ 
+ /**
+  * تطبيق الجوال: التقارير الكاملة، ملخص السنة، الأجهزة المرقّمة وحركات المخزون، وإعدادات الرسائل.
+@@ -55,6 +58,9 @@ final class MobileExtraController extends Controller
+                 'label' => (string) $s['label'], 'value' => (string) $s['value'], 'icon' => (string) $s['icon'],
+                 'tone' => str_replace('is-', '', (string) $s['tone']), 'meta' => (string) $s['meta'],
+             ], $r['stats'] ?? []),
++            'insights' => array_map(static fn ($n) => [
++                'icon' => (string) $n['icon'], 'tone' => (string) $n['tone'], 'text' => (string) $n['text'],
++            ], $r['insights'] ?? []),
+             'chart' => $chart,
+             'heatmap' => $heat,
+             'tables' => array_map(static fn ($t) => [
+@@ -275,7 +281,46 @@ final class MobileExtraController extends Controller
+             'auto' => $auto,
+             'placeholders' => array_keys(SmsService::PLACEHOLDERS),
+             'templates' => array_map(static fn ($t) => ['id' => (int) $t['id'], 'name' => (string) $t['name'], 'body' => (string) $t['body']], DB::rows('SELECT id, name, body FROM sms_templates ORDER BY name')),
+-        ]);
++        ] + self::smsProviders());
++    }
++
++    /** الدولة والمزوّد وحقوله كما في صفحة الموقع. القيم السرية لا تخرج من الخادم: stored يقول إنها محفوظة */
++    private static function smsProviders(): array
++    {
++        $countries = [];
++        foreach (Countries::LIST as $code => [$ar, $en, $dial]) {
++            $countries[] = ['code' => (string) $code, 'name' => $ar, 'en' => $en, 'dial' => $dial];
++        }
++        $providers = [];
++        foreach (array_keys(SmsProviders::LIST) as $id) {
++            $p = SmsProviders::get($id);
++            $values = SmsGateway::values($id);
++            $fields = [];
++            foreach ($p['fields'] as $f) {
++                $secret = !empty($f['secret']);
++                $fields[] = [
++                    'key' => $f['key'], 'label' => $f['label'], 'secret' => $secret, 'optional' => !empty($f['optional']), 'multiline' => !empty($f['multiline']),
++                    'max' => (int) ($f['max'] ?? (!empty($f['multiline']) ? 2000 : 500)), 'placeholder' => (string) ($f['placeholder'] ?? ''), 'hint' => (string) ($f['hint'] ?? ''),
++                    'options' => MobileOpsController::options($f['options'] ?? []),
++                    'value' => $secret ? '' : (string) ($values[$f['key']] ?? ''), 'stored' => $secret && ($values[$f['key']] ?? '') !== '',
++                ];
++            }
++            $providers[] = [
++                'id' => $id, 'name' => $p['name'], 'site' => $p['site'], 'special' => $p['special'], 'custom' => $p['custom'],
++                // فارغة: كل الدول
++                'countries' => in_array(SmsProviders::ALL, $p['countries'], true) ? [] : $p['countries'],
++                'fields' => $fields,
++            ];
++        }
++        return [
++            'enabled' => Settings::bool('sms.enabled'),
++            'configured' => SmsGateway::configured(),
++            'missing' => SmsGateway::missing(),
++            'country' => SmsGateway::country(),
++            'provider' => SmsGateway::providerId(),
++            'countries' => $countries,
++            'providers' => $providers,
++        ];
+     }
+ 
+     /** المشتركون المرتبطون بجهاز أو مهمة: البحث بالاسم أو اسم الدخول أو الهاتف */
+diff --git a/app/Controllers/MobileFleetController.php b/app/Controllers/MobileFleetController.php
+index 46c4b91..1b237c4 100644
+--- a/app/Controllers/MobileFleetController.php
++++ b/app/Controllers/MobileFleetController.php
+@@ -39,7 +39,7 @@ final class MobileFleetController extends Controller
+     /** صفحات تظهر بعد تفعيل ميزات 2.7.0 للشبكة */
+     public static function features(): array
+     {
+-        return array_merge(self::FEATURES, Fleet::enabled() ? ['fleet', 'metro', 'operations'] : []);
++        return array_merge(self::FEATURES, Fleet::enabled() ? ['fleet', 'metro', 'operations', 'field'] : []);
+     }
+ 
+     private static function i(mixed $v): ?int
+diff --git a/app/Controllers/MobileOpsController.php b/app/Controllers/MobileOpsController.php
+index 819d0cf..fe7a59f 100644
+--- a/app/Controllers/MobileOpsController.php
++++ b/app/Controllers/MobileOpsController.php
+@@ -11,9 +11,11 @@ use App\Core\DB;
+ use App\Core\HttpException;
+ use App\Core\Request;
+ use App\Core\Response;
++use App\Core\Settings;
+ use App\Permissions;
+ use App\Services\CardMonitor;
+ use App\Services\Finance;
++use App\Services\Fleet;
+ use App\Services\Maintenance;
+ use App\Services\OutageService;
+ use App\Services\PowerMonitor;
+@@ -47,8 +49,8 @@ final class MobileOpsController extends Controller
+         return [$page, ' LIMIT ' . $per . ' OFFSET ' . (($page - 1) * $per)];
+     }
+ 
+-    /** @param array<string|int, string|array> $map */
+-    private static function options(array $map, int $labelIndex = -1): array
++    /** مفتاح => اسم إلى قائمة تحفظ ترتيبها. @param array<string|int, string|array> $map */
++    public static function options(array $map, int $labelIndex = -1): array
+     {
+         $out = [];
+         foreach ($map as $k => $v) {
+@@ -99,7 +101,11 @@ final class MobileOpsController extends Controller
+             $spark[(int) $p['router_id']][] = round((float) $p['v'], 2);
+         }
+         $ever = array_flip(array_map('intval', DB::column('SELECT DISTINCT router_id FROM router_power')));
+-        $counts = ['ok' => 0, 'warn' => 0, 'crit' => 0, 'unsupported' => 0];
++        $hottest = [];
++        foreach (DB::rows('SELECT router_id, MAX(temperature) AS mx FROM router_power WHERE temperature IS NOT NULL AND created_at >= ? GROUP BY router_id', [$since]) as $t) {
++            $hottest[(int) $t['router_id']] = $t['mx'];
++        }
++        $counts = ['ok' => 0, 'warn' => 0, 'crit' => 0, 'unsupported' => 0, 'hot' => 0];
+         $items = [];
+         foreach ($routers as $r) {
+             $id = (int) $r['id'];
+@@ -109,7 +115,12 @@ final class MobileOpsController extends Controller
+             } elseif ($state === 'none') {
+                 $counts['ok']++;
+             }
++            $temp = PowerMonitor::tempDisplay($r);
++            if ($temp === 'warn' || $temp === 'crit') {
++                $counts['hot']++;
++            }
+             $items[] = [
++                't_state' => $temp, 't_max24' => self::f($hottest[$id] ?? null),
+                 'id' => $id, 'name' => (string) $r['name'], 'site' => $r['site_name'], 'status' => (string) $r['status'], 'state' => $state,
+                 'voltage' => self::f($r['voltage'] ?? null), 'temperature' => self::f($r['temperature'] ?? null),
+                 'warn' => self::f($r['voltage_warn']), 'crit' => self::f($r['voltage_crit']),
+@@ -118,7 +129,10 @@ final class MobileOpsController extends Controller
+                 'eta' => $r['voltage_crit'] !== null && $r['status'] === 'online' && $state !== 'crit' ? PowerMonitor::eta($id, (float) $r['voltage_crit']) : null,
+             ];
+         }
+-        return json_response(['ok' => true, 'counts' => $counts, 'items' => $items, 'states' => self::options(PowerMonitor::STATES), 'can' => ['manage' => can('power.manage')]]);
++        return json_response([
++            'ok' => true, 'counts' => $counts, 'items' => $items, 'states' => self::options(PowerMonitor::STATES), 't_states' => self::options(PowerMonitor::TEMP_STATES),
++            'can' => ['manage' => can('power.manage')],
++        ]);
+     }
+ 
+     public function powerShow(Request $request, int $id): Response
+@@ -133,6 +147,12 @@ final class MobileOpsController extends Controller
+                 'id' => $id, 'name' => (string) $r['name'], 'site' => $r['site_name'], 'status' => (string) $r['status'], 'state' => PowerMonitor::display($r, $has),
+                 'voltage' => self::f($r['voltage'] ?? null), 'temperature' => self::f($r['temperature'] ?? null),
+                 'warn' => self::f($r['voltage_warn']), 'crit' => self::f($r['voltage_crit']),
++                't_state' => PowerMonitor::tempDisplay($r), 't_warn' => self::f($r['temp_warn'] ?? null), 't_crit' => self::f($r['temp_crit'] ?? null),
++            ],
++            // حدّا الحرارة: الفعليان لهذا الجهاز (خط الرسم)، والعامّان (ما يؤخذ حين تُترك حدوده فارغة)
++            'temp' => [
++                'limits' => PowerMonitor::tempLimits($r), 'general' => [(float) Settings::get('temp.warn', '70'), (float) Settings::get('temp.crit', '80')],
++                'states' => self::options(PowerMonitor::TEMP_STATES),
+             ],
+             'range' => $range, 'ranges' => array_keys(PowerMonitor::RANGES),
+             'series' => PowerMonitor::series($id, $range),
+@@ -341,10 +361,55 @@ final class MobileOpsController extends Controller
+             ], $parts),
+             'items' => $units,
+             'history' => array_map(static fn ($h) => ['summary' => (string) $h['summary'], 'name' => $h['name'], 'created_at' => $h['created_at']], $history),
++            'reports' => self::fieldReports($id),
+             'can' => ['work' => $work, 'manage' => can('maintenance.manage')],
+         ] + self::maintenanceLists());
+     }
+ 
++    /** ما سجّله الفنّي من الموقع: ملاحظة، وقطعة مستعملة، وصورة تُجلب بطلب منفصل */
++    private static function fieldReports(int $task): array
++    {
++        if (!Fleet::enabled()) {
++            return [];
++        }
++        return array_map(static fn (array $r): array => [
++            'id' => (int) $r['id'], 'by' => $r['name'], 'note' => (string) $r['note'], 'item' => $r['item'], 'unit' => $r['unit'], 'qty' => self::f($r['qty']),
++            'photo' => (bool) $r['has_photo'], 'created_at' => $r['synced_at'],
++        ], DB::rows('SELECT f.id, f.note, f.synced_at, f.photo IS NOT NULL AS has_photo, f.qty, e.name, i.name AS item, i.unit
++            FROM field_reports f LEFT JOIN employees e ON e.id = f.employee_id LEFT JOIN inventory_items i ON i.id = f.item_id WHERE f.task_id = ? ORDER BY f.id DESC LIMIT 50', [$task]));
++    }
++
++    /**
++     * العمل الميداني: المهام المفتوحة التي يعمل عليها الموظف، مع كل ما يلزمه بلا إنترنت (الوصف والموقع والقطع).
++     * التقرير يُرسل حين تعود الشبكة عبر FieldController::save، ورقمه يمنع تكراره.
++     */
++    public function fieldTasks(Request $request): Response
++    {
++        if (!Fleet::enabled()) {
++            throw new HttpException(403);
++        }
++        $me = (int) Auth::id();
++        [$scope, $params] = Auth::routerScope('t.router_id', true);
++        $mine = Maintenance::seesAll() ? '' : ' AND t.assignee_id = ' . $me;
++        $ids = DB::column("SELECT t.id FROM maintenance_tasks t WHERE t.status IN ('new', 'in_progress')$mine$scope
++            ORDER BY t.assignee_id = $me DESC, FIELD(t.priority, 'urgent', 'high', 'normal'), t.due_on IS NULL, t.due_on, t.id LIMIT 60", $params);
++        $tasks = [];
++        foreach ($ids as $id) {
++            $t = Maintenance::find((int) $id);
++            if ($t && Maintenance::canWork($t)) {
++                $tasks[] = self::taskRow($t) + [
++                    'mine' => (int) $t['assignee_id'] === $me, 'where' => Maintenance::where($t), 'map_url' => Maintenance::mapUrl($t),
++                    'subscriber_phone' => $t['subscriber_phone'], 'description' => $t['description'], 'updated_at' => $t['updated_at'],
++                ];
++            }
++        }
++        $items = DB::rows('SELECT id, name, unit, quantity FROM inventory_items WHERE is_active = 1 AND track_serial = 0 ORDER BY name');
++        return json_response([
++            'ok' => true, 'actor' => FieldController::actor(), 'tasks' => $tasks,
++            'items' => array_map(static fn (array $i): array => ['id' => (int) $i['id'], 'name' => (string) $i['name'], 'unit' => (string) $i['unit'], 'quantity' => (float) $i['quantity']], $items),
++        ] + self::maintenanceLists());
++    }
++
+     public function maintenanceOptions(Request $request): Response
+     {
+         return json_response([
+diff --git a/app/Controllers/MobileSystemController.php b/app/Controllers/MobileSystemController.php
+index 81e1654..3d32b15 100644
+--- a/app/Controllers/MobileSystemController.php
++++ b/app/Controllers/MobileSystemController.php
+@@ -15,11 +15,17 @@ use App\Core\Settings;
+ use App\Services\Ai;
+ use App\Services\BackupService;
+ use App\Services\CronService;
++use App\Services\GoogleDrive;
++use App\Services\MonthlyReport;
++use App\Services\OutageAlerts;
+ use App\Services\OutageService;
+ use App\Services\ServerPush;
++use App\Services\SmsService;
+ use App\Services\SubscriberRules;
+ use App\Services\Telegram;
++use App\Services\TelegramStaff;
+ use App\Support\ArabicSearch;
++use Throwable;
+ 
+ /**
+  * تطبيق الجوال: بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام بأقسامها، النسخ الاحتياطي، وصفحة الخادم.
+@@ -82,9 +88,26 @@ final class MobileSystemController extends Controller
+                 'links' => (int) DB::value('SELECT COUNT(DISTINCT subscriber_id) FROM telegram_links'),
+                 'chats' => (int) DB::value('SELECT COUNT(DISTINCT chat_id) FROM telegram_links'),
+             ],
++            'monthly_pdf' => self::monthlyPdf(),
++            'staff' => array_map(static fn (array $r): array => [
++                'id' => (int) $r['employee_id'], 'name' => (string) $r['name'], 'username' => (string) $r['username'], 'active' => $r['status'] === 'active',
++                'tg_name' => (string) $r['tg_name'], 'linked_at' => $r['linked_at'], 'last_used_at' => $r['last_used_at'],
++            ], TelegramStaff::linked()),
+         ]);
+     }
+ 
++    /** التقرير الشهري PDF: الشهور المتاحة للإرسال، وهل يستطيع الخادم إنشاءه، وموعد إعادة إرسال لم يكتمل */
++    private static function monthlyPdf(): array
++    {
++        $months = [];
++        foreach (MonthlyReport::months() as $i => $m) {
++            $months[] = ['key' => $m, 'label' => MonthlyReport::monthName($m, false) . ($i === 0 ? ' (حتى اليوم)' : '')];
++        }
++        $pending = json_decode((string) Settings::get('telegram.pending_monthly_pdf', ''), true);
++        $retry = Settings::bool('telegram.monthly_pdf') && is_array($pending) && ($pending['period'] ?? '') === date('Y-m') && isset($pending['next']);
++        return ['available' => MonthlyReport::available(), 'months' => $months, 'retry_at' => $retry ? date('Y-m-d H:i:s', (int) $pending['next']) : null];
++    }
++
+     /** المشتركون المرتبطون بالبوت (البحث بالاسم أو اسم المستخدم أو الهاتف أو معرّف المحادثة) */
+     public function telegramLinks(Request $request): Response
+     {
+@@ -118,19 +141,31 @@ final class MobileSystemController extends Controller
+     // إعدادات الانقطاعات
+     // ------------------------------------------------------------------
+ 
++    /**
++     * alerts=1 يطلبها تطبيق يعرف حدود الحرارة والتنبيه الفوري: يعيد ما في forms مع الحفظ.
++     * بدونها تُرسل الأقسام القديمة وحدها، فلا يعرض تطبيق أقدم حقولاً لا يحفظها.
++     */
+     public function outageSettings(Request $request): Response
+     {
+         $owner = Auth::isOwner();
+         $rule = OutageService::rule();
+         $num = static fn (float $x): string => rtrim(rtrim(number_format($x, 1, '.', ''), '0'), '.');
+         $flag = static fn (string $k): string => Settings::bool($k) ? '1' : '0';
++        $more = $request->bool('alerts');
+         $sections = [[
+             'key' => 'log', 'title' => 'السجل والتنبيهات', 'icon' => 'unplug',
+-            'fields' => [
++            'fields' => array_merge([
+                 self::plain('auto', 'فتح الانقطاع وإغلاقه تلقائياً مع انقطاع جهاز MikroTik وعودته', 'bool', $flag('outages.auto')),
+                 self::plain('notify_power', 'تنبيهات انخفاض جهد البطاريات', 'bool', $flag('notify.power')),
+-            ],
++            ], $more ? [
++                self::plain('notify_temp', 'تنبيهات ارتفاع حرارة أجهزة MikroTik', 'bool', $flag('notify.temp')),
++                self::plain('temp_warn', 'حد تحذير الحرارة', 'decimal', (string) Settings::get('temp.warn', '70'), min: 30, max: 120, suffix: '°C'),
++                self::plain('temp_crit', 'حد خطر الحرارة', 'decimal', (string) Settings::get('temp.crit', '80'), min: 35, max: 130, suffix: '°C'),
++            ] : []),
+         ]];
++        if ($more) {
++            $sections[] = self::outageAlertSection($flag);
++        }
+         if ($owner) {
+             $sections[] = [
+                 'key' => 'comp', 'title' => 'تعويض المشتركين', 'icon' => 'hand-coins',
+@@ -150,7 +185,39 @@ final class MobileSystemController extends Controller
+             'badge' => ['text' => Settings::bool('outages.comp_enabled') ? 'التعويض مفعّل' : 'التعويض مطفأ', 'on' => Settings::bool('outages.comp_enabled')],
+             'sections' => $sections,
+             'fields' => [],
+-        ]);
++        ] + ($more ? ['forms' => ['temp_form', 'alert_form']] : []));
++    }
++
++    /** التنبيه الفوري للانقطاع والتصعيد، ومع كل طريقة إرسال غير مضبوطة تنبيه وصفحة ضبطها */
++    private static function outageAlertSection(callable $flag): array
++    {
++        $on = Settings::bool('outage_alert.enabled');
++        $str = static fn (string $k): string => (string) Settings::get('outage_alert.' . $k, '');
++        $tg = Telegram::token() !== '' && Telegram::chats() !== [];
++        return [
++            'key' => 'alert', 'title' => 'التنبيه الفوري للانقطاع', 'icon' => 'bell', 'test' => 'outages/alerts/test',
++            'badge' => ['text' => $on ? 'مفعّل' : 'مطفأ', 'on' => $on],
++            'fields' => [
++                self::plain('alert_enabled', 'رسالة فورية عند انقطاع جهاز MikroTik', 'bool', $flag('outage_alert.enabled')),
++                ['warn' => $tg ? null : 'البوت غير مضبوط', 'open' => 'telegram']
++                    + self::plain('alert_telegram', 'تيليجرام (محادثات البوت)', 'bool', $flag('outage_alert.telegram'), when: 'alert_enabled'),
++                ['warn' => SmsService::configured() ? null : 'الرسائل غير مضبوطة', 'open' => 'sms']
++                    + self::plain('alert_sms', 'رسالة نصية', 'bool', $flag('outage_alert.sms'), when: 'alert_enabled'),
++                self::typed('alert_numbers', 'أرقام الرسائل', $str('sms_numbers'), 500, '0599123456, 0569123456', 'alert_sms'),
++                self::plain('alert_confirm', 'الإرسال إن دام الانقطاع', 'int', $str('confirm'), min: 1, max: OutageAlerts::CONFIRM_MAX, suffix: 'دقيقة', when: 'alert_enabled'),
++                self::plain('alert_back', 'رسالة عند العودة', 'bool', $flag('outage_alert.back'), when: 'alert_enabled'),
++                self::plain('alert_escalate', 'إبلاغ مستلم آخر إن طال الانقطاع', 'bool', $flag('outage_alert.escalate'), when: 'alert_enabled'),
++                self::plain('alert_escalate_after', 'بعد انقطاع', 'int', $str('escalate_after'), min: 2, max: OutageAlerts::ESCALATE_MAX, suffix: 'دقيقة', when: 'alert_escalate'),
++                self::typed('alert_escalate_chats', 'محادثات تيليجرام (Chat ID)', $str('escalate_chats'), 255, '123456789', 'alert_escalate'),
++                self::typed('alert_escalate_numbers', 'أرقام الرسائل', $str('escalate_numbers'), 500, '0599123456', 'alert_escalate'),
++            ],
++        ];
++    }
++
++    /** حقل نصي يُكتب من اليسار إلى اليمين بمثال داخله */
++    private static function typed(string $name, string $label, string $value, int $length, string $example, string $when): array
++    {
++        return ['ltr' => true, 'placeholder' => $example] + self::sized(self::plain($name, $label, 'text', $value, when: $when), $length);
+     }
+ 
+     // ------------------------------------------------------------------
+@@ -259,6 +326,69 @@ final class MobileSystemController extends Controller
+         ]);
+     }
+ 
++    /** النسخ على Google Drive كما في صفحة الموقع. الحفظ والرفع والحذف والاستعادة عبر GoogleDriveController */
++    public function drive(Request $request): Response
++    {
++        $ready = GoogleDrive::client() !== null;
++        $connected = $ready && GoogleDrive::connected();
++        // نتيجة آخر محاولة ربط تظهر مرة واحدة
++        $notice = null;
++        $note = (string) Settings::get('gdrive.flash', '');
++        if ($note !== '') {
++            Settings::set('gdrive.flash', '');
++            [$level, $text] = explode(':', $note, 2) + [1 => ''];
++            $notice = ['level' => $level === 'ok' ? 'success' : 'danger', 'text' => $text];
++        }
++        $files = [];
++        $error = null;
++        if ($connected) {
++            try {
++                $files = GoogleDrive::files();
++            } catch (Throwable $e) {
++                $error = $e->getMessage();
++            }
++        }
++        $name = (string) Settings::get('gdrive.last_name', '');
++        $single = !Platform::enabled() && Auth::isOwner();
++        return json_response([
++            'ok' => true,
++            'ready' => $ready,
++            'connected' => $connected,
++            'account' => $connected ? GoogleDrive::account() : '',
++            'notice' => $notice,
++            'schedule' => [
++                'enabled' => Settings::bool('gdrive.enabled'), 'frequency' => (string) Settings::get('gdrive.frequency', 'daily'),
++                'weekday' => (string) Settings::int('gdrive.weekday', 5), 'time' => GoogleDrive::time(), 'keep' => Settings::int('gdrive.keep', 10),
++            ],
++            'frequencies' => MobileOpsController::options(GoogleDrive::FREQUENCIES),
++            'days' => MobileOpsController::options(GoogleDrive::DAYS),
++            'last' => [
++                // أول تفعيل للجدولة يضبط الوقت دون رفع: لا يُعرض إلا مع اسم نسخة رُفعت
++                'at' => $name !== '' ? (string) Settings::get('gdrive.last_at', '') : null,
++                'name' => $name, 'size' => Settings::int('gdrive.last_size', 0), 'error' => (string) Settings::get('gdrive.last_error', ''),
++            ],
++            'files' => array_map(static fn (array $f): array => ['id' => $f['id'], 'name' => $f['name'], 'size' => $f['size'], 'time' => date('Y-m-d H:i:s', $f['time'])], $files),
++            'files_error' => $error,
++            'can_restore' => Auth::isOwner(),
++            'confirm_word' => 'استعادة',
++            // بيانات تطبيق Google في التثبيت المنفرد (في المنصة من لوحة المسؤول)
++            'client' => $single ? [
++                'id' => (string) Settings::get('gdrive.client_id', ''), 'has_secret' => (string) Settings::get('gdrive.client_secret', '') !== '',
++                'redirect' => GoogleDrive::redirectUri(),
++            ] : null,
++        ]);
++    }
++
++    /** رابط صفحة موافقة Google: يفتحه التطبيق في متصفح الهاتف ثم يعود المستخدم إليه */
++    public function driveConnect(Request $request): Response
++    {
++        try {
++            return json_response(['ok' => true, 'url' => GoogleDrive::authUrl(true)]);
++        } catch (Throwable $e) {
++            return json_response(['ok' => false, 'message' => $e->getMessage()], 422);
++        }
++    }
++
+     // ------------------------------------------------------------------
+     // الخادم (تثبيت شبكة واحدة على خادم يديره محرك MADIX)
+     // ------------------------------------------------------------------
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 73764be..2897e2e 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -6756,4 +6756,15 @@ return [
+     // 2.8.0: خلفية صفحات التطبيقين
+     'خلفية تطبيق الويندوز' => 'Windows app background',
+     'خلفية تطبيق الأندرويد' => 'Android app background',
++    // 2.9.0: العمل الميداني وربط Google Drive من تطبيق الأندرويد
++    'الصورة غير صالحة.' => 'The photo is not valid.',
++    'بيانات التقرير غير صحيحة.' => 'The report data is not valid.',
++    'اكتب ملاحظة أو أضف قطعة أو صورة.' => 'Write a note, or add a part or a photo.',
++    'المهمة محذوفة.' => 'The task was deleted.',
++    'أُرسل هذا التقرير من قبل بمحتوى آخر.' => 'This report was already sent with different content.',
++    'المهمة مغلقة.' => 'The task is closed.',
++    'تعذّر حفظ التقرير.' => 'Could not save the report.',
++    'تم ربط Google Drive' => 'Google Drive connected',
++    'لم يكتمل ربط Google Drive' => 'Google Drive was not connected',
++    'العودة إلى التطبيق' => 'Back to the app',
+ ];
+diff --git a/app/Services/GoogleDrive.php b/app/Services/GoogleDrive.php
+index 41d0b18..36307e6 100644
+--- a/app/Services/GoogleDrive.php
++++ b/app/Services/GoogleDrive.php
+@@ -67,15 +67,15 @@ final class GoogleDrive
+         return (string) Settings::get('gdrive.account', '');
+     }
+ 
+-    /** رابط صفحة موافقة Google، مع رمز حالة يُتحقق منه عند العودة */
+-    public static function authUrl(): string
++    /** رابط صفحة موافقة Google، مع رمز حالة يُتحقق منه عند العودة. $app: بدأه تطبيق الجوال فتعود الموافقة إلى صفحة ترجعه إليه */
++    public static function authUrl(bool $app = false): string
+     {
+         $client = self::client();
+         if ($client === null) {
+             throw new RuntimeException('ربط Google Drive غير مضبوط بعد.');
+         }
+         $nonce = bin2hex(random_bytes(16));
+-        Settings::setMany(['gdrive.oauth_state' => $nonce, 'gdrive.oauth_at' => (string) time()]);
++        Settings::setMany(['gdrive.oauth_state' => $nonce, 'gdrive.oauth_at' => (string) time(), 'gdrive.oauth_app' => $app ? '1' : '']);
+         $state = (Tenant::slug() ?? '-') . '.' . $nonce;
+         return self::base('oauth') . '/o/oauth2/v2/auth?' . http_build_query([
+             'client_id' => $client['id'], 'redirect_uri' => self::redirectUri(), 'response_type' => 'code',
+@@ -92,12 +92,19 @@ final class GoogleDrive
+         return ['slug' => $m[1] === '-' ? null : $m[1], 'nonce' => $m[2]];
+     }
+ 
++    /** هل بدأ هذا الربط من تطبيق الجوال (يُستهلك مرة واحدة، ولا يُصدَّق إلا مع رمز الحالة نفسه) */
++    public static function fromApp(string $nonce): bool
++    {
++        $saved = (string) Settings::get('gdrive.oauth_state', '');
++        return $saved !== '' && hash_equals($saved, $nonce) && Settings::bool('gdrive.oauth_app');
++    }
++
+     /** إكمال الربط بعد موافقة المستخدم (داخل قاعدة الشبكة الصحيحة) */
+     public static function complete(string $nonce, string $code): void
+     {
+         $saved = (string) Settings::get('gdrive.oauth_state', '');
+         $at = (int) Settings::get('gdrive.oauth_at', '0');
+-        Settings::setMany(['gdrive.oauth_state' => '', 'gdrive.oauth_at' => '']);
++        Settings::setMany(['gdrive.oauth_state' => '', 'gdrive.oauth_at' => '', 'gdrive.oauth_app' => '']);
+         if ($saved === '' || !hash_equals($saved, $nonce) || time() - $at > 1800) {
+             throw new RuntimeException('انتهت صلاحية طلب الربط. أعد المحاولة.');
+         }
+diff --git a/app/Views/settings/gdrive-app.php b/app/Views/settings/gdrive-app.php
+new file mode 100644
+index 0000000..c4a1fb2
+--- /dev/null
++++ b/app/Views/settings/gdrive-app.php
+@@ -0,0 +1,10 @@
++<?php
++/** نتيجة ربط Google Drive حين يبدأ من تطبيق الجوال. @var App\Core\View $v @var bool $connected @var string $message */
++$v->title = 'Google Drive';
++?>
++<div class="empty" style="padding: 36px 10px" role="status">
++  <?= icon($connected ? 'circle-check' : 'triangle-alert') ?>
++  <div class="empty-title"><?= $connected ? 'تم ربط Google Drive' : 'لم يكتمل ربط Google Drive' ?></div>
++  <?php if ($message !== ''): ?><div><?= e($message) ?></div><?php endif; ?>
++  <div class="flex gap-2 mt-2"><a class="btn btn-primary" href="intent://back#Intent;scheme=madixnexus;package=com.madixnexus.android;end"><?= icon('smartphone') ?>العودة إلى التطبيق</a></div>
++</div>
+diff --git a/app/routes.php b/app/routes.php
+index 9305d5a..787332e 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -223,6 +223,9 @@ return static function (Router $r): void {
+     $r->post($v . '/maintenance/{id}/parts', [\App\Controllers\MaintenanceController::class, 'addPart'], $mtAnyApp);
+     $r->post($v . '/maintenance/{id}/parts/{partId}/delete', [\App\Controllers\MaintenanceController::class, 'removePart'], $mtAnyApp);
+     $r->post($v . '/maintenance/{id}/delete', [\App\Controllers\MaintenanceController::class, 'destroy'], $app('maintenance.manage'));
++    $r->get($v . '/field/tasks', [$mo, 'fieldTasks'], $mtAnyApp);
++    $r->post($v . '/field/sync/{id}', [\App\Controllers\FieldController::class, 'save'], $mtAnyApp);
++    $r->get($v . '/field/photo/{id}/{reportId}', [\App\Controllers\FieldController::class, 'image'], $mtAnyApp);
+     $r->get($v . '/expenses', [$mo, 'expenses'], $app('expenses.view'));
+     $r->get($v . '/expenses/export', [\App\Controllers\ExpenseController::class, 'export'], $app('expenses.view'));
+     $r->post($v . '/expenses', [\App\Controllers\ExpenseController::class, 'save'], $app('expenses.manage'));
+@@ -372,8 +375,12 @@ return static function (Router $r): void {
+     $r->post($v . '/telegram/report', [TelegramController::class, 'report'], $app('telegram.manage'));
+     $r->get($v . '/telegram/links', [$ms, 'telegramLinks'], $app('telegram.manage'));
+     $r->post($v . '/telegram/links/{id}/delete', [TelegramController::class, 'unlink'], $app('telegram.manage'));
++    $r->post($v . '/telegram/staff/{id}/unlink', [TelegramController::class, 'staffUnlink'], $app('telegram.manage'));
++    $r->post($v . '/account/telegram/code', [$ma, 'telegramCode'], $app());
++    $r->post($v . '/account/telegram/unlink', [$ma, 'telegramUnlink'], $app());
+     $r->get($v . '/outages/settings', [$ms, 'outageSettings'], $app('settings.manage'));
+     $r->post($v . '/outages/settings', [\App\Controllers\OutageController::class, 'settingsSave'], $app('settings.manage'));
++    $r->post($v . '/outages/alerts/test', [\App\Controllers\OutageController::class, 'alertTest'], $app('settings.manage'));
+     $r->get($v . '/settings/system', [$ms, 'settings'], $app('settings.manage'));
+     $r->post($v . '/settings', [SettingsController::class, 'update'], $app('settings.manage'));
+     $r->get($v . '/settings/backups', [$ms, 'backups'], $app('backup.manage'));
+@@ -381,6 +388,15 @@ return static function (Router $r): void {
+     $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
+     $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));
++    $gd = \App\Controllers\GoogleDriveController::class;
++    $r->get($v . '/settings/gdrive', [$ms, 'drive'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive', [$gd, 'save'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/connect', [$ms, 'driveConnect'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/disconnect', [$gd, 'disconnect'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/client', [$gd, 'client'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/now', [$gd, 'now'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/delete', [$gd, 'delete'], $app('backup.manage'));
++    $r->post($v . '/settings/gdrive/restore', [$gd, 'restore'], $app('backup.manage'));
+     // الإصدار 7 — طباعة الكروت (التطبيق يرسم PDF بقوالب الموقع) ومصمّم القوالب
+     $mpr = \App\Controllers\MobilePrintController::class;
+     $r->get($v . '/print', [$mpr, 'index'], $app(['cards.print', 'print.templates']));
+-- 
+2.43.0
+
