@@ -94,8 +94,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
 @Composable

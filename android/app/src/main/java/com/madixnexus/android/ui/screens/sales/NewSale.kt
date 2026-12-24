@@ -72,7 +72,6 @@ import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlinx.coroutines.flow.filter
 
 class NewSaleModel : ViewModel() {
     var ready = false

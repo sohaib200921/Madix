@@ -67,8 +67,6 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.math.max
 import kotlin.math.min
 

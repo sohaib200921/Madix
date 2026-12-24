@@ -76,7 +76,6 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt

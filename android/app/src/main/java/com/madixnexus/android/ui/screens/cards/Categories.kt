@@ -63,11 +63,11 @@ import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.OrderSheet
 import com.madixnexus.android.ui.components.RateUnits
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SettingRow
-import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TimeUnits
@@ -89,8 +89,6 @@ import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الفئات: كل فئة تذكرة ملوّنة بمخزونها
@@ -101,6 +99,7 @@ fun CategoriesScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
     val s by app.session.state.collectAsState()
+    val run = rememberRunner()
     // القائمة الكاملة بالأعداد والإدارة تحتاج صلاحية الفئات؛ من يرى الكروت فقط يأخذ القائمة البسيطة
     val full = s.has("cards_admin") && s.can("categories.view")
     val (state, loader) = rememberLoader("categories:$full") { app.repo.categoryStats(full) }
@@ -142,7 +141,10 @@ fun CategoriesScreen() {
     }
 
     if (ordering && data != null) {
-        OrderSheet(data.items, onDismiss = { ordering = false }) { loader.refresh(silent = true) }
+        OrderSheet(
+            "ترتيب الفئات", data.items, CategoryStat::id, CategoryStat::name, run.isBusy("order"), { ordering = false },
+            lead = { Box(Modifier.size(14.dp).clip(CircleShape).background(hex(it.color))) },
+        ) { ids -> run.run(key = "order", onDone = { ordering = false; loader.refresh(silent = true) }) { app.repo.categoriesOrder(ids) } }
     }
 }
 
@@ -296,39 +298,6 @@ private fun StockBar(cat: CategoryStat) {
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         parts.forEach { (n, a) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(Color.White.copy(alpha = a))) }
-    }
-}
-
-/** ترتيب الفئات كما تظهر في صفحة الدخول وشاشة البيع */
-@Composable
-private fun OrderSheet(items: List<CategoryStat>, onDismiss: () -> Unit, onSaved: () -> Unit) {
-    val app = LocalApp.current
-    val c = Theme.c
-    val run = rememberRunner()
-    var order by remember { mutableStateOf(items) }
-    fun move(from: Int, to: Int) {
-        if (to !in order.indices) return
-        order = order.toMutableList().apply { add(to, removeAt(from)) }
-    }
-    Sheet("ترتيب الفئات", onDismiss) {
-        order.forEachIndexed { i, cat ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(Fmt.int(i + 1), style = Theme.t.label, color = c.textFaint, modifier = Modifier.width(24.dp))
-                Box(Modifier.size(14.dp).clip(CircleShape).background(hex(cat.color)))
-                Spacer(Modifier.width(10.dp))
-                Text(cat.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                RoundIcon(Lucide.ChevronUp, { move(i, i - 1) }, size = 36.dp, tint = if (i > 0) c.text else c.textFaint)
-                Spacer(Modifier.width(6.dp))
-                RoundIcon(Lucide.ChevronDown, { move(i, i + 1) }, size = 36.dp, tint = if (i < order.lastIndex) c.text else c.textFaint)
-            }
-        }
-        Spacer(Modifier.height(14.dp))
-        Button(
-            "حفظ الترتيب", {
-                run.run(key = "order", onDone = { onSaved(); onDismiss() }) { app.repo.categoriesOrder(order.map { it.id }) }
-            },
-            Modifier.fillMaxWidth(), icon = Lucide.Save, loading = run.isBusy("order"), enabled = order != items,
-        )
     }
 }
 

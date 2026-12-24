@@ -70,7 +70,6 @@ import com.madixnexus.android.ui.screens.more.ProfileCard
 import com.madixnexus.android.ui.screens.more.moduleBadges
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو كلماته الأخرى أو اسم مجموعته */

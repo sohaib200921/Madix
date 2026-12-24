@@ -92,7 +92,6 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.

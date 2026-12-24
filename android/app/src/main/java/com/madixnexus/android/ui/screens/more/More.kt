@@ -116,7 +116,6 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 
 /**
  * قسم في المزيد؛ [badge] مفتاح عدّاده ([moduleBadges])، أو ai لشارة المساعد في القائمة الجانبية.

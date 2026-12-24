@@ -654,8 +654,38 @@ data class Plan(
     @SerialName("dns_server") val dnsServer: String? = null,
     val sort: Int = 0,
 )
+// الاستيراد الذكي للمشتركين ------------------------------------------------
+
+@Serializable data class ImportAi(val offered: Boolean = false, val ok: Boolean = false, val state: String = "")
+
+@Serializable
+data class SmartImportInfo(
+    val plans: List<IdName> = emptyList(),
+    val routers: List<IdName> = emptyList(),
+    /** موظف بأجهزة محددة لا يضيف مشتركاً بلا جهاز */
+    @SerialName("router_required") val routerRequired: Boolean = false,
+    val ai: ImportAi = ImportAi(),
+    @SerialName("max_rows") val maxRows: Int = 300,
+    @SerialName("max_images") val maxImages: Int = 3,
+)
+
+@Serializable
+data class ImportRow(
+    val name: String = "",
+    val phone: String = "",
+    val username: String = "",
+    val password: String = "",
+    val plan: String = "",
+    val expires: String = "",
+    val address: String = "",
+    val notes: String = "",
+)
+@Serializable data class ImportRows(val rows: List<ImportRow> = emptyList(), val source: String = "text")
+
+/** الترتيب بالسحب من خادم 2.9.0 */
+@Serializable data class PlansCan(val manage: Boolean = false, val order: Boolean = false)
 @Serializable data class ManageCan(val manage: Boolean = false)
-@Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: ManageCan = ManageCan())
+@Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: PlansCan = PlansCan())
 
 @Serializable data class Area(val id: Long = 0, val name: String = "", val notes: String? = null, val routers: Int = 0, val subscribers: Int = 0, val distributors: Int = 0)
 @Serializable data class AreasList(val items: List<Area> = emptyList(), val can: ManageCan = ManageCan())
@@ -731,7 +761,15 @@ data class DistributorRow(
     val discount: Double = 0.0,
 )
 @Serializable data class DistributorsCan(val manage: Boolean = false, val payments: Boolean = false, val sell: Boolean = false)
-@Serializable data class DistributorsList(val items: List<DistributorRow> = emptyList(), val areas: List<IdName> = emptyList(), val can: DistributorsCan = DistributorsCan())
+
+@Serializable
+data class DistributorsList(
+    val items: List<DistributorRow> = emptyList(),
+    val areas: List<IdName> = emptyList(),
+    /** هدف الشهر العام؛ غائب من خادم لا يستقبل هدف الموزع وإعفاءه من التطبيق */
+    @SerialName("default_target") val defaultTarget: Int? = null,
+    val can: DistributorsCan = DistributorsCan(),
+)
 
 @Serializable
 data class Distributor(
@@ -746,12 +784,14 @@ data class Distributor(
     @SerialName("is_active") val isActive: Boolean = true,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("target_cards") val targetCards: Int? = null,
+    @SerialName("commission_off") val commissionOff: Boolean = false,
 )
 
 @Serializable data class DistStats(val cards: Int = 0, val total: Double = 0.0, val ops: Int = 0, val paid: Double = 0.0)
 @Serializable data class QtyRow(val name: String = "", val color: String = "#2563eb", val qty: Int = 0, val total: Double = 0.0, val sold: Int = 0, val used: Int = 0)
 @Serializable data class StatementRow(val date: String? = null, val type: String = "", val ref: Long = 0, val description: String = "", val debit: Double = 0.0, val credit: Double = 0.0, val balance: Double = 0.0)
-@Serializable data class DistCan(val manage: Boolean = false, val payments: Boolean = false)
+@Serializable data class DistCan(val manage: Boolean = false, val payments: Boolean = false, val export: Boolean = false)
 
 @Serializable
 data class DistributorDetail(
@@ -762,6 +802,7 @@ data class DistributorDetail(
     val statement: List<StatementRow> = emptyList(),
     val methods: List<KeyLabel> = emptyList(),
     val areas: List<IdName> = emptyList(),
+    @SerialName("default_target") val defaultTarget: Int? = null,
     val can: DistCan = DistCan(),
 )
 
@@ -1375,6 +1416,9 @@ data class UsageRow(
     val online: Boolean = false,
     @SerialName("last_at") val lastAt: String? = null,
     val heavy: Boolean = false,
+    @SerialName("heavy_since") val heavySince: String? = null,
+    /** نصيبه من حمل جهاز MikroTik كله الآن بالمئة */
+    val share: Int? = null,
     val cap: JsonObject? = null,
 )
 
@@ -1397,6 +1441,20 @@ data class SpeedCap(
 @Serializable data class Duration(val minutes: Int = 60, val label: String = "")
 @Serializable data class LimitCan(val limit: Boolean = false)
 
+/** كشف السحب الزائد والسرعة المحددة الافتراضية */
+@Serializable
+data class UsageSettings(
+    @SerialName("heavy_enabled") val heavyEnabled: Boolean = false,
+    @SerialName("heavy_mbps") val heavyMbps: String = "20",
+    @SerialName("heavy_minutes") val heavyMinutes: Int = 3,
+    @SerialName("cap_down") val capDown: String = "2",
+    @SerialName("cap_down_unit") val capDownUnit: String = "M",
+    @SerialName("cap_up") val capUp: String = "1",
+    @SerialName("cap_up_unit") val capUpUnit: String = "M",
+    @SerialName("cap_minutes") val capMinutes: Int = 60,
+    @SerialName("auto_cap") val autoCap: Boolean = false,
+)
+
 @Serializable
 data class Usage(
     val days: Int = 1,
@@ -1408,6 +1466,8 @@ data class Usage(
     val durations: List<Duration> = emptyList(),
     val heavy: Int = 0,
     val can: LimitCan = LimitCan(),
+    /** لمن يملك صلاحية الإعدادات، من خادم 2.9.0 */
+    val settings: UsageSettings? = null,
 )
 
 @Serializable

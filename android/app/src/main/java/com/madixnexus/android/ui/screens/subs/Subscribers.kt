@@ -68,6 +68,7 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
+import com.madixnexus.android.ui.nav.SmartImportR
 import com.madixnexus.android.ui.nav.SubscriberFormR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.SubscribersR
@@ -78,7 +79,6 @@ import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 
 private val States = listOf(
     "" to "الكل", "active" to "فعّالون", "expiring" to "ينتهون قريباً", "expired" to "منتهون",
@@ -137,7 +137,10 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
             // تصدير المشتركين بالفلاتر الحالية، كقائمة «تصدير» في الموقع
             if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() })
-            if (s.can("subscribers.manage")) RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary)
+            if (s.can("subscribers.manage")) {
+                if (s.has("smart_import")) RoundIcon(Lucide.ClipboardPaste, { nav.navigate(SmartImportR) }, label = "استيراد ذكي")
+                RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary, label = "مشترك جديد")
+            }
         },
     ) {
         if (links.isNotEmpty()) item(key = "links") {

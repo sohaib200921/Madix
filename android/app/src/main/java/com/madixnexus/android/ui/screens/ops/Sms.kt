@@ -101,8 +101,6 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------

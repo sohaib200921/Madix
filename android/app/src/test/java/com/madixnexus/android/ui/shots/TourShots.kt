@@ -18,16 +18,30 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.graphics.createBitmap
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.SAVED_STATE_REGISTRY_OWNER_KEY
+import androidx.lifecycle.SavedStateViewModelFactory
+import androidx.lifecycle.VIEW_MODEL_STORE_OWNER_KEY
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.enableSavedStateHandles
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.compose.rememberNavController
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.madixnexus.android.AppContainer
@@ -120,6 +134,7 @@ import com.madixnexus.android.ui.screens.platform.SupportScreen
 import com.madixnexus.android.ui.screens.platform.TicketScreen
 import com.madixnexus.android.ui.screens.platform.TransferScreen
 import com.madixnexus.android.ui.screens.sales.CommissionsScreen
+import com.madixnexus.android.ui.screens.sales.DistributorFormScreen
 import com.madixnexus.android.ui.screens.sales.DistributorScreen
 import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
@@ -134,6 +149,7 @@ import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.settings.SystemSettingsScreen
 import com.madixnexus.android.ui.screens.subs.AreasScreen
 import com.madixnexus.android.ui.screens.subs.PlansScreen
+import com.madixnexus.android.ui.screens.subs.SmartImportScreen
 import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
@@ -292,6 +308,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "power-limits" to { PowerDetailScreen(1) },
         "outages" to { OutagesScreen() },
         "usage" to { UsageScreen() },
+        "usage-settings" to { UsageScreen() },
         "devices" to { NetDevicesScreen() },
         "control" to { ControlScreen() },
         "lines" to { LinesScreen() },
@@ -351,12 +368,18 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "sub-settings" to { ModuleSettingsScreen("subscribers") },
         "subscriber" to { SubscriberScreen(20) },
         "plans" to { PlansScreen() },
+        "plans-order" to { PlansScreen() },
+        "subs-import" to { SmartImportScreen() },
+        "subs-import-review" to { SmartImportScreen() },
+        "subs-import-edit" to { SmartImportScreen() },
+        "subs-import-wrong" to { SmartImportScreen() },
         "areas" to { AreasScreen() },
         "map" to { MapScreen() },
         "map-site" to { MapScreen("site:1") },
         "map-router" to { MapScreen("router:7") },
         "distributors" to { DistributorsScreen() },
         "distributor" to { DistributorScreen(1) },
+        "distributor-form" to { DistributorFormScreen(1) },
         "new-sale" to { NewSaleScreen(null) },
         "sale" to { SaleScreen(123) },
         "reports" to { ReportsScreen() },
@@ -434,9 +457,31 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
     @Composable
     private fun Alone(content: @Composable () -> Unit) {
-        val owner = remember { object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() } }
+        val owner = remember { Page() }
         DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
         CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
+    }
+
+    /** مالك نماذج الصفحة بحالة محفوظة، كصفحة التنقل في التطبيق */
+    private class Page : ViewModelStoreOwner, SavedStateRegistryOwner, HasDefaultViewModelProviderFactory {
+        private val registry = LifecycleRegistry(this)
+        private val saved = SavedStateRegistryController.create(this)
+        override val viewModelStore = ViewModelStore()
+        override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+        override val defaultViewModelProviderFactory: ViewModelProvider.Factory get() = SavedStateViewModelFactory(null, this)
+        override val defaultViewModelCreationExtras: CreationExtras
+            get() = MutableCreationExtras().also {
+                it[SAVED_STATE_REGISTRY_OWNER_KEY] = this
+                it[VIEW_MODEL_STORE_OWNER_KEY] = this
+            }
+
+        init {
+            saved.performAttach()
+            enableSavedStateHandles()
+            saved.performRestore(null)
+            registry.currentState = Lifecycle.State.RESUMED
+        }
     }
 
     private fun truncated(): List<String> =
@@ -457,9 +502,21 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
+        "usage-settings" to "الكشف والتنبيه", "plans-order" to "ترتيب الباقات",
     )
 
+    /** قائمة ملصوقة تُرتّب في جدول، ثم يُحفظ فيه خطأ أو يُفتح صف منه */
+    private fun sorted(step: String) {
+        compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("مشترك تجريبي 1 0590000001\nمشترك تجريبي 2 0590000002")
+        compose.onNodeWithText("ترتيب في جدول").performClick()
+        settle()
+        if (step == "edit") compose.onNodeWithText("مشترك تجريبي 2").performClick()
+        if (step == "wrong") compose.onNodeWithText("حفظ", substring = true).performClick()
+        settle()
+    }
+
     private fun interact(name: String) {
+        if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة
         val tap = taps[name] ?: return
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1

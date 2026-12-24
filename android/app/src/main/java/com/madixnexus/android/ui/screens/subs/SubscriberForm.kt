@@ -68,8 +68,6 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 /** حقول النموذج تبقى عند تدوير الشاشة أو فتح منتقٍ */

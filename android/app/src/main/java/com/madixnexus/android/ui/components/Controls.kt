@@ -115,10 +115,11 @@ fun Button(
     Box(
         modifier
             .heightIn(min = height)
+            // المعطّل يبهت كله بخلفيته، لا نصه وحده
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .clip(shape)
             .background(bg)
             .then(if (tone == Tone.Neutral) Modifier.border(1.dp, c.stroke, shape) else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
             .pressable(enabled = enabled && !loading, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,

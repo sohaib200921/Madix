@@ -34,8 +34,10 @@ import com.madixnexus.android.data.Duration
 import com.madixnexus.android.data.SpeedCap
 import com.madixnexus.android.data.Usage
 import com.madixnexus.android.data.UsageRow
+import com.madixnexus.android.data.UsageSettings
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
@@ -43,20 +45,27 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Meter
 import com.madixnexus.android.ui.components.MiniAction
+import com.madixnexus.android.ui.components.RateUnits
+import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
+import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.ToggleRow
+import com.madixnexus.android.ui.components.UnitField
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberParamLoader
+import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 private data class CapTarget(val kind: String, val refId: Long, val name: String)
 
@@ -72,13 +81,17 @@ fun UsageScreen() {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var cap by remember { mutableStateOf<CapTarget?>(null) }
     var uncap by remember { mutableStateOf<SpeedCap?>(null) }
+    var settings by rememberSaveable { mutableStateOf(false) }
 
     fun open(kind: String, refId: Long?) {
         refId ?: return
         nav.navigate(if (kind == "card") CardR(refId) else SubscriberR(refId))
     }
 
-    Screen("الاستهلاك", refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
+    Screen(
+        "الاستهلاك", refreshing = load.refreshing, onRefresh = { loader.refresh() },
+        actions = { if (load.data?.settings != null) RoundIcon(Lucide.SlidersHorizontal, { settings = true }, label = "الكشف والتنبيه") },
+    ) {
         item(key = "days") {
             val days = listOf(1, 7, 30)
             Segmented(listOf("اليوم", "7 أيام", "30 يوماً"), days.indexOf((p["days"] as? Int) ?: 1).coerceAtLeast(0), { loader.set("days", days[it]) })
@@ -92,7 +105,7 @@ fun UsageScreen() {
                     Icon(Lucide.Flame, null, tint = c.warning, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Text("${u.heavy} مستخدم باستهلاك مرتفع", style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
-                    if (u.threshold > 0) Text("> ${Fmt.bytes(u.threshold)}", style = Theme.t.caption, color = c.textDim)
+                    if (u.threshold > 0) Text("الحد ${Fmt.bps(u.threshold)}", style = Theme.t.caption, color = c.textDim)
                 }
             }
             item(key = "tabs") { Segmented(listOf("الآن (${u.live.size})", "الأعلى", "المقيّدون (${u.caps.size})"), tab, { tab = it }) }
@@ -130,6 +143,13 @@ fun UsageScreen() {
         }
     }
 
+    load.data?.takeIf { settings }?.let { u ->
+        u.settings?.let { st ->
+            UsageSettingsSheet(st, u.durations, run.isBusy("settings"), run::err, { settings = false }) { body ->
+                run.run(key = "settings", onDone = { settings = false; loader.refresh() }) { app.repo.usageSettings(body) }
+            }
+        }
+    }
     cap?.let { t -> CapSheet(t, load.data, onDismiss = { cap = null }) { body -> run.run(onDone = { cap = null; loader.refresh() }) { app.repo.cap(body) } } }
     uncap?.let { cp ->
         Confirm("رفع تقييد السرعة عن ${cp.name ?: cp.username}؟", confirm = "رفع", icon = Lucide.LockOpen, onDismiss = { uncap = null }) {
@@ -163,29 +183,37 @@ private fun UsageCard(r: UsageRow, u: Usage, live: Boolean, onOpen: () -> Unit, 
         }
         Spacer(Modifier.height(10.dp))
         if (!live) {
-            com.madixnexus.android.ui.components.Meter(((r.down + r.up).toFloat() / max).coerceIn(0f, 1f), color = if (r.heavy) c.warning else c.accent, height = 5.dp)
+            Meter(((r.down + r.up).toFloat() / max).coerceIn(0f, 1f), color = if (r.heavy) c.warning else c.accent, height = 5.dp)
             Spacer(Modifier.height(8.dp))
+        } else if (r.share != null) {
+            val load = if (r.share >= 50) c.danger else if (r.share >= 25) c.warning else c.success
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("من حمل الجهاز", style = Theme.t.caption, color = c.textDim)
+                Spacer(Modifier.width(10.dp))
+                Meter(r.share / 100f, Modifier.weight(1f), color = load, height = 5.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("${r.share}%", style = Theme.t.label, color = load)
+            }
+            Spacer(Modifier.height(10.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             if (live && r.rxBps != null) Tag(Fmt.bps(r.rxBps), c.accent, icon = Lucide.ArrowDown)
             if (live && r.txBps != null) Tag(Fmt.bps(r.txBps), c.violet, icon = Lucide.ArrowUp)
             Tag(Fmt.bytes(r.down + r.up), c.textDim, icon = Lucide.Database)
-            if (r.heavy) Tag("مرتفع", c.warning, icon = Lucide.Flame)
+            if (r.heavy) Tag(listOfNotNull("مرتفع", r.heavySince?.let { Fmt.ago(it) }).dots(), c.warning, icon = Lucide.Flame)
             if (r.cap != null) Tag("مقيّد ${r.cap.str("rate_down") ?: ""}", c.warning, icon = Lucide.Gauge)
         }
     }
 }
 
+/** وحدات سرعة التحديد كما يقبلها الخادم */
+private val CapUnits = RateUnits.filter { it.first != "G" }.reversed()
+
 @Composable
 private fun CapSheet(t: CapTarget, u: Usage?, onDismiss: () -> Unit, onSubmit: (Map<String, Any?>) -> Unit) {
     val def = u?.defaultCap
-    fun split(v: String?): Pair<String, String> {
-        val s = v?.trim().orEmpty()
-        val unit = if (s.endsWith("k", true)) "k" else "M"
-        return s.trimEnd('M', 'm', 'K', 'k') to unit
-    }
-    val (d0, du0) = split(def?.down)
-    val (u0, uu0) = split(def?.up)
+    val (d0, du0) = splitRate(def?.down)
+    val (u0, uu0) = splitRate(def?.up)
     var down by remember { mutableStateOf(d0.ifBlank { "2" }) }
     var downUnit by remember { mutableStateOf(du0) }
     var up by remember { mutableStateOf(u0.ifBlank { "1" }) }
@@ -193,23 +221,60 @@ private fun CapSheet(t: CapTarget, u: Usage?, onDismiss: () -> Unit, onSubmit: (
     val durations = u?.durations?.ifEmpty { null } ?: listOf(Duration(60, "ساعة"))
     var minutes by remember { mutableIntStateOf(def?.minutes?.takeIf { m -> durations.any { it.minutes == m } } ?: durations.first().minutes) }
     var reason by remember { mutableStateOf("") }
-    Sheet("تحديد السرعة · ${t.name}", onDismiss) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            Field(down, { down = it.filter { ch -> ch.isDigit() || ch == '.' } }, "التنزيل", Modifier.weight(1f), icon = Lucide.ArrowDown, keyboard = KeyboardType.Decimal, ltr = true)
-            ChoiceRow(null, listOf("M", "k"), downUnit, { if (it == "M") "Mbps" else "Kbps" }, { downUnit = it }, Modifier.width(150.dp))
-        }
+    Sheet(dots("تحديد السرعة", t.name), onDismiss) {
+        UnitField(down, { down = it }, "التنزيل", CapUnits, downUnit, { downUnit = it }, icon = Lucide.ArrowDown)
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            Field(up, { up = it.filter { ch -> ch.isDigit() || ch == '.' } }, "الرفع", Modifier.weight(1f), icon = Lucide.ArrowUp, keyboard = KeyboardType.Decimal, ltr = true)
-            ChoiceRow(null, listOf("M", "k"), upUnit, { if (it == "M") "Mbps" else "Kbps" }, { upUnit = it }, Modifier.width(150.dp))
-        }
+        UnitField(up, { up = it }, "الرفع", CapUnits, upUnit, { upUnit = it }, icon = Lucide.ArrowUp)
         Spacer(Modifier.height(14.dp))
         ChoiceRow("المدة", durations.map { it.minutes }, minutes, { m -> durations.firstOrNull { it.minutes == m }?.label ?: "$m" }, { minutes = it })
         Spacer(Modifier.height(14.dp))
-        Field(reason, { reason = it }, "السبب", icon = Lucide.FileText)
+        Field(reason, { reason = it.take(160) }, "السبب", icon = Lucide.FileText)
         Spacer(Modifier.height(18.dp))
         Button("تطبيق", {
             onSubmit(mapOf("kind" to t.kind, "ref_id" to t.refId, "minutes" to minutes, "down" to down, "down_unit" to downUnit, "up" to up, "up_unit" to upUnit, "reason" to reason))
         }, Modifier.fillMaxWidth(), icon = Lucide.Gauge, enabled = down.isNotBlank() && up.isNotBlank())
+    }
+}
+
+/** كشف السحب الزائد: حدّه ومدته، والسرعة التي يُنزَل إليها، والتحديد التلقائي (مغلق حتى يفعّله المدير) */
+@Composable
+private fun UsageSettingsSheet(st: UsageSettings, durations: List<Duration>, busy: Boolean, err: (String) -> String?, onDismiss: () -> Unit, onSave: (Map<String, Any?>) -> Unit) {
+    val c = Theme.c
+    var heavy by rememberSaveable { mutableStateOf(st.heavyEnabled) }
+    var mbps by rememberSaveable { mutableStateOf(st.heavyMbps) }
+    var after by rememberSaveable { mutableIntStateOf(st.heavyMinutes) }
+    var down by rememberSaveable { mutableStateOf(st.capDown) }
+    var downUnit by rememberSaveable { mutableStateOf(st.capDownUnit) }
+    var up by rememberSaveable { mutableStateOf(st.capUp) }
+    var upUnit by rememberSaveable { mutableStateOf(st.capUpUnit) }
+    var minutes by rememberSaveable { mutableIntStateOf(st.capMinutes) }
+    var auto by rememberSaveable { mutableStateOf(st.autoCap) }
+    Sheet("الكشف والتنبيه", onDismiss) {
+        ToggleRow("تنبيه عند السحب الزائد", heavy, { heavy = it }, icon = Lucide.BellRing)
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field(
+                mbps, { mbps = decimal(it, 5) }, "إذا تجاوز التنزيل", Modifier.weight(1.15f), keyboard = KeyboardType.Decimal, ltr = true, error = err("heavy_mbps"),
+                trailing = { Text("ميغابت", style = Theme.t.label, color = c.textDim) },
+            )
+            Stepper(after, { after = it }, "لمدة (دقيقة)", Modifier.weight(1f), min = 1, max = 60)
+        }
+        SectionTitle("السرعة المحددة", Modifier.padding(top = 8.dp))
+        UnitField(down, { down = it }, "التنزيل", CapUnits, downUnit, { downUnit = it }, icon = Lucide.ArrowDown, error = err("cap_down"))
+        Spacer(Modifier.height(12.dp))
+        UnitField(up, { up = it }, "الرفع", CapUnits, upUnit, { upUnit = it }, icon = Lucide.ArrowUp, error = err("cap_up"))
+        Spacer(Modifier.height(14.dp))
+        ChoiceRow("المدة", durations.map { it.minutes }, minutes, { m -> durations.firstOrNull { it.minutes == m }?.label ?: "$m" }, { minutes = it })
+        Spacer(Modifier.height(14.dp))
+        ToggleRow("تحديد سرعة من يتجاوز الحد تلقائياً", auto, { auto = it }, icon = Lucide.Gauge)
+        Spacer(Modifier.height(18.dp))
+        Button("حفظ", {
+            onSave(
+                mapOf(
+                    "heavy_enabled" to heavy, "heavy_mbps" to mbps, "heavy_minutes" to after, "cap_down" to down, "cap_down_unit" to downUnit,
+                    "cap_up" to up, "cap_up_unit" to upUnit, "cap_minutes" to minutes, "auto_cap" to auto,
+                ),
+            )
+        }, Modifier.fillMaxWidth(), icon = Lucide.Save, loading = busy, enabled = mbps.isNotBlank() && down.isNotBlank() && up.isNotBlank())
     }
 }

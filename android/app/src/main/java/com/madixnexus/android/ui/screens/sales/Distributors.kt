@@ -52,6 +52,7 @@ import com.madixnexus.android.data.DistributorRow
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.QtyRow
 import com.madixnexus.android.data.StatementRow
+import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Act
@@ -64,6 +65,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
@@ -82,6 +84,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.DistributorFormR
@@ -93,12 +96,11 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.screens.cards.NotesCard
 import com.madixnexus.android.ui.screens.cards.Panel
+import com.madixnexus.android.ui.screens.settings.latin
 import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------
@@ -205,6 +207,7 @@ fun DistributorScreen(id: Long) {
     val load by state
     var op by rememberSaveable { mutableStateOf<String?>(null) }
     var allRows by rememberSaveable { mutableStateOf(false) }
+    val exporter = rememberExporter()
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
@@ -244,7 +247,11 @@ fun DistributorScreen(id: Long) {
             }
             dist.notes?.takeIf { it.isNotBlank() }?.let { notes -> item(key = "notes") { NotesCard(notes) } }
             if (d.statement.isNotEmpty()) {
-                item(key = "st-title") { SectionTitle("كشف الحساب") }
+                item(key = "st-title") {
+                    SectionTitle("كشف الحساب") {
+                        if (d.can.export) ActionChip("تصدير", Lucide.Download, { op = "export" }, tint = c.success, enabled = !exporter.busy)
+                    }
+                }
                 val shown = if (allRows) d.statement else d.statement.take(8)
                 itemsIndexed(shown, key = { i, _ -> "st$i" }) { _, row ->
                     StatementItem(row, currency, onOpen = if ((row.type == "sale" || row.type == "sale_paid") && s.can("sales.view")) ({ nav.navigate(SaleR(row.ref)) }) else null)
@@ -263,6 +270,10 @@ fun DistributorScreen(id: Long) {
     when (op) {
         "payment" -> PaymentSheet(d, currency, run.busy != null, run::err, { op = null }) { amount, method, notes ->
             run.run(key = "payment", onDone = { op = null; loader.refresh(silent = true) }) { app.repo.distributorPayment(id, amount, method, notes) }
+        }
+        "export" -> ExportSheet("كشف حساب ${Fmt.iso(d.distributor.name)}", { op = null }) { csv ->
+            op = null
+            exporter.export("distributors/$id/statement", emptyMap(), csv)
         }
         "delete" -> Confirm("حذف ${d.distributor.name}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
             op = null
@@ -303,8 +314,12 @@ private fun Hero(d: Distributor, currency: String) {
             )
             FitText(if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), Color.White)
             Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chips {
                 if (d.discountPercent > 0) HeroPill("خصم ${Fmt.num(d.discountPercent)}%", Lucide.Percent)
+                when {
+                    d.commissionOff -> HeroPill("بلا عمولة", Lucide.BadgePercent)
+                    (d.targetCards ?: 0) > 0 -> HeroPill("الهدف ${Fmt.int(d.targetCards)} كرت", Lucide.Target)
+                }
                 HeroPill(if (d.isActive) "نشط" else "موقوف", if (d.isActive) Lucide.CircleCheck else Lucide.Pause)
             }
         }
@@ -391,6 +406,7 @@ private fun StatementItem(row: StatementRow, currency: String, onOpen: (() -> Un
     val (icon, tint) = when (row.type) {
         "sale" -> Lucide.ShoppingCart to c.primary
         "payment", "sale_paid" -> Lucide.Banknote to c.success
+        "commission" -> Lucide.BadgePercent to c.warning
         "cancel", "sale_cancel" -> Lucide.Undo2 to c.danger
         else -> Lucide.Receipt to c.textDim
     }
@@ -451,11 +467,32 @@ class DistributorFormModel : ViewModel() {
     var address by mutableStateOf("")
     var areaId by mutableStateOf<Long?>(null)
     var discount by mutableStateOf("0")
+    var target by mutableStateOf("")
+    var commissionOff by mutableStateOf(false)
     var active by mutableStateOf(true)
     var notes by mutableStateOf("")
+
+    fun fill(x: Distributor) {
+        name = x.name
+        phone = x.phone.orEmpty()
+        address = x.address.orEmpty()
+        areaId = x.areaId
+        discount = Fmt.plain(x.discountPercent)
+        target = x.targetCards?.toString().orEmpty()
+        commissionOff = x.commissionOff
+        active = x.isActive
+        notes = x.notes.orEmpty()
+    }
+
+    /** الهدف والإعفاء من العمولة يُرسلان لخادم يعرضهما فقط: إرسالهما ناقصين يمسح المحفوظ */
+    fun body(commission: Boolean): Map<String, Any?> = mapOf(
+        "name" to name.trim(), "phone" to phone.trim(), "address" to address.trim(), "area_id" to areaId,
+        "discount_percent" to discount.ifBlank { "0" }, "is_active" to active, "notes" to notes.trim(),
+    ) + if (commission) mapOf("target_cards" to target, "commission_off" to commissionOff) else emptyMap()
 }
 
-private data class DistForm(val distributor: Distributor?, val areas: List<IdName>)
+/** [defaultTarget] فارغ من خادم لا يعرض هدف الموزع */
+private data class DistForm(val distributor: Distributor?, val areas: List<IdName>, val defaultTarget: Int?)
 
 @Composable
 fun DistributorFormScreen(id: Long?) {
@@ -464,7 +501,8 @@ fun DistributorFormScreen(id: Long?) {
     val run = rememberRunner()
     val vm: DistributorFormModel = viewModel(key = "dist-form:$id")
     val (state, loader) = rememberLoader("dist-form:$id") {
-        if (id == null) DistForm(null, app.repo.distributors().areas) else app.repo.distributor(id).let { DistForm(it.distributor, it.areas) }
+        if (id == null) app.repo.distributors().let { DistForm(null, it.areas, it.defaultTarget) }
+        else app.repo.distributor(id).let { DistForm(it.distributor, it.areas, it.defaultTarget) }
     }
     val load by state
 
@@ -472,22 +510,11 @@ fun DistributorFormScreen(id: Long?) {
         val d = load.data ?: return@LaunchedEffect
         if (vm.ready) return@LaunchedEffect
         vm.ready = true
-        d.distributor?.let { x ->
-            vm.name = x.name
-            vm.phone = x.phone.orEmpty()
-            vm.address = x.address.orEmpty()
-            vm.areaId = x.areaId
-            vm.discount = Fmt.plain(x.discountPercent)
-            vm.active = x.isActive
-            vm.notes = x.notes.orEmpty()
-        }
+        d.distributor?.let(vm::fill)
     }
 
     fun save() {
-        val body = mapOf(
-            "name" to vm.name.trim(), "phone" to vm.phone.trim(), "address" to vm.address.trim(), "area_id" to vm.areaId,
-            "discount_percent" to vm.discount.ifBlank { "0" }, "is_active" to vm.active, "notes" to vm.notes.trim(),
-        )
+        val body = vm.body(commission = load.data?.defaultTarget != null)
         run.run(key = "save", onDone = { r ->
             val newId = r.newId
             if (id == null && newId != null) nav.navigate(DistributorR(newId)) { popUpTo<DistributorFormR> { inclusive = true } } else nav.popBackStack()
@@ -521,6 +548,15 @@ fun DistributorFormScreen(id: Long?) {
                     Spacer(Modifier.height(10.dp))
                     ChoiceRow(null, listOf("0", "5", "10", "15", "20"), vm.discount, { "$it%" }, { vm.discount = it })
                     Spacer(Modifier.height(12.dp))
+                    if (d.defaultTarget != null) {
+                        Field(
+                            vm.target, { vm.target = latin(it).filter(Char::isDigit).take(7) }, "هدف الشهر (كروت)", icon = Lucide.Target, keyboard = KeyboardType.Number,
+                            ltr = true, error = run.err("target_cards"), placeholder = d.defaultTarget.takeIf { it > 0 }?.toString(), enabled = !vm.commissionOff,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        ToggleRow("بلا عمولة", vm.commissionOff, { vm.commissionOff = it }, icon = Lucide.BadgePercent)
+                        Spacer(Modifier.height(10.dp))
+                    }
                     ToggleRow("نشط", vm.active, { vm.active = it }, icon = Lucide.CircleCheck)
                 }
             }

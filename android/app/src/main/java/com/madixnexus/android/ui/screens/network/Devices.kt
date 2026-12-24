@@ -38,7 +38,6 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 
 /** أجهزة العملاء على الشبكة: آخر ظهور، الحظر وفكّه */
 @Composable

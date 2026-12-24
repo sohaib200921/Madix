@@ -49,7 +49,6 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Upload
-import com.madixnexus.android.data.AdsData
 import com.madixnexus.android.data.HsAd
 import com.madixnexus.android.data.PageAds
 import com.madixnexus.android.data.body
@@ -69,10 +68,10 @@ import com.madixnexus.android.ui.components.ImagePick
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
+import com.madixnexus.android.ui.components.OrderSheet
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
-import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.loaded
@@ -87,8 +86,6 @@ import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // إعلانات صفحة Hot Spot: عروض الشبكة ومحلات المنطقة على صفحة الدخول
@@ -152,7 +149,7 @@ fun HotspotAdsScreen() {
     }
     val data = load.data
     if (order && data != null) {
-        OrderSheet(data, run, onDismiss = { order = false }) { ids ->
+        OrderSheet("ترتيب الإعلانات", data.items, { it.id }, { it.title }, run.isBusy("order"), { order = false }) { ids ->
             run.run(key = "order", onDone = { order = false; loader.refresh(silent = true) }) { app.repo.adsOrder(ids) }
         }
     }
@@ -284,39 +281,6 @@ private fun IntervalPanel(interval: Int, run: Runner, onSave: (Int) -> Unit) {
                 enabled = n != null && n in 3..60 && n != interval && run.busy == null,
             )
         }
-    }
-}
-
-/** إعادة ترتيب الإعلانات بالأسهم: الأول يظهر أولاً */
-@Composable
-private fun OrderSheet(d: AdsData, run: Runner, onDismiss: () -> Unit, onSave: (List<Long>) -> Unit) {
-    val c = Theme.c
-    var list by remember { mutableStateOf(d.items) }
-    Sheet("ترتيب الإعلانات", onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            list.forEachIndexed { i, a ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Fmt.int(i + 1), style = Theme.t.label, color = c.textFaint, modifier = Modifier.width(22.dp))
-                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    MiniAction(Lucide.ArrowUp, "أعلى", c.primary, enabled = i > 0) {
-                        list = list.toMutableList().also { it.add(i - 1, it.removeAt(i)) }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    MiniAction(Lucide.ArrowDown, "أسفل", c.primary, enabled = i < list.lastIndex) {
-                        list = list.toMutableList().also { it.add(i + 1, it.removeAt(i)) }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            "حفظ الترتيب", { onSave(list.map { it.id }) }, Modifier.fillMaxWidth(), icon = Lucide.Save,
-            loading = run.isBusy("order"), enabled = list.map { it.id } != d.items.map { it.id },
-        )
     }
 }
 

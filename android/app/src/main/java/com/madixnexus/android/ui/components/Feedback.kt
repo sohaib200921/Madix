@@ -72,7 +72,6 @@ import com.madixnexus.android.data.Info
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** هيكل متلألئ أثناء التحميل */

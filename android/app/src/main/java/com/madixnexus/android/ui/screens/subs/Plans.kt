@@ -53,6 +53,7 @@ import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.OrderSheet
 import com.madixnexus.android.ui.components.RateUnits
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -74,7 +75,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 
 private const val GiB = 1_073_741_824L
 private const val MiB = 1_048_576L
@@ -100,13 +100,18 @@ fun PlansScreen() {
     val (state, loader) = rememberLoader("plans") { app.repo.plans() }
     val load by state
     val manage = load.data?.can?.manage == true
+    val run = rememberRunner()
+    var ordering by rememberSaveable { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
         "الباقات",
         subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} باقة" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (manage) RoundIcon(Lucide.Plus, { nav.navigate(PlanFormR()) }, tint = c.primary) },
+        actions = {
+            if (load.data?.can?.order == true && (load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true }, label = "ترتيب الباقات")
+            if (manage) RoundIcon(Lucide.Plus, { nav.navigate(PlanFormR()) }, tint = c.primary, label = "باقة جديدة")
+        },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 150.dp) { d ->
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Package, "لا توجد باقات") }
@@ -117,6 +122,13 @@ fun PlansScreen() {
                     onEdit = if (manage) ({ nav.navigate(PlanFormR(p.id)) }) else null,
                 )
             }
+        }
+    }
+
+    val data = load.data
+    if (ordering && data != null) {
+        OrderSheet("ترتيب الباقات", data.items, Plan::id, Plan::name, run.isBusy("order"), { ordering = false }) { ids ->
+            run.run(key = "order", onDone = { ordering = false; loader.refresh(silent = true) }) { app.repo.plansOrder(ids) }
         }
     }
 }

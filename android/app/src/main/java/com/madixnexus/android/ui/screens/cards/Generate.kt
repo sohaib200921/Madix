@@ -72,8 +72,6 @@ import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 private data class GenData(val categories: List<Category>, val options: GenerateOptions, val routers: List<RouterRow>)

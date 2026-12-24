@@ -18,6 +18,13 @@ def reply_for(text: str) -> str:
         return '<<ACTION {"type":"routeros","router":"","command":"/ip/hotspot/active/print"}>>'
     return "لديك 20 مشتركاً، منهم 15 نشطون و3 منتهون. أكثر الموزعين ديناً: متجر النور (450 ₪).\nالمبيعات اليوم: 12 كرتاً بإجمالي 60 ₪."
 
+# Rows the smart import gets for a notebook photo: one full row, a plan the server does not know, and a row without a name
+ROWS = [
+    {"name": "مشترك تجريبي 1", "phone": "0590000001", "username": "", "password": "", "plan": "منزلي 20 ميجا", "expires": "2027-01-20", "address": "الشارع الأول", "notes": ""},
+    {"name": "مشترك تجريبي 2", "phone": "0590000002", "username": "demo2", "password": "", "plan": "ذهبية قديمة", "expires": "", "address": "", "notes": "دفع نصف المبلغ"},
+    {"name": "", "phone": "0590000003", "username": "", "password": "", "plan": "", "expires": "", "address": "", "notes": ""},
+]
+
 class H(BaseHTTPRequestHandler):
     def do_POST(self):
         n = int(self.headers.get("Content-Length", "0"))
@@ -26,8 +33,10 @@ class H(BaseHTTPRequestHandler):
         last = next((m.get("content", "") for m in reversed(msgs) if m.get("role") == "user"), "")
         if isinstance(last, list):
             last = " ".join(b.get("text", "") for b in last if isinstance(b, dict))
+        system = json.dumps(body.get("system") or "", ensure_ascii=False)
+        text = json.dumps({"rows": ROWS}, ensure_ascii=False) if '\\"rows\\"' in system else reply_for(last)
         out = {"id": "msg_local", "type": "message", "role": "assistant", "model": body.get("model", "local"),
-               "content": [{"type": "text", "text": reply_for(last)}], "stop_reason": "end_turn",
+               "content": [{"type": "text", "text": text}], "stop_reason": "end_turn",
                "usage": {"input_tokens": 100, "output_tokens": 40}}
         data = json.dumps(out, ensure_ascii=False).encode("utf-8")
         self.send_response(200)

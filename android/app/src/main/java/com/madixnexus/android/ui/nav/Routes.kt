@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.nav
 
-import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.Serializable
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -64,6 +63,7 @@ import java.net.URLEncoder
 @Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)
 @Serializable data class SubscriberR(val id: Long)
 @Serializable data class SubscriberFormR(val id: Long? = null)
+@Serializable data object SmartImportR
 @Serializable data object PlansR
 @Serializable data class PlanFormR(val id: Long? = null)
 @Serializable data object AreasR
@@ -189,6 +189,7 @@ fun routeFor(link: String): Any? {
         "check" -> path.getOrNull(2)?.toLongOrNull()?.let { CardR(it) } ?: LookupR(q)
         "subscribers" -> when {
             path.getOrNull(1) == "settings" -> ModuleSettingsR("subscribers")
+            path.getOrNull(1) == "import-smart" -> SmartImportR
             create -> SubscriberFormR()
             edit -> SubscriberFormR(id)
             id != null -> SubscriberR(id)

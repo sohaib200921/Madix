@@ -10,6 +10,7 @@ import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.core.net.formFields
 import com.madixnexus.android.core.str
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -138,6 +139,7 @@ class Repo(private val api: ApiClient) {
     suspend fun usage(days: Int): Usage = get("usage", mapOf("days" to days))
     suspend fun cap(body: Map<String, Any?>) = act("usage/cap", body)
     suspend fun uncap(kind: String, refId: Long) = act("usage/uncap", mapOf("kind" to kind, "ref_id" to refId))
+    suspend fun usageSettings(body: Map<String, Any?>) = act("usage/settings", body)
     suspend fun netDevices(page: Int, q: String = "", blocked: Boolean = false): NetDevicesPage =
         get("net-devices", mapOf("page" to page, "q" to q, "show" to if (blocked) "blocked" else null))
     suspend fun block(mac: String, reason: String) = act("net-devices/block", mapOf("mac" to mac, "reason" to reason))
@@ -309,10 +311,19 @@ class Repo(private val api: ApiClient) {
     suspend fun subscriberTransaction(id: Long, body: Map<String, Any?>) = act("subscribers/$id/transaction", body)
     suspend fun subscriberStatus(id: Long, status: String, reason: String = "") = act("subscribers/$id/status", mapOf("status" to status, "reason" to reason))
     suspend fun subscriberAction(id: Long, action: String, extra: Map<String, Any?> = emptyMap()) = act("subscribers/$id/action", extra + ("action" to action))
+    suspend fun importInfo(): SmartImportInfo = get("subscribers/import")
+    /** ترتيب القائمة أو الصور في صفوف؛ قراءة الصور قد تأخذ دقيقتين */
+    suspend fun importParse(text: String, images: List<Upload>): ImportRows =
+        AppJson.decodeFromJsonElement(ImportRows.serializer(), api.upload("subscribers/import/parse", listOf("text" to text), images, long = true))
+    suspend fun importSave(rows: List<ImportRow>, plan: Long?, router: Long?) = act(
+        "subscribers/import/save",
+        mapOf("rows" to AppJson.encodeToJsonElement(ListSerializer(ImportRow.serializer()), rows), "plan_id" to plan, "router_id" to router), long = true,
+    )
     suspend fun plans(): PlansList = get("plans")
     suspend fun areas(): AreasList = get("areas")
     suspend fun planSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "plans" else "plans/$id", body)
     suspend fun planDelete(id: Long) = act("plans/$id/delete")
+    suspend fun plansOrder(ids: List<Long>) = act("plans/order", mapOf("ids" to ids))
     suspend fun areaSave(id: Long?, name: String, notes: String?) = act("areas", mapOf("id" to id, "name" to name, "notes" to notes))
     suspend fun areaDelete(id: Long) = act("areas/$id/delete")
 

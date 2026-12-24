@@ -60,7 +60,6 @@ import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** ملخص السنة: لوحة بأرقام العام تُشارَك صورة، وتفاصيل أقوى الشهور والباقات والأبراج */

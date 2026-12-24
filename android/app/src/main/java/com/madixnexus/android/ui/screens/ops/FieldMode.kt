@@ -2,13 +2,9 @@ package com.madixnexus.android.ui.screens.ops
 
 import android.content.Context
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,13 +34,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -82,6 +75,7 @@ import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.NoticeKind
 import com.madixnexus.android.ui.components.NoticeState
 import com.madixnexus.android.ui.components.Overlay
+import com.madixnexus.android.ui.components.PhotoTile
 import com.madixnexus.android.ui.components.PhotoView
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -92,6 +86,7 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberPhoto
+import com.madixnexus.android.ui.components.rememberPhotoSource
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.FieldTaskR
@@ -103,9 +98,7 @@ import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** أطول ملاحظة يقبلها الخادم */
 private const val NoteMax = 2400
@@ -514,16 +507,13 @@ private fun VisitForm(vm: VisitModel, task: Long, stock: List<StockItem>) {
     val context = LocalContext.current
     val notice = LocalNotice.current
     val c = Theme.c
-    val shot = remember(task) { File(File(context.cacheDir, "camera").apply { mkdirs() }, "visit-$task.jpg") }
     var full by rememberSaveable { mutableStateOf(false) }
-    fun picked(uri: Uri, temp: Boolean) = vm.pick(context, uri) { e ->
-        if (temp) shot.delete()
-        if (e != null) notice.error(e.friendly())
+    val source = rememberPhotoSource("visit-$task") { uris, done ->
+        vm.pick(context, uris.first()) { e ->
+            done()
+            if (e != null) notice.error(e.friendly())
+        }
     }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok && shot.length() > 0) picked(Uri.fromFile(shot), temp = true)
-    }
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) picked(uri, temp = false) }
     val image = rememberPhoto(vm.photo, 900)
 
     Glass(Modifier.fillMaxWidth()) {
@@ -531,13 +521,8 @@ private fun VisitForm(vm: VisitModel, task: Long, stock: List<StockItem>) {
         val shape = RoundedCornerShape(18.dp)
         if (vm.photo == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PhotoSource(Lucide.Camera, "الكاميرا", vm.preparing, Modifier.weight(1f)) {
-                    val opened = runCatching { camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", shot)) }
-                    if (opened.isFailure) notice.error("لا يوجد تطبيق كاميرا على هذا الجهاز.")
-                }
-                PhotoSource(Lucide.Images, "المعرض", vm.preparing, Modifier.weight(1f)) {
-                    gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }
+                PhotoTile(Lucide.Camera, "الكاميرا", Modifier.weight(1f), busy = vm.preparing, onClick = source.camera)
+                PhotoTile(Lucide.Images, "المعرض", Modifier.weight(1f), busy = vm.preparing, onClick = source.gallery)
             }
         } else {
             Box(Modifier.fillMaxWidth().height(200.dp).clip(shape).background(c.surfaceHigh).pressable { full = true }) {
@@ -569,20 +554,4 @@ private fun VisitForm(vm: VisitModel, task: Long, stock: List<StockItem>) {
         }
     }
     vm.photo?.takeIf { full }?.let { PhotoView(it, "visit-$task.jpg") { full = false } }
-}
-
-/** مصدر الصورة: زر كبير يسهل لمسه في الموقع */
-@Composable
-private fun PhotoSource(icon: ImageVector, label: String, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier.height(104.dp).clip(shape).background(c.surfaceHigh).border(1.dp, c.stroke, shape).pressable(enabled = !busy, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = c.primary, strokeWidth = 2.dp)
-        else IconOrb(icon, c.primary, size = 44.dp)
-        Spacer(Modifier.height(8.dp))
-        Text(label, style = Theme.t.label, color = c.text)
-    }
 }

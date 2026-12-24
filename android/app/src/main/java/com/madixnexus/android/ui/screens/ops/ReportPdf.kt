@@ -25,8 +25,6 @@ import com.madixnexus.android.data.ReportColumn
 import com.madixnexus.android.data.ReportNote
 import com.madixnexus.android.data.ReportStat
 import com.madixnexus.android.data.ReportTable
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale

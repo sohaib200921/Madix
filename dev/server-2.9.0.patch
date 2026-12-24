@@ -172,19 +172,20 @@ index 0d28424..f5c5bef 100644
      {
          $emp = Auth::user();
 diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
-index b084e28..35fee6f 100644
+index b084e28..ec694f5 100644
 --- a/app/Controllers/MobileController.php
 +++ b/app/Controllers/MobileController.php
-@@ -28,7 +28,7 @@ final class MobileController extends Controller
+@@ -28,7 +28,8 @@ final class MobileController extends Controller
      public const FEATURES = [
          'biometric', 'account', 'networks', 'undo', 'search', 'power', 'outages', 'maintenance', 'expenses', 'usage', 'net_devices',
          'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
 -        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings',
 +        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings', 'gdrive',
++        'smart_import', 'map_tools',
      ];
  
      /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة، وصفحة الخادم) */
-@@ -91,6 +91,7 @@ final class MobileController extends Controller
+@@ -91,6 +92,7 @@ final class MobileController extends Controller
              'accent'   => $palette[2],
              'oled'     => $theme['oled'] === '1',
              'backdrop' => self::backdrop($theme),
@@ -192,14 +193,30 @@ index b084e28..35fee6f 100644
          ];
      }
  
+diff --git a/app/Controllers/MobileDataController.php b/app/Controllers/MobileDataController.php
+index 724ecca..f9f4c8c 100644
+--- a/app/Controllers/MobileDataController.php
++++ b/app/Controllers/MobileDataController.php
+@@ -545,6 +545,7 @@ final class MobileDataController extends Controller
+             'discount' => (float) $d['discount_percent'],
+         ], $rows),
+             'areas' => MobileOpsController::pairs(DB::pairs('SELECT id, name FROM areas ORDER BY name')),
++            'default_target' => \App\Services\Commissions::defaultTarget(),
+             'can'   => ['manage' => can('distributors.manage'), 'payments' => can('distributors.payments'), 'sell' => can('sales.create')],
+         ]);
+     }
 diff --git a/app/Controllers/MobileExtraController.php b/app/Controllers/MobileExtraController.php
-index 959f08b..6ca2d9c 100644
+index 959f08b..1d4901c 100644
 --- a/app/Controllers/MobileExtraController.php
 +++ b/app/Controllers/MobileExtraController.php
-@@ -10,9 +10,12 @@ use App\Core\Response;
+@@ -8,11 +8,16 @@ use App\Core\DB;
+ use App\Core\Request;
+ use App\Core\Response;
  use App\Core\Settings;
++use App\Services\Ai;
  use App\Services\Geo;
  use App\Services\Inventory;
++use App\Services\SmartImport;
 +use App\Services\SmsGateway;
 +use App\Services\SmsProviders;
  use App\Services\SmsService;
@@ -209,7 +226,7 @@ index 959f08b..6ca2d9c 100644
  
  /**
   * تطبيق الجوال: التقارير الكاملة، ملخص السنة، الأجهزة المرقّمة وحركات المخزون، وإعدادات الرسائل.
-@@ -55,6 +58,9 @@ final class MobileExtraController extends Controller
+@@ -55,6 +60,9 @@ final class MobileExtraController extends Controller
                  'label' => (string) $s['label'], 'value' => (string) $s['value'], 'icon' => (string) $s['icon'],
                  'tone' => str_replace('is-', '', (string) $s['tone']), 'meta' => (string) $s['meta'],
              ], $r['stats'] ?? []),
@@ -219,7 +236,7 @@ index 959f08b..6ca2d9c 100644
              'chart' => $chart,
              'heatmap' => $heat,
              'tables' => array_map(static fn ($t) => [
-@@ -275,7 +281,46 @@ final class MobileExtraController extends Controller
+@@ -275,7 +283,46 @@ final class MobileExtraController extends Controller
              'auto' => $auto,
              'placeholders' => array_keys(SmsService::PLACEHOLDERS),
              'templates' => array_map(static fn ($t) => ['id' => (int) $t['id'], 'name' => (string) $t['name'], 'body' => (string) $t['body']], DB::rows('SELECT id, name, body FROM sms_templates ORDER BY name')),
@@ -267,6 +284,29 @@ index 959f08b..6ca2d9c 100644
      }
  
      /** المشتركون المرتبطون بجهاز أو مهمة: البحث بالاسم أو اسم الدخول أو الهاتف */
+@@ -296,4 +343,22 @@ final class MobileExtraController extends Controller
+             'id' => (int) $r['id'], 'name' => (string) $r['full_name'], 'username' => (string) $r['username'], 'phone' => $r['phone'],
+         ], $rows)]);
+     }
++
++    // ------------------------------------------------------------------
++    // الاستيراد الذكي للمشتركين
++    // ------------------------------------------------------------------
++
++    /** ما يحتاجه نموذج الاستيراد: الباقات، أجهزة MikroTik المتاحة للموظف، وحالة الذكاء الاصطناعي لقراءة الصور */
++    public function importInfo(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        return json_response([
++            'ok' => true,
++            'plans' => MobileOpsController::pairs(DB::pairs('SELECT id, name FROM plans WHERE is_active = 1 ORDER BY sort, price')),
++            'routers' => MobileOpsController::pairs(DB::pairs('SELECT r.id, r.name FROM routers r WHERE r.is_active = 1' . $scope . ' ORDER BY r.name', $params)),
++            'router_required' => Auth::routerIds() !== null,
++            'ai' => ['offered' => Ai::offered(), 'ok' => Ai::available(), 'state' => Ai::offered() ? Ai::stateLabel(Ai::status()) : 'غير مفعّل للحساب'],
++            'max_rows' => SmartImport::MAX_ROWS, 'max_images' => SmartImport::MAX_IMAGES,
++        ]);
++    }
+ }
 diff --git a/app/Controllers/MobileFleetController.php b/app/Controllers/MobileFleetController.php
 index 46c4b91..1b237c4 100644
 --- a/app/Controllers/MobileFleetController.php
@@ -280,8 +320,39 @@ index 46c4b91..1b237c4 100644
      }
  
      private static function i(mixed $v): ?int
+diff --git a/app/Controllers/MobileNetController.php b/app/Controllers/MobileNetController.php
+index b3c7686..8b6b77d 100644
+--- a/app/Controllers/MobileNetController.php
++++ b/app/Controllers/MobileNetController.php
+@@ -109,6 +109,26 @@ final class MobileNetController extends Controller
+         ]);
+     }
+ 
++    /** خيارات الخريطة: العرض المحفوظ، وأجهزة MikroTik للإضافة (ما ليس له موقع أولاً)، والأنواع */
++    public function mapOptions(Request $request): Response
++    {
++        [$scope, $params] = Auth::routerScope('r.id');
++        [$lat, $lng, $zoom] = Geo::view();
++        $types = static fn (array $list): array => array_map(static fn ($k, $v) => ['key' => (string) $k, 'label' => is_array($v) ? (string) $v[0] : (string) $v], array_keys($list), $list);
++        return json_response([
++            'ok' => true,
++            // null حتى يحفظ أحد عرضاً: يضبط التطبيق الخريطة على ما فيها
++            'view' => Settings::get('map.zoom', '') !== '' ? ['lat' => $lat, 'lng' => $lng, 'zoom' => $zoom] : null,
++            'routers' => array_map(static fn ($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'placed' => (bool) $r['placed']], DB::rows(
++                "SELECT r.id, r.name, (COALESCE(r.lat, s.lat) IS NOT NULL) AS placed FROM routers r LEFT JOIN sites s ON s.id = r.site_id WHERE 1 = 1$scope ORDER BY placed, r.name",
++                $params
++            )),
++            'areas' => self::pairs(DB::pairs('SELECT id, name FROM areas ORDER BY name')),
++            'site_types' => $types(Geo::SITE_TYPES), 'link_types' => $types(Geo::LINK_TYPES),
++            'can' => ['manage' => can('map.manage'), 'rename' => can('routers.manage'), 'subscribers' => can('map.manage') && can('subscribers.manage')],
++        ]);
++    }
++
+     /** قيم نموذج التعديل (كلمة مرور API لا تُرسل أبداً) */
+     public function form(Request $request, int $id): Response
+     {
 diff --git a/app/Controllers/MobileOpsController.php b/app/Controllers/MobileOpsController.php
-index 819d0cf..fe7a59f 100644
+index 819d0cf..b5c724e 100644
 --- a/app/Controllers/MobileOpsController.php
 +++ b/app/Controllers/MobileOpsController.php
 @@ -11,9 +11,11 @@ use App\Core\DB;
@@ -414,6 +485,83 @@ index 819d0cf..fe7a59f 100644
      public function maintenanceOptions(Request $request): Response
      {
          return json_response([
+@@ -414,15 +479,23 @@ final class MobileOpsController extends Controller
+     // الاستهلاك وتحديد السرعة
+     // ------------------------------------------------------------------
+ 
++    /**
++     * صف مستهلك. سرعته هي rate_down وrate_up، أما rx_bps وtx_bps في صف الجلسة فلجهاز MikroTik كله:
++     * كان التطبيق يعرض حركة الجهاز كاملة على أنها سرعة المستخدم، والتنزيل والرفع معكوسين.
++     */
+     private static function usageRow(array $s): array
+     {
++        $down = self::i($s['rate_down'] ?? null);
++        $wan = (int) ($s['rx_bps'] ?? 0);
+         return [
+             'username' => (string) ($s['username'] ?? ''), 'kind' => (string) ($s['kind'] ?? ''), 'ref_id' => self::i($s['ref_id'] ?? null),
+             'name' => $s['name'] ?? null, 'router' => $s['router_name'] ?? null, 'mac' => $s['mac'] ?? null, 'ip' => $s['ip'] ?? null,
+-            'rx_bps' => self::i($s['rx_bps'] ?? null), 'tx_bps' => self::i($s['tx_bps'] ?? null),
+-            'down' => (int) ($s['down'] ?? $s['bytes_in'] ?? 0), 'up' => (int) ($s['up'] ?? $s['bytes_out'] ?? 0),
++            'rx_bps' => $down, 'tx_bps' => self::i($s['rate_up'] ?? null),
++            'share' => $wan > 0 && $down > 0 ? min(100, (int) round($down / $wan * 100)) : null,
++            'down' => (int) ($s['down'] ?? $s['bytes_out'] ?? 0), 'up' => (int) ($s['up'] ?? $s['bytes_in'] ?? 0),
+             'uptime' => self::i($s['uptime'] ?? null), 'sessions' => self::i($s['sessions'] ?? null), 'online' => (bool) ($s['online'] ?? true),
+             'last_at' => $s['last_at'] ?? $s['updated_at'] ?? null, 'heavy' => ($s['heavy_since'] ?? null) !== null,
++            'heavy_since' => $s['heavy_since'] ?? null,
+             'cap' => is_array($s['cap'] ?? null) ? $s['cap'] : null,
+         ];
+     }
+@@ -448,7 +521,20 @@ final class MobileOpsController extends Controller
+             'threshold' => UsageGuard::threshold(), 'default_cap' => UsageGuard::defaultCap(), 'durations' => $durations,
+             'heavy' => count(array_filter($live, static fn ($s) => $s['heavy_since'] !== null)),
+             'can' => ['limit' => can('usage.limit')],
+-        ]);
++        ] + (can('settings.manage') ? ['settings' => self::usageSettings()] : []));
++    }
++
++    /** إعدادات الكشف والتنبيه كما في صفحة الموقع */
++    private static function usageSettings(): array
++    {
++        $cap = UsageGuard::defaultCap();
++        [$down, $downUnit] = CardAccountController::splitRate($cap['down']);
++        [$up, $upUnit] = CardAccountController::splitRate($cap['up']);
++        return [
++            'heavy_enabled' => Settings::bool('usage.heavy_enabled'), 'heavy_mbps' => (string) Settings::get('usage.heavy_mbps', '20'),
++            'heavy_minutes' => UsageGuard::minutes(), 'cap_down' => $down, 'cap_down_unit' => $downUnit, 'cap_up' => $up, 'cap_up_unit' => $upUnit,
++            'cap_minutes' => $cap['minutes'], 'auto_cap' => Settings::bool('usage.auto_cap'),
++        ];
+     }
+ 
+     // ------------------------------------------------------------------
+@@ -698,7 +784,10 @@ final class MobileOpsController extends Controller
+                 'id' => (int) $d['id'], 'name' => (string) $d['name'], 'phone' => $d['phone'], 'address' => $d['address'], 'area' => $d['area_name'],
+                 'area_id' => self::i($d['area_id']), 'discount_percent' => (float) $d['discount_percent'], 'balance' => (float) $d['balance'],
+                 'is_active' => (bool) $d['is_active'], 'notes' => $d['notes'], 'created_at' => $d['created_at'],
++                'target_cards' => self::i($d['target_cards']), 'commission_off' => (bool) $d['commission_off'],
+             ],
++            // هدف الشهر الافتراضي للموزعين؛ وجوده يعني أن الخادم يستقبل الهدف والإعفاء من التطبيق
++            'default_target' => \App\Services\Commissions::defaultTarget(),
+             'stats' => ['cards' => (int) $stats['cards'], 'total' => (float) $stats['total'], 'ops' => (int) $stats['ops'], 'paid' => round($paid, 2)],
+             'by_category' => array_map(static fn ($c) => ['name' => (string) $c['name'], 'color' => (string) $c['color'], 'qty' => (int) $c['qty'], 'total' => (float) $c['total']], $byCategory),
+             'stock' => array_map(static fn ($c) => ['name' => (string) $c['name'], 'color' => (string) $c['color'], 'sold' => (int) $c['sold'], 'used' => (int) $c['used']], $stock),
+@@ -708,7 +797,7 @@ final class MobileOpsController extends Controller
+             ], $statement),
+             'methods' => $methods,
+             'areas' => self::pairs(DB::pairs('SELECT id, name FROM areas ORDER BY name')),
+-            'can' => ['manage' => can('distributors.manage'), 'payments' => can('distributors.payments')],
++            'can' => ['manage' => can('distributors.manage'), 'payments' => can('distributors.payments'), 'export' => true],
+         ]);
+     }
+ 
+@@ -738,7 +827,7 @@ final class MobileOpsController extends Controller
+             'burst_threshold_up' => $p['burst_threshold_up'], 'burst_threshold_down' => $p['burst_threshold_down'],
+             'burst_time' => self::i($p['burst_time']), 'fup_rate_up' => $p['fup_rate_up'], 'fup_rate_down' => $p['fup_rate_down'],
+             'local_address' => $p['local_address'], 'address_pool' => $p['address_pool'], 'dns_server' => $p['dns_server'], 'sort' => (int) $p['sort'],
+-        ] : []), $rows), 'can' => ['manage' => $manage]]);
++        ] : []), $rows), 'can' => ['manage' => $manage, 'order' => $manage]]);
+     }
+ 
+     // ------------------------------------------------------------------
 diff --git a/app/Controllers/MobileSystemController.php b/app/Controllers/MobileSystemController.php
 index 81e1654..1222b41 100644
 --- a/app/Controllers/MobileSystemController.php
@@ -618,6 +766,21 @@ index 81e1654..1222b41 100644
      // ------------------------------------------------------------------
      // الخادم (تثبيت شبكة واحدة على خادم يديره محرك MADIX)
      // ------------------------------------------------------------------
+diff --git a/app/Controllers/SmartImportController.php b/app/Controllers/SmartImportController.php
+index 879ab27..43df0ed 100644
+--- a/app/Controllers/SmartImportController.php
++++ b/app/Controllers/SmartImportController.php
+@@ -102,7 +102,8 @@ final class SmartImportController extends Controller
+         } catch (RuntimeException $e) {
+             return json_response(['ok' => false, 'message' => $e->getMessage()], 422);
+         }
+-        flash('success', 'تمت إضافة ' . ar_plural(count($ids), 'مشترك واحد', 'مشتركين', 'مشتركين', 'مشتركاً') . '.');
+-        return json_response(['ok' => true, 'count' => count($ids), 'redirect' => url('/subscribers')]);
++        $message = 'تمت إضافة ' . ar_plural(count($ids), 'مشترك واحد', 'مشتركين', 'مشتركين', 'مشتركاً') . '.';
++        flash('success', $message);
++        return json_response(['ok' => true, 'count' => count($ids), 'message' => $message, 'redirect' => url('/subscribers')]);
+     }
+ }
 diff --git a/app/Lang/en.php b/app/Lang/en.php
 index 73764be..2897e2e 100644
 --- a/app/Lang/en.php
@@ -699,7 +862,7 @@ index 0000000..c4a1fb2
 +  <div class="flex gap-2 mt-2"><a class="btn btn-primary" href="intent://back#Intent;scheme=madixnexus;package=com.madixnexus.android;end"><?= icon('smartphone') ?>العودة إلى التطبيق</a></div>
 +</div>
 diff --git a/app/routes.php b/app/routes.php
-index 9305d5a..787332e 100644
+index 9305d5a..0e31f97 100644
 --- a/app/routes.php
 +++ b/app/routes.php
 @@ -223,6 +223,9 @@ return static function (Router $r): void {
@@ -712,7 +875,59 @@ index 9305d5a..787332e 100644
      $r->get($v . '/expenses', [$mo, 'expenses'], $app('expenses.view'));
      $r->get($v . '/expenses/export', [\App\Controllers\ExpenseController::class, 'export'], $app('expenses.view'));
      $r->post($v . '/expenses', [\App\Controllers\ExpenseController::class, 'save'], $app('expenses.manage'));
-@@ -372,8 +375,12 @@ return static function (Router $r): void {
+@@ -232,6 +235,7 @@ return static function (Router $r): void {
+     $r->get($v . '/usage', [$mo, 'usage'], $app('usage.view'));
+     $r->post($v . '/usage/cap', [UsageController::class, 'cap'], $app('usage.limit'));
+     $r->post($v . '/usage/uncap', [UsageController::class, 'uncap'], $app('usage.limit'));
++    $r->post($v . '/usage/settings', [UsageController::class, 'settings'], $app('settings.manage'));
+     $r->get($v . '/net-devices', [$mo, 'devices'], $app('devices.view'));
+     $r->post($v . '/net-devices/block', [DeviceController::class, 'block'], $app('devices.block'));
+     $r->post($v . '/net-devices/unblock', [DeviceController::class, 'unblock'], $app('devices.block'));
+@@ -253,17 +257,32 @@ return static function (Router $r): void {
+     $r->post($v . '/distributors/{id}', [DistributorController::class, 'update'], $app('distributors.manage'));
+     $r->post($v . '/distributors/{id}/payment', [DistributorController::class, 'payment'], $app('distributors.payments'));
+     $r->post($v . '/distributors/{id}/delete', [DistributorController::class, 'destroy'], $app('distributors.manage'));
++    $r->get($v . '/distributors/{id}/statement', [DistributorController::class, 'statement'], $app('distributors.view'));
+     $r->get($v . '/areas', [$mo, 'areasList'], $app(['areas.manage', 'subscribers.view']));
+     $r->post($v . '/areas', [AreaController::class, 'save'], $app('areas.manage'));
+     $r->post($v . '/areas/{id}/delete', [AreaController::class, 'destroy'], $app('areas.manage'));
+     $r->get($v . '/plans', [$mo, 'plans'], $app(['plans.view', 'subscribers.view']));
+     $r->post($v . '/plans', [PlanController::class, 'store'], $app('plans.manage'));
++    $r->post($v . '/plans/order', [PlanController::class, 'order'], $app('plans.manage'));
+     $r->post($v . '/plans/{id}', [PlanController::class, 'update'], $app('plans.manage'));
+     $r->post($v . '/plans/{id}/delete', [PlanController::class, 'destroy'], $app('plans.manage'));
+     $r->get($v . '/sessions/history', [$mo, 'history'], $app('sessions.view'));
+     $r->post($v . '/sms/log/{id}/retry', [SmsController::class, 'retry'], $app('sms.send'));
+     $r->post($v . '/routers/{id}/ping', [RouterController::class, 'ping'], $app('routers.control'));
+     $r->get($v . '/map', [MapController::class, 'data'], $app('map.view'));
++    // أدوات الخريطة (2.9.0): الاستهلاك، إعادة تشغيل اليوم، والتعديل من التطبيق
++    $r->get($v . '/map/options', [\App\Controllers\MobileNetController::class, 'mapOptions'], $app('map.view'));
++    $r->get($v . '/map/heat', [MapController::class, 'heat'], $app('map.view'));
++    $r->get($v . '/map/replay', [MapController::class, 'replay'], $app('map.view'));
++    $r->post($v . '/map/position', [MapController::class, 'position'], $app('map.manage'));
++    $r->post($v . '/map/view', [MapController::class, 'saveView'], $app('map.manage'));
++    $r->post($v . '/map/router', [MapController::class, 'placeRouter'], $app('map.manage'));
++    $r->post($v . '/map/router/{id}/remove', [MapController::class, 'unplaceRouter'], $app('map.manage'));
++    $r->post($v . '/map/nodes', [MapController::class, 'nodeSave'], $app('map.manage'));
++    $r->post($v . '/map/nodes/{id}', [MapController::class, 'nodeSave'], $app('map.manage'));
++    $r->post($v . '/map/nodes/{id}/delete', [MapController::class, 'nodeDestroy'], $app('map.manage'));
++    $r->post($v . '/map/links', [MapController::class, 'linkStore'], $app('map.manage'));
++    $r->post($v . '/map/links/{id}/delete', [MapController::class, 'linkDestroy'], $app('map.manage'));
+     $r->get($v . '/assistant', [$mo, 'assistantInfo'], $app('assistant.use'));
+     $r->post($v . '/assistant', [$mo, 'assistantAsk'], $app('assistant.use'));
+     $r->post($v . '/assistant/confirm', [$mo, 'assistantConfirm'], $app('assistant.use'));
+@@ -284,6 +303,10 @@ return static function (Router $r): void {
+     $r->post($v . '/inventory/{id}', [InventoryController::class, 'update'], $app('inventory.manage'));
+     $r->post($v . '/inventory/{id}/delete', [InventoryController::class, 'destroy'], $app('inventory.manage'));
+     $r->get($v . '/subscribers/lookup', [$mx, 'subscriberLookup'], $app(['subscribers.view', 'inventory.manage', 'maintenance.manage']));
++    // الاستيراد الذكي (2.9.0): قائمة ملصوقة أو صور الدفتر، ثم المراجعة، ثم الحفظ
++    $r->get($v . '/subscribers/import', [$mx, 'importInfo'], $app('subscribers.manage'));
++    $r->post($v . '/subscribers/import/parse', [\App\Controllers\SmartImportController::class, 'parse'], $app('subscribers.manage'));
++    $r->post($v . '/subscribers/import/save', [\App\Controllers\SmartImportController::class, 'save'], $app('subscribers.manage'));
+     $r->get($v . '/sms/recipients', [SmsController::class, 'recipients'], $app('sms.send'));
+     $r->get($v . '/sms/settings', [$mx, 'smsSettings'], $app('sms.manage'));
+     $r->post($v . '/sms/settings', [SmsController::class, 'settingsSave'], $app('sms.manage'));
+@@ -372,8 +395,12 @@ return static function (Router $r): void {
      $r->post($v . '/telegram/report', [TelegramController::class, 'report'], $app('telegram.manage'));
      $r->get($v . '/telegram/links', [$ms, 'telegramLinks'], $app('telegram.manage'));
      $r->post($v . '/telegram/links/{id}/delete', [TelegramController::class, 'unlink'], $app('telegram.manage'));
@@ -725,7 +940,7 @@ index 9305d5a..787332e 100644
      $r->get($v . '/settings/system', [$ms, 'settings'], $app('settings.manage'));
      $r->post($v . '/settings', [SettingsController::class, 'update'], $app('settings.manage'));
      $r->get($v . '/settings/backups', [$ms, 'backups'], $app('backup.manage'));
-@@ -381,6 +388,15 @@ return static function (Router $r): void {
+@@ -381,6 +408,15 @@ return static function (Router $r): void {
      $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
      $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
      $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));
