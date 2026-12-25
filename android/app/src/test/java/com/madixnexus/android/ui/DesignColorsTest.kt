@@ -10,8 +10,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.ui.components.Scenery
 import com.madixnexus.android.ui.theme.Design
 import com.madixnexus.android.ui.theme.Designs
+import com.madixnexus.android.ui.theme.Mist
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Rich
+import com.madixnexus.android.ui.theme.Solid
 import com.madixnexus.android.ui.theme.contrast
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.math.hypot
 
 /** كل تصميم مصمت في مكتبة التصاميم: كل كتابة فيه واضحة على كل سطح، في الفاتح والداكن والأسود، وشاشة النظام بلون إقلاعه */
 @RunWith(RobolectricTestRunner::class)
@@ -29,10 +32,39 @@ class DesignColorsTest {
     private val solids = Designs.all.filter { it.light.skin.solid != null }
     private val faults = ArrayList<String>()
 
-    private fun check(where: String, ink: Color, ground: Color, least: Float) {
-        val found = contrast(ink.compositeOver(ground), ground)
-        if (found < least) faults += "$where: %.2f < %.1f".format(found, least)
+    private fun check(where: String, ink: Color, ground: Color, least: Float) = check(where, ink, listOf(ground), least)
+
+    /** أضعف مكان من [grounds] هو الحكم */
+    private fun check(where: String, ink: Color, grounds: List<Color>, least: Float) {
+        val (ground, found) = grounds.map { it to contrast(ink.compositeOver(it), it) }.minBy { it.second }
+        if (found < least) faults += "$where: %.2f < %.1f على %08X".format(found, least, ground.toArgb())
     }
+
+    /** ألوان صفحة ملوّنة من أول الكتابة في رأسها، أي [from]، حتى [to] من ارتفاعها */
+    private fun points(mist: Mist, from: Float = 0.055f, to: Float = 1f): List<Color> = (0..24).flatMap { j ->
+        val y = from + (to - from) * j / 24
+        (0..12).map { i ->
+            val x = 0.05f + 0.9f * i / 12
+            val along = (y / mist.end).coerceAtMost(1f) * (mist.base.size - 1)
+            val at = along.toInt().coerceAtMost(mist.base.size - 2)
+            mist.glows.fold(lerp(mist.base[at], mist.base[at + 1], along - at)) { under, g ->
+                val far = hypot((x - g.x) / g.rx, (y - g.y) / g.ry)
+                val alpha = if (far < 0.5f) 1f - 1.12f * far else (0.88f * (1f - far)).coerceAtLeast(0f)
+                g.color.copy(alpha = g.color.alpha * alpha).compositeOver(under)
+            }
+        }
+    }
+
+    /** ما تُكتب عليه صفحات التصميم: لون واحد، أو كل نقاط صفحته الملوّنة. والأسود بلا صفحة ملوّنة */
+    private fun Design.pages(p: Palette, from: Float = 0.055f): List<Color> = p.skin.mist?.takeIf { p !== black }?.let { points(it, from) + p.bg } ?: listOf(p.bg)
+
+    /** بطاقة شفافة فوق كل نقاط الصفحة، من أعلاها إلى أسفلها */
+    private fun Solid.over(pages: List<Color>): List<Color> {
+        val ends = if (fade == Color.Unspecified) listOf(card) else listOf(card, lerp(card, fade, 0.5f), fade)
+        return if (ends.all { it.alpha == 1f }) ends else pages.flatMap { page -> ends.map { it.compositeOver(page) } }.distinct()
+    }
+
+    private fun Color.on(grounds: List<Color>) = grounds.map { compositeOver(it) }
 
     private fun Design.modes() = listOf("فاتح" to light, "داكن" to dark, "أسود" to black)
 
@@ -40,15 +72,21 @@ class DesignColorsTest {
     fun textIsReadableOnEverySurface() {
         for (d in solids) for ((mode, p) in d.modes()) {
             val solid = p.skin.solid!!
-            val grounds = listOf("الصفحة" to p.bg, "البطاقة" to solid.card, "ما بداخلها" to solid.inner, "النافذة" to p.raised, "الشريط" to solid.bar)
+            val pages = d.pages(p)
+            // أول بطاقة في أي صفحة تحت رأسها
+            val cards = solid.over(d.pages(p, from = 0.085f))
+            val sheet = solid.over(listOf(p.raised))
+            val grounds = listOf(
+                "الصفحة" to pages, "البطاقة" to cards, "ما بداخلها" to solid.inner.on(cards), "النافذة" to listOf(p.raised), "بطاقة في نافذة" to sheet, "الشريط" to listOf(solid.bar),
+            )
             for ((name, g) in grounds) {
                 val at = "${d.name} $mode، $name"
                 check("$at، نص", p.text, g, 7f)
                 for ((ink, color) in inks(p)) check("$at، $ink", color, g, 4.5f)
             }
             // المختار في شريط أو قائمة، والوسم بلونه
-            check("${d.name} $mode، المختار", p.primary, solid.lit.compositeOver(solid.card), 4.5f)
-            for ((ink, color) in inks(p)) check("${d.name} $mode، وسم $ink", color, p.wash(color, chip = true).compositeOver(solid.card), 4.5f)
+            check("${d.name} $mode، المختار", p.primary, solid.lit.on(cards), 4.5f)
+            for ((ink, color) in inks(p)) check("${d.name} $mode، وسم $ink", color, p.wash(color, chip = true).on(cards), 4.5f)
             // كلمة الزر كبيرة وعريضة، ونص الرسالة عادي
             for (stop in p.skin.action) check("${d.name} $mode، زر", Color.White, stop, 4f)
             for (stop in p.skin.said) check("${d.name} $mode، رسالة", Color.White, stop, 4.5f)
@@ -66,6 +104,11 @@ class DesignColorsTest {
     fun textIsReadableOnColouredCards() {
         for (d in solids) {
             val board = d.board ?: continue
+            // الأرقام على الصفحة الملوّنة خلف الرأس
+            for ((mode, p) in d.modes()) board.head(p)?.let { head ->
+                check("${d.name} $mode، الرأس، نص", board.hero.palette.text, points(head, to = 0.62f), 7f)
+                check("${d.name} $mode، الرأس، ثانوي", board.hero.palette.textDim, points(head, to = 0.62f), 4.5f)
+            }
             val cards = listOf("المتصلون" to board.hero) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r }
             for ((name, r) in cards) for ((spot, g) in spots(r)) {
                 check("${d.name}، $name، $spot، نص", r.palette.text, g, 4.5f)

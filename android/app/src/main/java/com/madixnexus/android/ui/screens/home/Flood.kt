@@ -1,6 +1,11 @@
 package com.madixnexus.android.ui.screens.home
 
+import android.graphics.ComposeShader
+import android.graphics.LinearGradient
+import android.graphics.PorterDuff
+import android.graphics.Shader
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
@@ -10,6 +15,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -17,13 +24,25 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.ui.components.Ice
+import com.madixnexus.android.ui.components.LocalScene
 import com.madixnexus.android.ui.components.RichPainter
+import com.madixnexus.android.ui.components.paint
+import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Rich
+import com.madixnexus.android.ui.theme.Theme
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------
 // الرأس الملوّن: يمتد من أعلى الشاشة إلى ما بعد بطاقة المتصلين، ويمرّ مع القائمة ثم يبقى منه شريط الرأس
@@ -107,4 +126,109 @@ internal fun FloodBar(flood: Flood, height: Dp, below: Dp, screen: Dp, strength:
             }
             .drawBehind { with(flood) { bar(height.toPx(), below, screen.toPx()) } },
     )
+}
+
+// ---------------------------------------------------------------------
+// الورقة: تصعد فوق صفحة ملوّنة ثابتة، وتقف حافتها المدوّرة تحت الرأس ومحتواها يمرّ داخلها
+// ---------------------------------------------------------------------
+
+private val SheetCorner = 38.dp
+
+/** ما قبل وقوفها تحت الرأس، يتحول فيه أسفله من ذوبان إلى حافتها */
+private val SheetTurn = 30.dp
+
+@Stable
+internal class Sheet(private val list: LazyListState) {
+    private val edge = Path()
+
+    /** أولها من أعلى الشاشة: بعد بطاقة المتصلين. وتحت الشاشة ما دامت البطاقة لم تظهر بعد */
+    private fun top(screen: Float): Float {
+        val info = list.layoutInfo
+        val rows = info.visibleItemsInfo
+        val first = rows.firstOrNull() ?: return screen
+        val last = rows.firstOrNull { it.key == FloodEnd }
+        return when {
+            last != null -> (last.offset + last.size - info.viewportStartOffset).toFloat()
+            first.index == 0 -> screen
+            else -> -screen
+        }
+    }
+
+    /** حافتها العليا كما تُرسم وهي عند [y] */
+    private fun DrawScope.edge(y: Float) {
+        val r = SheetCorner.toPx()
+        edge.rewind()
+        edge.moveTo(0f, y + r)
+        edge.arcTo(Rect(0f, y, 2 * r, y + 2 * r), 180f, 90f, false)
+        edge.lineTo(size.width - r, y)
+        edge.arcTo(Rect(size.width - 2 * r, y, size.width, y + 2 * r), 270f, 90f, false)
+    }
+
+    /** جسمها خلف صفوف القائمة: لونها من أعلاها إلى لون الصفحة في أسفل الشاشة، ومقبضها. [bar] أسفل الرأس */
+    fun DrawScope.body(bar: Float, c: Palette) {
+        val at = top(size.height)
+        val y = at.coerceAtLeast(bar)
+        if (y >= size.height) return
+        edge(y)
+        val line = c.skin.solid?.line ?: Color.Transparent
+        val fill = Path().apply {
+            addPath(edge)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(fill, Brush.verticalGradient(listOf(c.raised, c.bg), y, size.height * 0.94f))
+        if (line.alpha > 0f) drawPath(edge, line, style = Stroke(1.2.dp.toPx()))
+        val grip = Size(42.dp.toPx(), 4.dp.toPx())
+        drawRoundRect(c.text.copy(alpha = 0.22f), Offset((size.width - grip.width) / 2, at + 10.dp.toPx()), grip, CornerRadius(grip.height / 2))
+    }
+
+    /** ما فوق حافتها: الصفحة الملوّنة [ice] تغطي ما مرّ تحت الرأس، بذوبان ما دامت بعيدة ثم على قدّ حافتها */
+    fun DrawScope.bar(bar: Float, ice: Ice?, plain: Color, c: Palette, strength: Float) {
+        if (strength <= 0f) return
+        val y = top(size.height).coerceAtLeast(bar)
+        val near = ((bar + SheetTurn.toPx() - y) / SheetTurn.toPx()).coerceIn(0f, 1f)
+        val whole = bar + SheetCorner.toPx() * near
+        val end = whole + BarFade.toPx()
+        edge(y)
+        val above = Path().apply {
+            addPath(edge)
+            lineTo(size.width, 0f)
+            lineTo(0f, 0f)
+            close()
+        }
+        clipRect(bottom = end) {
+            drawIntoCanvas { canvas ->
+                canvas.nativeCanvas.drawPath(
+                    above.asAndroidPath(),
+                    paint {
+                        val ink = (if (ice == null) plain else Color.Black).toArgb()
+                        val mask = LinearGradient(0f, whole, 0f, end, ink, ink and 0xFFFFFF, Shader.TileMode.CLAMP)
+                        shader = if (ice == null) mask else ComposeShader(mask, ice.clearAt(Offset.Zero), PorterDuff.Mode.SRC_IN)
+                        alpha = (strength * 255).roundToInt()
+                    },
+                )
+            }
+        }
+        val line = c.skin.solid?.line ?: Color.Transparent
+        if (near > 0f && line.alpha > 0f) drawPath(edge, line.copy(alpha = line.alpha * near * strength), style = Stroke(1.2.dp.toPx()))
+    }
+}
+
+@Composable
+internal fun rememberSheet(list: LazyListState): Sheet = remember(list) { Sheet(list) }
+
+/** الورقة خلف صفوف القائمة، و[bar] أسفل الرأس */
+@Composable
+internal fun Modifier.sheet(sheet: Sheet, bar: Dp): Modifier {
+    val c = Theme.c
+    return drawBehind { with(sheet) { body(bar.toPx(), c) } }
+}
+
+/** الصفحة الملوّنة فوق ما يمرّ تحت الرأس حتى حافة الورقة */
+@Composable
+internal fun SheetBar(sheet: Sheet, bar: Dp, plain: Color, strength: () -> Float) {
+    val scene = LocalScene.current
+    val c = Theme.c
+    Box(Modifier.fillMaxSize().drawBehind { with(sheet) { bar(bar.toPx(), scene?.ice, plain, c, strength()) } })
 }

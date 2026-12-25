@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -244,9 +245,9 @@ fun ActionChip(text: String, icon: ImageVector, onClick: () -> Unit, modifier: M
     }
 }
 
-/** أزرار إجراءات دائرية من زجاج، اسم كل منها تحته (للشاشات التفصيلية) */
+/** أزرار إجراءات دائرية من زجاج، اسم كل منها تحته (للشاشات التفصيلية). و[plate] شكلها حين تكون قطعاً بلون التصميم */
 @Composable
-fun ActionGrid(actions: List<Act>, columns: Int = 4) {
+fun ActionGrid(actions: List<Act>, columns: Int = 4, plate: Shape? = null) {
     val c = Theme.c
     Grid(actions, columns = columns, spacing = 8) { a, m ->
         val press = remember { MutableInteractionSource() }
@@ -261,8 +262,7 @@ fun ActionGrid(actions: List<Act>, columns: Int = 4) {
                     .size(58.dp)
                     .sinks(press, a.enabled, scaleTo = 0.92f)
                     .graphicsLayer { alpha = if (a.enabled) 1f else 0.5f }
-                    .glass(CircleShape, Pane.Round)
-                    .clip(CircleShape)
+                    .then(if (plate != null) Modifier.iconPlate(a.tint, plate) else Modifier.glass(CircleShape, Pane.Round).clip(CircleShape))
                     .indication(press, ripple(color = c.primary)),
                 contentAlignment = Alignment.Center,
             ) { Icon(a.icon, null, tint = if (a.enabled) a.tint else c.textFaint, modifier = Modifier.size(24.dp)) }

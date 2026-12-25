@@ -105,7 +105,7 @@ fun Initial(name: String, size: Dp, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         // على رأس ملوّن قد تكون كرته فاتحة، فحرفها بلون الرأس
-        val ink = Theme.c.run { if (skin.action.last().luminance() > 0.35f) raised else Color.White }
+        val ink = Theme.c.run { if (skin.action.last().luminance() > 0.2f) raised else Color.White }
         Text(name.trim().take(1).uppercase(), style = Theme.t.title.copy(fontSize = letter, lineHeight = letter * 1.3f), color = ink)
     }
 }

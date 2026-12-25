@@ -126,15 +126,17 @@ private fun Stage(design: Design, showing: Showing, tabs: List<Tab>, menu: Boole
         CompositionLocalProvider(LocalScene provides null, LocalNotice provides remember { NoticeState() }) {
             Box(Modifier.fillMaxSize().focusProperties { canFocus = false }.clearAndSetSemantics { }) {
                 Backdrop { ShellStill(showing.tab, tabs, menu) }
-                Bars()
+                // الرأس الملوّن في الرئيسية يصل إلى أعلى الشاشة
+                val head = design.board?.takeIf { it.flood && showing.tab == Tab.Home }?.hero?.palette?.text
+                Bars(head ?: Theme.c.text)
             }
         }
     }
 }
 
-/** شريطا الهاتف كما يرسمهما النظام فوق التطبيق */
+/** شريطا الهاتف كما يرسمهما النظام فوق التطبيق، وما في أعلاه بلون [head] */
 @Composable
-private fun Bars() {
+private fun Bars(head: Color) {
     val c = Theme.c
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -142,11 +144,11 @@ private fun Bars() {
         Box(Modifier.fillMaxSize()) {
             if (top >= 20.dp) {
                 Row(Modifier.fillMaxWidth().height(top).padding(horizontal = 26.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Text(remember { Fmt.now().toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm", Locale.US)) }, style = Theme.t.label.copy(fontWeight = FontWeight.SemiBold), color = c.text)
+                    Text(remember { Fmt.now().toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm", Locale.US)) }, style = Theme.t.label.copy(fontWeight = FontWeight.SemiBold), color = head)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.Wifi, null, tint = c.text, modifier = Modifier.size(15.dp))
-                        Icon(Lucide.Signal, null, tint = c.text, modifier = Modifier.size(15.dp))
-                        Battery(c.text)
+                        Icon(Lucide.Wifi, null, tint = head, modifier = Modifier.size(15.dp))
+                        Icon(Lucide.Signal, null, tint = head, modifier = Modifier.size(15.dp))
+                        Battery(head)
                     }
                 }
                 Box(Modifier.align(Alignment.TopCenter).padding(top = (top - 11.dp) / 2).size(11.dp).background(Color.Black, CircleShape))

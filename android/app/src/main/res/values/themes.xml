@@ -21,6 +21,9 @@
     <style name="Theme.Madix.Splash.Ruby">
         <item name="windowSplashScreenBackground">@color/splash_ruby</item>
     </style>
+    <style name="Theme.Madix.Splash.Violet">
+        <item name="windowSplashScreenBackground">@color/splash_violet</item>
+    </style>
 
     <!-- الوضع الأسود في أي تصميم -->
     <style name="Theme.Madix.Splash.Black">

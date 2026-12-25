@@ -33,11 +33,21 @@ class Skin(
     val tint: Color = Color.Unspecified,
     /** غامقه لما يُكتب فوق لون فاتح مصمت */
     val night: Color = Color(0xFF071D40),
+    /** صفحته ملوّنة بتدرّج وأضواء، وبدونها لون واحد */
+    val mist: Mist? = null,
 )
 
-/** زر + الطافي: جسمه ولمعته وحافته السفلى وظلّاه، وضوؤه على القاع ([pool] ثم [spill]) */
+/** صفحة ملوّنة: تدرّج [base] من أعلى الشاشة إلى [end] من ارتفاعها، وأضواء ناعمة فوقه، وحبيبات خفيفة بقوة [grain] */
 @Immutable
-class OrbInk(val top: Color, val bottom: Color, val shine: Color, val rim: Color, val far: Color, val near: Color, val pool: Color, val spill: Color)
+class Mist(val base: List<Color>, val glows: List<Glow>, val end: Float = 1f, val grain: Float = 0f)
+
+/** ضوء بيضوي مركزه [x] و[y] ونصفا قطره [rx] و[ry]، كلها من عرض الشاشة وارتفاعها */
+@Immutable
+class Glow(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Color)
+
+/** زر + الطافي: جسمه ولمعته وحافته السفلى وظلّاه، وضوؤه على القاع ([pool] ثم [spill])، ولون علامته */
+@Immutable
+class OrbInk(val top: Color, val bottom: Color, val shine: Color, val rim: Color, val far: Color, val near: Color, val pool: Color, val spill: Color, val plus: Color = Color.White)
 
 /** خط رسم الرئيسية: بدايته ونهايته، وما يملأ تحته، وقلب نقاطه */
 @Immutable
@@ -47,11 +57,13 @@ class PulseInk(val from: Color, val deep: Color, val fill: Color, val core: Colo
  * الأسطح المصمتة: البطاقة، وما بداخلها، والقطعة البارزة، ومقبض ما ينزلق بين خيارات. [line] حد رفيع لما لا يكفيه ظله (الداكن).
  * [cover] ما يغطيه لون الخلفية مما وراء النوافذ، و[dusk] العتمة فوقه.
  * [warm] داكنه بعيد عن الأخضر والأزرق (أحمر، بني): القليل منهما فوقه رمادي متسخ، فيُستعمل غامقهما.
+ * [fade] أسفل البطاقة حين تكون بطاقتها تدرّجاً. والبطاقة الشفافة تُرى منها الصفحة الملوّنة ([Mist]) لا ما يمرّ تحتها.
  */
 @Immutable
 class Solid(
     val card: Color, val inner: Color, val lit: Color, val thumb: Color, val bar: Color, val line: Color,
     val shade: Color, val shadeAlpha: Float, val cover: Float, val dusk: Color, val warm: Boolean = false,
+    val fade: Color = Color.Unspecified,
 )
 
 /** بطاقة بارزة بتدرّج [ramp] وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها، و[sheen] قوة لمعة مائلة تمرّ عليها */
@@ -61,22 +73,32 @@ class Rich(
     val grain: Float = 0f, val sheen: Float = 0f,
 )
 
-/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو أرقام في شريط واحد، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
-enum class Block { Bento, Strip, Stopped, Devices, Slides }
+/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو أرقام في شريط واحد، والإجراءات السريعة، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
+enum class Block { Bento, Strip, Actions, Stopped, Devices, Slides }
 
-/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة */
-enum class Pile { Tiles, Wallet }
+/** عدد المتصلين: على الطرف وتوزيعه بجانبه، أو في الوسط وتوزيعه تحته */
+enum class Lead { Side, Center }
+
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها */
+enum class Pile { Tiles, Wallet, Deck }
 
 /**
  * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
  * [flood]: لون البطاقة الكبيرة يملأ أعلى الشاشة من حافتها إلى حافتها، والرأس فوقه.
+ * ومعه [head]: صفحة ملوّنة ثابتة خلف الرأس، وما بعد الأرقام على ورقة تصعد فوقها. وفي الداكن صفحة التصميم نفسها إن كانت ملوّنة.
  */
 @Immutable
 class Board(
     val hero: Rich, private val light: List<Rich>, private val dark: List<Rich>,
     val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
+    private val head: Mist? = null, val lead: Lead = Lead.Side,
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
+
+    /** ما بعد الأرقام على ورقة */
+    val sheet get() = head != null
+
+    fun head(palette: Palette): Mist? = head?.let { palette.skin.mist?.takeIf { palette.dark } ?: it }
 }
 
 /**
@@ -98,7 +120,9 @@ object Designs {
 
     val Ruby = Design("ruby", "الياقوتي", RubyLight, RubyDark, RubyBlack, RubyBoard, R.style.Theme_Madix_Splash_Ruby)
 
-    val all = listOf(Ice, Teal, Ruby)
+    val Violet = Design("violet", "الأرجواني", VioletLight, VioletDark, VioletBlack, VioletBoard, R.style.Theme_Madix_Splash_Violet)
+
+    val all = listOf(Ice, Teal, Ruby, Violet)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice

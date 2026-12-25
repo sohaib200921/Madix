@@ -54,6 +54,8 @@ import com.madixnexus.android.data.DashDetails
 import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.Act
+import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DayWave
 import com.madixnexus.android.ui.components.FitText
@@ -78,8 +80,10 @@ import com.madixnexus.android.ui.nav.RoutersR
 import com.madixnexus.android.ui.nav.SalesR
 import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.theme.Block
 import com.madixnexus.android.ui.theme.Board
+import com.madixnexus.android.ui.theme.Lead
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Theme
 import java.time.format.DateTimeFormatter
@@ -98,8 +102,13 @@ internal val BentoHeight = 198.dp
 /** ارتفاع الأرقام في شريط واحد */
 internal val StripHeight = 86.dp
 
+/** ما يبقى لمقبض الورقة فوق أول ما فيها */
+internal val SheetTop = 10.dp
+
+private val ActShape = RoundedCornerShape(20.dp)
+
 internal fun LazyListScope.boardHome(
-    board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp,
+    board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp, quick: List<Module>,
     open: (DashPop, Any) -> Unit, go: (Any) -> Unit, between: LazyListScope.() -> Unit = {},
 ) {
     val k = d.kpi
@@ -107,7 +116,13 @@ internal fun LazyListScope.boardHome(
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(d, x, currency, open, go) }
-            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, open, go) }
+            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, bare = board.sheet, open, go) }
+            Block.Actions -> if (quick.isNotEmpty()) {
+                item(key = "quick") {
+                    val tint = Theme.c.primary
+                    Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = ActShape) }
+                }
+            }
             Block.Stopped -> if (down) {
                 item(key = "down") { Stopped(d.routers.filter { !it.online }, k.routersTotal - k.routersOnline, onOne = { go(RouterR(it)) }) { open(DashPop.Routers, RoutersR()) } }
             }
@@ -135,19 +150,33 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
     val now = views.getOrNull(at)
     HeroGround(board, onClick) {
         val c = Theme.c
-        Column(Modifier.padding(start = 21.dp, end = 21.dp, top = 12.dp)) {
+        val change: @Composable () -> Unit = {
+            if (now != null && views.size > 1) {
+                Row(
+                    Modifier.height(32.dp).glass(ChipShape, Pane.Round).clip(ChipShape).pressable { view = (at + 1) % views.size }.padding(start = 12.dp, end = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(now.label, style = Theme.t.label, color = c.text, maxLines = 1)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Lucide.ChevronsUpDown, "تبديل الرسم", tint = c.textDim, modifier = Modifier.size(14.dp))
+                }
+            }
+        }
+        if (board.lead == Lead.Center) Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 21.dp, top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
+                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 16.sp), color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.Center))
+                Box(Modifier.align(Alignment.CenterEnd)) { change() }
+            }
+            FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 104.sp, lineHeight = 112.sp), c.text)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Count(k.onlineHotspot, "هوتسبوت")
+                Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(16.dp).background(c.strokeStrong))
+                Count(k.onlinePpp, "PPPoE")
+            }
+        } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, modifier = Modifier.weight(1f))
-                if (now != null && views.size > 1) {
-                    Row(
-                        Modifier.height(32.dp).glass(ChipShape, Pane.Round).clip(ChipShape).pressable { view = (at + 1) % views.size }.padding(start = 12.dp, end = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(now.label, style = Theme.t.label, color = c.text, maxLines = 1)
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Lucide.ChevronsUpDown, "تبديل الرسم", tint = c.textDim, modifier = Modifier.size(14.dp))
-                    }
-                }
+                change()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 80.sp, lineHeight = 88.sp), c.text, Modifier.weight(1f))
@@ -175,6 +204,14 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
     }
 }
 
+/** العدد ثم اسمه */
+@Composable
+private fun Count(value: Int, label: String) {
+    Text(Fmt.int(value), style = Theme.t.bodyStrong.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
+    Spacer(Modifier.width(6.dp))
+    Text(label, style = Theme.t.body.copy(fontSize = 15.sp), color = Theme.c.textDim, maxLines = 1)
+}
+
 /** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها */
 @Composable
 private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
@@ -184,9 +221,9 @@ private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable C
     }
 }
 
-/** أرقام في بطاقة واحدة بينها خطوط: السرعة والمبيعات والكروت، ومكان ما لا يُعرض منها عدد الأجهزة */
+/** أرقام في بطاقة واحدة بينها خطوط: السرعة والمبيعات والكروت، ومكان ما لا يُعرض منها عدد الأجهزة. [bare] بلا بطاقة، أول ما على الورقة */
 @Composable
-private fun Strip(d: Dashboard, x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
     val c = Theme.c
     val k = d.kpi
     val facts = buildList {
@@ -202,7 +239,10 @@ private fun Strip(d: Dashboard, x: DashDetails?, currency: String, open: (DashPo
             add(Fact("الأجهزة", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) })
         }
     }
-    Glass(Modifier.fillMaxWidth(), shape = TileCorner, padding = PaddingValues(horizontal = 6.dp, vertical = 7.dp)) {
+    Column(
+        if (bare) Modifier.fillMaxWidth().padding(top = SheetTop)
+        else Modifier.fillMaxWidth().glass(TileCorner).clip(TileCorner).padding(horizontal = 6.dp, vertical = 7.dp),
+    ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             facts.forEachIndexed { i, f ->
                 if (i > 0) Box(Modifier.padding(vertical = 9.dp).width(1.dp).fillMaxHeight().background(c.stroke))

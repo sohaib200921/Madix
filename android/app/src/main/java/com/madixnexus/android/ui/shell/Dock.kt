@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.shell
 
 import android.net.Network
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -13,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -61,10 +59,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -73,7 +69,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
@@ -83,8 +78,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Launch
-import com.madixnexus.android.data.with
-import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.BasinRise
 import com.madixnexus.android.ui.components.Behind
 import com.madixnexus.android.ui.components.ChipShape
@@ -98,12 +91,9 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.sinks
 import com.madixnexus.android.ui.components.veil
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 /** أقسام الشريط، و[filled] أيقونة القسم المفتوح */
 enum class Tab(val label: String, val icon: ImageVector, val filled: ImageVector) {
@@ -325,7 +315,7 @@ private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Lucide.Plus, "إجراءات سريعة", tint = Color.White, modifier = Modifier.size(28.dp).rotate(turn))
+        Icon(Lucide.Plus, "إجراءات سريعة", tint = ink.plus, modifier = Modifier.size(28.dp).rotate(turn))
     }
 }
 

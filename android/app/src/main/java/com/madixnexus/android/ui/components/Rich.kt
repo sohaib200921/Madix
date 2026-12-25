@@ -104,13 +104,14 @@ internal class RichPainter(private val r: Rich) {
 }
 
 /** حبيبات بيضاء وسوداء دقيقة تكسر نعومة التدرّج، تتكرر فلا يظهر لها حد */
-private val Grain: ShaderBrush by lazy {
+internal val GrainTile: Bitmap by lazy {
     val side = 192
     val random = Random(7)
     val dots = IntArray(side * side) {
         val v = random.nextInt(-90, 91)
         if (v >= 0) (v shl 24) or 0xFFFFFF else (-v shl 24)
     }
-    val tile = Bitmap.createBitmap(dots, side, side, Bitmap.Config.ARGB_8888)
-    ShaderBrush(BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT))
+    Bitmap.createBitmap(dots, side, side, Bitmap.Config.ARGB_8888)
 }
+
+private val Grain: ShaderBrush by lazy { ShaderBrush(BitmapShader(GrainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)) }

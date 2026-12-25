@@ -7,14 +7,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
@@ -31,8 +38,6 @@ import com.madixnexus.android.ui.theme.Design
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.MadixTheme
 import com.madixnexus.android.ui.theme.Pile
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -50,6 +55,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** الرئيسية والباقات في تصاميم المكتبة: ترتيبها، وما يحدث حين تصل البيانات متأخرة، واختيار باقة */
 @RunWith(RobolectricTestRunner::class)
@@ -119,18 +126,22 @@ class HomeDesignTest {
     /** الإعلان يصل قبل الأرقام، على شاشة عريضة بلا سطر بحث: الصفحة تبقى من أولها */
     @Test
     @Config(qualifiers = "w800dp-h1000dp-xhdpi")
-    fun lateNumbersDoNotScrollTheHeaderAway() {
-        for (d in listOf(Designs.Ruby)) {
-            show(d)
-            await("إعلان وصل قبل الأرقام")
-            dashboard.countDown()
-            await("المتصلون الآن")
-            compose.waitForIdle()
-            assertTrue("${top("المتصلون الآن")}", top("المتصلون الآن") in 60.dp..140.dp)
-            // الإعلان بعد أرقام الرأس، والمتوقف بعده
-            assertTrue(top("الكروت") < top("إعلان وصل قبل الأرقام"))
-            assertTrue(top("إعلان وصل قبل الأرقام") < top("أجهزة MikroTik"))
-        }
+    fun lateNumbersDoNotScrollTheHeaderAway() = late(Designs.Ruby)
+
+    @Test
+    @Config(qualifiers = "w800dp-h1000dp-xhdpi")
+    fun lateNumbersDoNotScrollTheSheetAway() = late(Designs.Violet)
+
+    private fun late(d: Design) {
+        show(d)
+        await("إعلان وصل قبل الأرقام")
+        dashboard.countDown()
+        await("المتصلون الآن")
+        compose.waitForIdle()
+        assertTrue("${top("المتصلون الآن")}", top("المتصلون الآن") in 60.dp..140.dp)
+        // الإعلان بعد أرقام الرأس، والمتوقف بعده
+        assertTrue(top("الكروت") < top("إعلان وصل قبل الأرقام"))
+        assertTrue(top("إعلان وصل قبل الأرقام") < top("أجهزة MikroTik"))
     }
 
     /** الأجهزة: الأكثر متصلين أولاً، والمتوقف آخرها، ولا يُطلب يوم جهاز متوقف */
@@ -157,6 +168,55 @@ class HomeDesignTest {
         design = Designs.Teal
         compose.waitForIdle()
         assertFalse(app.looks.deepTop)
+    }
+
+    /** المفتاح يبيّن وضع الصفحة لا لون رأسها الداكن دائماً، ويبدّله من أول ضغطة */
+    @Test
+    fun modeSwitchFollowsThePage() {
+        runBlocking { app.session.setTheme(ThemeMode.Light) }
+        show(Designs.Ruby)
+        for (d in Designs.all) {
+            design = d
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("الوضع الفاتح").assertIsSelected()
+            compose.onNodeWithContentDescription("الوضع الداكن").assertIsNotSelected()
+        }
+        compose.onNodeWithContentDescription("الوضع الداكن").performClick()
+        // ينفّذه الانتقال بين الشكلين، وهو فوق التطبيق كله
+        compose.waitForIdle()
+        runBlocking { app.looks.changes.tryReceive().getOrThrow().apply() }
+        assertEquals(ThemeMode.Dark, app.session.current.theme)
+    }
+
+    /** الرزمة: الأمامية وحدها تُقرأ، والسحب يأتي بالتالية، والضغط يختارها، وما اختير من التصفية يأتي إلى الأمام */
+    @Test
+    fun theDeckTurnsAndPicks() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Violet) { Column { PackTiles(packs, Designs.Violet.board!!.packs(false), Pile.Deck, picked, "₪") { picked = it } } }
+        }
+        fun front() = compose.onNode(hasText("باقة") and hasClickAction())
+        front().assert(hasText("شهر"))
+        front().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        front().assert(hasText("أسبوع"))
+        assertNull(picked)
+        front().performClick()
+        compose.waitForIdle()
+        assertEquals(3L, picked)
+        front().performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        assertEquals(2L, picked)
+        picked = 4L
+        compose.waitForIdle()
+        front().assert(hasText("شهر"))
+        front().performClick()
+        compose.waitForIdle()
+        assertNull(picked)
+        // تدور من أولها إلى آخرها
+        front().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        front().assert(hasText("ساعة"))
     }
 
     private val packs = listOf(Category(1, "ساعة", 1.0, available = 21), Category(2, "يوم", 3.0, available = 2), Category(3, "أسبوع", 15.0, available = 1), Category(4, "شهر", 50.0, available = 0))

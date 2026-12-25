@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -18,26 +19,38 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -46,13 +59,17 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.Category
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.FitText
+import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.RichCard
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.edgeToEdge
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Pile
 import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 private val TileHeight = 140.dp
 private val Corner = 28.dp
@@ -67,7 +84,8 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
     var open by rememberSaveable { mutableStateOf(false) }
     val shown = if (open || list.indexOfFirst { it.id == selected } >= Shown) list else list.take(Shown)
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick) else shown.withIndex().chunked(2).forEach { pair ->
+        if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
+        else if (pile == Pile.Deck) PackDeck(list, tones, selected, currency, onPick) else shown.withIndex().chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { (i, p) ->
                     val on = p.id == selected
@@ -76,7 +94,7 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
                 if (pair.size == 1 && shown.size > 1) Spacer(Modifier.weight(1f))
             }
         }
-        if (shown.size < list.size) Button("كل الباقات (${Fmt.int(list.size)})", { open = true }, Modifier.fillMaxWidth(), icon = Lucide.ChevronDown, tone = Tone.Neutral, height = 46.dp)
+        if (shown.size < list.size && pile != Pile.Deck) Button("كل الباقات (${Fmt.int(list.size)})", { open = true }, Modifier.fillMaxWidth(), icon = Lucide.ChevronDown, tone = Tone.Neutral, height = 46.dp)
     }
 }
 
@@ -175,6 +193,104 @@ private fun PackWallet(list: List<Category>, tones: List<Rich>, selected: Long?,
     }
 }
 
+/** ارتفاع الباقة الأمامية من الرزمة، وما يظهر من التي خلفها وما تضيق عنها من كل جانب */
+private val DeckHeight = 200.dp
+private val DeckStep = 14.dp
+private val DeckInset = 18.dp
+
+/** ما بين الأمامية والتي سُحبت قبلها: يُخرجها كلها من الشاشة */
+private val DeckGap = 32.dp
+
+/** ما يظهر خلف الأمامية */
+private const val Behind = 2
+
+@Composable
+private fun deckHeight() = 152.dp + (DeckHeight - 152.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
+
+/**
+ * الباقات رزمة: الأمامية كلها، وخلفها حافتا ما بعدها. تُسحب الأمامية جانباً فتأتي التالية، وتدور بلا نهاية.
+ * الضغط على الأمامية يعرض كروتها وحدها، وبعده تتبع القائمة ما يُسحب إلى الأمام.
+ */
+@Composable
+private fun PackDeck(list: List<Category>, tones: List<Rich>, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+    val turns = if (list.size > 1) DeckTurns else 1
+    val first = list.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+    val pager = rememberPagerState(initialPage = list.size * (turns / 2) + first) { list.size * turns }
+    val scope = rememberCoroutineScope()
+    val pick by rememberUpdatedState(onPick)
+    val chosen by rememberUpdatedState(selected)
+    // ما اختير من التصفية يأتي إلى الأمام، وما سُحب إلى الأمام يصير المختار إن كانت القائمة مصفّاة
+    LaunchedEffect(selected, list) {
+        val at = list.indexOfFirst { it.id == selected }
+        if (at >= 0 && pager.settledPage % list.size != at) pager.animateScrollToPage(pager.settledPage - pager.settledPage % list.size + at)
+    }
+    LaunchedEffect(pager, list) {
+        snapshotFlow { pager.settledPage }.drop(1).collect { page -> if (chosen != null) list[page % list.size].id.let { if (it != chosen) pick(it) } }
+    }
+    val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
+    val tall = deckHeight()
+    val lift = DeckStep * minOf(Behind, list.size - 1)
+    HorizontalPager(
+        pager, Modifier.edgeToEdge().height(lift + tall), contentPadding = PaddingValues(horizontal = PageSide), pageSpacing = DeckGap, beyondViewportPageCount = Behind,
+    ) { page ->
+        val at = page % list.size
+        val p = list[at]
+        val on = p.id == selected
+        // صفر الأمامية، وسالب ما يُسحب بعيداً، وموجب ما خلفها
+        val away = { (page - pager.currentPage) - pager.currentPageOffsetFraction }
+        Box(
+            Modifier.zIndex(-(page - pager.currentPage).toFloat()).padding(top = lift).fillMaxWidth().height(tall).graphicsLayer {
+                val a = away()
+                if (a > 0f) {
+                    // تبقى مكانها خلف الأمامية: تضيق وترتفع بقدر بعدها
+                    translationX = side * a * (size.width + DeckGap.toPx())
+                    val near = a.coerceAtMost(Behind.toFloat())
+                    val k = 1f - near * 2 * DeckInset.toPx() / size.width
+                    scaleX = k
+                    scaleY = k
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                    translationY = -near * DeckStep.toPx()
+                    alpha = (Behind + 1 - a).coerceIn(0f, 1f)
+                } else rotationZ = -a * 3f * side
+            },
+        ) {
+            val front = page == pager.currentPage
+            RichCard(
+                tones[at % tones.size], Modifier.fillMaxSize().then(if (front) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }),
+                onClick = { if (front) onPick(if (on) null else p.id) else scope.launch { pager.animateScrollToPage(page) } },
+                corner = 30.dp, padding = PaddingValues(start = 23.dp, end = 23.dp, top = 18.dp, bottom = 16.dp),
+            ) {
+                val c = Theme.c
+                Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.textDim, maxLines = 1)
+                    if (on) {
+                        Spacer(Modifier.width(10.dp))
+                        Chosen(tones[at % tones.size])
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Image(painterResource(R.drawable.brand_mark), null, Modifier.size(34.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    p.name, style = Theme.t.title.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 36.sp),
+                )
+                Spacer(Modifier.weight(1f))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
+                    Spacer(Modifier.width(12.dp))
+                    Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Spacer(Modifier.width(6.dp))
+                    Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+                }
+            }
+        }
+    }
+}
+
+/** دورات الرزمة: تبدأ من وسطها فتُسحب إلى الجهتين */
+private const val DeckTurns = 400
+
 /** علامة الباقة المختارة */
 @Composable
 private fun Chosen(tone: Rich) {
@@ -200,6 +316,7 @@ internal fun PackTilesWait(pile: Pile) {
         Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = Peek * grow * (Shown - 1) + 128.dp + 48.dp * grow, shape = RoundedCornerShape(Corner))
         return
     }
+    if (pile == Pile.Deck) return Skeleton(Modifier.padding(top = 2.dp + DeckStep * Behind, bottom = 12.dp), height = deckHeight(), shape = RoundedCornerShape(30.dp))
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Skeleton(Modifier.weight(1f), height = TileHeight, shape = RoundedCornerShape(Corner)) } } }
     }

@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
@@ -43,6 +44,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import com.madixnexus.android.ui.theme.Mist
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -92,15 +94,17 @@ class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
 /**
  * ما تختلف به خلفية عن أخرى: المقاس، والوضع، واختيار المسؤول من صفحة التصاميم.
  * ولمشهد الإقلاع في تصميم بلا جليد: [hue] درجة لونه بدل الأزرق، و[black] أرضية سوداء.
+ * و[mist] صفحة ملوّنة لتصميم مصمت بدل الجليد كله.
  */
 @Immutable
 internal data class IceKey(
     val width: Int, val height: Int, val dark: Boolean, val plain: Boolean, val folds: Boolean, val tint: Color,
-    val hue: Color = Color.Unspecified, val black: Boolean = false,
+    val hue: Color = Color.Unspecified, val black: Boolean = false, val mist: Mist? = null,
 )
 
-internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface): IceKey? = when {
+internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface, mist: Mist? = null): IceKey? = when {
     page.black || size.width <= 0 || size.height <= 0 -> null
+    mist != null -> IceKey(size.width, size.height, dark, page.background == "plain", folds = false, tint = Color.Unspecified, mist = mist)
     else -> IceKey(
         size.width, size.height, dark, page.background == "plain", page.texture == "mesh",
         if (page.background == "tinted") page.primary else Color.Unspecified,
@@ -142,6 +146,29 @@ val LocalScene = staticCompositionLocalOf<Scene?> { null }
 val LocalOnGlass = staticCompositionLocalOf { false }
 
 /**
+ * جزء من شاشة له صفحته الملوّنة [mist] بدل صفحة التصميم: يراها ما بداخله من ستائر وأسطح شفافة، وتبقى ثابتة وهو يمرّ فوقها.
+ * بلا [mist] يبقى على صفحة التصميم.
+ */
+@Composable
+internal fun Scenic(mist: Mist?, content: @Composable BoxScope.() -> Unit) {
+    val dark = Theme.c.dark
+    val outer = LocalScene.current
+    val key = mist?.let { iceKey(LocalWindowInfo.current.containerSize, dark, PageSurface(), it) }
+    val scene = remember(key) { key?.let { Scene(Ices.ready(it)) } }
+    LaunchedEffect(key) { if (key != null && scene != null && scene.ice == null) scene.ice = withContext(Dispatchers.Default) { Ices.make(key) } }
+    CompositionLocalProvider(LocalScene provides (scene ?: outer)) {
+        Box(
+            Modifier.fillMaxSize().onPlaced { scene?.place = it }.drawBehind {
+                if (scene == null || mist == null) return@drawBehind
+                val ice = scene.ice
+                if (ice == null) drawRect(mistBrush(mist, mist.base, size)) else drawImage(ice.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), filterQuality = FilterQuality.Low)
+            },
+            content = content,
+        )
+    }
+}
+
+/**
  * خلفية الشاشات. الأولى ترسم الجليد، وما بداخلها من شاشات شفاف فوقه؛ فتتبدل الصفحات والخلفية ثابتة مكانها.
  * [solid]: ترسمه ولو كان خلفها مثله، لما يغطي التطبيق كله (كشاشة توقف الحساب).
  * وهي ما تُفتح النوافذ فوقه ([Floor])؛ و[above] ما يبقى واضحاً فوقها حينئذ. [size] مقاسها إن لم تملأ النافذة (معاينة مصغّرة).
@@ -157,10 +184,11 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, size: IntSiz
     }
     val dark = Theme.c.dark
     val page = LocalPageSurface.current
-    // التصميم المصمت صفحته لون واحد، والأسود كذلك
-    val flat = page.black || Theme.c.skin.solid != null
+    // التصميم المصمت صفحته لون واحد أو تدرّج خاص به، والأسود لون واحد دائماً
+    val skin = Theme.c.skin
+    val flat = page.black || skin.solid != null && skin.mist == null
     val ground = Theme.c.bg
-    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page)
+    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page, skin.mist)
     val scene = remember(key) { Scene(key?.let(Ices::ready)) }
     val shown = remember(key) { Animatable(if (scene.ice != null) 1f else 0f) }
     LaunchedEffect(key) {
@@ -185,7 +213,7 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, size: IntSiz
                             return@drawBehind
                         }
                         val ice = scene.ice
-                        if (ice == null || shown.value < 1f) drawRect(iceBrush(base, this.size))
+                        if (ice == null || shown.value < 1f) drawRect(key?.mist?.let { mistBrush(it, base, this.size) } ?: iceBrush(base, this.size))
                         if (ice != null) {
                             drawImage(ice.image, dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
                         }
@@ -227,13 +255,15 @@ private fun ink(rgb: Long, alpha: Float) = Color(rgb or 0xFF000000).copy(alpha =
 
 private fun IceKey.tone(color: Color) = if (hue == Color.Unspecified) color.toward(tint) else color.toward(hue, 1f)
 
-private fun baseStops(key: IceKey): List<Color> =
+private fun baseStops(key: IceKey): List<Color> = key.mist?.base ?:
     if (key.black) List(3) { Color.Black } else (if (key.dark) DarkBase else if (key.plain) PlainBase else LightBase).map(key::tone)
 
 private fun iceBrush(stops: List<Color>, size: Size) = Brush.linearGradient(
     0f to stops[0], 0.45f to stops[1], 1f to stops[2],
     start = Offset(size.width * 0.9f, 0f), end = Offset(size.width * 0.1f, size.height),
 )
+
+private fun mistBrush(mist: Mist, stops: List<Color>, size: Size) = Brush.verticalGradient(stops, 0f, size.height * mist.end)
 
 private val LightGlows = listOf(
     Light(380f, 60f, 190f, 130f, ink(0xFFFFFF, 0.8f)),
@@ -311,6 +341,24 @@ private class IcePainter(private val key: IceKey) {
         }
     }
 
+    /** الصفحة الملوّنة: تدرّجها، ثم كل ضوء دائرة تُمدّ على مقاسه، ثم الحبيبات */
+    fun mist(canvas: Canvas, mist: Mist) {
+        val base = mist.base.map { it.toArgb() }.toIntArray()
+        canvas.drawPaint(Paint(Paint.DITHER_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h * mist.end, base, null, Shader.TileMode.CLAMP) })
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+        mist.glows.forEach { g ->
+            val from = g.color.copy(alpha = g.color.alpha * strength)
+            // كما في التصميم: يخفّ بانتظام حتى يذوب
+            glow.shader = RadialGradient(0f, 0f, 1f, intArrayOf(from.toArgb(), from.copy(alpha = from.alpha * 0.44f).toArgb(), from.copy(alpha = 0f).toArgb()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+            canvas.save()
+            canvas.translate(g.x * w, g.y * h)
+            canvas.scale(g.rx * w, g.ry * h)
+            canvas.drawCircle(0f, 0f, 1f, glow)
+            canvas.restore()
+        }
+        if (mist.grain > 0f) canvas.drawPaint(Paint().apply { shader = BitmapShader(GrainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT); alpha = (mist.grain * 255).roundToInt() })
+    }
+
     fun folds(canvas: Canvas, list: List<Fold>) {
         val fold = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(max(1f, 1.3f * unit)), BlurMaskFilter.Blur.NORMAL) }
         val stretch = Matrix().apply { setScale(sx, sy) }
@@ -329,7 +377,7 @@ private fun drawIce(key: IceKey): Ice {
     val painter = IcePainter(key)
     val sharp = createBitmap(painter.w, painter.h)
     val canvas = Canvas(sharp)
-    painter.ground(canvas)
+    if (key.mist != null) painter.mist(canvas, key.mist) else painter.ground(canvas)
     if (key.folds) painter.folds(canvas, painter.folds)
     val soft = soften(sharp, 9f * painter.unit, if (key.dark) 1.15f else 1.5f, if (key.dark) 64f else null)
     return Ice(sharp, soft, Size(key.width.toFloat(), key.height.toFloat()))

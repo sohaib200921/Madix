@@ -146,6 +146,7 @@ internal val Palette.black get() = dark && bg == Color.Black
 internal fun lookOf(p: Palette) = if (p.black) BlackLook else if (p.dark) DarkLook else LightLook
 
 private val FillStops = floatArrayOf(0f, 0.6f, 1f)
+private val RampStops = floatArrayOf(0f, 1f)
 internal val RimStops = floatArrayOf(0f, 0.3f, 0.62f, 1f)
 
 /** تدرّج بزاوية كما في CSS: طرفاه عند زوايا المستطيل */
@@ -266,6 +267,8 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     private var rim: Shader? = null
     private var pool: Shader? = null
     private var gloss: Shader? = null
+    private var ramp: Shader? = null
+    private var rampFor: Any? = null
 
     private fun prepare(scope: DrawScope, size: Size, look: Look, lit: Boolean): Cut {
         val dp = scope.density
@@ -288,7 +291,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         val f = prepare(scope, size, look, lit = pane.bright && (tint == Color.Unspecified || !palette.dark))
         val dp = scope.density
         val canvas = scope.drawContext.canvas.nativeCanvas
-        palette.skin.solid?.let { return plain(canvas, f, it, palette, onGlass, tint, shade, dp) }
+        palette.skin.solid?.let { return plain(canvas, f, it, palette, ice?.takeIf { _ -> palette.skin.mist != null }?.clearAt(at), onGlass, tint, shade, dp) }
         // الظل: عريض تحت البطاقة، وخفيف حولها. ما على زجاج لا يلقي ظلاً عريضاً
         if (shade) shadow(canvas, f, look.shade, look.shadeAlpha, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = ice == null)
         when {
@@ -307,16 +310,24 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     }
 
     /** السطح المصمت: ظله، ثم لونه حسب مكانه ونوعه، ثم مسحة لون حالته */
-    private fun plain(canvas: android.graphics.Canvas, f: Cut, solid: Solid, palette: Palette, onCard: Boolean, tint: Color, shade: Boolean, dp: Float) {
-        if (shade && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = false)
+    private fun plain(canvas: android.graphics.Canvas, f: Cut, solid: Solid, palette: Palette, page: Shader?, onCard: Boolean, tint: Color, shade: Boolean, dp: Float) {
+        val sheer = solid.card.alpha < 1f
+        if (shade && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = sheer)
+        // البطاقة الشفافة تُرى منها الصفحة، لا ما يمرّ تحتها
+        if (sheer && !onCard && page != null) f.fill(canvas, paint { shader = page })
         val body = when {
             pane == Pane.Thumb -> solid.thumb
             !onCard || tint != Color.Unspecified -> solid.card
             pane == Pane.Lit -> solid.lit
             else -> solid.inner
         }
-        f.fill(canvas, paint { color = body.toArgb() })
+        if (body == solid.card && solid.fade != Color.Unspecified) f.fill(canvas, paint { shader = ramp(f.size, solid) }) else f.fill(canvas, paint { color = body.toArgb() })
         if (tint != Color.Unspecified) f.fill(canvas, paint { color = palette.wash(tint, chip = pane.bright).toArgb() })
+    }
+
+    private fun ramp(size: Size, solid: Solid): Shader = ramp?.takeIf { rampFor == size to solid } ?: slope(size.width, size.height, 165.0, intArrayOf(solid.card.toArgb(), solid.fade.toArgb()), RampStops).also {
+        ramp = it
+        rampFor = size to solid
     }
 
     fun over(scope: DrawScope, tint: Color, palette: Palette) {
@@ -551,7 +562,7 @@ private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, va
         val f = Cut(shape.createOutline(size, layoutDirection, this), size)
         val canvas = drawContext.canvas.nativeCanvas
         fun ground(strength: Float) {
-            if (solid != null) f.fill(canvas, paint { color = palette.bg.copy(alpha = strength * d).toArgb() })
+            if (solid != null && (palette.skin.mist == null || ice == null)) f.fill(canvas, paint { color = palette.bg.copy(alpha = strength * d).toArgb() })
             else if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
         }
         if (bare) ground(1f)

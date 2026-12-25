@@ -87,9 +87,13 @@ import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Initial
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalOnGlass
+import com.madixnexus.android.ui.components.LocalPageSurface
+import com.madixnexus.android.ui.components.LocalScene
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RoundIcon
+import com.madixnexus.android.ui.components.Scene
+import com.madixnexus.android.ui.components.Scenic
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Status
@@ -120,6 +124,7 @@ import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.theme.Block
+import com.madixnexus.android.ui.theme.Lead
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
@@ -193,7 +198,10 @@ fun HomeScreen() {
         }
     }
 
-    Backdrop {
+    // الصفحة الملوّنة خلف الرأس، وفي الداكن قد تكون صفحة التصميم نفسها فلا تُرسم ثانية
+    val head = board?.head(c)
+    val own = head != null && (LocalPageSurface.current.black || c.skin.mist !== head)
+    Backdrop { Scenic(head.takeIf { own }) {
         val ptr = rememberPullToRefreshState()
         val list = rememberLazyListState()
         val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 12 } }
@@ -207,8 +215,11 @@ fun HomeScreen() {
         val finder = if (wide) 0.dp else FinderHeight + 12.dp
         // الرأس الملوّن: ما فوقه بألوانه، وساعة الهاتف كذلك
         val rich = board?.hero?.takeIf { board.flood }
-        val flood = rich?.let { rememberFlood(list, it) }
+        val sheet = if (head != null) rememberSheet(list) else null
+        val flood = rich?.takeIf { sheet == null }?.let { rememberFlood(list, it) }
         val below = 34.dp
+        // ما على الورقة لا يرى الصفحة الملوّنة خلفها
+        val onSheet = remember { Scene(null) }
         if (rich != null && !still) DisposableEffect(app) {
             app.looks.deepTop = true
             onDispose { app.looks.deepTop = false }
@@ -226,8 +237,8 @@ fun HomeScreen() {
                 PullToRefreshDefaults.Indicator(state = ptr, isRefreshing = load.refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top + headerHeight), containerColor = c.raised, color = c.primary)
             },
         ) {
-            LazyColumn(
-                if (flood != null) Modifier.fillMaxSize().flood(flood, below) else Modifier.fillMaxSize(),
+            CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { LazyColumn(
+                Modifier.fillMaxSize().then(if (sheet != null) Modifier.sheet(sheet, top + headerHeight) else if (flood != null) Modifier.flood(flood, below) else Modifier),
                 state = list,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + headerHeight + 4.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -246,17 +257,18 @@ fun HomeScreen() {
                 }
                 val d = load.data
                 // في الرأس الملوّن تأتي بعد أرقامه، في مكان واحد قبل وصول البيانات وبعده. وفي غيره أول الصفحة
-                if (flood == null) notices()
+                if (rich == null) notices()
                 when {
                     d != null -> {
                         val down = !(busy && focus.state == "incident") && d.kpi.routersTotal > d.kpi.routersOnline && d.routers.any { !it.online }
                         val go: (Any) -> Unit = { r -> nav.navigate(r) }
                         if (board != null) {
-                            val room = screen - top - clearance + OrbTuck - headerHeight - finder - 144.dp
+                            val room = screen - top - clearance + OrbTuck - headerHeight - finder - (if (board.lead == Lead.Center) 196.dp else 144.dp)
                             val numbers = if (Block.Bento in board.blocks) BentoHeight else StripHeight
+                            val acts = if (Block.Actions in board.blocks && quick.isNotEmpty()) 118.dp else 0.dp
                             boardHome(
-                                board, d, x, currency, down = down, chart = chartHeight(room, listOf(numbers + 12.dp, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp),
-                                open = open, go = go, between = { if (flood != null) notices() },
+                                board, d, x, currency, down = down, chart = chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp),
+                                quick = quick, open = open, go = go, between = { if (rich != null) notices() },
                             )
                             rest(d, x, currency, s.can("reports.view"), open, go)
                             return@LazyColumn
@@ -269,12 +281,12 @@ fun HomeScreen() {
                         )
                     }
                     load.error != null -> {
-                        item(key = if (flood != null) FloodEnd else "error") { OnHead(rich) { ErrorState(load.error ?: "", { loader.refresh() }) } }
-                        if (flood != null) notices()
+                        item(key = if (rich != null) FloodEnd else "error") { OnHead(rich) { ErrorState(load.error ?: "", { loader.refresh() }) } }
+                        if (rich != null) notices()
                     }
-                    flood != null -> {
+                    rich != null -> {
                         item(key = FloodEnd) { OnHead(rich) { Skeleton(Modifier.padding(top = 10.dp, bottom = 24.dp), height = 250.dp, shape = HeroShape) } }
-                        item(key = "sk2") { Skeleton(height = StripHeight, shape = CardShape) }
+                        item(key = "sk2") { Skeleton(Modifier.padding(top = if (sheet != null) SheetTop else 0.dp), height = StripHeight, shape = CardShape) }
                         notices()
                         item(key = "sk3") { Skeleton(height = 220.dp, shape = CardShape) }
                     }
@@ -289,15 +301,16 @@ fun HomeScreen() {
                         item(key = "sk3") { Skeleton(height = 220.dp, shape = CardShape) }
                     }
                 }
-            }
+            } }
         }
         // الرأس ثابت، والصفحة تذوب تحته
-        if (flood != null) FloodBar(flood, top + headerHeight, below, screen) { under }
+        if (sheet != null) SheetBar(sheet, top + headerHeight, head!!.base.first()) { under }
+        else if (flood != null) FloodBar(flood, top + headerHeight, below, screen) { under }
         else Box(Modifier.fillMaxWidth().height(top + headerHeight + 14.dp).veil(14.dp) { under })
         OnHead(rich) { Header(
             Modifier.statusBarsPadding().height(headerHeight).padding(horizontal = 18.dp),
             name = s.user?.name ?: "", network = s.network?.name ?: "",
-            alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
+            dark = c.dark, alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
             onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
             onMode = { night, from -> app.looks.mode(s.modeFor(night), night, from) },
         ) {
@@ -306,7 +319,7 @@ fun HomeScreen() {
                 RoundIcon(Lucide.Search, onSearch, label = "بحث")
             }
         } }
-    }
+    } }
     val shown = pop
     val data = load.data
     if (shown != null && data != null) {
@@ -320,10 +333,11 @@ private fun OnHead(rich: Rich?, content: @Composable () -> Unit) {
     if (rich == null) content() else CompositionLocalProvider(LocalPalette provides rich.palette, LocalOnGlass provides true) { content() }
 }
 
+/** [dark]: وضع الصفحة نفسها، فالرأس الملوّن داكن في الوضعين */
 @Composable
 private fun Header(
     modifier: Modifier,
-    name: String, network: String, alerts: Int, showAlerts: Boolean, onAlerts: () -> Unit, onProfile: () -> Unit,
+    name: String, network: String, dark: Boolean, alerts: Int, showAlerts: Boolean, onAlerts: () -> Unit, onProfile: () -> Unit,
     onMode: (night: Boolean, from: Offset) -> Unit,
     more: @Composable () -> Unit,
 ) {
@@ -343,7 +357,7 @@ private fun Header(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             more()
             if (showAlerts) RoundIcon(Lucide.Bell, onAlerts, badge = alerts, label = "التنبيهات")
-            DayNight(c.dark, onChange = onMode)
+            DayNight(dark, onChange = onMode)
         }
     }
 }

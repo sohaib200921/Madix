@@ -38,6 +38,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.intl.LocaleList
@@ -209,6 +210,7 @@ import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.Looked
 import com.madixnexus.android.ui.theme.MadixTheme
+import com.madixnexus.android.ui.theme.Pile
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -895,7 +897,9 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }?.id ?: -1
         // القائمة الجانبية المغلقة خارج الشاشة، ونصوصها تتجمع عند حافتها
         val wide = 0f..<(top?.let { r -> compose.onAllNodes(isRoot()).fetchSemanticsNodes().firstOrNull { it.root === r } }?.size?.width?.toFloat() ?: 0f)
-        val seen = nodes.filter { it.root === top && SemanticsProperties.EditableText !in it.config && it.positionInRoot.x in wide && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
+        // ما تغطيه بطاقة أمامه كله، كبطاقات الرزمة الخلفية
+        fun covered(n: SemanticsNode) = generateSequence(n) { it.parent }.any { SemanticsProperties.HideFromAccessibility in it.config }
+        val seen = nodes.filter { it.root === top && !covered(it) && SemanticsProperties.EditableText !in it.config && it.positionInRoot.x in wide && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
             val out = mutableListOf<TextLayoutResult>()
             val _ = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
             Triple(n, area(n), out.firstOrNull()?.layoutInput?.text?.text.orEmpty())
@@ -1047,6 +1051,14 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
         // باقة من وسط الباقات الملوّنة
         if (name == "cards-pick") {
+            if (design().board?.pile == Pile.Deck) {
+                // الرزمة: تُقلَّب إلى التالية ثم تُختار
+                fun front() = compose.onAllNodes(hasText("باقة") and hasClickAction())[0]
+                front().performTouchInput { swipeRight() }
+                settle()
+                front().performTouchInput { click() }
+                return settle()
+            }
             // أعلى البطاقة: ما تحته قد تغطيه بطاقة أخرى
             if (design().board != null) compose.onAllNodes(hasText("أسبوع") and hasClickAction())[0].performTouchInput { click(Offset(centerX, 24.dp.toPx())) }
             return settle()
