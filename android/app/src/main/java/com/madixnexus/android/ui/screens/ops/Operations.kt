@@ -270,7 +270,7 @@ internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected:
             Row(
                 Modifier
                     .chipSpot(track, key)
-                    .then(if (on) Modifier.glass(ChipShape, Pane.Lit, shade = false) else Modifier)
+                    .then(if (on) Modifier.glass(ChipShape, Pane.Thumb, shade = false) else Modifier)
                     .clip(ChipShape)
                     .pressable(haptic = false) { if (!on) onSelect(key) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),

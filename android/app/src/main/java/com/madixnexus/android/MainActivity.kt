@@ -8,6 +8,7 @@ import android.os.SystemClock
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,7 +19,10 @@ import com.madixnexus.android.core.NightMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
 import com.madixnexus.android.ui.components.Ices
-import com.madixnexus.android.ui.theme.MadixTheme
+import com.madixnexus.android.ui.theme.Looked
+import com.madixnexus.android.ui.theme.dayDesign
+import com.madixnexus.android.ui.theme.isDark
+import com.madixnexus.android.ui.theme.nightDesign
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -63,13 +67,14 @@ class MainActivity : FragmentActivity() {
         setContent {
             val session by app.session.state.collectAsState()
             // شاشة الإقلاع في المرة التالية بلون الثيم المختار
-            LaunchedEffect(session.loaded, session.theme) {
-                if (session.loaded) NightMode.sync(this@MainActivity, session.theme)
+            val systemDark = isSystemInDarkTheme()
+            LaunchedEffect(session.loaded, session.theme, session.design, session.designNight) {
+                if (!session.loaded) return@LaunchedEffect
+                NightMode.sync(this@MainActivity, session.theme)
+                NightMode.splash(this@MainActivity, (if (session.theme.isDark(systemDark)) session.nightDesign else session.dayDesign).splash)
             }
             CompositionLocalProvider(LocalApp provides app) {
-                MadixTheme(session.theme, session.network) {
-                    if (session.loaded) MadixRoot()
-                }
+                Looked(session, app.looks) { if (session.loaded) MadixRoot() }
             }
         }
     }

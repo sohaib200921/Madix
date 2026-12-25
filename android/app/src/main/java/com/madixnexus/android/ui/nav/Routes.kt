@@ -144,6 +144,7 @@ import java.net.URLEncoder
 
 // الإعدادات
 @Serializable data object SettingsR
+@Serializable data object DesignsR
 @Serializable data object AccountR
 @Serializable data object SecurityR
 @Serializable data object NetworksR

@@ -36,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -106,6 +107,7 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
 @Composable
@@ -125,6 +127,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     val nav = LocalNav.current
     val s by app.session.state.collectAsState()
     val c = Theme.c
+    val currency = s.network?.currency ?: "₪"
     val run = rememberRunner()
     val pager = rememberPager("cards:$batch:$status:$category", mapOf("batch" to batch, "status" to (status ?: ""), "category" to category)) { page, f ->
         val r = app.repo.cards(page, f)
@@ -214,12 +217,19 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         }
     }
 
+    // لوحة التصميم: الباقات مربعات ملوّنة، والبحث من زر الرأس، وبقية الأقسام خلف زر «المزيد»
+    val board = Theme.design.board.takeIf { root && !selecting }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var more by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
     val packs by rememberLoader("cards-packs") { if (root) app.repo.categories().items.filter { it.active } else emptyList() }.first
     val list = rememberLazyListState()
 
     Screen(
         if (selecting) "$n محدد" else title ?: "الكروت",
-        subtitle = if (!selecting && st.total > 0) "${Fmt.int(st.total)} كرت" else null,
+        // في اللوحة ملخصها يكفي، ويظهر العدد لما صُفّي
+        subtitle = if (!selecting && st.total > 0 && (board == null || f.any { (_, v) -> v != null && v.toString().isNotBlank() })) "${Fmt.int(st.total)} كرت" else null,
         back = !root || selecting,
         onBack = if (selecting) ({ clear() }) else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
@@ -230,6 +240,13 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         actions = {
             if (selecting) {
                 RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } }, label = "تحديد الكل")
+            } else if (board != null) {
+                RoundIcon(Lucide.Search, {
+                    searching = !searching
+                    if (searching) scope.launch { list.scrollToItem(0) } else if (f.s("q").isNotEmpty()) pager.filter("q", "")
+                }, tint = if (searching) c.primary else c.text, label = "بحث")
+                RoundIcon(Lucide.SlidersHorizontal, { showFilters = true }, badge = activeFilters, label = "تصفية")
+                RoundIcon(Lucide.Ellipsis, { more = true }, label = "المزيد")
             } else {
                 if (s.can("check.use", "cards.view")) RoundIcon(Lucide.ScanLine, { nav.navigate(LookupR()) }, label = "فحص كرت")
                 if (s.can("cards.export") && st.total > 0) RoundIcon(Lucide.Download, { exporting = "all" }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
@@ -245,12 +262,24 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         }) else null,
     ) {
         // مكان الباقات والأرقام محجوز من البداية: ما يُضاف فوق القائمة بعد ظهورها يدفعها خارج النظر
-        if (root && !selecting) {
+        if (board != null) {
+            if (searching) item(key = "search") {
+                SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(top = 2.dp, bottom = 12.dp), focus = f.s("q").isEmpty())
+            }
             item(key = "packs") {
+                val all = packs.data
+                when {
+                    all == null -> if (packs.error == null) PackTilesWait()
+                    all.isNotEmpty() -> PackTiles(all, board.packs(c.dark), f.l("category"), currency) { pager.filter("category", it) }
+                }
+            }
+        }
+        if (root && !selecting) {
+            if (board == null) item(key = "packs") {
                 val list = packs.data
                 when {
                     list == null -> if (packs.error == null) PacksWait()
-                    list.isNotEmpty() -> Packs(list, f.l("category"), s.network?.currency ?: "₪") { pager.filter("category", it) }
+                    list.isNotEmpty() -> Packs(list, f.l("category"), currency) { pager.filter("category", it) }
                 }
             }
             item(key = "sum") {
@@ -262,7 +291,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (links.isNotEmpty() && !selecting) item(key = "links") {
+        if (links.isNotEmpty() && !selecting && board == null) item(key = "links") {
             Row(
                 Modifier.edgeToEdge().horizontalScroll(rememberScrollState()).padding(horizontal = PageSide),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -272,12 +301,14 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
             Spacer(Modifier.height(12.dp))
         }
         item(key = "head") {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
-                CompositionLocalProvider(LocalOnGlass provides true) { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }) }
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = if (board != null) 8.dp else 12.dp, bottom = 4.dp)) {
+                if (board == null) {
+                    CompositionLocalProvider(LocalOnGlass provides true) { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }) }
+                    Spacer(Modifier.height(4.dp))
+                }
                 TextTabs(
                     StatusFilters, f.s("status"), { pager.filter("status", it) },
-                    counts = counts?.let {
+                    counts = counts?.takeIf { board == null }?.let {
                         buildMap {
                             put("available", it.available ?: it.new)
                             put("sold", it.sold)
@@ -305,7 +336,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         val first = st.items.firstOrNull()?.id
         paged(st, pager::more, pager::retry, Lucide.Ticket, "لا توجد كروت", key = { it.id }, flat = true) { card ->
             CardLine(
-                card, line = card.id != first,
+                card, line = card.id != first && board == null,
                 selected = allMatching || card.id in selected,
                 selecting = selecting,
                 onClick = {
@@ -319,6 +350,17 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
             )
         }
         item(key = "__end") { Spacer(Modifier.height(6.dp)) }
+    }
+
+    if (more) Sheet("الكروت", { more = false }) {
+        val acts = links.map { m ->
+            Act(m.label, m.icon, c.primary) {
+                more = false
+                nav.navigate(if (m.route is GenerateR) GenerateR(f.l("category")) else m.route)
+            }
+        }
+        val export = if (s.can("cards.export") && st.total > 0) listOf(Act("تصدير", Lucide.Download, c.primary, enabled = !exporter.busy) { more = false; exporting = "all" }) else emptyList()
+        ActionGrid(acts + export)
     }
 
     if (showFilters) FiltersSheet(f, onDismiss = { showFilters = false }) { k, v -> pager.filter(k, v) }

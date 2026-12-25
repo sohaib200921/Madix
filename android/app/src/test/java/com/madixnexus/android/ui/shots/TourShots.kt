@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import com.madixnexus.android.data.AccountBlocked
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalScene
 import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.screens.admin.AuditScreen
 import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
@@ -99,6 +101,8 @@ import com.madixnexus.android.ui.screens.cards.MonitorScreen
 import com.madixnexus.android.ui.screens.cards.PrintScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
 import com.madixnexus.android.ui.screens.cards.TemplateScreen
+import com.madixnexus.android.ui.screens.designs.DesignsScreen
+import com.madixnexus.android.ui.screens.designs.TrialPill
 import com.madixnexus.android.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
@@ -196,6 +200,8 @@ import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.shell.tabsFor
+import com.madixnexus.android.ui.theme.Designs
+import com.madixnexus.android.ui.theme.Looked
 import com.madixnexus.android.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -666,6 +672,13 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "blocked" to { BlockedScreen(AccountBlocked("الحساب موقوف", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", true, "https://wa.me/970000000000")) },
         "expired" to { BlockedScreen(AccountBlocked("انتهت مدة الاشتراك", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", false, null)) },
         "settings" to { SettingsScreen() },
+        "designs" to { DesignsScreen() },
+        "designs-next" to { DesignsScreen() },
+        "designs-cards" to { DesignsScreen() },
+        "designs-network" to { DesignsScreen() },
+        "designs-menu" to { DesignsScreen() },
+        "designs-look" to { DesignsScreen() },
+        "design-trial" to { Trying() },
         "networks" to { NetworksScreen() },
         "about" to { AboutScreen() },
         "server" to { ServerScreen() },
@@ -676,6 +689,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /** النافذة: الشاشة التي تفتح منها، ثم ما يُضغط فيها بالترتيب */
     private val openers = mapOf(
+        "design-night" to "designs>الوضع الداكن",
         "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
         "subs-filter" to "subscribers>تصفية", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
         "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",
@@ -718,6 +732,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         return openers.filterKeys { "windows" in only || it in only }.map { (name, way) -> name to from.getValue(way.substringBefore('>')) }
     }
 
+    private fun design() = Designs.of(System.getenv("TOUR_DESIGN"))
+
     protected fun tour(mode: ThemeMode, asked: Boolean = false) {
         val only = System.getenv("TOUR_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         if (asked) assumeTrue("بلا TOUR_ONLY", only.isNotEmpty())
@@ -726,14 +742,22 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         // شاشات متجاورة في كل جزء، فالمتشابهة منها تُحمَّل مرة واحدة
         val list = if (part == null) all else all.chunked((all.size + Parts - 1) / Parts).getOrNull(part).orEmpty()
         if (list.isEmpty()) return
+        // TOUR_DESIGN=teal: الجولة نفسها بتصميم آخر من مكتبة التصاميم
+        val design = design()
+        // ما تعرضه الإعدادات والمكتبة على أنه المختار: الوضع والتصميم المصوَّران
+        runBlocking {
+            app.session.setTheme(mode)
+            app.session.setDesigns(design.key, null)
+        }
         var current by mutableStateOf(list.first())
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
                 // كما في جذر التطبيق: خلفية واحدة والصفحات فوقها
-                MadixTheme(mode) { Backdrop { key(current.first) { Alone(current.second) } } }
+                MadixTheme(mode, design = design) { Backdrop { key(current.first) { Alone(current.second) } } }
             }
         }
-        val folder = mode.name.lowercase()
+        // التصميم الأول بلا لاحقة، وغيره في مجلد باسمه: light-teal
+        val folder = mode.name.lowercase() + if (design == Designs.Ice) "" else "-${design.key}"
         val cut = StringBuilder()
         val mixed = StringBuilder()
         val missing = StringBuilder()
@@ -743,6 +767,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 val part = app.repo.fieldTasks().items.first()
                 app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = part.id, itemName = part.name, unit = part.unit, qty = "1"))
                 app.field.saveDraftPhoto(3, sitePhoto())
+            }
+            // المفضلة في شاشة واحدة من المكتبة
+            if (source.startsWith("design")) runBlocking {
+                app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
             }
             if (source in Canned) moveTo(managed.value.url("/").toString().trimEnd('/'))
             current = screen
@@ -775,6 +803,20 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
         File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
         if (windows) File("build/shots/$place/$folder/missing$tail.txt").writeText(missing.toString())
+    }
+
+    /** التطبيق كله وقت تجربة التصميم الآخر، وفوقه شريط التجربة */
+    @Composable
+    private fun Trying() {
+        val s by app.session.state.collectAsState()
+        CompositionLocalProvider(LocalScene provides null) {
+            Looked(s, app.looks) {
+                Backdrop {
+                    MainShell()
+                    TrialPill(true)
+                }
+            }
+        }
     }
 
     /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
@@ -900,6 +942,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
     private val taps = mapOf(
+        "designs-next" to "الفيروزي", "designs-cards" to "الفيروزي>الكروت", "designs-network" to "الفيروزي>الشبكة", "designs-menu" to "الفيروزي>القائمة",
         "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
@@ -948,6 +991,11 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         if (name.startsWith("menu")) {
             runBlocking { app.session.setMenuOpen(if (name == "menu-open") setOf("الكروت") else emptySet()) }
             compose.waitForIdle()
+        }
+        if (name == "design-trial") {
+            app.looks.start(Designs.all.first { it != design() }, dark = app.session.current.theme == ThemeMode.Dark)
+            settle()
+            return
         }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // خطوات متتابعة بينها >

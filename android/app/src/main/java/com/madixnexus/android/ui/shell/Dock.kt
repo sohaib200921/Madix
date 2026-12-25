@@ -121,7 +121,7 @@ private val BarHeight = 76.dp
 private val BarSide = 14.dp
 private val FooterGap = 5.dp
 
-private val OrbSize = 62.dp
+internal val OrbSize = 62.dp
 
 /** بُعد أعلى الشريط عن أعلى الزر الطافي فوق قاعه */
 private val OrbRise = OrbSize / 2 + BasinRise
@@ -281,13 +281,13 @@ private fun DockItem(tab: Tab, on: Boolean, menu: Boolean, modifier: Modifier, o
     }
 }
 
-/** زر الإجراءات السريعة: كرة زجاج زرقاء تطفو فوق القاع */
+/** زر الإجراءات السريعة: كرة لامعة بلون التصميم تطفو فوق القاع */
 @Composable
 private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     val press = remember { MutableInteractionSource() }
     val turn by animateFloatAsState(if (open) 45f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium), label = "turn")
-    val dark = Theme.c.dark
+    val ink = Theme.c.skin.orb
     Box(
         modifier
             .size(OrbSize)
@@ -296,21 +296,21 @@ private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
                 radius = 22.dp.toPx()
                 spread = -9.dp.toPx()
                 offset = Offset(0f, 16.dp.toPx())
-                color = if (dark) Color(0xFF020817) else Color(0xFF083EAA)
+                color = ink.far
                 alpha = 0.72f
             }
             .dropShadow(CircleShape) {
                 radius = 8.dp.toPx()
                 spread = -2.dp.toPx()
                 offset = Offset(0f, 4.dp.toPx())
-                color = Color(0xFF083EAA)
+                color = ink.near
                 alpha = 0.3f
             }
             .drawWithCache {
                 val r = size.minDimension / 2
-                val body = Brush.linearGradient(0f to Color(0xFF4D9DFF), 0.78f to Color(0xFF0D50C8), start = Offset(size.width * 0.6f, 0f), end = Offset(size.width * 0.4f, size.height))
-                val shine = Brush.radialGradient(0f to Color(0xD9BEDEFF), 0.62f to Color(0x00BEDEFF), center = Offset(r, r * 0.12f), radius = r * 1.6f)
-                val rim = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.9f), 0.4f to Color.White.copy(alpha = 0.28f), 0.7f to Color.White.copy(alpha = 0.3f), 1f to Color(0xFF96CDFF).copy(alpha = 0.95f))
+                val body = Brush.linearGradient(0f to ink.top, 0.78f to ink.bottom, start = Offset(size.width * 0.6f, 0f), end = Offset(size.width * 0.4f, size.height))
+                val shine = Brush.radialGradient(0f to ink.shine, 0.62f to ink.shine.copy(alpha = 0f), center = Offset(r, r * 0.12f), radius = r * 1.6f)
+                val rim = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.9f), 0.4f to Color.White.copy(alpha = 0.28f), 0.7f to Color.White.copy(alpha = 0.3f), 1f to ink.rim.copy(alpha = 0.95f))
                 val line = 1.2.dp.toPx()
                 onDrawBehind {
                     drawCircle(body)
@@ -326,103 +326,6 @@ private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
         contentAlignment = Alignment.Center,
     ) {
         Icon(Lucide.Plus, "إجراءات سريعة", tint = Color.White, modifier = Modifier.size(28.dp).rotate(turn))
-    }
-}
-
-/** الاختصارات تنتشر في قوس فوق النواة، وفوقه زر تخصيصها؛ [dockHeight] ارتفاع الشريط بتذييله من أسفل الشاشة */
-@Composable
-fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (Module) -> Unit, onArrange: () -> Unit, onDismiss: () -> Unit) {
-    val p by animateFloatAsState(if (open) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 260f), label = "radial")
-    if (p <= 0.001f && !open) return
-    BackHandler(open, onDismiss)
-    val n = actions.size
-    // تقدّم كل عنصر: تتتابع العناصر بفارق بسيط، وترتدّ معاً مع ارتداد الحركة فوق نهايتها
-    fun local(i: Int) = if (p >= 1f) p else ((p - i * 0.05f) / (1f - (n - 1) * 0.05f).coerceAtLeast(0.2f)).coerceIn(0f, 1f)
-    // قبل قياس الشريط (لا يحدث عملياً): تقدير بلا تكبير الخط
-    val dock = if (dockHeight > 0.dp) dockHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // صف منحنٍ فوق النواة: تباعد أفقي ثابت تتسع له الأسماء، وارتفاع على قوس ناقص يعلو وسطه
-        val step = if (n > 1) minOf(QuickStep, minOf(QuickReach, maxWidth / 2 - 31.dp) * 2 / (n - 1)) else 120.dp
-        val room = maxOf(step - 4.dp, QuickCircle)
-        // الصفحة خلفها مموّهة (في MainShell)، ولمسها يغلقها
-        Box(
-            Modifier
-                .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
-        )
-        // كل عنصر يُقاس بحجمه الكامل ويوضع مركز دائرته على نقطته من القوس
-        Layout(
-            content = {
-                actions.forEachIndexed { i, a ->
-                    QuickItem(a, room, Modifier.graphicsLayer { val t = local(i).coerceIn(0f, 1f); alpha = t; scaleX = 0.4f + 0.6f * t; scaleY = scaleX }) {
-                        onDismiss()
-                        onOpen(a)
-                    }
-                }
-                ArrangeChip(Modifier.graphicsLayer { alpha = p.coerceIn(0f, 1f) }, onArrange)
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) { measurables, constraints ->
-            val chip = measurables.last().measure(Constraints())
-            val items = measurables.dropLast(1).map { it.measure(Constraints(maxWidth = room.roundToPx())) }
-            val half = constraints.maxWidth / 2f
-            val reach = QuickReach.toPx()
-            val circle = (QuickCircle / 2).toPx()
-            // أخفض العناصر، في الطرفين، يبقى باسمه فوق الشريط ولو كان اسمه سطرين
-            val edge = listOfNotNull(items.firstOrNull(), items.lastOrNull()).maxOfOrNull { it.height } ?: 0
-            val low = maxOf(82.dp.toPx(), edge - circle + 6.dp.toPx())
-            val rise = 80.dp.toPx()
-            val cy = constraints.maxHeight - dock.toPx() + (OrbSize / 2).toPx()
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                var top = cy
-                items.forEachIndexed { i, item ->
-                    val x = if (n > 1) (i - (n - 1) / 2f) * step.toPx() else 0f
-                    val y = -(low + rise * sqrt((1f - (x / reach).pow(2)).coerceAtLeast(0f)))
-                    top = minOf(top, cy + y - circle)
-                    // العناصر تنطلق من النواة إلى أماكنها
-                    val t = local(i)
-                    item.placeRelative((half + x * t - item.width / 2f).roundToInt(), (cy + y * t - circle).roundToInt())
-                }
-                chip.place(((constraints.maxWidth - chip.width) / 2f).roundToInt(), (top - 22.dp.toPx() - chip.height).roundToInt().coerceAtLeast(0))
-            }
-        }
-    }
-}
-
-private val QuickCircle = 54.dp
-private val QuickStep = 60.dp
-
-/** أبعد عنصر عن منتصف القوس */
-private val QuickReach = 150.dp
-
-/** اختصار: دائرته واسمه في سطرين على الأكثر ضمن [room]؛ والكلمة الطويلة يصغر خطها بدل أن تنكسر */
-@Composable
-private fun QuickItem(m: Module, room: Dp, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    val style = Theme.t.caption.copy(fontWeight = FontWeight.Medium)
-    val measurer = rememberTextMeasurer()
-    val inside = with(LocalDensity.current) { (room - 6.dp).toPx() }
-    val fit = remember(m.label, style, inside) { (inside / m.label.split(' ').maxOf { measurer.measure(it, style).size.width }).coerceIn(0.75f, 1f) }
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        AppIcon(m.icon, m.tint, QuickCircle, CircleShape, m.label, onClick)
-        Spacer(Modifier.height(5.dp))
-        Text(
-            m.label, style = if (fit < 1f) style.copy(fontSize = style.fontSize * fit) else style, color = c.text, maxLines = 2, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 3.dp),
-        )
-    }
-}
-
-@Composable
-private fun ArrangeChip(modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    Row(
-        modifier.glass(ChipShape, Pane.Lit).clip(ChipShape).pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Lucide.SlidersHorizontal, null, tint = c.primary, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(7.dp))
-        Text("تخصيص", style = Theme.t.label, color = c.text)
     }
 }
 

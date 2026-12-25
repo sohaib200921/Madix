@@ -23,6 +23,7 @@ import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.core.store.Vault
 import com.madixnexus.android.data.Repo
+import com.madixnexus.android.ui.theme.Looks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +45,9 @@ class AppContainer(context: Context, vault: Vault) {
     val repo = Repo(api)
     val auth = AuthManager(session, repo, vault)
     val lock = AppLock(session)
+
+    /** التصميم المعروض، وتجربته قبل اعتماده */
+    val looks = Looks(session)
     val platform = PlatformState(context, session, repo, scope)
 
     /** بلاطات الخريطة، تُنشأ عند أول فتح للخريطة */

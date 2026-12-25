@@ -71,7 +71,13 @@ import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import com.madixnexus.android.ui.theme.paletteFor
+import com.madixnexus.android.ui.theme.Design
+import com.madixnexus.android.ui.theme.Rich
+import com.madixnexus.android.ui.theme.dayDesign
+import com.madixnexus.android.ui.theme.isDark
+import com.madixnexus.android.ui.theme.nightDesign
+import com.madixnexus.android.ui.nav.DesignsR
+import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -89,6 +95,7 @@ fun SettingsScreen() {
     var disable by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
     val bioAvailable = remember { Biometric.available(context) }
+    val systemDark = isSystemInDarkTheme()
 
     Screen("الإعدادات") {
         item(key = "me") {
@@ -108,9 +115,11 @@ fun SettingsScreen() {
             Section("المظهر") {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(ThemeMode.Light to "فاتح", ThemeMode.Dark to "داكن", ThemeMode.Black to "أسود", ThemeMode.System to "تلقائي").forEach { (mode, label) ->
-                        ThemeSwatch(mode, label, s.theme == mode, Modifier.weight(1f)) { scope.launch { app.session.setTheme(mode) } }
+                        ThemeSwatch(mode, label, s.theme == mode, s.dayDesign, s.nightDesign, Modifier.weight(1f)) { app.looks.mode(mode, mode.isDark(systemDark)) }
                     }
                 }
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.SwatchBook, "مكتبة التصاميم", subtitle = listOf(s.dayDesign.name, s.nightDesign.name).distinct().dots(), tint = c.accent, inset = 14.dp, onClick = { nav.navigate(DesignsR) })
             }
         }
         item(key = "menu") {
@@ -204,26 +213,23 @@ internal fun Section(title: String?, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ThemeSwatch(mode: ThemeMode, label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val dark = paletteFor(ThemeMode.Dark, true)
-    val light = paletteFor(ThemeMode.Light, false)
-    val black = paletteFor(ThemeMode.Black, true)
+private fun ThemeSwatch(mode: ThemeMode, label: String, on: Boolean, day: Design, night: Design, modifier: Modifier, onClick: () -> Unit) {
     Swatch(label, on, modifier, onClick) {
         when (mode) {
             ThemeMode.System -> Row(Modifier.fillMaxWidth()) {
-                Mock(light, Modifier.weight(1f))
-                Mock(dark, Modifier.weight(1f))
+                Mock(day.light, Modifier.weight(1f), day.board?.hero)
+                Mock(night.dark, Modifier.weight(1f), night.board?.hero)
             }
-            ThemeMode.Light -> Mock(light, Modifier.fillMaxWidth())
-            ThemeMode.Dark -> Mock(dark, Modifier.fillMaxWidth())
-            ThemeMode.Black -> Mock(black, Modifier.fillMaxWidth())
+            ThemeMode.Light -> Mock(day.light, Modifier.fillMaxWidth(), day.board?.hero)
+            ThemeMode.Dark -> Mock(night.dark, Modifier.fillMaxWidth(), night.board?.hero)
+            ThemeMode.Black -> Mock(night.black, Modifier.fillMaxWidth(), night.board?.hero)
         }
     }
 }
 
 /** خيار بمعاينة مصغّرة وعلامة اختيار */
 @Composable
-private fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, preview: @Composable () -> Unit) {
+internal fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () -> Unit, preview: @Composable () -> Unit) {
     val c = Theme.c
     Column(modifier.clip(RoundedCornerShape(16.dp)).pressable(onClick = onClick).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -250,7 +256,7 @@ private fun MenuMock(drawer: Boolean) {
     val tints = listOf(c.primary, c.success, c.violet, c.warning, c.accent, c.danger).map(c::mark)
     Box(Modifier.fillMaxSize()) {
         if (drawer) {
-            Mock(c, Modifier.fillMaxSize())
+            Mock(c, Modifier.fillMaxSize(), Theme.design.board?.hero)
             Column(
                 Modifier.align(Alignment.CenterStart).padding(5.dp).fillMaxHeight().fillMaxWidth(0.6f).frost(RoundedCornerShape(9.dp)).padding(6.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -288,13 +294,15 @@ private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
     return background(p.glass, shape).border(1.dp, if (p.dark) p.stroke else Color.White.copy(alpha = 0.75f), shape)
 }
 
-/** الصفحة مصغّرة بألوان [p]: لوح كبير وبلاطتان وشريط أسفل فيه زر + */
+/** الصفحة مصغّرة بألوان [p]: لوح كبير وبلاطتان وشريط أسفل فيه زر +. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
 @Composable
-private fun Mock(p: Palette, modifier: Modifier) {
+internal fun Mock(p: Palette, modifier: Modifier, hero: Rich? = null) {
     Column(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Column(Modifier.fillMaxWidth().weight(1f).mockPane(p, 8.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.fillMaxWidth(0.45f).height(4.dp).background(p.textFaint.copy(alpha = 0.5f), CircleShape))
-            Box(Modifier.fillMaxWidth(0.7f).height(7.dp).background(p.primary, CircleShape))
+        val top = if (hero == null) Modifier.mockPane(p, 8.dp) else Modifier.background(Brush.verticalGradient(hero.ramp), RoundedCornerShape(8.dp))
+        val ink = hero?.palette ?: p
+        Column(Modifier.fillMaxWidth().weight(1f).then(top).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.fillMaxWidth(0.45f).height(4.dp).background(ink.textFaint.copy(alpha = 0.5f), CircleShape))
+            Box(Modifier.fillMaxWidth(0.7f).height(7.dp).background(ink.primary, CircleShape))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             repeat(2) { Box(Modifier.weight(1f).height(15.dp).mockPane(p, 6.dp)) }

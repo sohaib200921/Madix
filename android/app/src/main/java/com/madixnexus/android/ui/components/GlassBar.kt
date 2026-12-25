@@ -136,7 +136,7 @@ fun Modifier.seenThrough(behind: Behind?): Modifier = if (behind == null) this e
             drawLayer(behind.layer)
         }
 
-/** زجاج الشريط السفلي بشكل [BasinShape]؛ [show] وضوح الصفحة من خلفه، صفر حين تُفتح الاختصارات */
+/** الشريط السفلي بشكل [BasinShape]: زجاج، أو مصمت في التصميم المصمت؛ [show] وضوح الصفحة من خلف زجاجه، صفر حين تُفتح الاختصارات */
 fun Modifier.barGlass(behind: Behind?, show: () -> Float): Modifier = this then BarElement(behind, show)
 
 private data class BarElement(val behind: Behind?, val show: () -> Float) : ModifierNodeElement<BarNode>() {
@@ -184,13 +184,19 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
     override fun ContentDrawScope.draw() {
         val palette = currentValueOf(LocalPalette)
         val ice = currentValueOf(LocalScene)?.ice
-        val key = listOf(size, density, palette.dark, palette.black)
+        val key = listOf(size, density, palette.black, palette.skin)
         if (key != chromeFor) {
             path = (BasinShape.createOutline(size, layoutDirection, this) as Outline.Generic).path
             chrome = drawChrome(path!!.asAndroidPath(), size, density, palette)
             chromeFor = key
         }
         val shape = path!!
+        val m = Margin.toPx()
+        // الشريط المصمت لا يُرى ما خلفه: طلاؤه وحده
+        if (palette.skin.solid != null) {
+            drawIntoCanvas { canvas -> chrome?.let { canvas.nativeCanvas.drawBitmap(it, -m, -m, null) } }
+            return drawContent()
+        }
         val page = behind
         clipPath(shape) {
             // بلا صفحة مسجّلة: الخلفية المموّهة وحدها، وما تحت الشريط لا يبين
@@ -199,7 +205,6 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
             }
             if (page != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) this@draw.through(page, ice, palette)
         }
-        val m = Margin.toPx()
         drawIntoCanvas { canvas -> chrome?.let { canvas.nativeCanvas.drawBitmap(it, -m, -m, null) } }
         drawContent()
     }
@@ -241,6 +246,7 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
             val w = size.width
             val h = size.height
             val dark = palette.dark
+            val solid = palette.skin.solid
             val bitmap = createBitmap((w + 2 * m).roundToInt(), (h + 2 * m).roundToInt())
             val canvas = Canvas(bitmap)
             canvas.translate(m, m)
@@ -249,15 +255,18 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
             // الظل تحته، ولا يُرى داخله
             canvas.save()
             canvas.translate(0f, 15 * dp)
-            canvas.drawPath(shape, brush().apply { color = (if (dark) Color.Black.copy(alpha = 0.6f) else Color(0xFF062869).copy(alpha = 0.40f)).toArgb(); maskFilter = BlurMaskFilter(blurRadius(11 * dp), BlurMaskFilter.Blur.NORMAL) })
+            canvas.drawPath(shape, brush().apply { color = (if (solid != null) solid.shade.copy(alpha = solid.shadeAlpha * 0.9f) else if (dark) Color.Black.copy(alpha = 0.6f) else Color(0xFF062869).copy(alpha = 0.40f)).toArgb(); maskFilter = BlurMaskFilter(blurRadius(11 * dp), BlurMaskFilter.Blur.NORMAL) })
             canvas.restore()
             canvas.drawPath(shape, brush().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
             canvas.save()
             canvas.clipPath(shape)
-            val fill = if (dark) intArrayOf(white(0.15f), white(0.07f), white(0.11f)) else intArrayOf(white(0.58f), white(0.36f), white(0.46f))
-            canvas.drawPath(shape, brush().apply { shader = LinearGradient(0f, 0f, 0f, h, fill, floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP) })
-            // وهج أبيض من داخل الحافة
-            canvas.drawPath(shape, brush().apply { style = Paint.Style.STROKE; strokeWidth = 10 * dp; color = white(if (dark) 0.10f else 0.55f); maskFilter = BlurMaskFilter(blurRadius(4 * dp), BlurMaskFilter.Blur.NORMAL) })
+            if (solid != null) canvas.drawPath(shape, brush().apply { color = solid.bar.toArgb() })
+            else {
+                val fill = if (dark) intArrayOf(white(0.15f), white(0.07f), white(0.11f)) else intArrayOf(white(0.58f), white(0.36f), white(0.46f))
+                canvas.drawPath(shape, brush().apply { shader = LinearGradient(0f, 0f, 0f, h, fill, floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP) })
+                // وهج أبيض من داخل الحافة
+                canvas.drawPath(shape, brush().apply { style = Paint.Style.STROKE; strokeWidth = 10 * dp; color = white(if (dark) 0.10f else 0.55f); maskFilter = BlurMaskFilter(blurRadius(4 * dp), BlurMaskFilter.Blur.NORMAL) })
+            }
             // ضوء الزر على القاع
             canvas.save()
             canvas.translate(w / 2, 40 * dp)
@@ -267,12 +276,17 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
                 brush().apply {
                     shader = RadialGradient(
                         0f, 0f, 1f,
-                        intArrayOf(Color(0xFF1F7BFF).copy(alpha = 0.62f).toArgb(), Color(0xFF3F97FF).copy(alpha = 0.22f).toArgb(), Color(0xFF3F97FF).copy(alpha = 0f).toArgb()),
+                        palette.skin.orb.run { intArrayOf(pool.copy(alpha = if (solid != null) 0.34f else 0.62f).toArgb(), spill.copy(alpha = 0.22f).toArgb(), spill.copy(alpha = 0f).toArgb()) },
                         floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
                     )
                 },
             )
             canvas.restore()
+            if (solid != null) {
+                if (solid.line.alpha > 0f) canvas.drawPath(shape, brush().apply { style = Paint.Style.STROKE; strokeWidth = 2.2f * dp; color = solid.line.toArgb() })
+                canvas.restore()
+                return bitmap
+            }
             val rim = if (dark) intArrayOf(white(0.50f), white(0.24f), white(0.14f), white(0.38f)) else intArrayOf(white(1f), white(0.72f), white(0.45f), white(1f))
             canvas.drawPath(shape, brush().apply { style = Paint.Style.STROKE; strokeWidth = 2.6f * dp; shader = LinearGradient(0f, 0f, w, h, rim, floatArrayOf(0f, 0.34f, 0.62f, 1f), Shader.TileMode.CLAMP) })
             canvas.restore()

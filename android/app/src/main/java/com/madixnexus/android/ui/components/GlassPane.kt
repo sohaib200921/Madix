@@ -44,22 +44,27 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withSave
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Palette
+import com.madixnexus.android.ui.theme.Solid
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** أنواع الزجاج: بطاقة، وزر دائري، وعنصر بارز (التبويب المختار مثلاً) */
+/** أنواع الأسطح: بطاقة، وزر دائري، وعنصر بارز (زر أو تبويب مختار)، ومقبض ينزلق في مجرى بين خيارات */
 enum class Pane(internal val bezel: Float, internal val bend: Float, internal val lift: Float) {
     Card(22f, 32f, 1f),
     Round(14f, 17f, 0.7f),
     Lit(12f, 10f, 0.6f),
+    Thumb(12f, 10f, 0.6f);
+
+    internal val bright get() = this == Lit || this == Thumb
 }
 
 /**
  * سطح زجاجي: يرى الخلفية من ورائه مموّهة، ومن أندرويد 13 تنثني عند حوافه كالعدسة. فوقها طبقة بيضاء شفافة
  * ولمعة علوية وحد يلمع عند زاويتين. ما كان على زجاج أصلاً ([LocalOnGlass]) يبقى طبقة شفافة فوقه.
+ * وفي التصميم المصمت ([Solid]) بطاقة بلونها وظلها الناعم، وما عليها قطعة بدرجة أخرى بلا ظل.
  */
 fun Modifier.glass(shape: Shape = CardShape, pane: Pane = Pane.Card, tint: Color = Color.Unspecified, shade: Boolean = true): Modifier =
     this then GlassElement(shape, pane, tint, shade)
@@ -280,11 +285,12 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     fun under(scope: DrawScope, size: Size, at: Offset, palette: Palette, ice: Ice?, onGlass: Boolean, tint: Color, shade: Boolean) {
         val look = lookOf(palette)
         // في الداكن لا يُضاء الملوّن: يضيع نصه الفاتح فوق البياض
-        val f = prepare(scope, size, look, lit = pane == Pane.Lit && (tint == Color.Unspecified || !palette.dark))
+        val f = prepare(scope, size, look, lit = pane.bright && (tint == Color.Unspecified || !palette.dark))
         val dp = scope.density
         val canvas = scope.drawContext.canvas.nativeCanvas
+        palette.skin.solid?.let { return plain(canvas, f, it, palette, onGlass, tint, shade, dp) }
         // الظل: عريض تحت البطاقة، وخفيف حولها. ما على زجاج لا يلقي ظلاً عريضاً
-        if (shade) shadow(canvas, f, look, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = ice == null)
+        if (shade) shadow(canvas, f, look.shade, look.shadeAlpha, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = ice == null)
         when {
             ice != null -> f.fill(
                 canvas,
@@ -300,18 +306,37 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         f.edge(canvas, 1.6f * dp, paint { shader = gloss })
     }
 
+    /** السطح المصمت: ظله، ثم لونه حسب مكانه ونوعه، ثم مسحة لون حالته */
+    private fun plain(canvas: android.graphics.Canvas, f: Cut, solid: Solid, palette: Palette, onCard: Boolean, tint: Color, shade: Boolean, dp: Float) {
+        if (shade && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = false)
+        val body = when {
+            pane == Pane.Thumb -> solid.thumb
+            !onCard || tint != Color.Unspecified -> solid.card
+            pane == Pane.Lit -> solid.lit
+            else -> solid.inner
+        }
+        f.fill(canvas, paint { color = body.toArgb() })
+        if (tint != Color.Unspecified) f.fill(canvas, paint { color = palette.wash(tint, chip = pane.bright).toArgb() })
+    }
+
     fun over(scope: DrawScope, tint: Color, palette: Palette) {
         val f = figure ?: return
         val dp = scope.density
         val canvas = scope.drawContext.canvas.nativeCanvas
+        palette.skin.solid?.let { solid ->
+            // المختار بلون التصميم يحمل حداً منه، وما عداه حدّه خفيف في الداكن وحده
+            val edge = if (tint != Color.Unspecified && pane.bright) palette.mark(tint).copy(alpha = 0.55f) else solid.line
+            if (edge.alpha > 0f) f.edge(canvas, 1.1f * dp, paint { color = edge.toArgb() })
+            return
+        }
         f.edge(canvas, 1.2f * dp, paint { shader = rim })
         if (tint != Color.Unspecified) f.edge(canvas, 1f * dp, paint { color = palette.mark(tint).copy(alpha = if (palette.dark) 0.42f else 0.34f).toArgb() })
     }
 }
 
 /** ظل عريض تحت السطح ([wide]) وآخر خفيف حوله؛ و[hollow]: تحت زجاج شفاف لا يُرى إلا خارج حدوده */
-private fun shadow(canvas: android.graphics.Canvas, f: Cut, look: Look, dp: Float, wide: Boolean, lift: Float, hollow: Boolean) {
-    if (look.shadeAlpha <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+private fun shadow(canvas: android.graphics.Canvas, f: Cut, shade: Color, strength: Float, dp: Float, wide: Boolean, lift: Float, hollow: Boolean) {
+    if (strength <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
     canvas.withSave {
         val w = f.size.width
         val h = f.size.height
@@ -326,7 +351,7 @@ private fun shadow(canvas: android.graphics.Canvas, f: Cut, look: Look, dp: Floa
             drawRoundRect(
                 inset, top + 22 * dp, w - inset, h - top + 22 * dp, r, r,
                 paint {
-                    color = look.shade.copy(alpha = look.shadeAlpha * lift).toArgb()
+                    color = shade.copy(alpha = strength * lift).toArgb()
                     maskFilter = Blur.wide(dp)
                 },
             )
@@ -334,7 +359,7 @@ private fun shadow(canvas: android.graphics.Canvas, f: Cut, look: Look, dp: Floa
         drawRoundRect(
             0f, 2 * dp, w, h + 2 * dp, f.radius, f.radius,
             paint {
-                color = look.shade.copy(alpha = 0.10f).toArgb()
+                color = shade.copy(alpha = 0.10f).toArgb()
                 maskFilter = Blur.near(dp)
             },
         )
@@ -519,18 +544,22 @@ private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, va
     override fun ContentDrawScope.draw() {
         val d = depth().coerceIn(0f, 1f)
         if (d <= 0f || size.minDimension <= 0f) return drawContent()
-        val look = lookOf(currentValueOf(LocalPalette))
+        val palette = currentValueOf(LocalPalette)
+        val look = lookOf(palette)
+        val solid = palette.skin.solid
         val ice = currentValueOf(LocalScene)?.ice
         val f = Cut(shape.createOutline(size, layoutDirection, this), size)
         val canvas = drawContext.canvas.nativeCanvas
         fun ground(strength: Float) {
-            if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
+            if (solid != null) f.fill(canvas, paint { color = palette.bg.copy(alpha = strength * d).toArgb() })
+            else if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
         }
         if (bare) ground(1f)
         drawContent()
         // بلا تمويه يُقرأ ما تحت النافذة من خلفها: تغطيه الخلفية أكثر
-        ground(if (!LiveBlur) look.bareCover else if (cover.isNaN()) look.cover else cover)
-        f.fill(canvas, paint { color = look.dusk.copy(alpha = look.dusk.alpha * d).toArgb() })
+        ground(if (!LiveBlur) look.bareCover else if (!cover.isNaN()) cover else solid?.cover ?: look.cover)
+        val dusk = solid?.dusk ?: look.dusk
+        f.fill(canvas, paint { color = dusk.copy(alpha = dusk.alpha * d).toArgb() })
     }
 }
 
@@ -575,7 +604,15 @@ private class FrostNode(var shape: Shape, var clear: Boolean, var sink: Dp, var 
         val look = lookOf(palette)
         val f = prepare(look)
         val canvas = drawContext.canvas.nativeCanvas
-        if (shade) shadow(canvas, f, look, density, wide = true, lift = 1f, hollow = clear)
+        val solid = palette.skin.solid
+        if (solid != null) {
+            if (shade) shadow(canvas, f, solid.shade, solid.shadeAlpha, density, wide = true, lift = 1f, hollow = false)
+            f.fill(canvas, paint { color = palette.raised.toArgb() })
+            drawContent()
+            if (solid.line.alpha > 0f) f.edge(canvas, 1.1f * density, paint { color = solid.line.toArgb() })
+            return
+        }
+        if (shade) shadow(canvas, f, look.shade, look.shadeAlpha, density, wide = true, lift = 1f, hollow = clear)
         if (!clear) {
             f.fill(canvas, paint { color = palette.raised.toArgb() })
             // أسفل الخلفية هو ما تجلس عليه النوافذ عادة

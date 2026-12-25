@@ -173,6 +173,7 @@ private val Sections by lazy {
         Section("الرسائل النصية", Lucide.Send, "الرسائل"),
         Section("بوت تيليجرام", Lucide.Bot, "بوت تيليجرام"),
         Section("التقارير", Lucide.ChartColumn, "التقارير", "حاسبة «لو»"),
+        Section("مكتبة التصاميم", Lucide.SwatchBook, "مكتبة التصاميم"),
         Section("الإدارة", Lucide.Settings, "الموظفون", "سجل النشاط", "التنبيهات", "العمليات", "إعدادات النظام", "النسخ الاحتياطي", "الخادم", "الإعدادات"),
         Section("المنصة", Lucide.BadgeCheck, "الاشتراك", "الدعم"),
     )
@@ -408,7 +409,8 @@ private fun PageName(m: Module, badge: Int, words: List<String>, on: Boolean, mo
         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
     )
     if (m.badge == "ai") Chip("AI", c.primary)
-    if (badge > 0) Chip(if (badge > 99) "99+" else Fmt.int(badge), BadgeRed, solid = true)
+    if (m.badge == "designs" && badge > 0) Chip("جديد", c.primary)
+    else if (badge > 0) Chip(if (badge > 99) "99+" else Fmt.int(badge), BadgeRed, solid = true)
 }
 
 /** أيقونة على مربع زجاجي صغير، كأيقونات قائمة الموقع؛ وأيقونة القسم المفتوح أزرق صريح */

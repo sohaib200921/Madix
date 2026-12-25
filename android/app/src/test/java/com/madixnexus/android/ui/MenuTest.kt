@@ -73,7 +73,7 @@ class MenuTest {
         assertEquals(all.map { it.route }.toSet(), routes.toSet())
         assertEquals(all.size, routes.size)
         assertEquals(
-            listOf("أدوات الشبكة", "الكروت", "المخزون", "المشتركون", "المبيعات والمالية", "Hot Spot", "الرسائل النصية", "بوت تيليجرام", "التقارير", "الإدارة", "المنصة"),
+            listOf("أدوات الشبكة", "الكروت", "المخزون", "المشتركون", "المبيعات والمالية", "Hot Spot", "الرسائل النصية", "بوت تيليجرام", "التقارير", "مكتبة التصاميم", "الإدارة", "المنصة"),
             plan.sections.map { it.title },
         )
         // ما لم يُحدَّد قسمه يُضاف إلى آخر الإدارة
@@ -91,8 +91,8 @@ class MenuTest {
         assertEquals(RoutersR(), route("أجهزة MikroTik", listOf(Tab.Home)))
         assertEquals(Tab.Home, route("لوحة التحكم", listOf(Tab.Home)))
         assertEquals(Tab.Sales, route("المبيعات", listOf(Tab.Home, Tab.Sales)))
-        // موظف بلا أي صلاحية: الإعدادات وحدها
-        assertEquals(listOf("الإدارة"), menuPlan(Session(user = UserInfo()), LightPalette, emptyList()).all.filter { it.items.isNotEmpty() }.map { it.title })
+        // موظف بلا أي صلاحية: الإعدادات ومكتبة التصاميم وحدهما
+        assertEquals(listOf("مكتبة التصاميم", "الإدارة"), menuPlan(Session(user = UserInfo()), LightPalette, emptyList()).all.filter { it.items.isNotEmpty() }.map { it.title })
     }
 
     @Test

@@ -60,6 +60,30 @@ private fun smoothPath(points: List<Offset>): Path {
     return p
 }
 
+/** منحنى ينساب بين نقاطه ويمر بها كلها، ولا يعلو على أعلاها أو ينزل تحت أدناها (ميل فريتش-كارلسون) */
+private fun flowPath(points: List<Offset>): Path {
+    val p = Path()
+    if (points.isEmpty()) return p
+    p.moveTo(points[0].x, points[0].y)
+    if (points.size < 3) return p.also { for (q in points.drop(1)) it.lineTo(q.x, q.y) }
+    val n = points.size
+    val rise = FloatArray(n - 1) { (points[it + 1].y - points[it].y) / (points[it + 1].x - points[it].x).coerceAtLeast(0.001f) }
+    val lean = FloatArray(n) { i ->
+        when (i) {
+            0 -> rise[0]
+            n - 1 -> rise[n - 2]
+            else -> if (rise[i - 1] * rise[i] <= 0f) 0f else 2f * rise[i - 1] * rise[i] / (rise[i - 1] + rise[i])
+        }
+    }
+    for (i in 0 until n - 1) {
+        val a = points[i]
+        val b = points[i + 1]
+        val third = (b.x - a.x) / 3f
+        p.cubicTo(a.x + third, a.y + lean[i] * third, b.x - third, b.y - lean[i + 1] * third, b.x, b.y)
+    }
+    return p
+}
+
 /** يرسم من اليسار إلى اليمين دائماً: الزمن يتقدم مع اتجاه المحور حتى في الواجهة العربية */
 @Composable
 fun AreaChart(
@@ -149,7 +173,7 @@ fun AreaChart(
  * السحب الأفقي عليه يقرأ أي نقطة، والعمودي يبقى لتمرير الصفحة. يُرسم من اليسار إلى اليمين دائماً.
  */
 @Composable
-fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, format: (Double) -> String) {
+fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, flow: Boolean = false, format: (Double) -> String) {
     val c = Theme.c
     val t = Theme.t
     val measurer = rememberTextMeasurer()
@@ -157,8 +181,9 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
     val anim = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     var touch by remember { mutableStateOf<Int?>(null) }
-    val from = if (c.dark) Color(0xFF3F86F0) else Color(0xFF4C95F5)
-    val deep = if (c.dark) Color(0xFFA9D0FF) else c.primaryDeep
+    val ink = c.skin.pulse
+    val from = ink.from
+    val deep = ink.deep
     Canvas(
         modifier
             .fillMaxWidth()
@@ -181,7 +206,7 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
         val range = (hi - lo).takeIf { it > 0 } ?: 1.0
         val low = floor - 14.dp.toPx()
         val pts = values.mapIndexed { i, v -> Offset(right * i / (values.size - 1), if (hi <= lo) low else (low - (v - lo) / range * (low - top)).toFloat()) }
-        val line = smoothPath(pts)
+        val line = if (flow) flowPath(pts) else smoothPath(pts)
         val fill = Path().apply {
             addPath(line)
             lineTo(right, floor)
@@ -190,7 +215,7 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
         }
         val now = pts.last()
         clipRect(right = if (anim.value >= 1f) size.width else right * anim.value) {
-            val tint = if (c.dark) Color(0xFF4C95F5) else Color(0xFF1C6FE6)
+            val tint = ink.fill
             drawPath(fill, Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0f)), pts.minOf { it.y }, floor))
             // ضوء الخط ينزل قليلاً تحته
             translate(top = 5.dp.toPx()) {
@@ -221,20 +246,20 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
         if (anim.value < 1f) return@Canvas
         drawLine(deep.copy(alpha = 0.45f), Offset(now.x, now.y + 7.dp.toPx()), Offset(now.x, floor), 1.dp.toPx())
         drawCircle(deep.copy(alpha = 0.18f), 11.dp.toPx(), now)
-        drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 7.5.dp.toPx(), now)
+        drawCircle(ink.core, 7.5.dp.toPx(), now)
         drawCircle(deep, 4.6.dp.toPx(), now)
         val strong = t.label.copy(color = c.text, fontWeight = FontWeight.SemiBold)
         val i = touch?.takeIf { it < pts.size }
         if (i != null) {
             val p = pts[i]
             drawLine(c.strokeStrong, Offset(p.x, top - 8.dp.toPx()), Offset(p.x, floor), 1.dp.toPx())
-            drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 5.5.dp.toPx(), p)
+            drawCircle(ink.core, 5.5.dp.toPx(), p)
             drawCircle(deep, 5.5.dp.toPx(), p, style = Stroke(2.2.dp.toPx()))
             bubble(measurer, (labels.getOrNull(i)?.let { "$it  ·  " } ?: "") + format(values[i]), p, t.label.copy(color = c.text), c.raised, c.strokeStrong)
         } else if (hi > values.min()) {
             val p = pts[values.indexOf(hi)]
             if (p != now) {
-                drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 3.6.dp.toPx(), p)
+                drawCircle(ink.core, 3.6.dp.toPx(), p)
                 drawCircle(deep, 3.6.dp.toPx(), p, style = Stroke(1.8.dp.toPx()))
             }
             val high = measurer.measure("0", strong).size.height

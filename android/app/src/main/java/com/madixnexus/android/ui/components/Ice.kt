@@ -93,9 +93,9 @@ internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface): IceKey? = 
     )
 }
 
-/** الخلفيات المرسومة، مشتركة بين الشاشات */
+/** الخلفيات المرسومة، مشتركة بين الشاشات ومعاينات مكتبة التصاميم */
 internal object Ices {
-    private const val KEPT = 3
+    private const val KEPT = 5
     private val made = ConcurrentHashMap<IceKey, Ice>()
     private val order = ArrayDeque<IceKey>()
 
@@ -130,10 +130,10 @@ val LocalOnGlass = staticCompositionLocalOf { false }
 /**
  * خلفية الشاشات. الأولى ترسم الجليد، وما بداخلها من شاشات شفاف فوقه؛ فتتبدل الصفحات والخلفية ثابتة مكانها.
  * [solid]: ترسمه ولو كان خلفها مثله، لما يغطي التطبيق كله (كشاشة توقف الحساب).
- * وهي ما تُفتح النوافذ فوقه ([Floor])؛ و[above] ما يبقى واضحاً فوقها حينئذ.
+ * وهي ما تُفتح النوافذ فوقه ([Floor])؛ و[above] ما يبقى واضحاً فوقها حينئذ. [size] مقاسها إن لم تملأ النافذة (معاينة مصغّرة).
  */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, above: @Composable BoxScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
+fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, size: IntSize? = null, above: @Composable BoxScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
     if (LocalScene.current != null && !solid) {
         Box(modifier.fillMaxSize()) {
             content()
@@ -143,7 +143,10 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, above: @Comp
     }
     val dark = Theme.c.dark
     val page = LocalPageSurface.current
-    val key = iceKey(LocalWindowInfo.current.containerSize, dark, page)
+    // التصميم المصمت صفحته لون واحد، والأسود كذلك
+    val flat = page.black || Theme.c.skin.solid != null
+    val ground = Theme.c.bg
+    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page)
     val scene = remember(key) { Scene(key?.let(Ices::ready)) }
     val shown = remember(key) { Animatable(if (scene.ice != null) 1f else 0f) }
     LaunchedEffect(key) {
@@ -151,7 +154,7 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, above: @Comp
             scene.ice = withContext(Dispatchers.Default) { Ices.make(key) }
             if (Ices.started) shown.animateTo(1f, tween(420)) else shown.snapTo(1f)
         }
-        if (key != null || page.black) Ices.started = true
+        if (key != null || flat) Ices.started = true
     }
     val base = remember(key) { key?.let(::baseStops) }
     val floor = rememberFloor()
@@ -164,13 +167,13 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, above: @Comp
                     .onPlaced { scene.place = it }
                     .drawBehind {
                         if (base == null) {
-                            drawRect(Color.Black)
+                            drawRect(ground)
                             return@drawBehind
                         }
                         val ice = scene.ice
-                        if (ice == null || shown.value < 1f) drawRect(iceBrush(base, size))
+                        if (ice == null || shown.value < 1f) drawRect(iceBrush(base, this.size))
                         if (ice != null) {
-                            drawImage(ice.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
+                            drawImage(ice.image, dstSize = IntSize(this.size.width.roundToInt(), this.size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
                         }
                     },
             ) {

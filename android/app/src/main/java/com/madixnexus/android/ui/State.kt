@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -28,6 +29,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 val LocalApp = compositionLocalOf<AppContainer> { error("AppContainer غير متوفر") }
+
+/** صفحة تُعرض داخل صفحة (معاينة تصميم): لا تحديث دوري فيها ولا حركة لا تنتهي */
+val LocalStill = staticCompositionLocalOf { false }
 
 /** رسالة انقطاع الاتصال، وبها تُعرف حالته من بقية الأخطاء */
 const val NoConnection = "تعذّر الاتصال بالخادم"
@@ -251,8 +255,9 @@ fun RefreshOnReturn(refresh: () -> Unit) {
 fun Every(ms: Long, key: Any? = Unit, enabled: Boolean = true, block: suspend () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val latest by rememberUpdatedState(block)
-    LaunchedEffect(key, enabled, ms) {
-        if (!enabled) return@LaunchedEffect
+    val on = enabled && !LocalStill.current
+    LaunchedEffect(key, on, ms) {
+        if (!on) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 delay(ms)

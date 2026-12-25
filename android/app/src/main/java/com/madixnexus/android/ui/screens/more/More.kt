@@ -92,6 +92,8 @@ import com.madixnexus.android.ui.nav.SalesR
 import com.madixnexus.android.ui.nav.ServerR
 import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SettingsR
+import com.madixnexus.android.ui.nav.DesignsR
+import com.madixnexus.android.ui.theme.newDesigns
 import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SitesR
 import com.madixnexus.android.ui.nav.SmsLogR
@@ -208,6 +210,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("settings.manage") && f("system_settings")) add(Module("إعدادات النظام", Lucide.ServerCog, c.primary, SystemSettingsR()))
         if (s.can("backup.manage") && f("system_settings")) add(Module("النسخ الاحتياطي", Lucide.Archive, c.success, BackupsR))
         if (s.user?.isOwner == true && f("server")) add(Module("الخادم", Lucide.Server, c.violet, ServerR))
+        add(Module("مكتبة التصاميم", Lucide.SwatchBook, c.accent, DesignsR, badge = "designs", keys = "المظهر الثيم الألوان الجليدي الفيروزي"))
         add(Module("الإعدادات", Lucide.Settings, c.textDim, SettingsR))
     }
     // ميزات المنصة: تظهر في نظام الزبون على المنصة فقط
@@ -227,7 +230,8 @@ internal fun moduleBadges(): Map<String, Int> {
     val app = LocalApp.current
     val status by app.platform.status.collectAsState()
     val field by app.field.state.collectAsState()
-    return mapOf("inbox" to (status?.inboxWaiting ?: 0), "support" to (status?.supportUnread ?: 0), "field" to field.visits.size)
+    val s by app.session.state.collectAsState()
+    return mapOf("designs" to s.newDesigns().size, "inbox" to (status?.inboxWaiting ?: 0), "support" to (status?.supportUnread ?: 0), "field" to field.visits.size)
 }
 
 @Composable

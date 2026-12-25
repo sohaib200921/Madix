@@ -38,6 +38,7 @@ fun iconShape(size: Dp): Shape = RoundedCornerShape(size * 0.32f)
 fun Modifier.iconPlate(tint: Color, shape: Shape, strength: Float = 1f): Modifier = composed {
     val c = Theme.c
     val dark = c.dark
+    if (c.skin.solid != null) return@composed clip(shape).background(c.wash(tint, chip = true).let { it.copy(alpha = it.alpha * strength) })
     val wash = c.wash(tint, chip = dark)
     clip(shape)
         .background(

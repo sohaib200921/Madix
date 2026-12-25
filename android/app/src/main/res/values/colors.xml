@@ -2,4 +2,5 @@
 <resources>
     <color name="splash_bg">#FFF3F6FC</color>
     <color name="window_bg">#FFF3F6FC</color>
+    <color name="splash_teal">#FFEEF4F4</color>
 </resources>

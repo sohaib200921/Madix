@@ -1,8 +1,10 @@
 package com.madixnexus.android.core
 
+import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
+import androidx.annotation.StyleRes
 import com.madixnexus.android.core.store.ThemeMode
 
 /**
@@ -20,5 +22,10 @@ object NightMode {
             ThemeMode.System -> UiModeManager.MODE_NIGHT_AUTO
         }
         val _ = runCatching { ui.setApplicationNightMode(night) }
+    }
+
+    /** شاشة الإقلاع في الفتح القادم بلون التصميم المختار؛ وصفر يعيد الأصلية */
+    fun splash(activity: Activity, @StyleRes theme: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) activity.splashScreen.setSplashScreenTheme(theme)
     }
 }

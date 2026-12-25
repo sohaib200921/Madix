@@ -21,7 +21,9 @@ import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.LocalStill
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.hazy
 import com.madixnexus.android.ui.components.rememberBehind
@@ -61,6 +64,42 @@ fun tabsFor(s: Session): List<Tab> = buildList {
     if (s.can("subscribers.view")) add(Tab.Subscribers)
     if (s.can("sales.view")) add(Tab.Sales)
 }.take(3) + Tab.More
+
+@Composable
+private fun TabPage(tab: Tab, tabs: List<Tab>) = when (tab) {
+    Tab.Home -> HomeScreen()
+    Tab.Network -> NetworkScreen()
+    Tab.Cards -> CardsScreen(root = true)
+    Tab.Subscribers -> SubscribersScreen(root = true)
+    Tab.Sales -> SalesScreen(root = true)
+    Tab.More -> MoreScreen(tabs)
+}
+
+/**
+ * الواجهة نفسها ساكنة لمعاينة تصميم: صفحة [tab] وشريطها. ومع القائمة الجانبية يُعرض آخر تبويب قائمةً مفتوحة فوق أول صفحة.
+ * لا تُلمس: من يعرضها يغطيها.
+ */
+@Composable
+fun ShellStill(tab: Tab, tabs: List<Tab>, menu: Boolean) {
+    val open = menu && tab == Tab.More && tabs.size > 1
+    val page = if (open) tabs.first() else tab
+    val dock = remember { DockControl() }
+    val behind = rememberBehind()
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalStill provides true) {
+        Box(Modifier.fillMaxSize().hazy(bare = true) { if (open) 1f else 0f }) {
+            CompositionLocalProvider(LocalDock provides dock) {
+                Box(Modifier.fillMaxSize().seenThrough(behind)) { key(page) { TabPage(page, tabs) } }
+            }
+            DockVeil(dock.height)
+            Dock(
+                tabs, page, {}, orbOpen = false, onOrb = {}, menu = menu, behind = behind,
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { dock.height = with(density) { it.height.toDp() } },
+            )
+        }
+        if (open) SideMenu(remember { DrawerState(DrawerValue.Open) }, tabs, page, onOpen = {}, onClose = {}, onSettings = {})
+    }
+}
 
 @Composable
 fun MainShell() {
@@ -94,6 +133,11 @@ fun MainShell() {
         }
     }
 
+    DisposableEffect(menuShown || orb) {
+        app.looks.covered = menuShown || orb
+        onDispose { app.looks.covered = false }
+    }
+
     BackHandler(enabled = tab != tabs.first() && !orb) { tabName = tabs.first().name }
     BackHandler(enabled = menuShown) { scope.launch { drawer.close() } }
 
@@ -125,14 +169,7 @@ fun MainShell() {
                     label = "tab",
                 ) { t ->
                     holder.SaveableStateProvider(t.name) {
-                        when (t) {
-                            Tab.Home -> HomeScreen()
-                            Tab.Network -> NetworkScreen()
-                            Tab.Cards -> CardsScreen(root = true)
-                            Tab.Subscribers -> SubscribersScreen(root = true)
-                            Tab.Sales -> SalesScreen(root = true)
-                            Tab.More -> MoreScreen(tabs)
-                        }
+                        TabPage(t, tabs)
                     }
                 }
             }

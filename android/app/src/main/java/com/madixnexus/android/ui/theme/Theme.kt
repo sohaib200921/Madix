@@ -63,15 +63,17 @@ data class Palette(
     val raised: Color,
     /** مجرى الأشرطة والمفاتيح: غائر قليلاً في الزجاج */
     val track: Color,
+    /** ما يخص التصميم المختار فوق هذه الألوان: أسطحه وما يلمع فيه */
+    val skin: Skin,
 ) {
-    /** الأزرق اللامع لما يُضغط أو اختير: الزر الأساسي، والشريحة المختارة، وزر + */
-    val action: Brush get() = Brush.linearGradient(ActionStops)
+    /** لون التصميم لامعاً لما يُضغط أو اختير: الزر الأساسي، والشريحة المختارة */
+    val action: Brush get() = Brush.linearGradient(skin.action)
 
     /** أخضر النقطة الحية: أفتح من لون النص، فهو ضوء لا كلمة */
     val live: Color get() = if (dark) success else Color(0xFF16A34A)
 
-    /** الأزرق أغمق قليلاً لما هو مختار وصغير: اسم القسم المفتوح، وخط الرسم */
-    val primaryDeep: Color get() = if (dark) primary else Color(0xFF0A49AD)
+    /** لون التصميم أغمق قليلاً لما هو مختار وصغير: اسم القسم المفتوح، وخط الرسم */
+    val primaryDeep: Color get() = skin.deep
 
     /** خطّا الرسم حين يجتمعان (تنزيل ورفع، متوسط وطرف): يتمايزان لضعيف تمييز الألوان أيضاً */
     val down: Color get() = if (dark) Color(0xFF18A8C8) else Color(0xFF0A84A8)
@@ -79,13 +81,13 @@ data class Palette(
 
     /** درجة على سلّم واحد من الأخف إلى الأثقل ([f] بين 0 و1): زرقاء تغمق في الفاتح وتضيء في الداكن */
     fun heat(f: Float): Color {
-        val (low, mid, high) = if (dark) DarkHeat else LightHeat
+        val (low, mid, high) = skin.heat
         val x = f.coerceIn(0f, 1f)
         return if (x < 0.55f) lerp(low, mid, x / 0.55f) else lerp(mid, high, (x - 0.55f) / 0.45f)
     }
 
     /** سلاسل الرسم بترتيب ثابت: كل اثنتين متجاورتين منها تتمايزان */
-    val series: List<Color> get() = if (dark) DarkSeries else LightSeries
+    val series: List<Color> get() = skin.series
 
     /** لون الشريط والحلقة والنقطة: ألوان النص غامقة في الفاتح وباهتة في الداكن، وهذه أصفى. لا يُكتب بها */
     fun mark(color: Color): Color {
@@ -123,6 +125,16 @@ data class Palette(
         val (h, s, v) = hsv(color)
         val warm = h in 18f..62f
         val cool = h in 185f..300f
+        // فوق سطح مصمت يكفي القليل من اللون نفسه، إلا ما بعُد عن لون السطح الداكن (أحمر، ذهبي، بنفسجي):
+        // خلط القليل منه رمادي متسخ، فيُستعمل غامقه بقدر أكبر
+        if (skin.solid != null) return when {
+            dark && h in 236f..300f && v > 0.8f && s > 0.15f -> Color.hsv(h, 0.62f, 0.56f, if (chip) 0.56f else 0.40f)
+            grey(s, v) || s < 0.26f && dark -> (if (dark) Color.White else text).copy(alpha = if (chip) 0.09f else 0.05f)
+            dark && warm -> Color.hsv(28f, 0.84f, 0.45f, if (chip) 0.74f else 0.56f)
+            dark && (h < 18f || h >= 300f) -> Color.hsv(h, 0.76f, 0.48f, if (chip) 0.70f else 0.48f)
+            dark -> mark(color).copy(alpha = if (chip) 0.24f else 0.12f)
+            else -> mark(color).copy(alpha = if (chip) 0.13f else 0.08f)
+        }
         if (dark) return when {
             s < 0.26f || grey(s, v) -> Color.White.copy(alpha = if (chip) 0.10f else 0.06f)
             cool -> Color.hsv(h, 0.80f, 0.50f, if (chip) 0.52f else 0.34f)
@@ -144,11 +156,10 @@ data class Palette(
 
     /** لون من البيانات (فئة، موقع) كلمةً أو أيقونةً فوق الزجاج: يغمق في الفاتح ويفتح في الداكن بقدر ما يُقرأ */
     fun ink(color: Color, least: Float = 4.5f): Color {
-        val ground = if (dark) Color(0xFF2A4168) else Color(0xFFB6D4FA)
         val pole = if (dark) Color.White else text
         var shown = color
         repeat(12) {
-            if (contrast(shown, ground) >= least) return shown
+            if (contrast(shown, skin.ground) >= least) return shown
             shown = lerp(shown, pole, 0.12f)
         }
         return shown
@@ -181,7 +192,26 @@ val ActionStops = listOf(Color(0xFF2769D6), Color(0xFF0B45B4))
 /** أحمر شارة العدد (غير المقروء): واحد في الوضعين لأن رقمها أبيض دائماً */
 val BadgeRed = Color(0xFFD72F49)
 
-private val DarkPalette = Palette(
+/** أغمق من أزرق الأزرار: يُقرأ فوقه نص أبيض طويل */
+private val Said = listOf(Color(0xFF1B66DC), Color(0xFF0B47B4))
+
+private fun iceOrb(far: Color) = OrbInk(
+    top = Color(0xFF4D9DFF), bottom = Color(0xFF0D50C8), shine = Color(0xD9BEDEFF), rim = Color(0xFF96CDFF),
+    far = far, near = Color(0xFF083EAA), pool = Color(0xFF1F7BFF), spill = Color(0xFF3F97FF),
+)
+
+private val LightSkin = Skin(
+    action = ActionStops, deep = Color(0xFF0A49AD), ground = Color(0xFFB6D4FA), cast = Color(0xFF083EAA), well = Color(0xFF144696).copy(alpha = 0.07f),
+    said = Said, heat = LightHeat, series = LightSeries, orb = iceOrb(Color(0xFF083EAA)),
+    pulse = PulseInk(from = Color(0xFF4C95F5), deep = Color(0xFF0A49AD), fill = Color(0xFF1C6FE6), core = Color.White),
+)
+private val DarkSkin = Skin(
+    action = ActionStops, deep = Color(0xFF9CC5FF), ground = Color(0xFF2A4168), cast = Color(0xFF020A1E), well = Color.Black.copy(alpha = 0.16f),
+    said = Said, heat = DarkHeat, series = DarkSeries, orb = iceOrb(Color(0xFF020817)),
+    pulse = PulseInk(from = Color(0xFF3F86F0), deep = Color(0xFFA9D0FF), fill = Color(0xFF4C95F5), core = Color(0xFF0B1A38)),
+)
+
+internal val DarkPalette = Palette(
     dark = true,
     bg = Color(0xFF081329),
     bgDeep = Color(0xFF040A17),
@@ -203,9 +233,10 @@ private val DarkPalette = Palette(
     glow = Color(0xFF2F86FF),
     raised = Color(0xFF16253F),
     track = Color(0x1FFFFFFF),
+    skin = DarkSkin,
 )
 
-private val BlackPalette = DarkPalette.copy(
+internal val BlackPalette = DarkPalette.copy(
     bg = Color(0xFF000000),
     bgDeep = Color(0xFF000000),
     surface = Color(0xFF0C1019),
@@ -234,6 +265,7 @@ internal val LightPalette = Palette(
     glow = Color(0xFF1F7BFF),
     raised = Color(0xFFF3F9FF),
     track = Color(0x241450AA),
+    skin = LightSkin,
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -278,6 +310,7 @@ val LocalType = staticCompositionLocalOf { Type() }
 object Theme {
     val c: Palette @Composable get() = LocalPalette.current
     val t: Type @Composable get() = LocalType.current
+    val design: Design @Composable get() = LocalDesign.current
 }
 
 private fun scheme(p: Palette): ColorScheme {
@@ -292,28 +325,33 @@ private fun scheme(p: Palette): ColorScheme {
     )
 }
 
-fun paletteFor(mode: ThemeMode, systemDark: Boolean): Palette = when (mode) {
-    ThemeMode.Light -> LightPalette
-    ThemeMode.Dark -> DarkPalette
-    ThemeMode.Black -> BlackPalette
-    ThemeMode.System -> if (systemDark) DarkPalette else LightPalette
+fun ThemeMode.isDark(systemDark: Boolean) = this == ThemeMode.Dark || this == ThemeMode.Black || this == ThemeMode.System && systemDark
+
+fun paletteFor(mode: ThemeMode, systemDark: Boolean, design: Design = Designs.Ice): Palette = when {
+    mode == ThemeMode.Black -> design.black
+    mode.isDark(systemDark) -> design.dark
+    else -> design.light
 }
 
 /**
  * خلفية التطبيق من صفحة التصاميم: لونها وملمسها، ولونا الهوية اللذان يُرسم بهما الملمس في الوضع الحالي.
- * بلا إعداد من الخادم (خادم أقدم): جليد أزرق بطيّاته.
+ * بلا إعداد من الخادم (خادم أقدم): جليد أزرق بطيّاته. والتصميم المصمت خلفيته منه، ويُرسم الملمس فوقها بلونيه.
  */
 fun pageSurface(network: NetworkInfo?, palette: Palette, black: Boolean): PageSurface {
     val b = network?.backdrop
     val app = b?.android ?: AppBackdrop()
+    if (palette.skin.solid != null) return PageSurface(app.background, app.texture, palette.primary, palette.accent, black)
     val primary = if (palette.dark) hex(network?.accent, palette.primary) else hex(network?.primary, palette.primary)
     val accent2 = if (palette.dark) hex(b?.accent2Dark, palette.violet) else hex(b?.accent2, palette.violet)
     return PageSurface(app.background, app.texture, primary, accent2, black)
 }
 
+/** [design] تصميم النهار، و[night] لما يُعرض داكناً */
 @Composable
-fun MadixTheme(mode: ThemeMode = ThemeMode.Light, network: NetworkInfo? = null, content: @Composable () -> Unit) {
-    val palette = paletteFor(mode, isSystemInDarkTheme())
+fun MadixTheme(mode: ThemeMode = ThemeMode.Light, network: NetworkInfo? = null, design: Design = Designs.Ice, night: Design = design, content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val shown = if (mode.isDark(dark)) night else design
+    val palette = paletteFor(mode, dark, shown)
     val surface = pageSurface(network, palette, mode == ThemeMode.Black)
     val context = LocalContext.current
     val type = remember(context) { Type(Faces.display(context)) }
@@ -324,6 +362,7 @@ fun MadixTheme(mode: ThemeMode = ThemeMode.Light, network: NetworkInfo? = null, 
         headlineSmall = type.display, headlineMedium = type.display, headlineLarge = type.hero, displayLarge = type.hero,
     )
     CompositionLocalProvider(
+        LocalDesign provides shown,
         LocalPalette provides palette,
         LocalPageSurface provides surface,
         LocalType provides type,

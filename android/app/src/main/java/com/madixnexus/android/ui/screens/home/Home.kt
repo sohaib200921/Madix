@@ -66,6 +66,7 @@ import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.data.Kpi
 import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.LocalStill
 import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
@@ -143,6 +144,8 @@ fun HomeScreen() {
     val (state, loader) = rememberLoader("dashboard") { app.repo.dashboard() }
     val load by state
     val c = Theme.c
+    val board = Theme.design.board
+    val currency = s.network?.currency ?: "₪"
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val clearance = dockClearance()
 
@@ -169,7 +172,9 @@ fun HomeScreen() {
     val dismissed by app.platform.dismissed.collectAsState()
 
     // تحديث صامت كل 30 ثانية ما دامت الشاشة ظاهرة، ومعه شريط الاشتراك وإعلانات المنصة
+    val still = LocalStill.current
     LaunchedEffect(Unit) {
+        if (still) return@LaunchedEffect
         app.platform.refresh()
         while (true) {
             delay(30_000)
@@ -183,6 +188,9 @@ fun HomeScreen() {
         val ptr = rememberPullToRefreshState()
         val list = rememberLazyListState()
         val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 12 } }
+        // شريط المنصة يصل بعد اللوحة ويُضاف فوقها: من لم يتحرك بعد يراه
+        val banners = platformBannerCount(platform, dismissed)
+        LaunchedEffect(banners > 0) { if (banners > 0 && list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0) list.scrollToItem(0) }
         val under by animateFloatAsState(if (scrolled) 1f else 0f, label = "under")
         val headerHeight = 66.dp
         PullToRefreshBox(
@@ -213,19 +221,31 @@ fun HomeScreen() {
                         ) { r -> nav.navigate(r) }
                     }
                 }
-                if (platformBannerCount(platform, dismissed) > 0) item(key = "platform") { PlatformBanners() }
+                if (banners > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
                 when {
                     d != null -> {
                         val down = !(busy && focus.state == "incident") && d.kpi.routersTotal > d.kpi.routersOnline && d.routers.any { !it.online }
+                        val go: (Any) -> Unit = { r -> nav.navigate(r) }
+                        if (board != null) {
+                            val room = screen - top - clearance + OrbTuck - headerHeight - 144.dp
+                            boardHome(board, d, x, currency, down = down, chart = chartHeight(room, listOf(BentoHeight + 12.dp, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp), open = open, go = go)
+                            rest(d, x, currency, s.can("reports.view"), open, go)
+                            return@LazyColumn
+                        }
                         val hero = 146.dp + (if ((x?.live?.size ?: 0) > 1) 46.dp else 0.dp)
                         val room = screen - top - clearance + OrbTuck - headerHeight - hero
                         dashboard(
-                            d, x, s.network?.currency ?: "₪", s.can("reports.view"), quick = quick, down = down,
-                            chart = chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open,
-                        ) { r -> nav.navigate(r) }
+                            d, x, currency, s.can("reports.view"), quick = quick, down = down,
+                            chart = chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open, go = go,
+                        )
                     }
                     load.error != null -> item(key = "error") { ErrorState(load.error ?: "", { loader.refresh() }) }
+                    board != null -> {
+                        item(key = "sk1") { Skeleton(height = 288.dp, shape = HeroShape) }
+                        item(key = "sk2") { Skeleton(height = BentoHeight, shape = CardShape) }
+                        item(key = "sk3") { Skeleton(height = 220.dp, shape = CardShape) }
+                    }
                     else -> {
                         item(key = "sk1") { Skeleton(height = 320.dp, shape = HeroShape) }
                         item(key = "sk2") { Skeleton(height = 88.dp, shape = SmallShape) }
@@ -245,9 +265,9 @@ fun HomeScreen() {
         )
     }
     val shown = pop
-    val board = load.data
-    if (shown != null && board != null) {
-        DashPopSheet(shown, board, x, s.network?.currency ?: "₪", { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
+    val data = load.data
+    if (shown != null && data != null) {
+        DashPopSheet(shown, data, x, currency, { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
     }
 }
 
@@ -314,6 +334,12 @@ private fun LazyListScope.dashboard(
     if (d.routers.isNotEmpty()) {
         item(key = "routers") { Routers(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
     }
+    rest(d, x, currency, reports, open, go)
+}
+
+/** ما بعد الأجهزة، مشترك بين التصاميم: الكروت والمشتركون والمالية والتنبيهات */
+private fun LazyListScope.rest(d: Dashboard, x: DashDetails?, currency: String, reports: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+    val k = d.kpi
     item(key = "cards") {
         Cards(k, onAll = { go(CardsR()) }) { route -> cardsClick(route, x != null, open, go) }
     }
@@ -374,15 +400,7 @@ private fun Pulse(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit)
     val online by animateIntAsState(k.online, tween(1100), label = "online")
     var view by rememberSaveable { mutableIntStateOf(0) }
     val live = x?.live.orEmpty()
-    val views = remember(d.online24.size > 1, live.size > 1) {
-        buildList {
-            if (d.online24.size > 1) add(PulseView.Day)
-            if (live.size > 1) {
-                add(PulseView.Hour)
-                add(PulseView.Speed)
-            }
-        }
-    }
+    val views = remember(d.online24.size > 1, live.size > 1) { pulseViews(d.online24.size > 1, live.size > 1) }
     val now = views.getOrNull(view) ?: views.firstOrNull()
     Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = HeroShape, padding = PaddingValues(0.dp)) {
         Column(Modifier.padding(start = 21.dp, end = 21.dp, top = 15.dp)) {
@@ -424,10 +442,18 @@ private fun Pulse(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit)
     }
 }
 
-private enum class PulseView(val label: String) { Day("24 ساعة"), Hour("آخر ساعة"), Speed("السرعة") }
+internal enum class PulseView(val label: String) { Day("24 ساعة"), Hour("آخر ساعة"), Speed("السرعة") }
+
+internal fun pulseViews(day: Boolean, live: Boolean) = buildList {
+    if (day) add(PulseView.Day)
+    if (live) {
+        add(PulseView.Hour)
+        add(PulseView.Speed)
+    }
+}
 
 @Composable
-private fun Side(label: String, value: Int) {
+internal fun Side(label: String, value: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Theme.t.body, color = Theme.c.textDim, maxLines = 1)
         Spacer(Modifier.width(6.dp))
@@ -446,11 +472,11 @@ private fun Down(list: List<RouterRow>, count: Int, onOne: (Long) -> Unit, onAll
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (one != null) "${if (one.name.startsWith("جهاز")) "" else "جهاز "}${one.name} متوقف" else stopped(count),
+                    stoppedTitle(one, count),
                     style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (one != null) one.lastSeen?.let { Fmt.ago(it) } ?: "غير متصل" else list.map { it.name }.dots(),
+                    stoppedNote(one, list),
                     style = Theme.t.label, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -463,6 +489,10 @@ private fun Down(list: List<RouterRow>, count: Int, onOne: (Long) -> Unit, onAll
         }
     }
 }
+
+internal fun stoppedTitle(one: RouterRow?, count: Int) = if (one != null) "${if (one.name.startsWith("جهاز")) "" else "جهاز "}${one.name} متوقف" else stopped(count)
+
+internal fun stoppedNote(one: RouterRow?, list: List<RouterRow>) = if (one != null) one.lastSeen?.let { Fmt.ago(it) } ?: "غير متصل" else list.map { it.name }.dots()
 
 private fun stopped(n: Int) = when {
     n == 2 -> "جهازان متوقفان"
@@ -490,7 +520,7 @@ private fun NumberTile(n: Number, modifier: Modifier) {
 
 /** عنوان داخل بطاقته، ورابط في طرفه */
 @Composable
-private fun Head(title: String, modifier: Modifier = Modifier, link: String? = null, onLink: () -> Unit = {}) {
+internal fun Head(title: String, modifier: Modifier = Modifier, link: String? = null, onLink: () -> Unit = {}) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Theme.t.heading, color = Theme.c.text, modifier = Modifier.weight(1f))
         if (link != null) {

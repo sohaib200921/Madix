@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.ui.LocalStill
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.over
 
@@ -103,20 +104,18 @@ fun GlassBox(modifier: Modifier = Modifier, shape: Shape = CardShape, pane: Pane
 private val EndBubble = RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
 private val StartBubble = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
 
-/** أغمق من أزرق الأزرار: يُقرأ فوقه نص أبيض طويل */
-private val Said = Brush.linearGradient(listOf(Color(0xFF1B66DC), Color(0xFF0B47B4)))
-
-/** فقاعة محادثة: رسالتي زرقاء بنص أبيض، وغيرها زجاج. [end] جهتها، وذيلها إليها */
+/** فقاعة محادثة: رسالتي بلون التصميم ونص أبيض، وغيرها سطح كالبطاقات. [end] جهتها، وذيلها إليها */
+@Composable
 fun Modifier.bubble(mine: Boolean, end: Boolean = mine, tint: Color = Color.Unspecified): Modifier {
     val shape = if (end) EndBubble else StartBubble
-    return if (mine) clip(shape).background(Said) else glass(shape, tint = tint, shade = false).clip(shape)
+    return if (mine) clip(shape).background(Brush.linearGradient(Theme.c.skin.said)) else glass(shape, tint = tint, shade = false).clip(shape)
 }
 
 /** نقطة حالة؛ النابضة للأجهزة المتصلة */
 @Composable
 fun StatusDot(color: Color, modifier: Modifier = Modifier, pulse: Boolean = false, size: Dp = 8.dp) {
     val dot = Theme.c.mark(color)
-    if (!pulse) {
+    if (!pulse || LocalStill.current) {
         Box(modifier.size(size).clip(CircleShape).background(dot))
         return
     }

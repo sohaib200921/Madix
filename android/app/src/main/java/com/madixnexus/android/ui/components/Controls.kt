@@ -50,6 +50,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
@@ -111,7 +113,7 @@ val ButtonShape = RoundedCornerShape(20.dp)
 /** السطح الأزرق اللامع: الزر الأساسي وزر + والشريحة المختارة، بلمعة علوية وظل أزرق تحته ([glow] صفر: بلا ظل). [body] لون غيره */
 fun Modifier.gleam(shape: Shape, glow: Dp = 10.dp, body: Brush? = null): Modifier = composed {
     val c = Theme.c
-    val deep = if (c.dark) Color(0xFF020A1E) else Color(0xFF083EAA)
+    val deep = c.skin.cast
     val shade = if (glow <= 0.dp) Modifier
     else Modifier.dropShadow(shape) { radius = glow.toPx() * 1.5f; spread = -glow.toPx() * 0.6f; offset = Offset(0f, glow.toPx()); color = deep; alpha = 0.62f }
     shade
@@ -222,7 +224,7 @@ fun Modifier.well(shape: Shape = FieldShape, edge: Color = Color.Unspecified, wi
     val c = Theme.c
     val ground = if (LocalOnGlass.current) Modifier.clip(shape).background(c.surfaceHigh) else Modifier.glass(shape, Pane.Round, shade = false).clip(shape)
     then(ground)
-        .background(Brush.verticalGradient(0f to (if (c.dark) Color.Black.copy(alpha = 0.16f) else Color(0xFF144696).copy(alpha = 0.07f)), 0.35f to Color.Transparent))
+        .background(Brush.verticalGradient(0f to c.skin.well, 0.35f to Color.Transparent))
         .border(width, if (edge == Color.Unspecified) c.stroke else edge, shape)
 }
 
@@ -326,10 +328,12 @@ fun Field(
     }
 }
 
-/** شريط بحث مضغوط */
+/** شريط بحث مضغوط. [focus] يبدأ بالكتابة فيه فور ظهوره */
 @Composable
-fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = "بحث", onSubmit: (() -> Unit)? = null) {
+fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, label: String = "بحث", focus: Boolean = false, onSubmit: (() -> Unit)? = null) {
     val c = Theme.c
+    val asked = remember { FocusRequester() }
+    if (focus) LaunchedEffect(Unit) { asked.requestFocus() }
     Row(
         modifier
             .fillMaxWidth()
@@ -351,7 +355,7 @@ fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Mo
                 cursorBrush = SolidColor(c.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onSearch = { onSubmit?.invoke() }),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(asked),
             )
         }
         if (query.isNotEmpty()) {
@@ -396,7 +400,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                 .offset { IntOffset(x.roundToPx(), 0) }
                 .width(w)
                 .fillMaxHeight()
-                .glass(ChipShape, Pane.Lit),
+                .glass(ChipShape, Pane.Thumb),
         )
         Row(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, o ->

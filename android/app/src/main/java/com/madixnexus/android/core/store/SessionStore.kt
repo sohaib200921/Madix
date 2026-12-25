@@ -49,6 +49,12 @@ data class Session(
     val features: Set<String> = emptySet(),
     val api: Int = 0,
     val theme: ThemeMode = ThemeMode.Light,
+    /** التصميم المختار من مكتبة التصاميم، ومفتاح تصميم الوضع الداكن إن اختير له غيره */
+    val design: String = "",
+    val designNight: String? = null,
+    val designFav: Set<String> = emptySet(),
+    /** تصاميم رآها المستخدم في المكتبة: ما عداها يُعلَّم جديداً */
+    val designSeen: Set<String> = emptySet(),
     val menu: MenuStyle = MenuStyle.Drawer,
     /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
     val menuOpen: Set<String> = emptySet(),
@@ -95,6 +101,10 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             features = p[K.features]?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             api = p[K.api]?.toIntOrNull() ?: 0,
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
+            design = p[K.design].orEmpty(),
+            designNight = p[K.designNight]?.takeIf { it.isNotBlank() },
+            designFav = p[K.designFav].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
+            designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
             menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
@@ -198,6 +208,29 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(theme = mode) }
     }
 
+    /** [night] تصميم الوضع الداكن إن اختلف عن [day] */
+    suspend fun setDesigns(day: String, night: String?) {
+        val other = night?.takeIf { it != day }
+        edit {
+            it[K.design] = day
+            it[K.designNight] = other.orEmpty()
+        }
+        _state.update { it.copy(design = day, designNight = other) }
+    }
+
+    suspend fun setDesignFav(key: String, on: Boolean) {
+        val next = current.designFav.let { if (on) it + key else it - key }
+        edit { it[K.designFav] = next.joinToString(",") }
+        _state.update { it.copy(designFav = next) }
+    }
+
+    suspend fun setDesignSeen(key: String) {
+        if (key in current.designSeen) return
+        val next = current.designSeen + key
+        edit { it[K.designSeen] = next.joinToString(",") }
+        _state.update { it.copy(designSeen = next) }
+    }
+
     suspend fun setMenu(style: MenuStyle) {
         edit { it[K.menu] = style.name }
         _state.update { it.copy(menu = style) }
@@ -254,6 +287,10 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val features = stringPreferencesKey("features")
         val api = stringPreferencesKey("api")
         val theme = stringPreferencesKey("theme")
+        val design = stringPreferencesKey("design")
+        val designNight = stringPreferencesKey("design_night")
+        val designFav = stringPreferencesKey("design_fav")
+        val designSeen = stringPreferencesKey("design_seen")
         val menu = stringPreferencesKey("menu")
         val menuOpen = stringPreferencesKey("menu_open")
         val quick = stringPreferencesKey("quick")

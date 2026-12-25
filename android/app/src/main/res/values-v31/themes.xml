@@ -6,4 +6,9 @@
         <item name="windowSplashScreenAnimationDuration">900</item>
         <item name="postSplashScreenTheme">@style/Theme.Madix</item>
     </style>
+
+    <!-- شاشة الإقلاع بلون تصميم الفيروزي من مكتبة التصاميم -->
+    <style name="Theme.Madix.Splash.Teal">
+        <item name="windowSplashScreenBackground">@color/splash_teal</item>
+    </style>
 </resources>
