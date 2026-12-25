@@ -55,6 +55,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ExportSheet
+import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Figure
 import com.madixnexus.android.ui.components.FilterChips
@@ -75,6 +76,7 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberExporter
@@ -205,8 +207,8 @@ fun InventoryScreen() {
         "المخزون",
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            if (data?.can?.manage == true) RoundIcon(Lucide.Plus, { creating = true }, tint = c.primary)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (data?.can?.manage == true) RoundIcon(Lucide.Plus, { creating = true }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -309,8 +311,8 @@ private fun StockHero(
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(c.warning.copy(alpha = if (lowOn) 0.28f else 0.14f))
-                        .border(1.dp, c.warning.copy(alpha = if (lowOn) 0.85f else 0.3f), CircleShape)
+                        .background(c.wash(c.warning, chip = true))
+                        .border(if (lowOn) 1.5.dp else 1.dp, c.mark(c.warning).copy(alpha = if (lowOn) 1f else 0.4f), CircleShape)
                         .pressable(onClick = onLow)
                         .padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -349,7 +351,7 @@ private fun LinkTile(icon: ImageVector, label: String, tint: Color, modifier: Mo
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconOrb(icon, tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
-            Text(label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            FitText(label, Theme.t.bodyStrong, c.text, Modifier.weight(1f))
             Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
         }
     }
@@ -361,7 +363,7 @@ private fun StockRow(row: InventoryRow, currency: String, modifier: Modifier, on
     val c = Theme.c
     val tint = stockColor(c, row.category)
     val min = row.minQty
-    Glass(modifier.fillMaxWidth().alpha(if (row.active) 1f else 0.6f), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
+    Glass(modifier.fillMaxWidth().alpha(if (row.active) 1f else Faded), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconOrb(stockIcon(row.category), tint)
             Spacer(Modifier.width(12.dp))
@@ -419,7 +421,7 @@ fun InventoryItemScreen(id: Long) {
         load.data?.item?.name ?: "الصنف",
         subtitle = load.data?.item?.let { i -> listOfNotNull(i.categoryLabel, i.sku?.takeIf { it.isNotBlank() }).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { d ->
             val i = d.item
@@ -547,7 +549,7 @@ fun InventoryItemScreen(id: Long) {
     }
     if (confirmDelete) {
         Confirm(
-            "حذف ${i.name}؟", if (i.serial) "يُحذف مع أجهزته وسجل حركاته." else "يُحذف مع سجل حركاته.", confirm = "حذف", danger = true,
+            "حذف ${Fmt.iso(i.name)}؟", if (i.serial) "يُحذف مع أجهزته وسجل حركاته." else "يُحذف مع سجل حركاته.", confirm = "حذف", danger = true,
             onDismiss = { confirmDelete = false },
         ) {
             confirmDelete = false
@@ -627,15 +629,15 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
         IconOrb(unitIcon(u.status), tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(if (showItem) u.item else null, u.statusLabel.ifBlank { null }, unitPlace(u)).dots()
             Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onAction != null) {
             if (u.status == "stock") {
-                RoundIcon(Lucide.PackageMinus, { onAction("install") }, tint = c.primary, size = 34.dp)
+                RoundIcon(Lucide.PackageMinus, { onAction("install") }, tint = c.primary, size = 34.dp, label = "تركيب")
             } else {
-                RoundIcon(Lucide.Undo2, { onAction("return") }, tint = c.textDim, size = 34.dp)
+                RoundIcon(Lucide.Undo2, { onAction("return") }, tint = c.textDim, size = 34.dp, label = "إرجاع إلى المخزن")
             }
         }
     }
@@ -720,9 +722,7 @@ private fun ItemSheet(
             val tint = stockColor(c, cat.key)
             Column(
                 m
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
+                    .choice(on, tint, RoundedCornerShape(16.dp))
                     .pressable { category = cat.key }
                     .padding(vertical = 10.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -954,7 +954,7 @@ internal fun UnitActionSheet(
             IconOrb(icon, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(listOfNotNull(u.item, u.statusLabel.ifBlank { null }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
         }

@@ -30,7 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,6 +50,7 @@ import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChartSeries
 import com.madixnexus.android.ui.components.Confirm
@@ -78,6 +78,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
@@ -348,9 +349,9 @@ fun LineScreen(id: Long) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
             val l = d.line
             item(key = "stats") { LineStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
-            if (l.active && l.routerOnline && !l.error.isNullOrBlank()) item(key = "err") { Notice(Lucide.CircleAlert, l.error, c.warning) }
+            if (l.active && l.routerOnline && !l.error.isNullOrBlank()) item(key = "err") { Banner(Lucide.CircleAlert, l.error, c.warning) }
             if (l.failover && !l.applyError.isNullOrBlank()) {
-                item(key = "apply") { Notice(Lucide.TriangleAlert, "لم يُطبّق التحويل التلقائي على جهاز MikroTik: ${l.applyError}", c.danger) }
+                item(key = "apply") { Banner(Lucide.TriangleAlert, "لم يُطبّق التحويل التلقائي على جهاز MikroTik: ${l.applyError}", c.danger) }
             }
             val range = p.s("range").ifBlank { "24h" }
             val main: @Composable ColumnScope.() -> Unit = {
@@ -405,18 +406,6 @@ private fun LineStats(d: LineDetail, columns: Int) {
     TileRows(tiles, columns)
 }
 
-@Composable
-internal fun Notice(icon: ImageVector, text: String, color: Color) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = Theme.t.body, color = Theme.c.text)
-    }
-}
-
 private val Ranges = listOf("24h" to "24 ساعة", "7d" to "7 أيام", "30d" to "30 يوماً")
 
 @Composable
@@ -433,7 +422,7 @@ private fun QualityPanel(d: LineDetail, range: String, onRange: (String) -> Unit
         Text("التنزيل والرفع", style = Theme.t.label, color = c.textDim)
         Spacer(Modifier.height(8.dp))
         SeriesChart(
-            listOf(ChartSeries("تنزيل", s.rx, c.primary), ChartSeries("رفع", s.tx, c.violet)),
+            listOf(ChartSeries("تنزيل", s.rx, c.down), ChartSeries("رفع", s.tx, c.up)),
             s.labels, format = { trimNum(it) + " Mbps" }, height = 190.dp,
         )
         Spacer(Modifier.height(18.dp))
@@ -765,8 +754,7 @@ private fun InterfaceChip(i: LineInterface, picked: Boolean, onClick: () -> Unit
     val color = if (picked) c.primary else c.text
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

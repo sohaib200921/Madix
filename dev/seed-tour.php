@@ -1,0 +1,99 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Local data that the app's picture tour needs beyond the other seeds: the last day of router readings, a fake Telegram
+ * bot and Google client (both answered by the mocks), SMS batches, numbered devices and the cards of the last sale.
+ * Development only. Run after dev/seed-fleet.php and dev/seed-map.php, and again when the last readings are hours old.
+ *   php dev/seed-tour.php /srv/madix
+ */
+
+if (PHP_SAPI !== 'cli' || !is_dir(getenv('MADIX_STATE') ?: '/srv/madix-dev')) {
+    fwrite(STDERR, "local development server only\n");
+    exit(1);
+}
+$root = $argv[1] ?? '/srv/madix';
+require $root . '/app/bootstrap.php';
+
+use App\Core\DB;
+use App\Core\Platform;
+use App\Core\Tenant;
+
+Platform::boot();
+mt_srand(11);
+$t = DB::row("SELECT * FROM tenants WHERE slug = 'galaxy-net'") ?: exit("run dev/seed.php first\n");
+$pdo = Tenant::pdo($t);
+$now = time();
+$at = static fn (int $hours): string => date('Y-m-d H:i:s', $now - $hours * 3600);
+$count = static fn (string $table): int => (int) $pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+
+// ---- آخر 25 ساعة من قراءات الأجهزة: ذروة المساء وهدوء الفجر، وتنتهي بعدد المتصلين الآن
+$pdo->prepare('DELETE FROM router_metrics WHERE created_at > ?')->execute([$at(26)]);
+$live = $pdo->query("SELECT id, rx_bps rx, tx_bps tx FROM routers WHERE status = 'online' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+$shape = static function (int $time): float {
+    $h = (int) date('G', $time) + (int) date('i', $time) / 60;
+    $d = min(abs($h - 21), 24 - abs($h - 21));
+    return 0.42 + 0.95 * exp(-($d ** 2) / 26) + 0.55 * exp(-(($h - 13.2) ** 2) / 16);
+};
+$add = $pdo->prepare('INSERT INTO router_metrics (router_id, created_at, online, cpu_load, active_hotspot, active_ppp, rx_bps, tx_bps) VALUES (?,?,1,?,?,?,?,?)');
+$n = 0;
+for ($s = 25 * 3600; $s > 0; $s -= 300) {
+    $k = $shape($now - $s) / $shape($now);
+    $wave = $k * (1 + 0.07 * sin($s / 900) + mt_rand(-3, 3) / 100);
+    foreach ($live as $i => $r) {
+        $part = static fn (float $all): int => (int) floor($all / count($live) * $wave + mt_rand(0, 99) / 100);
+        $add->execute([$r['id'], date('Y-m-d H:i:s', $now - $s), 18 + $i * 5 + mt_rand(-3, 3), $part(36), $part(4), (int) ($r['rx'] * $wave), (int) ($r['tx'] * $wave)]);
+        $n++;
+    }
+}
+echo "readings: $n\n";
+
+// ---- حسابات وهمية يجيب عنها المحاكيان على 127.0.0.1
+Platform::setSettings([
+    'gdrive.client_id' => '123456789012-localmock.apps.googleusercontent.com',
+    'gdrive.client_secret' => Platform::seal('GOCSPX-local-mock-secret-0000'),
+]);
+$set = $pdo->prepare('INSERT INTO settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)');
+foreach ([
+    'notify.telegram_token' => '123456789:LOCALMOCKLOCALMOCKLOCALMOCKLOCALMOC', 'notify.telegram_chat' => '123456789',
+    'notify.telegram_enabled' => '1', 'telegram.actions' => '1',
+] as $key => $value) {
+    $set->execute([$key, $value]);
+}
+echo "telegram and drive: local mocks\n";
+
+// ---- رسائل SMS: دفعة تمّت وفيها فشل، وتذكير آلي، ودفعة تنتظر
+if (!$count('sms_messages')) {
+    $m = $pdo->prepare('INSERT INTO sms_messages (kind, audience, body, personalized, segments, recipients, sent, failed, status, employee_id, created_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
+    $m->execute(['manual', 'كل المشتركين', 'عزيزي المشترك، سيتم إجراء صيانة على الشبكة يوم الجمعة من الساعة 2 حتى 4 فجراً.', 0, 2, 4, 3, 1, 'done', 1, $at(5), $at(5)]);
+    $id = (int) $pdo->lastInsertId();
+    $r = $pdo->prepare('INSERT INTO sms_recipients (message_id, subscriber_id, name, phone, status, code, updated_at) VALUES (?,?,?,?,?,?,?)');
+    foreach ([1, 2, 3, 4] as $s) {
+        $r->execute([$id, $s, "مشترك تجريبي $s", "059000001$s", $s === 4 ? 'failed' : 'sent', $s === 4 ? -115 : null, $at(5)]);
+    }
+    $m->execute(['auto', 'تذكير قبل الانتهاء', 'عزيزي المشترك، ينتهي اشتراكك بعد 3 أيام.', 1, 1, 1, 1, 0, 'done', null, $at(30), $at(30)]);
+    $m->execute(['manual', 'الفعّالون', 'عرض خاص: جدّد اشتراكك هذا الأسبوع واحصل على 5 أيام إضافية.', 0, 1, 18, 0, 0, 'queued', 1, $at(1), null]);
+}
+echo 'sms: ', $count('sms_messages'), "\n";
+
+// ---- أجهزة مرقّمة على أول الأصناف: عند مشترك، وفي موقع، وفي المخزن، ومعطّل
+if (!$count('inventory_units')) {
+    $items = $pdo->query('SELECT id FROM inventory_items ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) ?: exit("no stock items: run dev/seed-fleet.php first\n");
+    $site = $pdo->query('SELECT MIN(id) FROM sites')->fetchColumn() ?: null;
+    $sub = $pdo->query('SELECT MIN(id) FROM subscribers')->fetchColumn() ?: null;
+    $u = $pdo->prepare('INSERT INTO inventory_units (item_id, serial, mac, status, site_id, subscriber_id, installed_at, notes, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+    $old = $at(40 * 24);
+    $u->execute([$items[4] ?? $items[0], 'UBNT-5AC-20417', '68:D7:9A:11:20:41', 'installed', $site, null, $old, 'على سطح البرج، اتجاه الشمال', $old]);
+    $u->execute([$items[0], 'TPL-C6-88120', '50:C7:BF:88:12:00', 'installed', null, $sub, $old, null, $old]);
+    $u->execute([$items[0], 'TPL-C6-88121', '50:C7:BF:88:12:01', 'stock', null, null, null, null, $at(0)]);
+    $u->execute([$items[0], 'TPL-C6-88122', '50:C7:BF:88:12:02', 'faulty', null, null, null, 'لا يعمل منفذ WAN', $at(0)]);
+}
+echo 'numbered devices: ', $count('inventory_units'), "\n";
+
+// ---- كروت آخر عملية مكتملة، فتظهر في صفحتها مع الطباعة والتصدير
+$sale = $pdo->query("SELECT id, category_id, quantity FROM sales WHERE status = 'completed' AND quantity > 1 ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+if ($sale && !$pdo->query('SELECT COUNT(*) FROM cards WHERE sale_id = ' . (int) $sale['id'])->fetchColumn()) {
+    $pdo->prepare("UPDATE cards SET sale_id = ? WHERE category_id = ? AND status = 'sold' AND sale_id IS NULL AND first_login_at IS NULL ORDER BY id LIMIT " . (int) $sale['quantity'])
+        ->execute([$sale['id'], $sale['category_id']]);
+}
+echo 'cards of sale ', $sale['id'] ?? '-', ': ', $sale ? (int) $pdo->query('SELECT COUNT(*) FROM cards WHERE sale_id = ' . (int) $sale['id'])->fetchColumn() : 0, "\n";

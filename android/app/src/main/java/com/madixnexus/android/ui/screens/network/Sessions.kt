@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.SessionRow
 import com.madixnexus.android.data.SessionsPage
@@ -76,7 +77,7 @@ fun SessionsScreen(router: Long?) {
     }
 
     disconnect?.let { row ->
-        Confirm("قطع اتصال ${row.username}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { disconnect = null }) {
+        Confirm("قطع اتصال ${Fmt.ltr(row.username)}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { disconnect = null }) {
             disconnect = null
             run.run(onDone = { pager.patch { list -> list.filterNot { it.id == row.id } } }) { app.repo.disconnect(row.id) }
         }

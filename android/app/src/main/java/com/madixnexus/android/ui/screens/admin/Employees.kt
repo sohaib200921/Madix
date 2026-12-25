@@ -34,12 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
@@ -54,6 +54,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitLine
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.RoundIcon
@@ -62,6 +63,9 @@ import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.SettingRow
 import com.madixnexus.android.ui.components.Switch
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileShape
+import com.madixnexus.android.ui.components.glass
+import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -69,8 +73,8 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.EmployeeFormR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.OptionRow
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
@@ -91,7 +95,7 @@ fun EmployeesScreen() {
     Screen(
         "الموظفون", subtitle = load.data?.let { "${Fmt.int(it.size)} موظف" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(EmployeeFormR()) }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(EmployeeFormR()) }, tint = c.primary, label = "إضافة موظف") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 96.dp) { list ->
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Users, "لا يوجد موظفون") }
@@ -104,11 +108,12 @@ fun EmployeesScreen() {
 internal fun initials(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.ifBlank { "؟" }
 
+/** الحرفان على قرص زجاج أزرق، وللمالك بلون التاج */
 @Composable
 fun Avatar(name: String, owner: Boolean = false, size: Dp = 46.dp) {
-    val colors = if (owner) listOf(Brand.Amber, Brand.Coral) else Brand.Gradient
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(colors)), contentAlignment = Alignment.Center) {
-        Text(initials(name), style = Theme.t.heading, color = Color.White, maxLines = 1)
+    val tint = if (owner) Theme.c.warning else Theme.c.primary
+    Box(Modifier.size(size).iconPlate(tint, CircleShape), contentAlignment = Alignment.Center) {
+        FitLine(initials(name), Theme.t.heading.copy(fontSize = (size.value * 0.36f).sp, lineHeight = (size.value * 0.5f).sp), tint)
     }
 }
 
@@ -122,9 +127,9 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
                 Avatar(e.name, e.isOwner)
                 if (e.isOwner) {
                     Box(
-                        Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(c.surface).padding(2.dp),
+                        Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(c.raised).padding(2.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Lucide.Crown, null, tint = Brand.Amber, modifier = Modifier.size(12.dp)) }
+                    ) { Icon(Lucide.Crown, null, tint = c.warning, modifier = Modifier.size(12.dp)) }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -140,7 +145,7 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) Brand.Amber else c.info)
+                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) c.warning else c.info)
                 Spacer(Modifier.height(4.dp))
                 Text(e.lastLoginAt?.let { Fmt.ago(it) } ?: "لم يدخل بعد", style = Theme.t.caption, color = c.textFaint)
             }
@@ -350,7 +355,7 @@ private fun Header(e: Employee) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) Brand.Amber else c.info, icon = if (e.isOwner) Lucide.Crown else null)
+                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) c.warning else c.info, icon = if (e.isOwner) Lucide.Crown else null)
                 if (e.twoFactor) Tag("تحقق بخطوتين", c.success, icon = Lucide.ShieldCheck)
             }
             Spacer(Modifier.height(6.dp))
@@ -368,13 +373,14 @@ private fun PermissionGroup(g: PermGroup, selected: Set<String>, onChange: (Set<
     val count = keys.count { it in selected }
     val all = count == keys.size && keys.isNotEmpty()
     val arrow by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
-    val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, if (count > 0) c.primary.copy(alpha = 0.35f) else c.stroke, shape)) {
+    val shape = TileShape
+    Column(Modifier.fillMaxWidth().glass(shape, tint = if (count > 0) c.primary else Color.Unspecified, shade = false).clip(shape)) {
         Row(Modifier.fillMaxWidth().pressable(haptic = false) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(g.label, style = Theme.t.bodyStrong, color = c.text)
                 Text("${Fmt.int(count)} من ${Fmt.int(keys.size)}", style = Theme.t.caption, color = if (count > 0) c.primary else c.textFaint)
             }
+            Spacer(Modifier.width(10.dp))
             Switch(all, { on -> onChange(if (on) selected + keys else selected - keys.toSet()) })
             Spacer(Modifier.width(8.dp))
             Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(18.dp).rotate(arrow))
@@ -392,7 +398,7 @@ private fun PermissionGroup(g: PermGroup, selected: Set<String>, onChange: (Set<
                         Box(
                             Modifier.size(20.dp).clip(mark).background(if (on) c.primary else Color.Transparent).border(1.5.dp, if (on) c.primary else c.strokeStrong, mark),
                             contentAlignment = Alignment.Center,
-                        ) { if (on) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+                        ) { if (on) Icon(Lucide.Check, null, tint = over(c.primary), modifier = Modifier.size(14.dp)) }
                         Spacer(Modifier.width(12.dp))
                         Text(p.label, style = Theme.t.body, color = if (on) c.text else c.textDim)
                     }

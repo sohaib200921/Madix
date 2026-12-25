@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.ops
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +61,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ErrorState
+import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
@@ -81,11 +81,11 @@ import com.madixnexus.android.ui.components.StatPill
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
-import com.madixnexus.android.ui.components.sideLine
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.FieldR
@@ -162,8 +162,8 @@ fun TasksScreen() {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
             if (canField(session)) RoundIcon(Lucide.MapPinCheck, { nav.navigate(FieldR) }, badge = field.visits.size, label = "الفني الميداني")
-            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = TaskFilters.count { f.s(it).isNotBlank() })
-            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(TaskFormR()) }, tint = c.primary)
+            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = TaskFilters.count { f.s(it).isNotBlank() }, label = "تصفية")
+            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(TaskFormR()) }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -200,18 +200,13 @@ internal fun TaskItem(t: Task, modifier: Modifier, pending: Int = 0, onClick: ()
     val c = Theme.c
     val status = Status.task(c, t.status)
     val open = isOpen(t)
-    val accent = when {
-        !open -> Color.Transparent
-        t.priority == "urgent" -> c.danger
-        t.priority == "high" -> c.warning
-        else -> Color.Transparent
-    }
     val where = whereText(t)
     Glass(
-        modifier.fillMaxWidth().alpha(if (t.status == "cancelled") 0.6f else 1f),
-        onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(0.dp),
+        modifier.fillMaxWidth().alpha(if (t.status == "cancelled") Faded else 1f),
+        // العاجلة المفتوحة وحدها ملوّنة: تُرى من أول نظرة، وباقي الأولويات في وسومها
+        onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp), tint = if (open && t.priority == "urgent") c.danger else null,
     ) {
-        Row(Modifier.fillMaxWidth().sideLine(accent, 4.dp).padding(14.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             IconOrb(taskIcon(t.type), status.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -288,7 +283,7 @@ fun TaskScreen(id: Long) {
         load.data?.task?.title ?: "المهمة",
         subtitle = load.data?.let { d -> "#${d.task.id} · " + (d.types.firstOrNull { it.key == d.task.type }?.label ?: d.task.type) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(TaskFormR(id)) }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(TaskFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { d ->
             val t = d.task
@@ -374,7 +369,7 @@ fun TaskScreen(id: Long) {
         }
     }
     giveBack?.let { p ->
-        Confirm("إرجاع ${p.name} إلى المخزون؟", "${Fmt.num(p.qty)} ${unitLabel(p.unit)}", confirm = "إرجاع", icon = Lucide.Undo2, onDismiss = { giveBack = null }) {
+        Confirm("إرجاع ${Fmt.iso(p.name)} إلى المخزون؟", "${Fmt.num(p.qty)} ${unitLabel(p.unit)}", confirm = "إرجاع", icon = Lucide.Undo2, onDismiss = { giveBack = null }) {
             giveBack = null
             run.run("return", onDone = { loader.refresh(silent = true) }) { app.repo.taskRemovePart(id, p.id) }
         }
@@ -434,14 +429,14 @@ internal fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, tech: Bool
             Party(
                 Lucide.UserRoundCheck, c.primary, "الفنّي", t.assignee ?: "غير مسندة", techPhone,
                 dim = t.assignee == null,
-                trailing = if (techPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, techPhone) }, tint = c.success, size = 38.dp) }) else null,
+                trailing = if (techPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, techPhone) }, tint = c.success, size = 38.dp, label = "اتصال") }) else null,
             )
         }
         if (t.subscriber != null) add {
             Party(
                 Lucide.User, c.violet, "المشترك", t.subscriber, listOfNotNull(t.subscriberUsername, subPhone).dots().ifBlank { null },
                 onClick = t.subscriberId?.takeIf { canSub }?.let { sid -> { onSubscriber(sid) } },
-                trailing = if (subPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, subPhone) }, tint = c.success, size = 38.dp) }) else null,
+                trailing = if (subPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, subPhone) }, tint = c.success, size = 38.dp, label = "اتصال") }) else null,
             )
         }
         if (t.router != null) add {
@@ -559,7 +554,7 @@ private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn
                                 style = Theme.t.caption, color = c.textDim, maxLines = 1,
                             )
                         }
-                        if (work) RoundIcon(Lucide.Undo2, { onReturn(p) }, tint = c.textDim, size = 34.dp)
+                        if (work) RoundIcon(Lucide.Undo2, { onReturn(p) }, tint = c.textDim, size = 34.dp, label = "إرجاع القطعة")
                     }
                     if (i < d.parts.lastIndex) Hairline()
                 }
@@ -744,13 +739,10 @@ private fun TypeTiles(types: List<KeyLabel>, selected: String, onSelect: (String
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             types.forEach { t ->
                 val on = t.key == selected
-                val shape = RoundedCornerShape(16.dp)
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(shape)
-                        .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                        .border(if (on) 1.5.dp else 1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, shape)
+                        .choice(on, shape = RoundedCornerShape(16.dp))
                         .pressable { onSelect(t.key) }
                         .padding(vertical = 12.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -37,8 +37,9 @@ import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
-import com.madixnexus.android.ui.components.LocalMenu
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.rememberBehind
+import com.madixnexus.android.ui.components.seenThrough
 import com.madixnexus.android.ui.nav.SettingsR
 import com.madixnexus.android.ui.screens.cards.CardsScreen
 import com.madixnexus.android.ui.screens.home.HomeScreen
@@ -75,6 +76,7 @@ fun MainShell() {
     val menuShown = drawer.isOpen || drawer.targetValue == DrawerValue.Open
     val holder = rememberSaveableStateHolder()
     val dock = remember { DockControl() }
+    val behind = rememberBehind()
     val density = LocalDensity.current
     val c = Theme.c
     // زر القائمة في شاشات التبويبات
@@ -91,15 +93,15 @@ fun MainShell() {
     val actions = remember(s.user, s.features, s.quick, c) { quickActions(s, c) }
     var arranging by rememberSaveable { mutableStateOf(false) }
 
-    // فتح قسم من القائمة: الصفحة تدخل والقائمة تنغلق تحتها
+    // فتح قسم من القائمة: الصفحة تدخل والقائمة تنغلق تحتها؛ وما له تبويب يفتح تبويبه
     fun open(route: Any) {
-        nav.navigate(route)
+        if (route is Tab) tabName = route.name else nav.navigate(route)
         scope.launch { drawer.close() }
     }
 
     ModalNavigationDrawer(
         drawerContent = {
-            if (menu) SideMenu(drawer, tabs, onOpen = ::open, onSettings = { open(SettingsR) })
+            if (menu) SideMenu(drawer, tabs, tab, onOpen = ::open, onClose = { scope.launch { drawer.close() } }, onSettings = { open(SettingsR) })
             else Box(Modifier.width(1.dp).fillMaxHeight())
         },
         drawerState = drawer,
@@ -107,10 +109,12 @@ fun MainShell() {
         scrimColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.32f),
     ) {
         Box(Modifier.fillMaxSize()) {
-            CompositionLocalProvider(LocalDock provides dock, LocalMenu provides openMenu.takeIf { menu }) {
+            CompositionLocalProvider(LocalDock provides dock) {
                 AnimatedContent(
                     targetState = tab,
-                    transitionSpec = { fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
+                    modifier = Modifier.seenThrough(behind),
+                    // الصفحات شفافة فوق خلفية واحدة: القديمة تختفي قبل أن تظهر الجديدة
+                    transitionSpec = { fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
                     label = "tab",
                 ) { t ->
                     holder.SaveableStateProvider(t.name) {
@@ -125,6 +129,7 @@ fun MainShell() {
                     }
                 }
             }
+            if (!dock.hidden) DockVeil(dock.height)
             QuickActions(
                 orb && !dock.hidden, actions, dock.height, onOpen = { nav.navigate(it.route) },
                 onArrange = {
@@ -144,7 +149,7 @@ fun MainShell() {
                         orb = false
                         if (menu && t == Tab.More) openMenu() else tabName = t.name
                     },
-                    orbOpen = orb, onOrb = { orb = !orb }, menu = menu,
+                    orbOpen = orb, onOrb = { orb = !orb }, menu = menu, behind = behind,
                 )
             }
         }

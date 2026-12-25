@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,7 +63,9 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.ImagePick
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
@@ -73,6 +75,7 @@ import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
@@ -82,10 +85,10 @@ import com.madixnexus.android.ui.nav.LoginPageR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.CopyCode
-import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
@@ -117,7 +120,7 @@ fun HotspotAdsScreen() {
         "إعلانات الصفحة",
         subtitle = load.data?.let { d -> if (d.items.isEmpty()) null else "${Fmt.int(d.items.count { it.state == "active" })} يُعرض الآن من ${Fmt.int(d.items.size)}" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if ((load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { order = true }) },
+        actions = { if ((load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { order = true }, label = "ترتيب الإعلانات") },
         bottomBar = if (load.data != null) ({
             ActionBar { Button("إعلان جديد", { nav.navigate(AdFormR()) }, Modifier.weight(1f), icon = Lucide.Plus) }
         }) else null,
@@ -190,7 +193,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
     Glass(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.width(88.dp).height(62.dp).clip(RoundedCornerShape(14.dp)).background(c.violet.copy(alpha = 0.10f)),
+                Modifier.width(88.dp).height(62.dp).clip(RoundedCornerShape(14.dp)).background(c.wash(c.violet)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (a.image != null) AsyncImage(a.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -436,13 +439,8 @@ fun AdFormScreen(id: Long?) {
 private fun AdPreview(vm: AdFormModel, remote: String?) {
     val c = Theme.c
     val local = remember(vm.image) { vm.image?.let { runCatching { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() }.getOrNull() } }
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(c.violet.copy(alpha = 0.16f), c.primary.copy(alpha = 0.10f))))
-            .padding(18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(12.dp), tint = c.violet) {
+        Column(Modifier.fillMaxWidth().clip(TileShape).background(c.raised)) {
             when {
                 local != null -> Image(local, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)
                 remote != null -> AsyncImage(remote, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)
@@ -469,11 +467,11 @@ private fun AdPreview(vm: AdFormModel, remote: String?) {
 @Composable
 private fun PreviewButton(icon: ImageVector, text: String, color: Color, solid: Boolean) {
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(if (solid) color else color.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).background(if (solid) color else Theme.c.wash(color, chip = true)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (solid) Color.White else color, modifier = Modifier.size(16.dp))
+        Icon(icon, null, tint = if (solid) over(color) else color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, style = Theme.t.label, color = if (solid) Color.White else color)
+        Text(text, style = Theme.t.label, color = if (solid) over(color) else color)
     }
 }

@@ -34,10 +34,12 @@ import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
@@ -78,7 +80,7 @@ fun TunnelsScreen() {
 
     Screen(
         "الأنفاق الآمنة", refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.available == true) RoundIcon(Lucide.Plus, { create = true }, tint = c.primary) },
+        actions = { if (load.data?.available == true) RoundIcon(Lucide.Plus, { create = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->
             if (!d.available) {
@@ -128,7 +130,7 @@ fun TunnelsScreen() {
         TunnelScriptSheet(tid, row, initial, onDismiss = { open = null })
     }
     remove?.let { t ->
-        Confirm("حذف النفق ${t.name}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف النفق ${Fmt.iso(t.name)}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             run.run("remove", onDone = { loader.patch { d -> d.copy(items = d.items.filterNot { it.id == t.id }) } }) { app.repo.tunnelDelete(t.id) }
         }
@@ -185,7 +187,7 @@ private fun TunnelScriptSheet(id: Long, row: TunnelRow?, initial: TunnelScript?,
     }
 
     val s = script
-    Sheet(s?.name ?: row?.name ?: "النفق", onDismiss) {
+    Sheet(Fmt.iso(s?.name ?: row?.name ?: "النفق"), onDismiss) {
         when {
             s == null && error != null -> Banner(Lucide.CircleX, error.orEmpty(), c.danger)
             s == null -> Row(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalArrangement = Arrangement.Center) {

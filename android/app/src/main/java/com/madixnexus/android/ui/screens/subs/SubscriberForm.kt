@@ -1,24 +1,15 @@
 package com.madixnexus.android.ui.screens.subs
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,18 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.IdName
-import com.madixnexus.android.data.PlanLite
 import com.madixnexus.android.data.SubscriberOptions
 import com.madixnexus.android.data.SubscriberRow
 import com.madixnexus.android.ui.LocalApp
@@ -49,9 +35,9 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
-import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocationFields
+import com.madixnexus.android.ui.components.PickTile
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Stepper
@@ -60,12 +46,12 @@ import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.SubscriberFormR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -189,7 +175,7 @@ fun SubscriberFormScreen(id: Long?) {
 
     Screen(
         if (id == null) "مشترك جديد" else load.data?.subscriber?.name ?: "تعديل المشترك",
-        subtitle = load.data?.subscriber?.username,
+        subtitle = load.data?.subscriber?.username?.let { Fmt.ltr(it) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         bottomBar = if (load.data != null) ({
             ActionBar {
@@ -217,8 +203,14 @@ fun SubscriberFormScreen(id: Long?) {
             item(key = "plan") {
                 Panel(Lucide.Package, "الباقة") {
                     if (d.options.plans.isEmpty()) EmptyState(Lucide.Package, "لا توجد باقات")
-                    else Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        d.options.plans.forEach { p -> PlanTile(p, currency, p.id == vm.planId) { vm.planId = p.id } }
+                    else Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        d.options.plans.forEach { p ->
+                            val ppp = p.service == "ppp" || p.service == "pppoe"
+                            PickTile(
+                                p.name, Fmt.money(p.price, currency), "${Fmt.int(p.days)} ${daysWord(p.days)}", if (ppp) c.violet else c.primary,
+                                p.id == vm.planId, icon = if (ppp) Lucide.Cable else Lucide.Wifi,
+                            ) { vm.planId = p.id }
+                        }
                     }
                     run.err("plan_id")?.let { ErrLine(it) }
                 }
@@ -287,41 +279,6 @@ fun SubscriberFormScreen(id: Long?) {
                     Field(vm.notes, { vm.notes = it.take(500) }, "ملاحظات", icon = Lucide.FileText, singleLine = false, minLines = 3, error = run.err("notes"))
                 }
             }
-        }
-    }
-}
-
-/** باقة كبطاقة ملونة: الاسم والسعر والمدة ونوع الخدمة */
-@Composable
-private fun PlanTile(p: PlanLite, currency: String, on: Boolean, onClick: () -> Unit) {
-    val ppp = p.service == "ppp" || p.service == "pppoe"
-    val color = if (ppp) Brand.Violet else Brand.Electric
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .width(156.dp)
-            .height(112.dp)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.5f))))
-            .border(if (on) 2.5.dp else 0.dp, if (on) Color.White else Color.Transparent, shape)
-            .pressable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (ppp) Lucide.Cable else Lucide.Wifi, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(p.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            }
-            Spacer(Modifier.weight(1f))
-            FitText(Fmt.money(p.price, currency), Theme.t.number, Color.White)
-            Text("${Fmt.int(p.days)} ${daysWord(p.days)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
-        }
-        if (on) {
-            Box(
-                Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Color.White),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(14.dp)) }
         }
     }
 }

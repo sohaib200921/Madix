@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -17,10 +18,15 @@ import com.madixnexus.android.data.AppBackdrop
 import com.madixnexus.android.data.BackdropInfo
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.ui.components.Backdrop
+import com.madixnexus.android.ui.components.IceKey
+import com.madixnexus.android.ui.components.Ices
 import com.madixnexus.android.ui.components.InfoCard
+import com.madixnexus.android.ui.components.LocalPageSurface
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Textures
+import com.madixnexus.android.ui.components.iceKey
 import com.madixnexus.android.ui.theme.MadixTheme
+import com.madixnexus.android.ui.theme.Theme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,9 +56,11 @@ class BackdropShots {
     /** محتوى واحد للاختبار، وتتبدّل الحالة بين اللقطات (لا يُسمح بـ setContent أكثر من مرة) */
     private fun shots(list: List<Shot>) {
         var current by mutableStateOf(list.first())
+        var key: IceKey? = null
         compose.setContent {
             val s = current
             MadixTheme(s.mode, s.network) {
+                key = iceKey(LocalWindowInfo.current.containerSize, Theme.c.dark, LocalPageSurface.current)
                 Backdrop {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionTitle(s.name)
@@ -63,7 +71,10 @@ class BackdropShots {
         }
         list.forEach {
             current = it
-            compose.mainClock.advanceTimeBy(400)
+            compose.waitForIdle()
+            // الجليد يُرسم خارج خيط الواجهة ثم يظهر بتدرّج
+            compose.waitUntil(10_000) { key?.let { k -> Ices.ready(k) != null } ?: true }
+            compose.mainClock.advanceTimeBy(900)
             compose.onRoot().captureRoboImage("build/shots/backdrop/${it.name}.png")
         }
     }

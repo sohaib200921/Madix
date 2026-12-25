@@ -97,7 +97,7 @@ fun RemotePhoto(key: String, name: String, modifier: Modifier = Modifier, load: 
     }
     val image = rememberPhoto(bytes, 720)
     Box(
-        modifier.clip(shape).background(c.surfaceHigh).border(1.dp, c.stroke, shape)
+        modifier.well(shape)
             .pressable(enabled = image != null || failed) { if (failed) attempt++ else open = true },
         contentAlignment = Alignment.Center,
     ) {

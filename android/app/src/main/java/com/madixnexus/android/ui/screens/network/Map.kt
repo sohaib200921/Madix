@@ -9,7 +9,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -98,6 +97,7 @@ import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.coord
 import com.madixnexus.android.ui.components.rememberLocator
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.RouterFormR
@@ -593,7 +593,7 @@ private fun MapButton(icon: ImageVector, label: String, tint: Color = Theme.c.te
 @Composable
 private fun LayerChips(data: MapData, hidden: Set<MapLayer>, subscribers: Boolean, onLayer: (MapLayer, Boolean) -> Unit) {
     val c = Theme.c
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         @Composable
         fun chip(l: MapLayer, text: String, icon: ImageVector, tint: Color) {
             val on = l !in hidden
@@ -604,7 +604,7 @@ private fun LayerChips(data: MapData, hidden: Set<MapLayer>, subscribers: Boolea
         if (data.sites.isNotEmpty()) chip(MapLayer.Sites, "${Fmt.int(data.sites.size)} موقع", Lucide.RadioTower, c.primary)
         if (data.routers.isNotEmpty()) chip(MapLayer.Routers, "${data.routers.count { it.status == "online" }}/${data.routers.size} جهاز", Lucide.Router, c.success)
         if (subscribers && data.subscribers.isNotEmpty()) chip(MapLayer.Subs, "${Fmt.int(data.subscribers.size)} مشترك", Lucide.Users, c.accent)
-        if (data.nodes.isNotEmpty()) chip(MapLayer.Nodes, "${Fmt.int(data.nodes.size)} راوتر", Lucide.Wifi, NodeColor)
+        if (data.nodes.isNotEmpty()) chip(MapLayer.Nodes, "${Fmt.int(data.nodes.size)} راوتر", Lucide.Wifi, c.ink(NodeColor))
         if (data.links.isNotEmpty()) chip(MapLayer.Links, "${Fmt.int(data.links.size)} رابط", Lucide.Waypoints, c.violet)
     }
 }

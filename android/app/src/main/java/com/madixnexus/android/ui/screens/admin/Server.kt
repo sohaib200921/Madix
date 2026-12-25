@@ -3,6 +3,7 @@ package com.madixnexus.android.ui.screens.admin
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,13 +42,13 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
 import com.madixnexus.android.ui.components.Screen
-import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
@@ -93,7 +94,7 @@ fun ServerScreen() {
         "الخادم", refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
             val pending = load.data?.backupPending == true || run.isBusy("backup")
-            if (load.data != null) RoundIcon(if (pending) Lucide.Hourglass else Lucide.Database, { if (!pending) confirmBackup = true })
+            if (load.data != null) RoundIcon(if (pending) Lucide.Hourglass else Lucide.Database, { if (!pending) confirmBackup = true }, label = "نسخة احتياطية الآن")
         },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 140.dp) { d ->
@@ -137,7 +138,7 @@ private fun Hero(d: ServerStatus) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = Theme.t.heading, color = c.text)
                 val host = listOf(d.host.domain.ifBlank { d.host.ip }, if (d.host.domain.isNotBlank()) d.host.ip else "").filter { it.isNotBlank() }.dots()
-                if (host.isNotBlank()) Text(host, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (host.isNotBlank()) Text(host, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.End), color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             DotLabel(age?.let { agoShort(it) } ?: "—", if (d.fresh) c.success else c.danger, pulse = d.fresh)
@@ -153,18 +154,19 @@ private fun Gauges(d: ServerStatus) {
     val cells = listOf(
         GaugeCell("المعالج", Lucide.Cpu, (d.cpu.usage / 100.0).toFloat(), "${Fmt.int(d.cpu.cores)} أنوية", "الحمل ${d.cpu.load.firstOrNull()?.let { Fmt.one(it) } ?: "—"}"),
         GaugeCell("الذاكرة", Lucide.MemoryStick, mem, pair(d.mem.used, d.mem.total), if (d.mem.swapTotal > 0) "Swap ${pair(d.mem.swapUsed, d.mem.swapTotal)}" else null),
-        GaugeCell("القرص", Lucide.HardDrive, disk, pair(d.disk.used, d.disk.total), "المتاح ${size(maxOf(0.0, d.disk.total - d.disk.used))}"),
-        GaugeCell("مدة التشغيل", Lucide.Clock, null, if (d.host.uptime > 0) Fmt.duration(d.host.uptime) else "—", d.cpu.load.takeIf { it.isNotEmpty() }?.joinToString(" · ") { Fmt.one(it) }),
+        GaugeCell("القرص", Lucide.HardDrive, disk, pair(d.disk.used, d.disk.total), "المتاح ${Fmt.ltr(size(maxOf(0.0, d.disk.total - d.disk.used)))}"),
+        GaugeCell("مدة التشغيل", Lucide.Power, null, if (d.host.uptime > 0) Fmt.duration(d.host.uptime) else "—", d.cpu.load.takeIf { it.isNotEmpty() }?.joinToString(" · ") { Fmt.one(it) }),
     )
-    Grid(cells) { g, m ->
+    Grid(cells, even = true) { g, m ->
         Glass(m) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(g.icon, null, tint = c.textDim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(g.label, style = Theme.t.label, color = c.textDim)
             }
-            Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(12.dp))
+            // الحلقة وحدها في سطرها، فتأخذ القيمة عرض البطاقة كله ولا تُقطع
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 val f = g.fraction
                 if (f != null) {
                     val tint = when {
@@ -172,18 +174,15 @@ private fun Gauges(d: ServerStatus) {
                         f >= 0.75f -> c.warning
                         else -> c.primary
                     }
-                    RingGauge(f.coerceIn(0f, 1f), size = 58.dp, thickness = 6.dp, color = tint) {
-                        Text("${(f * 100).roundToInt().coerceIn(0, 100)}%", style = Theme.t.label.copy(textDirection = TextDirection.Ltr), color = c.text)
+                    RingGauge(f.coerceIn(0f, 1f), size = 76.dp, thickness = 7.dp, color = tint) {
+                        Text(Fmt.percent((f * 100).roundToInt().coerceIn(0, 100)), style = Theme.t.heading, color = c.text)
                     }
-                    Spacer(Modifier.width(10.dp))
                 } else {
-                    IconOrb(Lucide.Clock, c.info, size = 44.dp)
-                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.size(76.dp), contentAlignment = Alignment.Center) { IconOrb(Lucide.Clock, c.info, size = 52.dp) }
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(g.value, style = Theme.t.bodyStrong.copy(textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    g.sub?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 2) }
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(g.value, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center)
+                g.sub?.let { Text(it, style = Theme.t.caption, color = c.textDim, textAlign = TextAlign.Center) }
             }
         }
     }
@@ -199,14 +198,17 @@ private fun ServicesPanel(d: ServerStatus) {
         if (shown.isEmpty()) {
             Text("—", style = Theme.t.body, color = c.textDim)
         } else {
-            Grid(shown) { (key, label, icon), m ->
+            shown.forEachIndexed { i, (key, label, icon) ->
                 val on = d.services[key] == true
-                Row(m.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, null, tint = if (on) c.success else c.danger, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    StatusDot(if (on) c.success else c.danger, pulse = !on)
+                val tint = if (on) c.success else c.danger
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(label, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
+                    DotLabel(if (on) "تعمل" else "متوقفة", tint, pulse = !on)
                 }
+                if (i < shown.lastIndex) Hairline()
             }
         }
     }
@@ -225,7 +227,7 @@ private fun BackupPanel(d: ServerStatus) {
             val off = d.offsite
             when {
                 !off.enabled -> Tag("غير مفعّل", c.textFaint)
-                off.status == "ok" -> Tag("أُرسلت ${off.last.orEmpty()}", c.success, icon = Lucide.CircleCheck)
+                off.status == "ok" -> Tag("أُرسلت ${off.last?.let { Fmt.dateTime(it) }.orEmpty()}", c.success, icon = Lucide.CircleCheck)
                 !off.status.isNullOrBlank() -> Tag("فشل الإرسال", c.danger, icon = Lucide.CircleX)
                 else -> Tag("مفعّل", c.info)
             }
@@ -405,7 +407,7 @@ private fun agoShort(sec: Long): String = when {
 private fun size(mb: Double): String = if (mb >= 1024) "${Fmt.one(mb / 1024)} GB" else "${mb.roundToInt()} MB"
 
 private fun pair(used: Double, total: Double): String =
-    if (total >= 1024) "${Fmt.one(used / 1024)} / ${Fmt.one(total / 1024)} GB" else "${used.roundToInt()} / ${total.roundToInt()} MB"
+    Fmt.ltr(if (total >= 1024) "${Fmt.one(used / 1024)} / ${Fmt.one(total / 1024)} GB" else "${used.roundToInt()} / ${total.roundToInt()} MB")
 
 /** «10.11.6-MariaDB-0+deb12u1» تصير «MariaDB 10.11.6» */
 private fun dbVersion(raw: String): String =

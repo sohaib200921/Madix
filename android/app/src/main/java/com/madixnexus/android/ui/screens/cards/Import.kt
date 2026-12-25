@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -50,21 +49,23 @@ import com.madixnexus.android.data.ShortOptions
 import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
-import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.ImportR
@@ -303,13 +304,13 @@ private fun SourceTile(icon: ImageVector, title: String, hint: String, on: Boole
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
+            .glass(shape, if (on) Pane.Lit else Pane.Card, tint = if (on) c.primary else Color.Unspecified)
             .clip(shape)
-            .background(if (on) c.primary.copy(alpha = 0.1f) else c.surface)
-            .border(if (on) 1.6.dp else 1.dp, if (on) c.primary else c.stroke, shape)
+            .then(if (on) Modifier.border(2.dp, c.primary, shape) else Modifier)
             .pressable(onClick = onClick)
             .padding(18.dp),
     ) {
-        if (on) AppIcon(icon, c.primary, 44.dp) else IconOrb(icon, c.textDim, size = 44.dp)
+        IconOrb(icon, if (on) c.primary else c.textDim, size = 44.dp)
         Spacer(Modifier.height(14.dp))
         Text(title, style = Theme.t.heading, color = c.text)
         Text(hint, style = Theme.t.caption.copy(textDirection = TextDirection.Content), color = c.textDim)
@@ -329,7 +330,7 @@ private fun PreviewTable(p: ImportPreview, user: Int, pass: Int, serial: Int, sk
             Tag("${Fmt.int(p.columns)} عمود", c.textDim)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState())) {
             for (col in 0 until p.columns) {
                 val role = roles[col]
                 Column(
@@ -337,8 +338,8 @@ private fun PreviewTable(p: ImportPreview, user: Int, pass: Int, serial: Int, sk
                         .padding(end = 6.dp)
                         .widthIn(min = 96.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(role?.second?.copy(alpha = 0.08f) ?: Color.Transparent)
-                        .border(1.dp, role?.second?.copy(alpha = 0.45f) ?: c.stroke, RoundedCornerShape(12.dp))
+                        .background(role?.second?.let { c.wash(it) } ?: Color.Transparent)
+                        .border(1.dp, role?.second?.let { c.mark(it).copy(alpha = 0.5f) } ?: c.stroke, RoundedCornerShape(12.dp))
                         .padding(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,0 +1,337 @@
+package com.madixnexus.android.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntSize
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/**
+ * خلفية التطبيق: طيّات ضوء بلون الجليد، ثابتة والصفحات تمرّ فوقها. تُرسم مرة لكل مقاس ووضع في صورة،
+ * ومعها نسخة ضبابية منها يراها الزجاج من خلفه: لا يُحسب ضباب أثناء التمرير، والشكل واحد على كل إصدارات أندرويد.
+ */
+class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
+    val image = sharp.asImageBitmap()
+    internal val soft = soft.asImageBitmap()
+
+    /** الصورتان فرشاتين بإحداثيات الخلفية على الشاشة */
+    private val clearScale = Matrix().apply { setScale(size.width / sharp.width, size.height / sharp.height) }
+    private val hazeScale = Matrix().apply { setScale(size.width / soft.width, size.height / soft.height) }
+    private val clear = BitmapShader(sharp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    internal val haze = BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(hazeScale) }
+    private val moved = BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+    private val matrix = Matrix()
+
+    /** الخلفية كما يراها سطح مكانه [at] على الشاشة */
+    internal fun clearAt(at: Offset) = clear.also { it.place(clearScale, at) }
+
+    internal fun hazeAt(at: Offset) = moved.also { it.place(hazeScale, at) }
+
+    private fun Shader.place(scale: Matrix, at: Offset) {
+        matrix.set(scale)
+        matrix.postTranslate(-at.x, -at.y)
+        setLocalMatrix(matrix)
+    }
+}
+
+/** ما تختلف به خلفية عن أخرى: المقاس، والوضع، واختيار المسؤول من صفحة التصاميم */
+@Immutable
+internal data class IceKey(val width: Int, val height: Int, val dark: Boolean, val plain: Boolean, val folds: Boolean, val tint: Color)
+
+internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface): IceKey? = when {
+    page.black || size.width <= 0 || size.height <= 0 -> null
+    else -> IceKey(
+        size.width, size.height, dark, page.background == "plain", page.texture == "mesh",
+        if (page.background == "tinted") page.primary else Color.Unspecified,
+    )
+}
+
+/** الخلفيات المرسومة، مشتركة بين الشاشات */
+internal object Ices {
+    private const val KEPT = 3
+    private val made = ConcurrentHashMap<IceKey, Ice>()
+    private val order = ArrayDeque<IceKey>()
+
+    /** ظهرت أول خلفية في هذا التشغيل: شاشة الإقلاع تنتظرها، فيُفتح التطبيق عليها جاهزة */
+    @Volatile
+    var started = false
+
+    fun ready(key: IceKey): Ice? = made[key]
+
+    /** خارج خيط الواجهة: عشرات أجزاء الثانية في أول مرة لكل مقاس ووضع */
+    @Synchronized
+    fun make(key: IceKey): Ice = made[key] ?: drawIce(key).also {
+        made[key] = it
+        order.addLast(key)
+        while (order.size > KEPT) made.remove(order.removeFirst())
+    }
+}
+
+/** المشهد الذي يطفو فوقه الزجاج: الخلفية ومكانها على الشاشة */
+@Stable
+class Scene internal constructor(ready: Ice?) {
+    var ice by mutableStateOf(ready)
+        internal set
+    internal var place: LayoutCoordinates? = null
+}
+
+val LocalScene = staticCompositionLocalOf<Scene?> { null }
+
+/** المحتوى فوق سطح زجاجي أصلاً: ما فيه من زجاج طبقة شفافة فوقه، لا نافذة ثانية على الخلفية */
+val LocalOnGlass = staticCompositionLocalOf { false }
+
+/**
+ * خلفية الشاشات. الأولى ترسم الجليد، وما بداخلها من شاشات شفاف فوقه؛ فتتبدل الصفحات والخلفية ثابتة مكانها.
+ * [solid]: ترسمه ولو كان خلفها مثله، لما يغطي التطبيق كله (كشاشة توقف الحساب).
+ */
+@Composable
+fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+    if (LocalScene.current != null && !solid) {
+        Box(modifier.fillMaxSize(), content = content)
+        return
+    }
+    val dark = Theme.c.dark
+    val page = LocalPageSurface.current
+    val key = iceKey(LocalWindowInfo.current.containerSize, dark, page)
+    val scene = remember(key) { Scene(key?.let(Ices::ready)) }
+    val shown = remember(key) { Animatable(if (scene.ice != null) 1f else 0f) }
+    LaunchedEffect(key) {
+        if (key != null && scene.ice == null) {
+            scene.ice = withContext(Dispatchers.Default) { Ices.make(key) }
+            if (Ices.started) shown.animateTo(1f, tween(420)) else shown.snapTo(1f)
+        }
+        if (key != null || page.black) Ices.started = true
+    }
+    val base = remember(key) { key?.let(::baseStops) }
+    Box(
+        modifier
+            .fillMaxSize()
+            .onPlaced { scene.place = it }
+            .drawBehind {
+                if (base == null) {
+                    drawRect(Color.Black)
+                    return@drawBehind
+                }
+                val ice = scene.ice
+                if (ice == null || shown.value < 1f) drawRect(iceBrush(base, size))
+                if (ice != null) {
+                    drawImage(ice.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
+                }
+            },
+    ) {
+        CompositionLocalProvider(LocalScene provides scene, LocalOnGlass provides false) {
+            if (page.texture != "mesh") PageTexture(Modifier.matchParentSize())
+            content()
+        }
+    }
+}
+
+// ---------------------------------------------------------------------
+// الرسم: مساحة 412×915 تتمدد على مقاس الشاشة
+// ---------------------------------------------------------------------
+
+private const val W = 412f
+private const val H = 915f
+
+private class Light(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Color)
+
+private class Fold(path: String, val from: Color, val to: Color) {
+    val path = PathParser().parsePathString(path).toPath().asAndroidPath()
+}
+
+private const val FOLD_A = "M-40 250C80 130 210 330 460 120V330C250 470 120 270-40 440z"
+private const val FOLD_B = "M-40 300C90 190 220 400 460 190V300C260 440 110 270-40 420z"
+private const val FOLD_C = "M-40 590C110 450 230 690 460 500V690C260 830 130 620-40 760z"
+private const val FOLD_D = "M-40 640C110 520 250 740 460 560V650C260 790 120 610-40 740z"
+private const val FOLD_E = "M-40 850C130 720 260 940 460 790V960H-40z"
+private const val FOLD_F = "M-40 890C130 770 280 970 460 840V900C290 1010 130 830-40 960z"
+
+private val LightBase = listOf(Color(0xFFEEF6FF), Color(0xFFC3DEFC), Color(0xFF9FC9F8))
+private val PlainBase = listOf(Color(0xFFF4F7FB), Color(0xFFDDE6F1), Color(0xFFC6D5E6))
+private val DarkBase = listOf(Color(0xFF14315F), Color(0xFF0A1C3D), Color(0xFF050D1F))
+
+private fun ink(rgb: Long, alpha: Float) = Color(rgb or 0xFF000000).copy(alpha = alpha)
+
+private fun baseStops(key: IceKey): List<Color> =
+    (if (key.dark) DarkBase else if (key.plain) PlainBase else LightBase).map { it.toward(key.tint) }
+
+private fun iceBrush(stops: List<Color>, size: Size) = Brush.linearGradient(
+    0f to stops[0], 0.45f to stops[1], 1f to stops[2],
+    start = Offset(size.width * 0.9f, 0f), end = Offset(size.width * 0.1f, size.height),
+)
+
+private val LightGlows = listOf(
+    Light(380f, 60f, 190f, 130f, ink(0xFFFFFF, 0.8f)),
+    Light(20f, 420f, 170f, 150f, ink(0x6AAAF6, 0.45f)),
+    Light(400f, 640f, 170f, 140f, ink(0x84D4F5, 0.5f)),
+)
+private val DarkGlows = listOf(
+    Light(380f, 60f, 190f, 130f, ink(0x3F7FEA, 0.34f)),
+    Light(20f, 420f, 170f, 150f, ink(0x1C56C4, 0.34f)),
+    Light(400f, 640f, 170f, 140f, ink(0x1493BE, 0.26f)),
+)
+
+private val LightFolds by lazy {
+    listOf(
+        Fold(FOLD_A, ink(0x3B8AF0, 0.62f), ink(0x9FD4FB, 0.05f)),
+        Fold(FOLD_B, ink(0xFFFFFF, 0.95f), ink(0x8FC2FA, 0.1f)),
+        Fold(FOLD_C, ink(0x2A74DD, 0.52f), ink(0x6FC8F2, 0.1f)),
+        Fold(FOLD_D, ink(0xEAF6FF, 0.95f), ink(0x5EA6F3, 0.15f)),
+        Fold(FOLD_E, ink(0x3B8AF0, 0.62f), ink(0x9FD4FB, 0.05f)),
+        Fold(FOLD_F, ink(0xFFFFFF, 0.9f), ink(0xA5D5FA, 0.05f)),
+    )
+}
+private val DarkFolds by lazy {
+    listOf(
+        Fold(FOLD_A, ink(0x2C77EE, 0.40f), ink(0x3FA9F0, 0.03f)),
+        Fold(FOLD_B, ink(0xA9CDFF, 0.17f), ink(0x2F74D6, 0.05f)),
+        Fold(FOLD_C, ink(0x1F62D0, 0.40f), ink(0x23A3D0, 0.06f)),
+        Fold(FOLD_D, ink(0x9CC6FF, 0.15f), ink(0x2C6FD0, 0.06f)),
+        Fold(FOLD_E, ink(0x2C77EE, 0.34f), ink(0x3FA9F0, 0.03f)),
+        Fold(FOLD_F, ink(0xA9CDFF, 0.18f), ink(0x2F7AD0, 0.03f)),
+    )
+}
+
+/** اللون بصبغة الهوية: إضاءته وشدته كما هما، ودرجته تميل إلى درجتها */
+private fun Color.toward(tint: Color): Color {
+    if (tint == Color.Unspecified) return this
+    val own = convert(ColorSpaces.Oklab)
+    val goal = tint.convert(ColorSpaces.Oklab)
+    val reach = hypot(goal.green, goal.blue)
+    if (reach < 0.02f) return this
+    val chroma = hypot(own.green, own.blue)
+    val k = 0.45f
+    return Color(
+        own.red,
+        own.green + (goal.green / reach * chroma - own.green) * k,
+        own.blue + (goal.blue / reach * chroma - own.blue) * k,
+        own.alpha, ColorSpaces.Oklab,
+    ).convert(ColorSpaces.Srgb)
+}
+
+/** نصف قطر BlurMaskFilter لانتشار غاوسي معلوم */
+internal fun blurRadius(sigma: Float) = max(0.05f, (sigma - 0.5f) / 0.57735f)
+
+private fun drawIce(key: IceKey): Ice {
+    // نحو 560 نقطة للضلع الأقصر تكفي: حواف الطيّات ناعمة أصلاً، والصورة تتمدد على الشاشة
+    val k = min(1f, 560f / min(key.width, key.height))
+    val w = max(1, (key.width * k).roundToInt())
+    val h = max(1, (key.height * k).roundToInt())
+    val sharp = createBitmap(w, h)
+    val canvas = Canvas(sharp)
+    val sx = w / W
+    val sy = h / H
+    val unit = min(sx, sy)
+    val base = baseStops(key).map { it.toArgb() }.toIntArray()
+    canvas.drawPaint(
+        Paint(Paint.DITHER_FLAG).apply { shader = LinearGradient(w * 0.9f, 0f, w * 0.1f, h.toFloat(), base, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP) },
+    )
+    val strength = if (key.plain) 0.45f else 1f
+    val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(16f * unit), BlurMaskFilter.Blur.NORMAL) }
+    (if (key.dark) DarkGlows else LightGlows).forEach { g ->
+        glow.color = g.color.toward(key.tint).let { it.copy(alpha = it.alpha * strength) }.toArgb()
+        canvas.drawOval((g.x - g.rx) * sx, (g.y - g.ry) * sy, (g.x + g.rx) * sx, (g.y + g.ry) * sy, glow)
+    }
+    if (key.folds) {
+        val fold = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(max(1f, 1.3f * unit)), BlurMaskFilter.Blur.NORMAL) }
+        val stretch = Matrix().apply { setScale(sx, sy) }
+        val box = RectF()
+        (if (key.dark) DarkFolds else LightFolds).forEach { f ->
+            val path = android.graphics.Path().also { f.path.transform(stretch, it) }
+            @Suppress("DEPRECATION") // المعامل مهمل منذ API 35 والدالة بلا معامل جديدة عليه
+            path.computeBounds(box, true)
+            fun shade(c: Color) = c.toward(key.tint).let { it.copy(alpha = it.alpha * strength) }.toArgb()
+            fold.shader = LinearGradient(box.left, box.top, box.right, box.bottom, shade(f.from), shade(f.to), Shader.TileMode.CLAMP)
+            canvas.drawPath(path, fold)
+        }
+    }
+    return Ice(sharp, soften(sharp, 9f * unit, if (key.dark) 1.15f else 1.5f, if (key.dark) 64f else null), Size(key.width.toFloat(), key.height.toFloat()))
+}
+
+/**
+ * نسخة صغيرة ضبابية أزهى قليلاً: ما يظهر خلف الزجاج. [ceiling] سقف إضاءتها يقترب منه أفتحها ولا يبلغه،
+ * فلا يفتح الزجاج الداكن فوق طيّة مضيئة حتى يضيع نصه.
+ */
+private fun soften(sharp: Bitmap, sigma: Float, vivid: Float, ceiling: Float?): Bitmap {
+    val half = sharp.scale(max(2, sharp.width / 2), max(2, sharp.height / 2))
+    val w = max(2, sharp.width / 4)
+    val h = max(2, sharp.height / 4)
+    val small = half.scale(w, h)
+    val px = IntArray(w * h)
+    small.getPixels(px, 0, w, 0, 0, w, h)
+    val channels = Array(3) { c -> FloatArray(px.size) { i -> (px[i] shr (16 - 8 * c) and 0xFF).toFloat() } }
+    // ثلاث مرات بمتوسط متحرك تقارب الضباب الغاوسي
+    val s = sigma / 4f
+    val r = max(1, ((sqrt(4f * s * s + 1f) - 1f) / 2f).roundToInt())
+    val spare = FloatArray(px.size)
+    channels.forEach { a -> repeat(3) { average(a, spare, w, h, r); average(spare, a, h, w, r) } }
+    val (red, green, blue) = channels
+    for (i in px.indices) {
+        val grey = red[i] * 0.2126f + green[i] * 0.7152f + blue[i] * 0.0722f
+        val dim = if (ceiling == null || grey < 1f) 1f else ceiling * (1 - exp(-grey / ceiling)) / grey
+        fun out(v: Float) = ((grey + (v - grey) * vivid) * dim).roundToInt().coerceIn(0, 255)
+        px[i] = (0xFF shl 24) or (out(red[i]) shl 16) or (out(green[i]) shl 8) or out(blue[i])
+    }
+    return Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+}
+
+/** متوسط متحرك لكل صف، والناتج مقلوب الصفوف والأعمدة لتعمل المرة التالية على الاتجاه الآخر */
+private fun average(from: FloatArray, to: FloatArray, w: Int, h: Int, r: Int) {
+    val span = 2 * r + 1
+    for (y in 0 until h) {
+        val row = y * w
+        var sum = 0f
+        for (k in -r..r) sum += from[row + k.coerceIn(0, w - 1)]
+        for (x in 0 until w) {
+            to[x * h + y] = sum / span
+            sum += from[row + min(w - 1, x + r + 1)] - from[row + max(0, x - r)]
+        }
+    }
+}

@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.platform
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +52,7 @@ import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.bubble
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
@@ -180,7 +180,7 @@ fun TicketScreen(id: Long) {
         subtitle = d?.ticket?.let { "#${it.id} · ${it.categoryLabel}" },
         state = list,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (open) RoundIcon(Lucide.CircleCheck, { closing = true }) },
+        actions = { if (open) RoundIcon(Lucide.CircleCheck, { closing = true }, label = "إغلاق التذكرة") },
         spacing = 12.dp,
         bottomPadding = if (open) 110.dp else 40.dp,
         bottomBar = if (open) ({
@@ -222,8 +222,6 @@ fun TicketScreen(id: Long) {
 @Composable
 private fun ThreadMessage(m: TicketMessage) {
     val c = Theme.c
-    val shape = if (m.mine) RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
-    else RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
         Column(
             Modifier.padding(start = if (m.mine) 40.dp else 0.dp, end = if (m.mine) 0.dp else 40.dp),
@@ -231,16 +229,12 @@ private fun ThreadMessage(m: TicketMessage) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                 if (!m.mine) {
-                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.success))
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.live))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(dots(m.sender, Fmt.dateTime(m.at)), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                Text(dots(m.sender, Fmt.dateTime(m.at)), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
-            Box(
-                Modifier.widthIn(max = 330.dp).clip(shape).background(if (m.mine) c.primary else c.surface)
-                    .then(if (m.mine) Modifier else Modifier.border(1.dp, c.stroke, shape))
-                    .padding(horizontal = 15.dp, vertical = 12.dp),
-            ) {
+            Box(Modifier.widthIn(max = 330.dp).bubble(m.mine).padding(horizontal = 15.dp, vertical = 12.dp)) {
                 SelectionContainer {
                     Text(m.body, style = Theme.t.body.copy(textDirection = TextDirection.Content), color = if (m.mine) Color.White else c.text)
                 }

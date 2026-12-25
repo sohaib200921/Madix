@@ -11,7 +11,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,29 +34,38 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -67,30 +76,55 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.theme.Brand
+import com.madixnexus.android.ui.theme.BadgeRed
 import com.madixnexus.android.ui.theme.Theme
 
 /** نقر مع انضغاط خفيف واهتزاز لمسي */
 fun Modifier.pressable(enabled: Boolean = true, haptic: Boolean = true, scaleTo: Float = 0.975f, onClick: () -> Unit): Modifier = composed {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
+    val press = remember { MutableInteractionSource() }
+    sinks(press, enabled, scaleTo).tap(press, enabled, haptic, onClick)
+}
+
+/** انضغاط خفيف تحت الإصبع؛ قبل رسم السطح في السلسلة فينضغط بزجاجه وظله */
+internal fun Modifier.sinks(press: InteractionSource, enabled: Boolean = true, scaleTo: Float = 0.975f): Modifier = composed {
+    val pressed by press.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed && enabled) scaleTo else 1f, spring(Spring.DampingRatioMediumBouncy, 700f), label = "press")
+    graphicsLayer { scaleX = scale; scaleY = scale }
+}
+
+internal fun Modifier.tap(press: MutableInteractionSource, enabled: Boolean = true, haptic: Boolean = true, onClick: () -> Unit): Modifier = composed {
     val feedback = LocalHapticFeedback.current
-    this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
-        .clickable(interaction, ripple(color = Theme.c.primary), enabled = enabled) {
-            if (haptic) feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onClick()
-        }
+    clickable(press, ripple(color = Theme.c.primary), enabled = enabled) {
+        if (haptic) feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onClick()
+    }
 }
 
 enum class Tone { Brand, Neutral, Danger, Success }
 
-/** الأزرار هنا تطفو فوق محتوى يتمرّر (شريط الأزرار أسفل الصفحة)، فلها أرضية مصمتة لا يبين ما خلفها من الزر الباهت أو الملوّن */
-internal val LocalAfloat = staticCompositionLocalOf { false }
+val ButtonShape = RoundedCornerShape(20.dp)
+
+/** السطح الأزرق اللامع: الزر الأساسي وزر + والشريحة المختارة، بلمعة علوية وظل أزرق تحته ([glow] صفر: بلا ظل). [body] لون غيره */
+fun Modifier.gleam(shape: Shape, glow: Dp = 10.dp, body: Brush? = null): Modifier = composed {
+    val c = Theme.c
+    val deep = if (c.dark) Color(0xFF020A1E) else Color(0xFF083EAA)
+    val shade = if (glow <= 0.dp) Modifier
+    else Modifier.dropShadow(shape) { radius = glow.toPx() * 1.5f; spread = -glow.toPx() * 0.6f; offset = Offset(0f, glow.toPx()); color = deep; alpha = 0.62f }
+    shade
+        .clip(shape)
+        .background(body ?: c.action)
+        .background(
+            // اللمعة تنتهي فوق النص: لا تفتح ما تحته
+            (if (body == null) 0.30f else 0.12f).let { a ->
+                Brush.verticalGradient(0f to Color.White.copy(alpha = a), 0.28f to Color.White.copy(alpha = a * 0.17f), 0.5f to Color.White.copy(alpha = 0f))
+            },
+        )
+        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.60f), Color.White.copy(alpha = 0.14f))), shape)
+}
 
 @Composable
 fun Button(
@@ -104,29 +138,30 @@ fun Button(
     height: Dp = 54.dp,
 ) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
-    val bg: Brush = when (tone) {
-        Tone.Brand -> Brush.linearGradient(listOf(Color(0xFF2A4FD8), Color(0xFF2563EB), Color(0xFF0EA5C6)))
-        Tone.Danger -> SolidColor(c.danger.copy(alpha = 0.14f))
-        Tone.Success -> SolidColor(c.success.copy(alpha = 0.16f))
-        Tone.Neutral -> SolidColor(c.surfaceHigh)
-    }
-    val fg = when (tone) {
-        Tone.Brand -> Color.White
-        Tone.Danger -> c.danger
-        Tone.Success -> c.success
-        Tone.Neutral -> c.text
+    val press = remember { MutableInteractionSource() }
+    val live = enabled && !loading
+    val fg = when {
+        !enabled -> c.textFaint
+        tone == Tone.Brand -> Color.White
+        tone == Tone.Danger -> c.danger
+        tone == Tone.Success -> c.success
+        else -> c.text
     }
     Box(
         modifier
             .heightIn(min = height)
-            .then(if (LocalAfloat.current) Modifier.clip(shape).background(c.bg) else Modifier)
-            // المعطّل يبهت كله بخلفيته، لا نصه وحده
-            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
-            .clip(shape)
-            .background(bg)
-            .then(if (tone == Tone.Neutral) Modifier.border(1.dp, c.stroke, shape) else Modifier)
-            .pressable(enabled = enabled && !loading, onClick = onClick)
+            .sinks(press, live)
+            // المعطّل زجاج هادئ بلا لون ولا ظل، يُقرأ اسمه ولا يشفّ عمّا يمرّ تحته
+            .then(
+                when {
+                    !enabled -> Modifier.glass(ButtonShape, Pane.Round, shade = false)
+                    tone == Tone.Brand -> Modifier.gleam(ButtonShape, 10.dp)
+                    tone == Tone.Neutral -> Modifier.glass(ButtonShape, Pane.Lit)
+                    else -> Modifier.glass(ButtonShape, Pane.Lit, tint = fg)
+                },
+            )
+            .clip(ButtonShape)
+            .tap(press, live, onClick = onClick)
             .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,7 +170,11 @@ fun Button(
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (icon != null) Icon(icon, null, tint = fg, modifier = Modifier.size(20.dp))
-                Text(text, style = Theme.t.bodyStrong.copy(fontSize = Theme.t.bodyStrong.fontSize * 1.05f), color = fg, maxLines = 1)
+                val size = Theme.t.bodyStrong.fontSize * 1.05f
+                Text(
+                    text, style = Theme.t.bodyStrong.copy(fontSize = size), color = fg, maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = size),
+                )
             }
         }
     }
@@ -143,16 +182,17 @@ fun Button(
 
 /** زر أيقونة دائري زجاجي */
 @Composable
-fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Theme.c.text, size: Dp = 42.dp, badge: Int = 0, label: String? = null) {
+fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Theme.c.text, size: Dp = 44.dp, badge: Int = 0, label: String? = null) {
     val c = Theme.c
+    val press = remember { MutableInteractionSource() }
     Box(modifier.size(size)) {
         Box(
             Modifier
                 .size(size)
+                .sinks(press, scaleTo = 0.92f)
+                .glass(CircleShape, Pane.Round)
                 .clip(CircleShape)
-                .background(c.glass)
-                .border(1.dp, c.stroke, CircleShape)
-                .pressable(onClick = onClick),
+                .tap(press, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, label, tint = tint, modifier = Modifier.size(size * 0.46f)) }
         if (badge > 0) {
@@ -162,7 +202,7 @@ fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modif
                     .offset(x = 2.dp, y = (-2).dp)
                     .heightIn(min = 18.dp)
                     .clip(CircleShape)
-                    .background(c.danger)
+                    .background(BadgeRed)
                     .padding(horizontal = 5.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(if (badge > 99) "99+" else badge.toString(), style = Theme.t.caption, color = Color.White) }
@@ -174,6 +214,17 @@ fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modif
 const val SavedSecret = "••••••••••••"
 
 private val NumericKeyboards = setOf(KeyboardType.Number, KeyboardType.Decimal, KeyboardType.Phone, KeyboardType.NumberPassword)
+
+val FieldShape = RoundedCornerShape(18.dp)
+
+/** غائر في الزجاج: أرضية الحقول وما يشبهها، وحدّها [edge] يتلوّن عند التركيز والخطأ. وما كان على الصفحة نفسها يصير زجاجاً */
+fun Modifier.well(shape: Shape = FieldShape, edge: Color = Color.Unspecified, width: Dp = 1.dp): Modifier = composed {
+    val c = Theme.c
+    val ground = if (LocalOnGlass.current) Modifier.clip(shape).background(c.surfaceHigh) else Modifier.glass(shape, Pane.Round, shade = false).clip(shape)
+    then(ground)
+        .background(Brush.verticalGradient(0f to (if (c.dark) Color.Black.copy(alpha = 0.16f) else Color(0xFF144696).copy(alpha = 0.07f)), 0.35f to Color.Transparent))
+        .border(width, if (edge == Color.Unspecified) c.stroke else edge, shape)
+}
 
 /** حقل إدخال بإطار زجاجي وتسمية ثابتة أعلاه */
 @Composable
@@ -215,9 +266,7 @@ fun Field(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(if (focused) 1.5.dp else 1.dp, border, RoundedCornerShape(16.dp))
+                .well(FieldShape, border, if (focused) 1.5.dp else 1.dp)
                 .padding(horizontal = 14.dp),
             verticalAlignment = if (singleLine) Alignment.CenterVertically else Alignment.Top,
         ) {
@@ -285,10 +334,8 @@ fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Mo
         modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surfaceHigh)
-            .border(1.dp, c.stroke, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp),
+            .glass(ChipShape, Pane.Round)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Lucide.Search, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
@@ -313,18 +360,34 @@ fun SearchBox(query: String, onChange: (String) -> Unit, modifier: Modifier = Mo
     }
 }
 
+/**
+ * قطعة تُختار في نموذج أو نافذة: المختارة بمسحة من لونها وحدّه، وغيرها طبقة هادئة.
+ * والتي على الصفحة مباشرة زجاج مموّه مثل غيرها
+ */
+fun Modifier.choice(on: Boolean, tint: Color = Color.Unspecified, shape: Shape = RoundedCornerShape(14.dp)): Modifier = composed {
+    val c = Theme.c
+    val color = if (tint == Color.Unspecified) c.primary else tint
+    val ground = if (!LocalOnGlass.current) Modifier.glass(shape, Pane.Round, tint = if (on) color else Color.Unspecified, shade = false).clip(shape)
+    else Modifier.clip(shape).background(if (on) c.wash(color, chip = true) else c.surfaceHigh)
+    val edge = if (on) c.mark(color).copy(alpha = 0.72f) else c.stroke
+    then(ground).then(if (on || LocalOnGlass.current) Modifier.border(if (on) 1.5.dp else 1.dp, edge, shape) else Modifier)
+}
+
+/** مجرى يتنقل فيه الاختيار: على الصفحة زجاج مموّه فلا تظهر موجتها حادة تحته، وعلى الزجاج طبقة أغمق منه */
+fun Modifier.trough(shape: Shape = ChipShape): Modifier = composed {
+    then(if (LocalOnGlass.current) Modifier else Modifier.glass(shape, Pane.Round, shade = false)).clip(shape).background(Theme.c.track)
+}
+
 /** تبويبات بمؤشر منزلق */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp) {
     val c = Theme.c
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(c.surfaceHigh)
-            .border(1.dp, c.stroke, RoundedCornerShape(14.dp))
-            .padding(4.dp),
+            .height(height)
+            .trough()
+            .padding(3.dp),
     ) {
         val w = maxWidth / options.size.coerceAtLeast(1)
         val x by animateDpAsState(w * selected, spring(Spring.DampingRatioLowBouncy, 500f), label = "seg")
@@ -333,8 +396,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                 .offset { IntOffset(x.roundToPx(), 0) }
                 .width(w)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(11.dp))
-                .background(c.brandBrush),
+                .glass(ChipShape, Pane.Lit),
         )
         Row(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, o ->
@@ -342,16 +404,30 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                     Modifier
                         .width(w)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(11.dp))
-                        .clickable { onSelect(i) },
+                        .clip(ChipShape)
+                        .clickable { onSelect(i) }
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(o, style = Theme.t.label, color = if (i == selected) Color.White else c.textDim, maxLines = 1)
+                    FitLine(
+                        o, color = if (i == selected) c.text else c.textDim,
+                        style = if (i == selected) Theme.t.label.copy(fontWeight = FontWeight.SemiBold) else Theme.t.label,
+                    )
                 }
             }
         }
     }
 }
+
+/** سطر يصغر خطه حتى يتسع كاملاً مكانه */
+@Composable
+internal fun FitLine(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
+    Text(text, modifier, color, style = style, maxLines = 1, textAlign = TextAlign.Center, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp))
+}
+
+/** شريحة تُختار: زجاج، والمختارة زرقاء لامعة */
+fun Modifier.chip(on: Boolean, shape: Shape = ChipShape): Modifier =
+    (if (on) gleam(shape, glow = 5.dp) else glass(shape, Pane.Round, shade = false)).clip(shape)
 
 /** شرائح تصفية أفقية قابلة للتمرير */
 @Composable
@@ -359,26 +435,23 @@ fun FilterChips(options: List<Pair<String, String>>, selected: String, onSelect:
     val c = Theme.c
     val track = rememberChipTrack(selected, options.size)
     Row(
-        modifier.fillMaxWidth().horizontalScroll(track.scroll).padding(vertical = 2.dp),
+        modifier.fillMaxWidth().sideScroll(track.scroll).padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (key, label) ->
             val on = key == selected
-            val bg by animateColorAsState(if (on) c.primary else c.surfaceHigh, label = "chip")
             Row(
                 Modifier
                     .chipSpot(track, key)
-                    .clip(ChipShape)
-                    .background(bg)
-                    .border(1.dp, if (on) Color.Transparent else c.stroke, ChipShape)
+                    .chip(on)
                     .pressable { onSelect(key) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                    .padding(horizontal = 15.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(label, style = Theme.t.label, color = if (on) Color.White else c.textDim)
                 counts[key]?.let {
-                    Text(it.toString(), style = Theme.t.caption, color = if (on) Color.White.copy(alpha = 0.85f) else c.textFaint)
+                    Text(it.toString(), style = Theme.t.caption, color = if (on) Color.White else c.textFaint)
                 }
             }
         }
@@ -395,7 +468,7 @@ fun Switch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = tru
             .width(48.dp)
             .height(28.dp)
             .clip(CircleShape)
-            .background(if (checked) c.brandBrush else SolidColor(c.strokeStrong))
+            .background(if (checked) c.action else SolidColor(c.strokeStrong))
             .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
             .clickable(enabled = enabled) { onChange(!checked) }
             .padding(3.dp),
@@ -421,7 +494,10 @@ fun SettingRow(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
             Text(title, style = Theme.t.bodyStrong, color = Theme.c.text)
             if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = Theme.c.textDim)
         }
-        trailing?.invoke()
+        if (trailing != null) {
+            Spacer(Modifier.width(10.dp))
+            trailing()
+        }
     }
 }
 
@@ -436,3 +512,22 @@ fun BigStat(value: String, label: String, modifier: Modifier = Modifier, color: 
 }
 
 val ContentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 140.dp)
+
+/** شريط يُسحب: مجرى غائر يمتلئ بالأزرق، ومقبضه قرص أبيض بحافة زرقاء */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlassSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier) {
+    val c = Theme.c
+    val state = remember(range.start, range.endInclusive) { SliderState(value, trackRange = range) }
+    // القيمة عند صاحب الشاشة، والشريط يتبعها إن تغيرت من غيره
+    LaunchedEffect(state, value) { state.value = value }
+    Slider(
+        state, { state.value = it; onChange(it) }, modifier,
+        thumb = { Box(Modifier.size(26.dp).shadow(4.dp, CircleShape).background(Color.White, CircleShape).padding(5.dp).background(c.action, CircleShape)) },
+        track = { s ->
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(ChipShape).background(c.track)) {
+                Box(Modifier.fillMaxWidth(s.coercedValueAsFraction).fillMaxHeight().clip(ChipShape).background(c.action))
+            }
+        },
+    )
+}

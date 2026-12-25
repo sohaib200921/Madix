@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -55,6 +54,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.ErrorState
@@ -170,13 +170,7 @@ fun JobScreen(id: Long) {
         item(key = "hero") { JobHero(job, type?.first) }
         vm.error?.let { err ->
             item(key = "err") {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.warning.copy(alpha = 0.10f)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Lucide.WifiOff, null, tint = c.warning, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(err, style = Theme.t.body, color = c.warning, modifier = Modifier.weight(1f))
+                Banner(Lucide.WifiOff, err, c.warning) {
                     Text(
                         "إعادة", style = Theme.t.bodyStrong, color = c.primary,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { vm.attempt++ }.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -225,10 +219,9 @@ private fun JobHero(job: JobState, icon: ImageVector?) {
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (job.running) StatusDot(st.color, pulse = true, size = 7.dp)
-                Tag(job.label.ifBlank { st.label }, st.color, solid = !job.running)
+                Tag(job.label.ifBlank { st.label }, st.color, icon = icon, solid = !job.running)
                 if (job.total > 0 && !job.running) Tag("${Fmt.int(job.progress)} / ${Fmt.int(job.total)}", c.textDim)
                 if (job.errors > 0) Tag("${Fmt.int(job.errors)} خطأ", c.danger, icon = Lucide.TriangleAlert)
-                if (icon != null) Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
             }
             job.message?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(12.dp))

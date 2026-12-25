@@ -45,6 +45,7 @@ import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
@@ -74,7 +75,6 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 
@@ -304,7 +304,7 @@ private fun DriveClientCard(client: DriveClient, open: Boolean, run: Runner, onS
     var shown by rememberSaveable { mutableStateOf(open) }
     var id by rememberSaveable(client.id) { mutableStateOf(client.id) }
     var secret by rememberSaveable(client.id, client.hasSecret) { mutableStateOf("") }
-    Panel(Lucide.KeyRound, "بيانات تطبيق Google", trailing = { RoundIcon(if (shown) Lucide.ChevronUp else Lucide.ChevronDown, { shown = !shown }, size = 36.dp) }) {
+    Panel(Lucide.KeyRound, "بيانات تطبيق Google", trailing = { RoundIcon(if (shown) Lucide.ChevronUp else Lucide.ChevronDown, { shown = !shown }, size = 36.dp, label = if (shown) "إخفاء" else "إظهار") }) {
         AnimatedVisibility(shown) {
             Column {
                 Text("رابط العودة ${Fmt.ltr("Authorized redirect URI")}", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))

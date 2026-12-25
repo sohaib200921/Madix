@@ -110,8 +110,8 @@ fun AlertsScreen() {
         actions = {
             if (unread > 0) RoundIcon(Lucide.ListChecks, {
                 run.run("all", onDone = { pager.refresh(); app.changed() }) { app.repo.alertsReadAll() }
-            }, tint = c.primary)
-            if (read > 0) RoundIcon(Lucide.Trash2, { clearing = true }, tint = c.danger)
+            }, tint = c.primary, label = "قراءة الكل")
+            if (read > 0) RoundIcon(Lucide.Trash2, { clearing = true }, tint = c.danger, label = "حذف")
         },
         spacing = 0.dp,
     ) {
@@ -209,7 +209,7 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
                         }
                     }
                     when {
-                        !a.read -> RoundIcon(Lucide.Check, onRead, tint = c.primary, size = 32.dp)
+                        !a.read -> RoundIcon(Lucide.Check, onRead, tint = c.primary, size = 32.dp, label = "تمت القراءة")
                         linked -> Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
                     }
                 }

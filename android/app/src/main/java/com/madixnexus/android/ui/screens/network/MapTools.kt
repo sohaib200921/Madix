@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -83,6 +82,7 @@ import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.AppIcon
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
@@ -105,6 +105,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -148,7 +149,7 @@ internal fun markLook(m: Mark): Pair<ImageVector, Color> {
     return when (m) {
         is Mark.Site -> siteIcon(m.s.type) to c.primary
         is Mark.Router -> Lucide.Router to Status.router(c, m.r.status).color
-        is Mark.Point -> Lucide.Wifi to NodeColor
+        is Mark.Point -> Lucide.Wifi to c.ink(NodeColor)
         is Mark.Sub -> Lucide.User to Status.subscriber(c, m.s.state).color
         is Mark.Link -> Lucide.Waypoints to linkColor(m.l.type)
     }
@@ -198,7 +199,7 @@ internal fun MarkCard(m: Mark, scene: Scene, can: MapCan?, openSites: Boolean, o
             // أجهزة الموقع: المرسومة فوقه متراكبة، فتُختار من هنا
             scene.routersAt[m.s.id]?.let { mine ->
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     mine.forEach { r -> ActionChip(r.name, Lucide.Router, { onPick(r) }, tint = Status.router(c, r.r.status).color) }
                 }
             }
@@ -250,7 +251,7 @@ internal fun MarkCard(m: Mark, scene: Scene, can: MapCan?, openSites: Boolean, o
         }
         if (edits.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 edits.forEach { act ->
                     when (act) {
                         MarkAct.Link -> ActionChip("رابط", Lucide.Waypoints, { onAct(act) }, tint = c.violet)
@@ -306,7 +307,7 @@ internal fun LayersSheet(
                 Legend(Status.router(c, "unknown").color, "غير معروف")
             }
             Hairline()
-            row(MapLayer.Nodes, Lucide.Wifi, NodeColor, data.nodes.size)
+            row(MapLayer.Nodes, Lucide.Wifi, c.ink(NodeColor), data.nodes.size)
             if (subscribers) {
                 Hairline()
                 row(MapLayer.Subs, Lucide.Users, c.accent, data.subscribers.size) {
@@ -376,12 +377,13 @@ private fun LayerRow(icon: ImageVector, tint: Color, label: String, on: Boolean,
 /** لون ومعناه: نقطة، أو نقطة بحلقة، أو خط */
 @Composable
 private fun Legend(color: Color, text: String, ring: Boolean = false, line: Boolean = false) {
+    val ink = if (line) color else Theme.c.mark(color)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             when {
-                line -> Modifier.width(14.dp).height(3.dp).clip(CircleShape).background(color)
-                ring -> Modifier.size(11.dp).clip(CircleShape).background(color.copy(alpha = 0.35f)).padding(2.dp).clip(CircleShape).background(color)
-                else -> Modifier.size(7.dp).clip(CircleShape).background(color)
+                line -> Modifier.width(14.dp).height(3.dp).clip(CircleShape).background(ink)
+                ring -> Modifier.size(11.dp).clip(CircleShape).background(ink.copy(alpha = 0.35f)).padding(2.dp).clip(CircleShape).background(ink)
+                else -> Modifier.size(7.dp).clip(CircleShape).background(ink)
             },
         )
         Spacer(Modifier.width(5.dp))
@@ -597,12 +599,13 @@ private fun DayCurve(day: MapReplay, slot: Int, last: Int, modifier: Modifier = 
 @Composable
 internal fun BoxScope.AimPin(icon: ImageVector, tint: Color, lifted: Boolean) {
     val up by animateDpAsState(if (lifted) 10.dp else 0.dp, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "pin")
+    val fill = Theme.c.pin(tint)
     Box(Modifier.align(Alignment.Center).size(width = 14.dp, height = 6.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.32f)))
     Column(Modifier.align(Alignment.Center).offset { IntOffset(0, -(up + 31.dp).roundToPx()) }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(46.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(tint).border(3.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(fill).border(3.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
         }
-        Box(Modifier.width(3.dp).height(16.dp).background(Color.White).padding(horizontal = 0.5.dp).background(tint))
+        Box(Modifier.width(3.dp).height(16.dp).background(Color.White).padding(horizontal = 0.5.dp).background(fill))
     }
 }
 
@@ -632,7 +635,7 @@ internal fun AddSheet(onLayer: (MapLayer) -> Unit, onLink: (() -> Unit)?, onDism
             listOfNotNull(
                 Act("موقع", Lucide.RadioTower, c.primary) { onLayer(MapLayer.Sites) },
                 Act("جهاز MikroTik", Lucide.Router, c.success) { onLayer(MapLayer.Routers) },
-                Act("راوتر", Lucide.Wifi, NodeColor) { onLayer(MapLayer.Nodes) },
+                Act("راوتر", Lucide.Wifi, c.ink(NodeColor)) { onLayer(MapLayer.Nodes) },
                 onLink?.let { Act("رابط", Lucide.Waypoints, c.violet, onClick = it) },
             ),
         )

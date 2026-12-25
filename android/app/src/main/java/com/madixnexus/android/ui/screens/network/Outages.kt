@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.network
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +40,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
@@ -103,17 +101,17 @@ fun OutagesScreen() {
     Screen(
         "الانقطاعات", refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            if (s.can("settings.manage") && s.has("system_settings")) RoundIcon(Lucide.SlidersHorizontal, { nav.navigate(OutageSettingsR) })
-            if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary)
+            if (s.can("settings.manage") && s.has("system_settings")) RoundIcon(Lucide.SlidersHorizontal, { nav.navigate(OutageSettingsR) }, label = "إعدادات الانقطاعات")
+            if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary, label = "إضافة")
         },
     ) {
         extra?.let { e ->
             item(key = "stats") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(Fmt.int(e.stats.open), "جارية", if (e.stats.open > 0) c.danger else c.success, Modifier.weight(1f))
-                    Stat(Fmt.int(e.stats.month), "هذا الشهر", c.primary, Modifier.weight(1f))
-                    Stat(Fmt.duration(e.stats.seconds), "مدة الانقطاع", c.warning, Modifier.weight(1f))
-                }
+                Figures(
+                    Triple(Fmt.int(e.stats.open), "جارية", if (e.stats.open > 0) c.danger else c.success),
+                    Triple(Fmt.int(e.stats.month), "هذا الشهر", c.primary),
+                    Triple(Fmt.duration(e.stats.seconds), "مدة الانقطاع", c.warning),
+                )
             }
         }
         item(key = "filters") {
@@ -128,14 +126,6 @@ fun OutagesScreen() {
         paged(st, pager::more, pager::retry, Lucide.Unplug, "لا توجد انقطاعات", key = { it.id }) { o ->
             OutageCard(o) { nav.navigate(OutageR(o.id)) }
         }
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text(value, style = Theme.t.heading, color = color, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
     }
 }
 
@@ -254,7 +244,7 @@ private fun CompList(rows: List<CompRow>) {
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(r.username, style = Theme.t.caption, color = c.textFaint)
+                    Text(Fmt.iso(r.username), style = Theme.t.caption, color = c.textFaint)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${Fmt.signed(r.days)} يوم", style = Theme.t.label, color = c.success)

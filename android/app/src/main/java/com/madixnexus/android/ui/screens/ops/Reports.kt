@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,14 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.drawText
@@ -93,6 +90,7 @@ import com.madixnexus.android.ui.components.nice
 import com.madixnexus.android.ui.components.niceBytes
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberExporter
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.YearReviewR
@@ -141,8 +139,8 @@ fun ReportsScreen() {
         subtitle = d?.let { periodText(it.from, it.to) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (d != null) RoundIcon(Lucide.Printer, { printing = true }, tint = c.text)
-            if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet)
+            if (d != null) RoundIcon(Lucide.Printer, { printing = true }, tint = c.text, label = "طباعة")
+            if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet, label = "ملخص السنة")
         },
     ) {
         if (d != null) {
@@ -164,7 +162,7 @@ fun ReportsScreen() {
             val body = r.report
             if (body.stats.isNotEmpty()) {
                 item(key = "stats:${r.type}") {
-                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, m) } }
+                    Box(Modifier.alpha(dim)) { Grid(body.stats, even = true) { st, m -> StatCard(st, m) } }
                 }
             }
             if (body.insights.isNotEmpty()) item(key = "notes:${r.type}") { NotesCard(body.insights, Modifier.alpha(dim)) }
@@ -286,8 +284,8 @@ private fun StatCard(st: ReportStat, modifier: Modifier) {
         Spacer(Modifier.height(12.dp))
         FitText(st.value, Theme.t.number, c.text)
         Spacer(Modifier.height(2.dp))
-        Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -328,7 +326,7 @@ internal fun axisValue(format: String, v: Double, top: Double): String = when (f
 @Composable
 private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
     val c = Theme.c
-    val colors = listOf(c.primary, c.violet, c.accent, c.warning, c.success, c.danger)
+    val colors = c.series
     var selected by remember(ch) { mutableStateOf<Int?>(null) }
     Glass(modifier.fillMaxWidth(), padding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +339,7 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
             ch.datasets.forEachIndexed { i, ds ->
                 val color = colors[i % colors.size]
                 Row(
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 5.dp),
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(c.wash(color, chip = true)).padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (ds.line) Box(Modifier.width(12.dp).height(3.dp).clip(CircleShape).background(color))
@@ -350,7 +348,7 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
                     Text(ds.label, style = Theme.t.caption, color = c.textDim, maxLines = 1)
                     selected?.let { idx ->
                         Spacer(Modifier.width(6.dp))
-                        Text(chartValue(ch.format, ds.data.getOrElse(idx) { 0.0 }, currency), style = Theme.t.label, color = color, maxLines = 1)
+                        Text(chartValue(ch.format, ds.data.getOrElse(idx) { 0.0 }, currency), style = Theme.t.label, color = c.text, maxLines = 1)
                     }
                 }
             }
@@ -402,7 +400,7 @@ private fun smooth(points: List<Offset>): Path {
 private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onSelect: (Int?) -> Unit) {
     val c = Theme.c
     val t = Theme.t
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val anim = remember { Animatable(0f) }
     LaunchedEffect(ch) { anim.snapTo(0f); anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     val n = ch.labels.size
@@ -467,10 +465,7 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
                     val hh = max(yBottom - yTop, 1.5f)
                     val color = colors[di % colors.size]
                     val active = selected == null || selected == i
-                    drawRoundRect(
-                        Brush.verticalGradient(listOf(color.copy(alpha = if (active) 1f else 0.35f), color.copy(alpha = if (active) 0.6f else 0.2f)), yTop, yTop + hh),
-                        Offset(x0 + bi * (bw + gap), yTop), Size(bw, hh), CornerRadius(min(bw / 2, hh / 2)),
-                    )
+                    drawRoundRect(color.copy(alpha = if (active) 1f else 0.35f), Offset(x0 + bi * (bw + gap), yTop), Size(bw, hh), CornerRadius(min(min(bw / 2, hh / 2), 5.dp.toPx())))
                 }
             }
         }
@@ -484,7 +479,7 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
             }
             val path = smooth(pts)
             clipRect(right = left + w * anim.value) {
-                drawPath(path, color.copy(alpha = 0.22f), style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(path, color.copy(alpha = 0.14f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
                 drawPath(path, color, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
             }
             selected?.let { i ->
@@ -494,13 +489,17 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         }
         // تسميات المحور الأفقي
         val step = max(1, ceil(n / 6.0).toInt())
+        val room = (slot - 4.dp.toPx()).coerceAtLeast(1f)
+        // الكلمة الأطول تحدد حجم الخط: لا تنكسر نصفين تحت عمود ضيق
+        val word = if (named) ch.labels.flatMap { it.split(' ') }.maxOf { measurer.measure(it, t.caption).size.width } else 0
+        val tag = if (word > room) t.caption.copy(fontSize = t.caption.fontSize * (room / word * 0.98f)) else t.caption
         for (i in 0 until n step step) {
             val raw = ch.labels[i]
             val label = if (!named && raw.length > 9) raw.take(8) + "…" else raw
             val layout = measurer.measure(
-                label, t.caption.copy(color = if (selected == i) c.text else c.textFaint, textAlign = TextAlign.Center),
+                label, tag.copy(color = if (selected == i) c.text else c.textFaint, textAlign = TextAlign.Center),
                 overflow = TextOverflow.Ellipsis, maxLines = if (named) 2 else 1,
-                constraints = if (named) Constraints(maxWidth = (slot - 4.dp.toPx()).toInt().coerceAtLeast(1)) else Constraints(),
+                constraints = if (named) Constraints(maxWidth = room.toInt()) else Constraints(),
             )
             val cx = left + slot * i + slot / 2
             drawText(
@@ -526,13 +525,12 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
     val cols = hm.rows.maxOfOrNull { it.values.size } ?: 24
     val rowH = 22.dp
     fun heat(v: Double?): Color {
-        if (v == null || hm.max <= 0) return c.stroke.copy(alpha = 0.6f)
-        val f = (v / hm.max).toFloat().coerceIn(0f, 1f)
-        return if (f < 0.5f) lerp(c.primary.copy(alpha = 0.22f), c.accent, f / 0.5f) else lerp(c.accent, c.danger, (f - 0.5f) / 0.5f)
+        if (v == null || hm.max <= 0) return c.track
+        return c.heat((v / hm.max).toFloat())
     }
     Glass(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Flame, c.danger, size = 32.dp)
+            IconOrb(Lucide.Flame, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(hm.title, style = Theme.t.heading, color = c.text)
@@ -579,7 +577,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                             drawRoundRect(
                                 heat(v), Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()),
                             )
-                            if (on) drawRoundRect(Color.White, Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+                            if (on) drawRoundRect(c.text, Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()), style = Stroke(1.5.dp.toPx()))
                         }
                     }
                     for (hour in listOf(0, 6, 12, 18, 23)) {
@@ -640,7 +638,7 @@ private fun TableCard(t: ReportTable, r: FullReport, index: Int, exporting: Bool
                 Text("${Fmt.int(t.rows.size)} سطر", style = Theme.t.caption, color = c.textDim)
             }
             if (t.rows.isNotEmpty()) {
-                RoundIcon(Lucide.FileDown, onExport, tint = if (exporting) c.textFaint else c.accent, size = 38.dp)
+                RoundIcon(Lucide.FileDown, onExport, tint = if (exporting) c.textFaint else c.accent, size = 38.dp, label = "تصدير")
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -672,7 +670,7 @@ private fun DataTable(columns: List<ReportColumn>, rows: List<List<JsonElement>>
             rows.forEachIndexed { i, row -> BodyCell(row.getOrNull(0), first, currency, colWidth(first, true), i, bold = false) }
             total?.let { BodyCell(it.getOrNull(0), first, currency, colWidth(first, true), -1, bold = true) }
         }
-        Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+        Column(Modifier.weight(1f).sideScroll(scroll)) {
             Row { rest.forEach { HeaderCell(it.label, colWidth(it, false), numeric = it.kind in NumericKinds) } }
             rows.forEachIndexed { i, row ->
                 Row { rest.forEachIndexed { j, col -> BodyCell(row.getOrNull(j + 1), col, currency, colWidth(col, false), i, bold = false) } }
@@ -701,7 +699,7 @@ private fun BodyCell(v: JsonElement?, col: ReportColumn, currency: String, width
     val negative = numeric && (prim(v)?.doubleOrNull ?: 0.0) < 0 && col.kind == "money"
     val bg = when {
         bold -> c.primary.copy(alpha = 0.10f)
-        row % 2 == 1 -> c.surfaceHigh.copy(alpha = 0.45f)
+        row % 2 == 1 -> if (c.dark) c.surfaceHigh else c.surfaceHigh.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
     Box(

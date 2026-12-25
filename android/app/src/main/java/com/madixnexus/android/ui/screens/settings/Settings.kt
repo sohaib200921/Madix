@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Biometric
@@ -55,6 +56,8 @@ import com.madixnexus.android.ui.components.SettingRow
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Switch
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.frost
+import com.madixnexus.android.ui.components.gleam
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
@@ -62,10 +65,11 @@ import com.madixnexus.android.ui.nav.AboutR
 import com.madixnexus.android.ui.nav.AccountR
 import com.madixnexus.android.ui.nav.NetworksR
 import com.madixnexus.android.ui.nav.SecurityR
+import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.shell.QuickSheet
 import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.shell.tabsFor
-import com.madixnexus.android.ui.theme.Brand
+import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.paletteFor
 import kotlinx.coroutines.flow.map
@@ -90,9 +94,7 @@ fun SettingsScreen() {
         item(key = "me") {
             Glass(Modifier.fillMaxWidth(), onClick = { nav.navigate(AccountR) }, padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(Brand.Gradient)), contentAlignment = Alignment.Center) {
-                        Text((s.user?.name ?: "M").take(1).uppercase(), style = Theme.t.title, color = Color.White)
-                    }
+                    Avatar(s.user?.name ?: "M", size = 52.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.user?.name ?: "", style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -174,13 +176,22 @@ fun SettingsScreen() {
         disable = false
         scope.launch { app.auth.disableBiometric(); notice.show("تم إيقاف الدخول بالبصمة.") }
     }
+    if (logout) LogoutConfirm { logout = false }
+}
+
+/** تأكيد الخروج، من الإعدادات ومن القائمة الجانبية */
+@Composable
+internal fun LogoutConfirm(onDismiss: () -> Unit) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
     val unsent = app.field.state.collectAsState().value.visits.size
-    if (logout) Confirm(
+    Confirm(
         "تسجيل الخروج؟", if (unsent > 0) "زيارات ميدانية لم تُرسل بعد: ${Fmt.int(unsent)}. تبقى على هذا الجهاز وتُرسل حين تدخل بالحساب نفسه." else null,
-        confirm = "خروج", danger = true, icon = Lucide.LogOut, onDismiss = { logout = false },
+        confirm = "خروج", danger = true, icon = Lucide.LogOut, onDismiss = onDismiss,
     ) {
-        logout = false
-        scope.launch { app.auth.logout(); app.lock.reset() }
+        // الخروج يُكمل ولو أُغلقت الصفحة التي طُلب منها
+        app.scope.launch { app.auth.logout(); app.lock.reset() }
+        onDismiss()
     }
 }
 
@@ -218,12 +229,12 @@ private fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () -
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(78.dp)
+                .height(96.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.stroke, RoundedCornerShape(14.dp)),
         ) {
             preview()
-            if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
+            if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).gleam(CircleShape, glow = 0.dp), contentAlignment = Alignment.Center) {
                 Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
             }
         }
@@ -236,38 +247,32 @@ private fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () -
 @Composable
 private fun MenuMock(drawer: Boolean) {
     val c = Theme.c
-    val tints = listOf(c.primary, c.success, c.violet, c.warning, c.accent, c.danger)
-    val bar = Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(4.dp))
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    val tints = listOf(c.primary, c.success, c.violet, c.warning, c.accent, c.danger).map(c::mark)
+    Box(Modifier.fillMaxSize()) {
         if (drawer) {
-            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(bar.background(c.surface))
-                Box(Modifier.fillMaxWidth(0.7f).height(10.dp).clip(RoundedCornerShape(4.dp)).background(c.surfaceHigh))
-            }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
+            Mock(c, Modifier.fillMaxSize())
             Column(
-                Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(0.56f).background(c.surface).padding(5.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                Modifier.align(Alignment.CenterStart).padding(5.dp).fillMaxHeight().fillMaxWidth(0.6f).frost(RoundedCornerShape(9.dp)).padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Box(bar.background(Brush.linearGradient(Brand.Gradient)))
+                Box(Modifier.fillMaxWidth().height(12.dp).gleam(RoundedCornerShape(5.dp), glow = 0.dp))
                 tints.take(4).forEach { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background(t.copy(alpha = 0.6f)))
-                        Spacer(Modifier.width(3.dp))
-                        Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.textFaint.copy(alpha = 0.4f)))
+                        Box(Modifier.size(8.dp).background(t, RoundedCornerShape(3.dp)))
+                        Spacer(Modifier.width(4.dp))
+                        Box(Modifier.weight(1f).height(4.dp).background(c.textFaint.copy(alpha = 0.4f), CircleShape))
                     }
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(bar.background(Brush.linearGradient(Brand.Gradient)))
+            Column(Modifier.fillMaxSize().background(ground(c)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.fillMaxWidth(0.5f).height(7.dp).background(c.textFaint.copy(alpha = 0.55f), CircleShape))
                 tints.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         row.forEach { t ->
-                            Box(
-                                Modifier.weight(1f).height(20.dp).clip(RoundedCornerShape(5.dp)).background(t.copy(alpha = 0.22f))
-                                    .border(1.dp, t.copy(alpha = 0.3f), RoundedCornerShape(5.dp)),
-                            )
+                            Box(Modifier.weight(1f).fillMaxHeight().mockPane(c, 7.dp), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(12.dp).background(t, RoundedCornerShape(4.dp)))
+                            }
                         }
                     }
                 }
@@ -276,12 +281,28 @@ private fun MenuMock(drawer: Boolean) {
     }
 }
 
+private fun ground(p: Palette) = Brush.verticalGradient(listOf(p.bg, p.bgDeep))
+
+private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
+    val shape = RoundedCornerShape(radius)
+    return background(p.glass, shape).border(1.dp, if (p.dark) p.stroke else Color.White.copy(alpha = 0.75f), shape)
+}
+
+/** الصفحة مصغّرة بألوان [p]: لوح كبير وبلاطتان وشريط أسفل فيه زر + */
 @Composable
-private fun Mock(p: com.madixnexus.android.ui.theme.Palette, modifier: Modifier) {
-    Column(modifier.height(78.dp).background(p.bg).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(Modifier.fillMaxWidth().height(22.dp).clip(RoundedCornerShape(6.dp)).background(Brush.linearGradient(Brand.Gradient)))
-        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(4.dp)).background(p.surface))
-        Box(Modifier.fillMaxWidth(0.6f).height(12.dp).clip(RoundedCornerShape(4.dp)).background(p.surfaceHigh))
+private fun Mock(p: Palette, modifier: Modifier) {
+    Column(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).mockPane(p, 8.dp).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.fillMaxWidth(0.45f).height(4.dp).background(p.textFaint.copy(alpha = 0.5f), CircleShape))
+            Box(Modifier.fillMaxWidth(0.7f).height(7.dp).background(p.primary, CircleShape))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            repeat(2) { Box(Modifier.weight(1f).height(15.dp).mockPane(p, 6.dp)) }
+        }
+        Box(Modifier.fillMaxWidth().height(13.dp), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(9.dp).mockPane(p, 5.dp))
+            Box(Modifier.size(9.dp).background(p.action, CircleShape))
+        }
     }
 }
 

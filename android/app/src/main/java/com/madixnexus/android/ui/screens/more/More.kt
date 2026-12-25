@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.more
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -25,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -37,9 +34,9 @@ import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.AppIcon
-import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.Initial
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Tag
@@ -113,7 +110,7 @@ import com.madixnexus.android.ui.screens.platform.PlatformBanners
 import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.Tab
 import com.madixnexus.android.ui.shell.dockClearance
-import com.madixnexus.android.ui.theme.Brand
+import com.madixnexus.android.ui.theme.BadgeRed
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 
@@ -122,7 +119,7 @@ import com.madixnexus.android.ui.theme.Theme
  * [keys] كلمات أخرى يجده بها بحث القائمة.
  */
 data class Module(val label: String, val icon: ImageVector, val tint: Color, val route: Any, val badge: String? = null, val keys: String = "")
-data class ModuleGroup(val title: String, val items: List<Module>)
+data class ModuleGroup(val title: String, val items: List<Module>, val icon: ImageVector? = null)
 
 /** أقسام التطبيق المتاحة للموظف حسب صلاحياته وما يدعمه الخادم */
 fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<ModuleGroup> {
@@ -265,28 +262,19 @@ fun MoreScreen(tabs: List<Tab>) {
 /** بطاقة الموظف: اسمه وشبكته ودوره، وتفتح الإعدادات */
 @Composable
 internal fun ProfileCard(s: Session, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF14286E), Color(0xFF1D4ED8), Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), shape)
-            .pressable(onClick = onClick),
-    ) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 12, seed = 11, intensity = 0.45f)
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                Text((s.user?.name ?: "M").take(1).uppercase(), style = Theme.t.display, color = Color.White)
-            }
+    val c = Theme.c
+    val owner = s.user?.isOwner == true
+    Glass(modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Initial(s.user?.name?.takeIf { it.isNotBlank() } ?: "M", 56.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.user?.name ?: "", style = Theme.t.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.network?.name ?: "", style = Theme.t.body, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.user?.name ?: "", style = Theme.t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.network?.name ?: "", style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Tag(if (s.user?.isOwner == true) "المالك" else "موظف", Color.White, icon = if (s.user?.isOwner == true) Lucide.Crown else Lucide.User, onHero = true)
+                Tag(if (owner) "المالك" else "موظف", c.primary, icon = if (owner) Lucide.Crown else Lucide.User)
             }
-            Icon(Lucide.Settings, "الإعدادات", tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Lucide.Settings, "الإعدادات", tint = c.textDim, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -305,12 +293,12 @@ private fun ModuleTile(m: Module, badge: Int, modifier: Modifier, onClick: () ->
                     if (badge > 99) "99+" else Fmt.int(badge), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp).defaultMinSize(minWidth = 20.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(c.danger).border(2.dp, c.bg, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(10.dp)).background(BadgeRed)
                         .padding(horizontal = 5.dp, vertical = 1.dp),
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
-        Text(m.label, style = Theme.t.label, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(m.label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }

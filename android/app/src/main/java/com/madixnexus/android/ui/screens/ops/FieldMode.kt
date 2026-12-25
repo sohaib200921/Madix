@@ -60,6 +60,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
@@ -93,7 +94,6 @@ import com.madixnexus.android.ui.nav.FieldTaskR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.nav.TaskR
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Job

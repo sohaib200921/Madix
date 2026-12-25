@@ -1,6 +1,7 @@
 package com.madixnexus.android.ui.screens.sales
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,9 +44,11 @@ import com.madixnexus.android.data.CommissionsBoard
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.GlassBox
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
@@ -129,7 +134,7 @@ fun CommissionsScreen(initial: String?) {
     }
     settling?.let { r ->
         Confirm(
-            "تسوية عمولة هذا الشهر وخصمها مما على الموزع؟", message = dots(r.name, Fmt.money(r.earned, currency)),
+            "تسوية عمولة هذا الشهر وخصمها مما على الموزع؟", message = dots(Fmt.iso(r.name), Fmt.money(r.earned, currency)),
             confirm = "تسوية", icon = Lucide.HandCoins, onDismiss = { settling = null },
         ) {
             settling = null
@@ -139,7 +144,7 @@ fun CommissionsScreen(initial: String?) {
     }
     undoing?.let { r ->
         Confirm(
-            "إلغاء تسوية عمولة هذا الشهر؟", message = "${r.name}\nيعود المبلغ إلى ما على الموزع.",
+            "إلغاء تسوية عمولة هذا الشهر؟", message = "${Fmt.iso(r.name)}\nيعود المبلغ إلى ما على الموزع.",
             confirm = "إلغاء التسوية", danger = true, icon = Lucide.Undo2, onDismiss = { undoing = null },
         ) {
             undoing = null
@@ -152,20 +157,18 @@ fun CommissionsScreen(initial: String?) {
 /** الشهر المعروض مع السابق والتالي (لا شهر بعد الحالي) */
 @Composable
 private fun MonthPager(b: CommissionsBoard, onPrev: () -> Unit, onNext: () -> Unit) {
-    val c = Theme.c
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(c.surface).padding(horizontal = 6.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RoundIcon(Lucide.ChevronRight, onPrev, label = "الشهر السابق", size = 34.dp)
-            Text(
-                Fmt.month(b.month), style = Theme.t.bodyStrong, color = c.text,
-                textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 150.dp).padding(horizontal = 8.dp), maxLines = 1,
-            )
-            val next = b.month < b.current
-            Box(Modifier.alpha(if (next) 1f else 0.35f)) {
-                RoundIcon(Lucide.ChevronLeft, { if (next) onNext() }, label = "الشهر التالي", size = 34.dp)
+        GlassBox(shape = ChipShape) {
+            Row(Modifier.padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundIcon(Lucide.ChevronRight, onPrev, label = "الشهر السابق", size = 40.dp)
+                Text(
+                    Fmt.month(b.month), style = Theme.t.bodyStrong, color = Theme.c.text,
+                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 150.dp).padding(horizontal = 8.dp), maxLines = 1,
+                )
+                val next = b.month < b.current
+                Box(Modifier.alpha(if (next) 1f else 0.35f)) {
+                    RoundIcon(Lucide.ChevronLeft, { if (next) onNext() }, label = "الشهر التالي", size = 40.dp)
+                }
             }
         }
     }
@@ -226,10 +229,9 @@ private fun BoardPanel(
         }
         b.items.forEachIndexed { i, r ->
             if (i > 0) Hairline()
-            val top = Modifier.then(if (r.rank == 1) Modifier.clip(RoundedCornerShape(12.dp)).background(c.warning.copy(alpha = 0.06f)) else Modifier)
             if (wide) {
                 Row(
-                    top.fillMaxWidth().padding(vertical = 11.dp, horizontal = 4.dp),
+                    Modifier.fillMaxWidth().padding(vertical = 11.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -242,7 +244,7 @@ private fun BoardPanel(
                     if (tools > 0.dp) Tools(r, canSettle(r), pay, busy(r.id), Modifier.width(tools), onSettle, onUndo)
                 }
             } else {
-                Column(top.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Rank(r.rank)
                         Spacer(Modifier.width(10.dp))
@@ -276,17 +278,18 @@ private fun BoardPanel(
 @Composable
 private fun Rank(rank: Int?) {
     val c = Theme.c
+    // ذهب وفضة وبرونز: معدن يلمع من أعلاه، ورقمه كحلي في الوضعين
     val medal = when (rank) {
-        1 -> Color(0xFFE8B931)
-        2 -> Color(0xFFA7B1BE)
-        3 -> Color(0xFFCD8A57)
+        1 -> listOf(Color(0xFFFFE9A8), Color(0xFFE2A928))
+        2 -> listOf(Color(0xFFF6F9FC), Color(0xFFA9B8CA))
+        3 -> listOf(Color(0xFFF7D2B0), Color(0xFFCB8650))
         else -> null
     }
     if (medal != null) {
         Box(
-            Modifier.size(28.dp).clip(CircleShape).background(medal.copy(alpha = 0.16f)),
+            Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(medal)).border(1.dp, Color.White.copy(alpha = 0.65f), CircleShape),
             contentAlignment = Alignment.Center,
-        ) { Text(Fmt.int(rank ?: 0), style = Theme.t.bodyStrong, color = medal) }
+        ) { Text(Fmt.int(rank ?: 0), style = Theme.t.label.copy(fontWeight = FontWeight.Bold), color = Color(0xFF071D40)) }
     } else {
         Text(rank?.let { Fmt.int(it) } ?: "—", style = Theme.t.body, color = c.textFaint, textAlign = TextAlign.Center, modifier = Modifier.width(28.dp))
     }
@@ -433,11 +436,11 @@ private fun SettingsSheet(
                     Box(Modifier.size(12.dp).clip(CircleShape).background(hex(cat.color)))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(cat.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(cat.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(Fmt.money(cat.price, currency), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                     }
                     Field(
-                        rates[cat.id].orEmpty(), { rates[cat.id] = amountInput(it); local = local - "rate" }, "", Modifier.width(170.dp),
+                        rates[cat.id].orEmpty(), { rates[cat.id] = amountInput(it); local = local - "rate" }, "", Modifier.width(136.dp),
                         keyboard = KeyboardType.Decimal, ltr = true, placeholder = "0",
                         trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
                     )
@@ -447,8 +450,8 @@ private fun SettingsSheet(
         error("rate")?.let { Text(it, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(top = 6.dp)) }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral)
             Button("حفظ", { save() }, Modifier.weight(1f), icon = Lucide.Check, loading = saving)
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral)
         }
     }
 }

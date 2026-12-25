@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.network
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,11 +56,14 @@ import com.madixnexus.android.data.TabTools
 import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
@@ -76,13 +78,17 @@ import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.StatTile
+import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.chip
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.RouterTabR
@@ -127,7 +133,7 @@ internal fun InterfacesTab(id: Long, name: String?) {
     }
     toggle?.let { i ->
         val disable = !i.disabled
-        Confirm(if (disable) "تعطيل المنفذ ${i.name}؟" else "تشغيل المنفذ ${i.name}؟", confirm = if (disable) "تعطيل" else "تشغيل", danger = disable, icon = Lucide.Power, onDismiss = { toggle = null }) {
+        Confirm(if (disable) "تعطيل المنفذ ${Fmt.ltr(i.name)}؟" else "تشغيل المنفذ ${Fmt.ltr(i.name)}؟", confirm = if (disable) "تعطيل" else "تشغيل", danger = disable, icon = Lucide.Power, onDismiss = { toggle = null }) {
             toggle = null
             run.run("toggle", onDone = {
                 loader.patch { d -> d.copy(interfaces = d.interfaces.map { if (it.id == i.id) it.copy(disabled = disable, running = if (disable) false else it.running) else it }) }
@@ -136,7 +142,7 @@ internal fun InterfacesTab(id: Long, name: String?) {
         }
     }
     locked?.let { i ->
-        Sheet(i.name, { locked = null }) {
+        Sheet(Fmt.ltr(i.name), { locked = null }) {
             Banner(Lucide.Lock, i.locked ?: "", c.warning)
         }
     }
@@ -172,7 +178,7 @@ private fun IfaceRow(i: RouterIface, canToggle: Boolean, onToggle: () -> Unit, o
             Tag(Fmt.bytes(i.rx), c.accent, icon = Lucide.ArrowDown)
             Tag(Fmt.bytes(i.tx), c.violet, icon = Lucide.ArrowUp)
             if (i.linkDowns > 0) Tag("انقطاع ${Fmt.int(i.linkDowns)}", c.warning, icon = Lucide.Unplug)
-            i.linkUp?.let { Tag(it, c.textDim, icon = Lucide.Clock) }
+            i.linkUp?.takeIf { it.isNotBlank() }?.let { Tag(Fmt.device(it), c.textDim, icon = Lucide.Clock) }
         },
     )
 }
@@ -296,10 +302,10 @@ private fun LogRow(l: RouterLog) {
         else -> c.info
     }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surface.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), shade = false).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 3.dp).width(3.dp).height(30.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        StatusDot(color, modifier = Modifier.padding(top = 7.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -367,23 +373,22 @@ internal fun PingContent(routerId: Long) {
         listOf(4, 6, 10).forEach { n ->
             val on = n == count
             Box(
-                Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .pressable { count = n }.padding(horizontal = 14.dp, vertical = 8.dp),
-            ) { Text("${Fmt.int(n)} مرات", style = Theme.t.label, color = if (on) c.primary else c.textDim) }
+                Modifier.chip(on).pressable { count = n }.padding(horizontal = 14.dp, vertical = 9.dp),
+            ) { Text("${Fmt.int(n)} مرات", style = Theme.t.label, color = if (on) Color.White else c.textDim) }
         }
-        Spacer(Modifier.weight(1f))
-        Button("تنفيذ", { send() }, icon = Lucide.Send, loading = run.isBusy("ping"), enabled = address.isNotBlank() && run.busy == null, height = 44.dp)
     }
+    Spacer(Modifier.height(12.dp))
+    Button("تنفيذ", { send() }, Modifier.fillMaxWidth(), icon = Lucide.Send, loading = run.isBusy("ping"), enabled = address.isNotBlank() && run.busy == null)
     val seqs = rows.filter { it.str("seq") != null }
     if (seqs.isNotEmpty()) {
         Spacer(Modifier.height(14.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.bg.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Column(Modifier.fillMaxWidth().well(RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 4.dp)) {
             seqs.forEachIndexed { i, r ->
                 val timeout = r.str("time") == null
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("#${r.str("seq")}", style = Theme.t.mono, color = c.textFaint, modifier = Modifier.width(40.dp))
+                    Text(Fmt.id(r.str("seq") ?: (i + 1)), style = Theme.t.mono, color = c.textFaint, modifier = Modifier.width(40.dp))
                     Text(r.str("host") ?: address, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.textDim, modifier = Modifier.weight(1f))
-                    Text(if (timeout) (r.str("status") ?: "timeout") else (r.str("time") ?: "—"), style = Theme.t.mono, color = if (timeout) c.danger else c.success)
+                    Text(Fmt.iso(if (timeout) (r.str("status") ?: "timeout") else (r.str("time") ?: "—")), style = Theme.t.mono, color = if (timeout) c.danger else c.success)
                 }
                 if (i < seqs.size - 1) Hairline()
             }
@@ -412,16 +417,20 @@ internal fun FilesTab(id: Long, name: String?) {
 
     Screen(sectionTitle("files"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         item(key = "backup") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    "نسخة كاملة (.backup)", { run.run("backup", onDone = { loader.refresh(silent = true) }) { app.repo.routerBackup(id, "backup") } },
-                    Modifier.weight(1f), icon = Lucide.Archive, loading = run.isBusy("backup"), enabled = run.busy == null, height = 48.dp,
-                )
-                Button(
-                    "تصدير (.rsc)", { run.run("export", onDone = { loader.refresh(silent = true) }) { app.repo.routerBackup(id, "export") } },
-                    Modifier.weight(1f), icon = Lucide.FileCode2, tone = Tone.Neutral, loading = run.isBusy("export"), enabled = run.busy == null, height = 48.dp,
-                )
-            }
+            FieldPair(
+                { m ->
+                    Button(
+                        "نسخة كاملة (.backup)", { run.run("backup", onDone = { loader.refresh(silent = true) }) { app.repo.routerBackup(id, "backup") } },
+                        m.fillMaxWidth(), icon = Lucide.Archive, loading = run.isBusy("backup"), enabled = run.busy == null,
+                    )
+                },
+                { m ->
+                    Button(
+                        "تصدير (.rsc)", { run.run("export", onDone = { loader.refresh(silent = true) }) { app.repo.routerBackup(id, "export") } },
+                        m.fillMaxWidth(), icon = Lucide.FileCode2, tone = Tone.Neutral, loading = run.isBusy("export"), enabled = run.busy == null,
+                    )
+                },
+            )
         }
         loaded(load, { loader.refresh() }, skeletonHeight = 80.dp) { d ->
             val list = d.files.distinctBy { it.id }
@@ -431,10 +440,10 @@ internal fun FilesTab(id: Long, name: String?) {
                     val backup = f.name.endsWith(".backup") || f.name.endsWith(".rsc")
                     LiveRow(
                         f.name, if (backup) Lucide.Archive else Lucide.FileText, if (backup) c.violet else c.info,
-                        subtitle = f.created,
+                        subtitle = f.created?.let { Fmt.device(it) },
                         actions = if (f.removable) ({ MiniAction(Lucide.Trash2, "حذف", c.danger) { remove = f } }) else null,
                         tags = {
-                            if (f.type.isNotBlank()) Tag(f.type, c.textDim)
+                            if (f.type.isNotBlank()) Tag(Fmt.ltr(f.type), c.textDim)
                             (f.sizeText ?: f.size?.let { Fmt.bytes(it) })?.let { Tag(it, c.accent, icon = Lucide.HardDrive) }
                         },
                     )
@@ -443,7 +452,7 @@ internal fun FilesTab(id: Long, name: String?) {
         }
     }
     remove?.let { f ->
-        Confirm("حذف الملف ${f.name} من جهاز MikroTik؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف الملف ${Fmt.ltr(f.name)} من جهاز MikroTik؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             run.run("remove", onDone = { loader.patch { d -> d.copy(files = d.files.filterNot { it.id == f.id }) } }) {
                 app.repo.routerAction(id, "file_remove", mapOf("ref" to f.id, "tab" to "files"))
@@ -544,7 +553,7 @@ private fun ImportProfileRow(p: ProfileCount, kind: String, targets: List<IdName
             IconOrb(if (kind == "ppp") Lucide.Cable else Lucide.Wifi, if (kind == "ppp") c.violet else c.accent, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(p.profile, style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text)
+                Text(Fmt.iso(p.profile), style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text)
                 Text(if (kind == "ppp") "${Fmt.int(p.count)} حساب" else "${Fmt.int(p.count)} مستخدم", style = Theme.t.caption, color = c.textDim)
             }
         }
@@ -589,10 +598,11 @@ internal fun SetupTab(id: Long, name: String?) {
             item(key = "key") {
                 Panel(Lucide.KeyRound, "مفتاح ربط جهاز MikroTik") {
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.bg.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 10.dp),
+                        Modifier.fillMaxWidth().well(RoundedCornerShape(16.dp)).padding(horizontal = 13.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(d.key, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(d.key, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(10.dp))
                         MiniAction(Lucide.Copy, "نسخ", c.primary) { copy(d.key) }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -712,7 +722,7 @@ internal fun HotspotTab(id: Long, name: String?) {
     val (state, loader) = rememberLoader("rtab:$id:hotspot") { app.repo.routerTab(TabHotspot.serializer(), id, "hotspot") }
     val load by state
     var ask by remember { mutableStateOf<String?>(null) }
-    val label = name ?: "الجهاز"
+    val label = name?.let { Fmt.iso(it) } ?: "الجهاز"
 
     Screen(sectionTitle("hotspot"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 120.dp) { d ->
@@ -796,7 +806,7 @@ internal fun HotspotTab(id: Long, name: String?) {
                 d.files.distinctBy { it.name }.forEach { f ->
                     item(key = "f${f.name}") {
                         LiveRow(
-                            f.name, Lucide.FileCode2, c.info, subtitle = f.created?.let { Fmt.dateTime(it) },
+                            f.name, Lucide.FileCode2, c.info, subtitle = f.created?.let { Fmt.device(it) },
                             tags = {
                                 FileRoles[f.role]?.let { Tag(it, c.violet) }
                                 Tag(Fmt.bytes(f.size), c.textDim, icon = Lucide.HardDrive)

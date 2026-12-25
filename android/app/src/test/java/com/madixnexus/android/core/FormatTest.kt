@@ -83,6 +83,9 @@ class FormatTest {
         assertEquals("2 قطعة", Fmt.iso("2 قطعة"))
         assertEquals("2026/12/24", Fmt.iso("2026/12/24"))
         assertEquals(left("LiteBeam 5AC"), Fmt.iso("LiteBeam 5AC"))
+        assertEquals("ما يبدأ برقم وفيه شرطة ينقلب بعد العربية", left("10-ali"), Fmt.iso("10-ali"))
+        assertEquals("ولو كان كله أرقاماً", left("0599-123456"), Fmt.iso("0599-123456"))
+        assertEquals("مدى مكتوب بالعربية كما هو", "من 5-10 أيام", Fmt.iso("من 5-10 أيام"))
         assertEquals(right("بطارية 100Ah"), Fmt.iso("بطارية 100Ah"))
         // لا عزل داخل عزل: أندرويد يقلب ترتيبه إن سبقه رقم في السطر
         assertEquals(left("1.4 GB"), Fmt.iso(Fmt.bytes(1_500_000_000)))
@@ -138,6 +141,15 @@ class FormatTest {
         assertEquals("الجهد ${left("23.1 V")} والحرارة ${left("61 °C")}", Fmt.prose("الجهد 23.1 V والحرارة 61 °C"))
         assertEquals("الورقة ${left("4×10")}", Fmt.prose("الورقة 4×10"))
         assertEquals("الهاتف ${left("+970590000001")}", Fmt.prose("الهاتف +970590000001"))
+        // رقم وحده بلا كلام: إشارته ووحدته تنقلبان كذلك
+        assertEquals("حظر ${left("68:D7:9A:12:34:56")}؟", Fmt.prose("حظر 68:D7:9A:12:34:56؟"))
+        assertEquals("عنوان لوحده في رسالة", left("68:D7:9A:12:34:56"), Fmt.prose("68:D7:9A:12:34:56"))
+        assertEquals("تاريخ في اسم ملف جزء من اسمه", "الملف 2026-12-25.rsc", Fmt.prose("الملف 2026-12-25.rsc"))
+        assertEquals("وفي آخر الجملة تاريخ", "ينتهي ${left("2026/12/25")}.", Fmt.prose("ينتهي 2026-12-25."))
+        assertEquals("ما عُزل اسمه يبقى كما كُتب", "حذف ${left("2026-12-25.rsc")}؟", Fmt.prose("حذف ${left("2026-12-25.rsc")}؟"))
+        assertEquals(left("+936"), Fmt.prose("+936"))
+        assertEquals(left("−4"), Fmt.prose("-4"))
+        assertEquals(left("300 Mbps"), Fmt.prose("300 Mbps"))
     }
 
     @Test
@@ -145,6 +157,7 @@ class FormatTest {
         listOf(
             "CPU 91% since 2026-12-25", "حفظ backup-2026-12-25.zip", "الرابط https://madix.org/a#12", "الكرت AB-12-34", "الجوال 0590-12-3456",
             "بطارية 100Ah", "3-5 أيام", "- 5 كروت", "الجزء-5", "الجهاز 10.0.0.1/24", "ether2-5 على الجهاز", "66 هوتسبوت · 9 PPPoE", "الساعة 14:30",
+            "936", "2026-12-25", "2026-12-25 03:00", "TP-Link Archer C6",
         ).forEach { assertEquals(it, Fmt.prose(it)) }
         // تمريرها مرة ثانية لا يغيّر شيئاً
         val once = Fmt.prose("تجديد حتى 2026-12-28 بخصم 10% (${left("1,250 ₪")}) للمهمة #7")
@@ -190,5 +203,22 @@ class FormatTest {
         } finally {
             Fmt.zone = before
         }
+    }
+
+    /** أوقات أجهزة MikroTik بصيغتي الإصدارين تظهر كبقية التطبيق، وما لا يُفهم يبقى كما كتبه الجهاز */
+    @Test
+    fun routerTimesReadLikeTheRestOfTheApp() {
+        assertEquals("2026/12/05  22:10", Fmt.device("2026-12-05 22:10:01"))
+        assertEquals("2026/12/05  22:10", Fmt.device("dec/05/2026 22:10:01"))
+        assertEquals("2026/01/31  00:00", Fmt.device("Jan/31/2026 00:00:59"))
+        assertEquals("22:10:01", Fmt.device("22:10:01"))
+        assertEquals("foo/05/2026 22:10:01", Fmt.device("foo/05/2026 22:10:01"))
+    }
+
+    @Test
+    fun longPathsBreakAfterTheirMarks() {
+        assertEquals("flash/\u200Bhotspot/\u200Blogin.\u200Bhtml", Fmt.path("flash/hotspot/login.html"))
+        assertEquals("ether1", Fmt.path("ether1"))
+        assertEquals("a--\u200Bb.", Fmt.path("a--b."))
     }
 }

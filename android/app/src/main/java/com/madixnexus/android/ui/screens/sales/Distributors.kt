@@ -1,8 +1,6 @@
 package com.madixnexus.android.ui.screens.sales
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,14 +29,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
@@ -65,13 +58,14 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
-import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ExportSheet
+import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
@@ -88,6 +82,7 @@ import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.DistributorFormR
 import com.madixnexus.android.ui.nav.DistributorR
@@ -98,7 +93,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.screens.cards.NotesCard
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.flow.filter
@@ -125,7 +119,7 @@ fun DistributorsScreen() {
         "الموزعون",
         subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} موزع" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(DistributorFormR()) }, tint = c.primary) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(DistributorFormR()) }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 5, skeletonHeight = 80.dp) { d ->
             if (d.items.isNotEmpty()) item(key = "owed") { Owed(d.items, currency) }
@@ -166,7 +160,7 @@ private fun Owed(items: List<DistributorRow>, currency: String) {
 @Composable
 private fun DistributorCard(row: DistributorRow, currency: String, onClick: () -> Unit) {
     val c = Theme.c
-    Glass(Modifier.fillMaxWidth().alpha(if (row.active) 1f else 0.6f), onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
+    Glass(Modifier.fillMaxWidth().alpha(if (row.active) 1f else Faded), onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(row.name)
             Spacer(Modifier.width(12.dp))
@@ -216,14 +210,14 @@ fun DistributorScreen(id: Long) {
         load.data?.distributor?.name ?: "الموزع",
         subtitle = load.data?.distributor?.area,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(DistributorFormR(id)) }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(DistributorFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 180.dp) { d ->
             val dist = d.distributor
-            item(key = "hero") { Hero(dist, currency) }
+            item(key = "hero") { Account(dist, currency) }
             dist.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                 item(key = "contact") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionChip("اتصال", Lucide.Phone, { Launch.dial(ctx, phone) }, tint = c.success)
                         ActionChip("رسالة", Lucide.MessageSquare, { Launch.sms(ctx, phone) }, tint = c.info)
                     }
@@ -277,66 +271,40 @@ fun DistributorScreen(id: Long) {
             op = null
             exporter.export("distributors/$id/statement", emptyMap(), csv)
         }
-        "delete" -> Confirm("حذف ${d.distributor.name}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
+        "delete" -> Confirm("حذف ${Fmt.iso(d.distributor.name)}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
             op = null
             run.run(key = "delete", onDone = { nav.popBackStack() }) { app.repo.distributorDelete(id) }
         }
     }
 }
 
+/** الموزع: اسمه ومنطقته، وما عليه أو له رقماً كبيراً، ثم شروطه */
 @Composable
-private fun Hero(d: Distributor, currency: String) {
-    val shape = RoundedCornerShape(26.dp)
+private fun Account(d: Distributor, currency: String) {
+    val c = Theme.c
     val owes = d.balance > 0.004
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF312E81), Color(0xFF6D28D9), Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
-    ) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 14, seed = d.id.toInt(), intensity = 0.45f)
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconOrb(Lucide.Store, Color.White, size = 52.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(d.name, style = Theme.t.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(d.area, d.address).dots().ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            Text(
-                when {
-                    owes -> "عليه"
-                    d.balance < -0.004 -> "له"
-                    else -> "الرصيد"
-                },
-                style = Theme.t.label, color = Color.White.copy(alpha = 0.8f),
-            )
-            FitText(if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), Color.White)
-            Spacer(Modifier.height(12.dp))
-            Chips {
-                if (d.discountPercent > 0) HeroPill("خصم ${Fmt.percent(d.discountPercent)}", Lucide.Percent)
-                when {
-                    d.commissionOff -> HeroPill("بلا عمولة", Lucide.BadgePercent)
-                    (d.targetCards ?: 0) > 0 -> HeroPill("الهدف ${Fmt.int(d.targetCards)} كرت", Lucide.Target)
-                }
-                HeroPill(if (d.isActive) "نشط" else "موقوف", if (d.isActive) Lucide.CircleCheck else Lucide.Pause)
+    val credit = d.balance < -0.004
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(Lucide.Store, c.primary, size = 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(d.name, style = Theme.t.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(d.area, d.address).dots().ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.label, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-    }
-}
-
-@Composable
-private fun HeroPill(text: String, icon: ImageVector) {
-    Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(text, style = Theme.t.label, color = Color.White)
+        Spacer(Modifier.height(16.dp))
+        Text(if (owes) "عليه" else if (credit) "له" else "الرصيد", style = Theme.t.body, color = c.textDim)
+        FitText(if (owes || credit) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.hero, if (owes) c.violet else if (credit) c.success else c.text)
+        Spacer(Modifier.height(12.dp))
+        Chips {
+            Tag(if (d.isActive) "نشط" else "موقوف", if (d.isActive) c.success else c.textFaint, icon = if (d.isActive) Lucide.CircleCheck else Lucide.Pause)
+            if (d.discountPercent > 0) Tag("خصم ${Fmt.percent(d.discountPercent)}", c.info, icon = Lucide.Percent)
+            when {
+                d.commissionOff -> Tag("بلا عمولة", c.textFaint, icon = Lucide.BadgePercent)
+                (d.targetCards ?: 0) > 0 -> Tag("الهدف ${Fmt.int(d.targetCards)} كرت", c.warning, icon = Lucide.Target)
+            }
+        }
     }
 }
 
@@ -349,7 +317,7 @@ private fun Stats(st: DistStats, currency: String) {
         Triple(Lucide.Receipt, "العمليات", Fmt.int(st.ops)) to c.accent,
         Triple(Lucide.Banknote, "المدفوع", Fmt.money(st.paid, currency)) to c.success,
     )
-    Grid(tiles, columns = 2) { (t, tint), m -> StatTile(t.first, t.second, t.third, tint, m) }
+    Grid(tiles, even = true) { (t, tint), m -> StatTile(t.first, t.second, t.third, tint, m) }
 }
 
 /** حصة كل باقة من مبيعات الموزع بأشرطة ملونة */
@@ -440,7 +408,7 @@ private fun PaymentSheet(d: DistributorDetail, currency: String, busy: Boolean, 
     var method by rememberSaveable { mutableStateOf(d.methods.firstOrNull()?.key ?: "cash") }
     var notes by rememberSaveable { mutableStateOf("") }
     val value = Fmt.toDouble(amount) ?: 0.0
-    Sheet("دفعة من ${d.distributor.name}", onDismiss) {
+    Sheet("دفعة من ${Fmt.iso(d.distributor.name)}", onDismiss) {
         Field(amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
         if (d.methods.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))

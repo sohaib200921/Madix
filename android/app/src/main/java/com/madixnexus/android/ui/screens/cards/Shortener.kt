@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ import com.madixnexus.android.data.ShortenerData
 import com.madixnexus.android.data.body
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.ChoiceRow
@@ -54,8 +56,10 @@ import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
@@ -225,8 +229,8 @@ fun ShortenerScreen(batch: Long? = null) {
 
     if (clear) {
         val scope = when (vm.source) {
-            "batch" -> data?.batches?.firstOrNull { it.id == vm.batch }?.name?.let { "الدفعة $it" }
-            "category" -> data?.categories?.firstOrNull { it.id == vm.category }?.name?.let { "الفئة $it" }
+            "batch" -> data?.batches?.firstOrNull { it.id == vm.batch }?.name?.let { "الدفعة ${Fmt.iso(it)}" }
+            "category" -> data?.categories?.firstOrNull { it.id == vm.category }?.name?.let { "الفئة ${Fmt.iso(it)}" }
             else -> "كل الكروت"
         } ?: "النطاق"
         Confirm(
@@ -270,20 +274,12 @@ private fun Coverage(d: ShortenerData) {
 @Composable
 private fun LookupResult(l: ShortLookup, onOpen: (() -> Unit)?, onCopy: (String) -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
     if (!l.found) {
-        Row(
-            Modifier.fillMaxWidth().clip(shape).background(c.danger.copy(alpha = 0.08f)).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Lucide.CircleX, null, tint = c.danger, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("لا يوجد كرت بهذا الرقم", style = Theme.t.body, color = c.text)
-        }
+        Banner(Lucide.CircleX, "لا يوجد كرت بهذا الرقم", c.danger)
         return
     }
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.07f)).border(1.dp, c.primary.copy(alpha = 0.3f), shape)
+        Modifier.fillMaxWidth().glass(TileShape, tint = c.primary, shade = false).clip(TileShape)
             .then(if (onOpen != null) Modifier.pressable(onClick = onOpen) else Modifier).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -315,16 +311,16 @@ private fun LookupResult(l: ShortLookup, onOpen: (() -> Unit)?, onCopy: (String)
 private fun BatchCoverage(b: ShortBatch, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     val fraction = if (b.total > 0) b.withShort.toFloat() / b.total else 0f
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(if (on) c.primary.copy(alpha = 0.08f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.5f) else c.stroke, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().glass(shape, tint = if (on) c.primary else Color.Unspecified, shade = false).clip(shape)
+            .then(if (on) Modifier.border(1.5.dp, c.primary, shape) else Modifier)
             .pressable(haptic = false, onClick = onClick)
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Box(Modifier.clip(ChipShape).background(c.surface).padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Box(Modifier.clip(ChipShape).background(c.track).padding(horizontal = 9.dp, vertical = 2.dp)) {
                 Text("${Fmt.int(b.withShort)}/${Fmt.int(b.total)}", style = Theme.t.label, color = c.textDim)
             }
         }

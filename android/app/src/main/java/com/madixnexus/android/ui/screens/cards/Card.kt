@@ -1,14 +1,10 @@
 package com.madixnexus.android.ui.screens.cards
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -34,23 +30,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
@@ -58,14 +43,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.CardDetail
 import com.madixnexus.android.data.CardRow
@@ -73,14 +56,15 @@ import com.madixnexus.android.data.LookupResult
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionGrid
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
-import com.madixnexus.android.ui.components.Constellation
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.RingGauge
@@ -90,10 +74,13 @@ import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
+import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.gleam
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardR
 import com.madixnexus.android.ui.nav.JobR
@@ -101,7 +88,6 @@ import com.madixnexus.android.ui.nav.PrintR
 import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.network.SessionCard
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.delay
@@ -145,12 +131,13 @@ fun CardScreen(id: Long) {
         d?.card?.username ?: "الكرت",
         subtitle = d?.card?.category?.takeIf { it.isNotBlank() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { d?.card?.let { card -> RoundIcon(Lucide.Copy, { copy(card.username) }) } },
+        actions = { d?.card?.let { card -> RoundIcon(Lucide.Copy, { copy(card.username) }, label = "نسخ رقم الكرت") } },
+        ownHead = true,
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 200.dp) { data ->
             val card = data.card
-            item(key = "hero") { TicketHero(card, currency, copy) }
-            card.blockReason?.let { reason -> item(key = "block") { BlockBanner(reason) } }
+            item(key = "hero") { CardHero(card, currency, copy) }
+            card.blockReason?.let { reason -> item(key = "block") { Banner(Lucide.ShieldAlert, reason, Theme.c.danger) } }
             item(key = "usage") { UsagePanel(card) }
             item(key = "acts") { CardActions(data, { op = it }) { nav.navigate(PrintR(ids = card.id.toString())) } }
             card.notes?.takeIf { it.isNotBlank() }?.let { notes -> item(key = "notes") { NotesCard(notes) } }
@@ -188,87 +175,53 @@ fun CardScreen(id: Long) {
     }
 }
 
-/** شكل التذكرة الكبيرة: فتحتان على الجانبين عند خط القطع بين الوجه والكعب */
-private class HeroShape(private val cut: Dp, private val radius: Dp = 28.dp, private val notch: Dp = 13.dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = with(density) { radius.toPx() }
-        val n = with(density) { notch.toPx() }
-        val y = with(density) { cut.toPx() }.coerceAtMost(size.height)
-        val body = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r))) }
-        val holes = Path().apply {
-            addOval(Rect(Offset(0f, y), n))
-            addOval(Rect(Offset(size.width, y), n))
-        }
-        return Outline.Generic(Path.combine(PathOperation.Difference, body, holes))
-    }
-
-    override fun equals(other: Any?) = other is HeroShape && other.cut == cut && other.radius == radius && other.notch == notch
-    override fun hashCode() = cut.hashCode() * 31 + radius.hashCode()
-}
-
-private val HeroTop = 158.dp
-
+/** الكرت كما هو: باقته وحالته، ورقمه كبيراً يُنسخ بلمسة، وتحت الخط كلمة المرور والسعر */
 @Composable
-private fun TicketHero(card: CardRow, currency: String, copy: (String) -> Unit) {
+private fun CardHero(card: CardRow, currency: String, copy: (String) -> Unit) {
     val c = Theme.c
-    val color = hex(card.color)
+    val color = hex(card.color, c.primary)
     val st = Status.card(c, card.status, card.disabled)
-    val shape = remember { HeroShape(HeroTop) }
-    val deep = lerp(color, Color.Black, 0.55f)
-    val perforation = c.strokeStrong
     var reveal by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.stroke, shape)) {
-        Box(Modifier.fillMaxWidth().height(HeroTop).background(Brush.linearGradient(listOf(color, deep)))) {
-            Constellation(Modifier.matchParentSize(), color = Color.White, accent = Color.White, count = 14, seed = card.id.toInt(), intensity = 0.5f)
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(card.category, style = Theme.t.label, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (card.online > 0) {
-                        HeroPill("متصل", live = true)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    HeroPill(st.label)
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(top = 18.dp, bottom = 14.dp), tint = color) {
+        Column(Modifier.padding(horizontal = 21.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(color, size = 9.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(card.category.ifBlank { "كرت" }, style = Theme.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (card.online > 0) {
+                    Tag("متصل", c.success, live = true)
+                    Spacer(Modifier.width(6.dp))
                 }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    card.username,
-                    style = Theme.t.mono.copy(fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
-                    color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.pressable(scaleTo = 0.96f) { copy(card.username) },
-                )
-                val chips = listOfNotNull(card.shortCode?.let { "#$it" }, card.batch)
-                if (chips.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { HeroPill(it, faint = true) } }
-                }
+                Tag(st.label, st.color)
+            }
+            Spacer(Modifier.height(20.dp))
+            FitText(
+                card.username,
+                Theme.t.mono.copy(fontSize = 34.sp, lineHeight = 42.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr),
+                c.text, Modifier.pressable(scaleTo = 0.96f) { copy(card.username) },
+            )
+            val marks = listOfNotNull(card.shortCode?.let { Fmt.ltr("#$it") }, card.batch)
+            if (marks.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(marks.dots(), style = Theme.t.label, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    val inset = 13.dp.toPx() + 8.dp.toPx()
-                    drawLine(
-                        perforation, Offset(inset, 0f), Offset(size.width - inset, 0f), strokeWidth = 1.4.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
-                    )
-                }
-                .padding(start = 20.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Spacer(Modifier.height(16.dp))
+        Hairline(Modifier.padding(horizontal = 21.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 21.dp, end = 17.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (card.password.isNotBlank()) {
                 Column(Modifier.weight(1f)) {
-                    Text("كلمة المرور", style = Theme.t.caption, color = c.textFaint)
-                    Text(
+                    Text("كلمة المرور", style = Theme.t.caption, color = c.textDim)
+                    FitText(
                         if (reveal) card.password else "•".repeat(card.password.length.coerceIn(4, 10)),
-                        style = Theme.t.mono.copy(fontSize = 18.sp, letterSpacing = 2.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1,
+                        Theme.t.mono.copy(fontSize = 18.sp, lineHeight = 26.sp, letterSpacing = 2.sp, textDirection = TextDirection.Ltr), c.text,
                     )
                 }
                 MiniIcon(if (reveal) Lucide.EyeOff else Lucide.Eye) { reveal = !reveal }
                 MiniIcon(Lucide.Copy) { copy(card.password) }
             } else {
                 Column(Modifier.weight(1f)) {
-                    Text("الإنشاء", style = Theme.t.caption, color = c.textFaint)
+                    Text("الإنشاء", style = Theme.t.caption, color = c.textDim)
                     Text(Fmt.date(card.createdAt), style = Theme.t.bodyStrong, color = c.text)
                 }
             }
@@ -276,7 +229,7 @@ private fun TicketHero(card: CardRow, currency: String, copy: (String) -> Unit) 
             if (price != null) {
                 Spacer(Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("السعر", style = Theme.t.caption, color = c.textFaint)
+                    Text("السعر", style = Theme.t.caption, color = c.textDim)
                     FitText(Fmt.money(price, currency), Theme.t.number, c.text)
                 }
             }
@@ -285,37 +238,9 @@ private fun TicketHero(card: CardRow, currency: String, copy: (String) -> Unit) 
 }
 
 @Composable
-private fun HeroPill(text: String, live: Boolean = false, faint: Boolean = false) {
-    Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = if (faint) 0.14f else 0.22f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (live) {
-            StatusDot(Brand.Mint, pulse = true, size = 6.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        Text(text, style = Theme.t.label, color = Color.White, maxLines = 1)
-    }
-}
-
-@Composable
 private fun MiniIcon(icon: ImageVector, onClick: () -> Unit) {
     Box(Modifier.size(40.dp).clip(CircleShape).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = Theme.c.textDim, modifier = Modifier.size(20.dp))
-    }
-}
-
-@Composable
-private fun BlockBanner(reason: String) {
-    val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.danger.copy(alpha = 0.10f)).border(1.dp, c.danger.copy(alpha = 0.35f), shape).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Lucide.ShieldAlert, null, tint = c.danger, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(reason, style = Theme.t.bodyStrong, color = c.danger)
     }
 }
 
@@ -538,16 +463,17 @@ fun LookupScreen(q: String?) {
     }
 }
 
-/** حقل الفحص: إطار متدرج ورمز كبير، وزر دائري للتنفيذ */
+/** حقل الفحص: رقم كبير في لوح زجاج، وزر دائري للتنفيذ */
 @Composable
 private fun ScanInput(value: String, onChange: (String) -> Unit, busy: Boolean, focus: FocusRequester, onGo: () -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(26.dp)
-    Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(Brand.Gradient)).padding(1.5.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(25.dp)).background(c.surface).padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
-            Text("رقم الكرت", style = Theme.t.label, color = c.textDim)
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    var active by remember { mutableStateOf(false) }
+    val ready = value.isNotBlank()
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 18.dp)) {
+        Text("رقم الكرت", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp))
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f).well(RoundedCornerShape(20.dp), if (active) c.primary else c.stroke, if (active) 1.5.dp else 1.dp).padding(horizontal = 16.dp, vertical = 8.dp)) {
                 @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value,
@@ -557,16 +483,20 @@ private fun ScanInput(value: String, onChange: (String) -> Unit, busy: Boolean, 
                     cursorBrush = SolidColor(c.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false),
                     keyboardActions = KeyboardActions(onSearch = { onGo() }, onDone = { onGo() }),
-                    modifier = Modifier.weight(1f).focusRequester(focus).padding(vertical = 6.dp),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { active = it.isFocused }.padding(vertical = 6.dp),
                 )
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(Brand.Gradient)).pressable(enabled = !busy && value.isNotBlank(), onClick = onGo),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.4.dp)
-                    else Icon(Lucide.ScanLine, "فحص", tint = Color.White, modifier = Modifier.size(24.dp))
-                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                Modifier
+                    .size(58.dp)
+                    .graphicsLayer { alpha = if (ready) 1f else 0.45f }
+                    .gleam(CircleShape, if (ready) 9.dp else 0.dp)
+                    .pressable(enabled = !busy && ready, onClick = onGo),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.4.dp)
+                else Icon(Lucide.ScanLine, "فحص", tint = Color.White, modifier = Modifier.size(24.dp))
             }
         }
     }

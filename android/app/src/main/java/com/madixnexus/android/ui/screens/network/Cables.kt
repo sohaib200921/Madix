@@ -8,8 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -93,6 +91,8 @@ import com.madixnexus.android.ui.Load
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
+import com.madixnexus.android.ui.components.Bead
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
@@ -112,13 +112,16 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Status
-import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.chip
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideMelt
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CableCheckR
@@ -128,6 +131,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -214,7 +218,7 @@ fun CablesScreen(router: Long? = null) {
             loader.refresh()
             ports?.second?.refresh()
         },
-        actions = { if (d0 != null) RoundIcon(Lucide.Timer, { settings = true }, tint = if (d0.settings.auto) c.success else c.textDim) },
+        actions = { if (d0 != null) RoundIcon(Lucide.Timer, { settings = true }, tint = if (d0.settings.auto) c.success else c.textDim, label = "الفحص الدوري") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 120.dp) { d ->
             item(key = "stats") {
@@ -267,26 +271,20 @@ fun CablesScreen(router: Long? = null) {
 internal fun RouterStrip(routers: List<CableRouter>, current: Long?, onPick: (Long) -> Unit) {
     val c = Theme.c
     val list = rememberLazyListState(initialFirstVisibleItemIndex = routers.indexOfFirst { it.id == current }.coerceAtLeast(0))
-    LazyRow(Modifier.fillMaxWidth(), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.fillMaxWidth().sideMelt(list), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(routers, key = { it.id }) { r ->
             val on = r.id == current
             val color = if (!r.active) c.textFaint else Status.router(c, r.status).color
-            val shape = RoundedCornerShape(14.dp)
             Row(
-                Modifier
-                    .clip(shape)
-                    .background(if (on) c.primary.copy(alpha = 0.14f) else c.surface)
-                    .border(1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, shape)
-                    .pressable { onPick(r.id) }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.chip(on).pressable { onPick(r.id) }.padding(horizontal = 15.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StatusDot(color, pulse = on && r.active && r.status == "online")
+                Bead(c.mark(color), on)
                 Spacer(Modifier.width(8.dp))
-                Text(r.name, style = Theme.t.bodyStrong, color = if (on) c.text else c.textDim, maxLines = 1)
+                Text(r.name, style = Theme.t.bodyStrong, color = if (on) Color.White else c.textDim, maxLines = 1)
                 if (!r.active) {
                     Spacer(Modifier.width(6.dp))
-                    Text("موقوف", style = Theme.t.caption, color = c.textFaint)
+                    Text("موقوف", style = Theme.t.caption, color = if (on) Color.White else c.textFaint)
                 }
             }
         }
@@ -305,7 +303,7 @@ internal fun PortsPanel(load: Load<CablePorts>, onReload: () -> Unit, onOpen: (C
         Lucide.EthernetPort, "منافذ الجهاز",
         trailing = {
             if (load.loading && d != null) CircularProgressIndicator(Modifier.size(18.dp), color = c.primary, strokeWidth = 2.dp)
-            else RoundIcon(Lucide.RefreshCw, onReload, tint = c.textDim, size = 34.dp)
+            else RoundIcon(Lucide.RefreshCw, onReload, tint = c.textDim, size = 34.dp, label = "تحديث المنافذ")
         },
     ) {
         when {
@@ -358,9 +356,8 @@ private fun PortTile(p: CablePort, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
+            .glass(shape, tint = if (last?.level == "bad") c.danger else Color.Unspecified)
             .clip(shape)
-            .background(c.surface)
-            .border(1.dp, if (last?.level == "bad") c.danger.copy(alpha = 0.45f) else c.stroke, shape)
             .pressable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -492,7 +489,7 @@ internal fun LinkRow(l: CableLink, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Tag(lv.label, lv.color, icon = lv.icon)
             l.pairs.forEach { PairChip(it) }
         }
@@ -517,13 +514,14 @@ private fun EndText(title: String, sub: String, icon: ImageVector, tint: Color, 
 @Composable
 private fun WireSpan(length: Int?, color: Color, modifier: Modifier) {
     val c = Theme.c
+    val ink = c.mark(color)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val y = size.height / 2
             val r = 3.dp.toPx()
-            drawLine(color.copy(alpha = 0.8f), Offset(r, y), Offset(size.width - r, y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(color, r, Offset(r, y))
-            drawCircle(color, r, Offset(size.width - r, y))
+            drawLine(ink.copy(alpha = 0.8f), Offset(r, y), Offset(size.width - r, y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(ink, r, Offset(r, y))
+            drawCircle(ink, r, Offset(size.width - r, y))
         }
         Spacer(Modifier.height(4.dp))
         Text(length?.let { metres(it) } ?: "—", style = Theme.t.caption, color = if (length != null) c.text else c.textFaint, maxLines = 1)
@@ -543,7 +541,7 @@ private fun PairChip(p: CablePairLite) {
         " · $word" + if (p.m != null && p.state in setOf("short", "open")) " ${p.m}م" else ""
     }
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(tone.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).background(c.wash(tone, chip = true)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(hex(p.hex, c.textFaint)))
@@ -567,7 +565,7 @@ internal fun HistoryRow(h: CableHistory, onClick: () -> Unit) {
                 }
                 Text(h.summary, style = Theme.t.caption, color = c.textDim)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(lv.label, lv.color)
                     Tag(sourceLabel(h.source), if (h.source == "deep") c.info else c.textDim)
                     h.length?.let { Tag(metres(it), c.accent, icon = Lucide.Ruler) }
@@ -699,7 +697,7 @@ fun CableTestScreen(router: Long, port: String, name: String? = null) {
     Screen(
         "فحص المنفذ ${Fmt.ltr(port)}",
         subtitle = name ?: r?.router,
-        actions = { RoundIcon(Lucide.RefreshCw, { vm.run(app.repo, router, port, deep = false) }, tint = if (running != null) c.textFaint else c.textDim) },
+        actions = { RoundIcon(Lucide.RefreshCw, { vm.run(app.repo, router, port, deep = false) }, tint = if (running != null) c.textFaint else c.textDim, label = "فحص من جديد") },
     ) {
         when {
             running != null -> item(key = "running") { CableRunning(deep = running == "deep", port = port) }
@@ -942,7 +940,7 @@ private fun PairsView(r: CableResult) {
     if (len != null) {
         Spacer(Modifier.height(14.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.primary.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp), tint = c.primary, shade = false).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Lucide.Ruler, null, tint = c.primary, modifier = Modifier.size(18.dp))
@@ -991,7 +989,7 @@ private fun WireBar(color: Color, fill: Float, muted: Boolean, faultAt: Float?, 
                 Modifier.align(Alignment.CenterStart).offset(x = (w * at - 12.dp).coerceIn(0.dp, w - 24.dp)).size(24.dp).clip(CircleShape).background(c.danger),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = over(c.danger), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -1137,7 +1135,7 @@ private fun DeepBlocked(o: DeepOffer) {
 @Composable
 private fun KvRows(rows: List<Pair<String, String>>) {
     rows.forEachIndexed { i, (k, v) ->
-        InfoRow(k, if (isArabic(v)) v else Fmt.ltr(v))
+        InfoRow(k, if (isArabic(v)) v else Fmt.ltr(Fmt.device(v)))
         if (i < rows.lastIndex) Hairline()
     }
 }
@@ -1179,10 +1177,11 @@ private fun CounterRow(x: CableCounter, hot: Boolean) {
             Text(x.key, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CounterCell("منذ التشغيل", Fmt.int(x.total), c.text, Modifier.weight(1f))
-            CounterCell("أثناء الفحص", delta(x.now), if ((x.now ?: 0) > 0 && hot) c.danger else c.textDim, Modifier.weight(1f))
-            CounterCell("منذ الفحص السابق", delta(x.since), if ((x.since ?: 0) > 0 && hot) c.danger else c.textDim, Modifier.weight(1f))
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val cell = Modifier.weight(1f).fillMaxHeight()
+            CounterCell("منذ التشغيل", Fmt.int(x.total), c.text, cell)
+            CounterCell("أثناء الفحص", delta(x.now), if ((x.now ?: 0) > 0 && hot) c.danger else c.textDim, cell)
+            CounterCell("منذ الفحص السابق", delta(x.since), if ((x.since ?: 0) > 0 && hot) c.danger else c.textDim, cell)
         }
     }
 }
@@ -1198,6 +1197,6 @@ private fun CounterCell(label: String, value: String, color: Color, modifier: Mo
     val c = Theme.c
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(value, style = Theme.t.bodyStrong, color = color, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = Theme.t.caption, color = c.textFaint, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -3,6 +3,7 @@
 #
 #   MADIX_KEYSTORE_PASSWORD   environment variable set by the owner (never in a command, a file or a commit)
 #   MADIX_KEY_PASSWORD        only when the key has a password of its own
+#   MADIX_FONTS               folder of the Thmanyah font files (default ~/.fonts/thmanyah), see HANDOFF.md
 #   dev/release-apk.sh /outside/the/repository/key.jks
 #
 # It takes only the key of the published app: a phone refuses an update signed with any other key, and Gradle
@@ -26,6 +27,14 @@ export MADIX_KEY_PASSWORD="${MADIX_KEY_PASSWORD:-$MADIX_KEYSTORE_PASSWORD}"
 BRANCH="$(git -C "$REPO" symbolic-ref --short -q HEAD)" || stop "check out a branch first: README.md links to the file on it"
 [ -z "$(git -C "$REPO" status --porcelain -- android)" ] || stop "android/ has uncommitted changes; the published file must match a commit"
 
+# Without the font files the app still builds, but in another font. MADIX_FONTS=none asks for that on purpose.
+FONTS="${MADIX_FONTS:-$HOME/.fonts/thmanyah}"
+if [ "$FONTS" != none ]; then
+  for w in Regular Medium Bold; do
+    [ -f "$FONTS/ThmanyahSerifDisplay-$w.ttf" ] || stop "ThmanyahSerifDisplay-$w.ttf is not in $FONTS: ask the owner for the font (its licence keeps it out of this public repository)"
+  done
+fi
+
 [ -f "$REPO/android/local.properties" ] || "$REPO/dev/android-sdk.sh"
 SDK="$(sed -n 's/^sdk\.dir=//p' "$REPO/android/local.properties")"
 TOOLS="$(find "$SDK/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
@@ -43,8 +52,10 @@ say "building, a few minutes"
 BUILT="$REPO/android/app/build/outputs/apk/release/app-release.apk"
 rm -f "$BUILT"
 (cd "$REPO/android" && env -u MADIX_KEYSTORE -u MADIX_KEYSTORE_PASSWORD -u MADIX_KEY_PASSWORD \
-  ./gradlew :app:assembleRelease --no-configuration-cache --max-workers=3 -q)
+  MADIX_FONTS="$FONTS" ./gradlew :app:assembleRelease --no-configuration-cache --max-workers=3 -q)
 [ -f "$BUILT" ] || stop "the build made no file"
+packed="$(unzip -l "$BUILT" | grep -c ' assets/faces/[A-Za-z]*\.bin$' || true)"
+[ "$packed" = "$([ "$FONTS" = none ] && echo 0 || echo 3)" ] || stop "the file holds $packed font files, not the ones asked for"
 
 say "signing"
 APK="$WORK/app.apk"

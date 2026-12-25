@@ -3,8 +3,9 @@ package com.madixnexus.android.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.text.TextStyle
 import com.madixnexus.android.ui.theme.MadixTheme
-import com.madixnexus.android.ui.theme.Type
+import com.madixnexus.android.ui.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,12 +24,13 @@ class TypeTest {
 
     @Test
     fun arabicWordsStayOnOneLine() {
-        val t = Type()
-        val styles = listOf("hero" to t.hero, "display" to t.display, "title" to t.title, "heading" to t.heading, "number" to t.number, "bodyStrong" to t.bodyStrong)
+        var styles = emptyList<Pair<String, TextStyle>>()
         val words = listOf("الشبكة", "المشتركون", "المبيعات", "المزيد", "الإعدادات", "التقارير", "3ي 5س", "120 م")
         val lines = mutableMapOf<String, Int>()
         compose.setContent {
             MadixTheme {
+                val t = Theme.t
+                styles = listOf("hero" to t.hero, "display" to t.display, "title" to t.title, "heading" to t.heading, "number" to t.number, "bodyStrong" to t.bodyStrong)
                 Column {
                     styles.forEach { (name, style) ->
                         words.forEach { w -> Text(w, style = style, maxLines = 2, onTextLayout = { lines["$name · $w"] = it.lineCount }) }

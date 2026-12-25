@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.platform
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,12 +55,16 @@ import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.bubble
 import com.madixnexus.android.ui.components.dayHeads
+import com.madixnexus.android.ui.components.glass
+import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
@@ -72,6 +75,7 @@ import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
+import com.madixnexus.android.ui.theme.BadgeRed
 import com.madixnexus.android.ui.theme.Theme
 
 // ---------------------------------------------------------------------
@@ -122,7 +126,7 @@ private fun ChatCard(r: ChatRow, onClick: () -> Unit) {
     }
     Glass(Modifier.fillMaxWidth(), onClick = onClick, tint = if (r.mine) c.danger else null) {
         Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(c.success.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).iconPlate(c.success, CircleShape), contentAlignment = Alignment.Center) {
                 Text(r.name.take(1).ifBlank { "#" }, style = Theme.t.title, color = c.success)
             }
             Spacer(Modifier.width(12.dp))
@@ -142,7 +146,7 @@ private fun ChatCard(r: ChatRow, onClick: () -> Unit) {
                     if (r.waExpired && r.status == "open") Tag("مرّ 24 ساعة", c.warning, icon = Lucide.Clock)
                     Spacer(Modifier.weight(1f))
                     if (r.unread > 0) {
-                        Box(Modifier.clip(CircleShape).background(c.danger).padding(horizontal = 8.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.clip(CircleShape).background(BadgeRed).padding(horizontal = 8.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
                             Text(if (r.unread > 99) "99+" else r.unread.toString(), style = Theme.t.caption, color = Color.White)
                         }
                     }
@@ -208,7 +212,7 @@ fun ChatScreen(id: Long) {
         subtitle = d?.chat?.let { listOf(it.channelLabel, Fmt.ltr(it.phone)).filter { s -> s.isNotBlank() }.dots() },
         state = list,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (d != null) RoundIcon(Lucide.Info, { info = true }) },
+        actions = { if (d != null) RoundIcon(Lucide.Info, { info = true }, label = "معلومات المحادثة") },
         spacing = 10.dp,
         bottomPadding = if (d?.chat?.waExpired == true) 190.dp else 110.dp,
         bottomBar = if (d != null) ({
@@ -293,14 +297,14 @@ private fun Message(m: ChatMessage) {
     if (m.role == "note") {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
             Row(
-                Modifier.widthIn(max = 340.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 7.dp),
+                Modifier.widthIn(max = 340.dp).glass(RoundedCornerShape(16.dp), Pane.Round, shade = false).padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Lucide.Info, null, tint = c.textDim, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(m.body, style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f, fill = false))
                 Spacer(Modifier.width(8.dp))
-                Text(Fmt.time(m.at), style = Theme.t.caption, color = c.textFaint)
+                Text(Fmt.time(m.at), style = Theme.t.caption, color = c.textDim)
             }
         }
         return
@@ -311,13 +315,6 @@ private fun Message(m: ChatMessage) {
         "user" -> "المشترك"
         "bot" -> "المساعد الآلي"
         else -> listOfNotNull(m.sender.takeIf { it.isNotBlank() && m.side != "admin" }, if (m.side == "network") "صاحب الشبكة" else "فريق المنصة").dots()
-    }
-    val shape = if (subscriber) RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
-    else RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
-    val bg = when {
-        subscriber -> c.surface
-        staff -> c.primary
-        else -> c.primary.copy(alpha = if (c.dark) 0.18f else 0.10f)
     }
     val fg = if (staff) Color.White else c.text
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (subscriber) Arrangement.Start else Arrangement.End) {
@@ -330,11 +327,10 @@ private fun Message(m: ChatMessage) {
                     Icon(Lucide.Bot, null, tint = c.primary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(dots(label, Fmt.time(m.at)), style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(dots(label, Fmt.time(m.at)), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(
-                Modifier.widthIn(max = 320.dp).clip(shape).background(bg)
-                    .then(if (subscriber) Modifier.border(1.dp, c.stroke, shape) else Modifier)
+                Modifier.widthIn(max = 320.dp).bubble(mine = staff, end = !subscriber, tint = if (m.role == "bot") c.primary else Color.Unspecified)
                     .padding(horizontal = 15.dp, vertical = 11.dp),
             ) {
                 SelectionContainer {

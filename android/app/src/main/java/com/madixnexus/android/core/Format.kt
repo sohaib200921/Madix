@@ -70,12 +70,13 @@ object Fmt {
     private fun priced(n: String, currency: String): String = if (currency.isBlank()) n else iso("$n\u00A0$currency")
 
     /**
-     * جملة جاهزة من الخادم: التاريخ والنسبة والقياس و#12 والسالب يبقى كل منها بترتيبه داخل السطر العربي.
+     * جملة جاهزة من الخادم أو عنوان نافذة: التاريخ والنسبة والقياس وعنوان MAC و#12 والسالب يبقى كل منها بترتيبه داخل السطر العربي.
      * وما عزله الخادم من مبالغ وفترات يعود إلى شكله في التطبيق: العملة بعد الرقم باتجاه السطر، والفترة من بدايتها إلى نهايتها.
      */
     fun prose(s: String): String {
         val arabic = s.any { it in '\u0600'..'\u06FF' }
-        if (!arabic && '\u2066' !in s) return s
+        // «+936» و«-81 dBm» وحدهما ينقلبان أيضاً في الواجهة العربية. وما يبدأ بتاريخ يبقى كما وصل
+        if (!arabic && '\u2066' !in s) return if (Mixed.matches(s) && Day.find(s) == null) ltr(slashed(s)) else s
         return Mixed.replace(s) { m -> if (m.value[0] == '\u2066') isolated(m.value) else if (arabic) ltr(slashed(m.value)) else m.value }
     }
 
@@ -88,7 +89,7 @@ object Fmt {
     /** التاريخ بالشرطة المائلة كما في بقية التطبيق، والسالب بعلامته */
     private fun slashed(s: String): String = Day.replace(s) { it.value.replace('-', '/') }.let { if (it.startsWith('-')) "−" + it.drop(1) else it }
 
-    private val Day = Regex("(?<![A-Za-z0-9_/.:#-])(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])(?:-[0-3]\\d)?(?![A-Za-z0-9_/-])")
+    private val Day = Regex("(?<![A-Za-z0-9_/.:#-])(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])(?:-[0-3]\\d)?(?![A-Za-z0-9_/-]|\\.[A-Za-z0-9])")
     private val Range = Regex("\u2066(\\d{4}-\\d{2}-\\d{2}) — (\\d{4}-\\d{2}-\\d{2})\u2069")
     private val Priced = Regex("\u2066([-−+]?)([\\d.,]+) ((?:\\p{Sc}|[\u0600-\u06FF.]){1,8})\u2069")
 
@@ -96,6 +97,7 @@ object Fmt {
     private val Mixed = Regex(
         "\u2066[^\u2069]*\u2069" +
             "|${Day.pattern}(?: \\d{2}:\\d{2}(?::\\d{2})?)?" +
+            "|(?<![A-Za-z0-9:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![A-Za-z0-9:])" +
             "|(?<![A-Za-z0-9_#])#\\d+" +
             "|(?<![A-Za-z0-9_.×])\\d+(?:\\.\\d+)? ?× ?\\d+(?:\\.\\d+)?" +
             "|(?:(?<![A-Za-z0-9_.\u0600-\u06FF])[-−+]|(?<![A-Za-z0-9_.,/:#-]))\\d+(?:[.,]\\d+)*(?: ?%| ?°C| (?:dBm|dB|ms|V|A|Ah|W|[KMG]?bps|[KMGT]?B|[MG]Hz|km|m)(?![A-Za-z0-9]))" +
@@ -125,13 +127,20 @@ object Fmt {
      * إلى اتجاهها. العربي وحده والأرقام وحدها وما عُزلت أجزاؤه من قبل كما هي، والمختلط (مختبر MADIX) تحدّه علامتا
      * اتجاه لا عزل: العزل فيه كلمتان باتجاهين، وأندرويد يقلب ترتيبهما بعد رقم في السطر.
      */
-    fun iso(s: String): String = when {
-        s.replace(Isolated, "").none { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } -> s
-        s.any { it in '\u0600'..'\u06FF' } -> "\u200F$s\u200F"
-        else -> ltr(s)
+    fun iso(s: String): String {
+        val bare = s.replace(Isolated, "")
+        val arabic = s.any { it in '\u0600'..'\u06FF' }
+        return when {
+            bare.none { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } -> if (!arabic && Dashed.containsMatchIn(bare)) ltr(s) else s
+            arabic -> "\u200F$s\u200F"
+            else -> ltr(s)
+        }
     }
 
     private val Isolated = Regex("\u2066[^\u2069]*\u2069")
+
+    /** أرقام بينها شرطة (0599-123456): ينقلب جزآها بعد كلمة عربية ولو خلت من الحروف */
+    private val Dashed = Regex("\\d[-_]\\d")
 
     /** وحدة قياس بجانب رقمها: اللاتينية والرموز (°C) تُعزل باتجاهها، والعربية كما هي */
     fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)
@@ -263,6 +272,24 @@ object Fmt {
     }
 
     fun dateTime(s: String?): String = parse(s)?.let { "${it.format(dayFmt)}  ${it.format(timeFmt)}" } ?: "—"
+
+    /** وقت كتبه جهاز MikroTik: «2026-12-05 22:10:01» في الإصدارات الحديثة و«dec/05/2026 22:10:01» في القديمة. ما لا يُفهم يبقى كما هو */
+    fun device(s: String): String {
+        val old = OldRouterOs.matchEntire(s.trim())?.destructured?.let { (m, d, y, t) ->
+            val month = Months.indexOf(m.lowercase(Locale.US)) + 1
+            if (month == 0) null else "$y-${two(month)}-$d $t"
+        }
+        return dateTime(old ?: s).takeIf { it != "—" } ?: s
+    }
+
+    private val OldRouterOs = Regex("([a-zA-Z]{3})/(\\d{2})/(\\d{4}) (\\d{2}:\\d{2}:\\d{2})")
+    private val Months = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+    private fun two(n: Int) = n.toString().padStart(2, '0')
+
+    /** اسم ملف أو مسار طويل: ينتقل إلى السطر التالي بعد / أو - أو _ أو نقطة، لا في وسط كلمة */
+    fun path(s: String): String = s.replace(PathMark, "$0\u200B")
+
+    private val PathMark = Regex("[/._-](?=[^/._-])")
 
     /** زمن نسبي: الآن، منذ 5 د، منذ 3 س، أمس 14:20، أو التاريخ */
     fun ago(s: String?, now: LocalDateTime = Fmt.now()): String {

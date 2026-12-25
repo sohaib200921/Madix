@@ -57,6 +57,7 @@ import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.UnitField
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.components.splitRate
@@ -101,7 +102,7 @@ fun UsageScreen() {
         loaded(load, { loader.refresh() }) { u ->
             if (u.heavy > 0) item(key = "heavy") {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.warning.copy(alpha = 0.12f)).padding(14.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.warning, shade = false).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Lucide.Flame, null, tint = c.warning, modifier = Modifier.size(20.dp))
@@ -126,7 +127,7 @@ fun UsageScreen() {
                     u.caps.forEach { cp ->
                         item(key = "c${cp.id}") {
                             ListRow(
-                                cp.name ?: cp.username, subtitle = cp.username.takeIf { cp.name != null },
+                                Fmt.iso(cp.name ?: cp.username), subtitle = Fmt.ltr(cp.username).takeIf { cp.name != null },
                                 icon = Lucide.Gauge, tint = c.warning,
                                 meta = {
                                     Tag("${cp.rateDown} / ${cp.rateUp}", c.warning)
@@ -154,7 +155,7 @@ fun UsageScreen() {
     }
     cap?.let { t -> CapSheet(t, load.data, onDismiss = { cap = null }) { body -> run.run(onDone = { cap = null; loader.refresh() }) { app.repo.cap(body) } } }
     uncap?.let { cp ->
-        Confirm("رفع تقييد السرعة عن ${cp.name ?: cp.username}؟", confirm = "رفع", icon = Lucide.LockOpen, onDismiss = { uncap = null }) {
+        Confirm("رفع تقييد السرعة عن ${Fmt.iso(cp.name ?: cp.username)}؟", confirm = "رفع", icon = Lucide.LockOpen, onDismiss = { uncap = null }) {
             uncap = null
             run.run(onDone = { loader.refresh() }) { app.repo.uncap(cp.kind, cp.refId) }
         }
@@ -172,13 +173,13 @@ private fun UsageCard(r: UsageRow, u: Usage, live: Boolean, onOpen: () -> Unit, 
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, tint = if (r.heavy) c.warning else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (rank != null) {
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(if (rank <= 3) c.primary.copy(alpha = 0.16f) else c.surfaceHigh), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(if (rank <= 3) c.wash(c.primary, chip = true) else c.surfaceHigh), contentAlignment = Alignment.Center) {
                     Text("$rank", style = Theme.t.label, color = if (rank <= 3) c.primary else c.textDim)
                 }
                 Spacer(Modifier.width(10.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(r.name ?: r.username, style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
+                Text(Fmt.iso(r.name ?: r.username), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
                 Text(listOfNotNull(r.username.takeIf { r.name != null }, r.router, r.ip).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
             if (onCap != null) MiniAction(Lucide.Gauge, "تحديد السرعة", c.warning, onClick = onCap)

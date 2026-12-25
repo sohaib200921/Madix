@@ -41,6 +41,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Donut
 import com.madixnexus.android.ui.components.Glass
@@ -61,6 +62,7 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.HotspotAdsR
 import com.madixnexus.android.ui.nav.JobR
@@ -71,7 +73,6 @@ import com.madixnexus.android.ui.nav.RouterTabR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.CopyCode
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.flow.map
@@ -110,7 +111,7 @@ fun HotspotScreen() {
         "ربط Hot Spot",
         subtitle = load.data?.panel?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it.substringAfter("://").trimEnd('/')) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.log == true) RoundIcon(Lucide.List, { nav.navigate(LoginLogR()) }) },
+        actions = { if (load.data?.can?.log == true) RoundIcon(Lucide.List, { nav.navigate(LoginLogR()) }, label = "سجل الدخول") },
         bottomBar = load.data?.takeIf { it.routers.isNotEmpty() }?.let { d ->
             {
                 ActionBar {
@@ -212,7 +213,7 @@ private fun Legend(label: String, value: Int, color: Color, onClick: () -> Unit)
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable(onClick = onClick).padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(color))
+        Box(Modifier.size(9.dp).clip(RoundedCornerShape(3.dp)).background(c.mark(color)))
         Spacer(Modifier.width(8.dp))
         Text(label, style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(1f))
         Text(Fmt.int(value), style = Theme.t.bodyStrong, color = c.text)
@@ -254,7 +255,7 @@ private fun Shortcuts(d: HotspotHub, onOpen: (Any) -> Unit) {
         if (d.can.log) add(Shortcut("سجل الدخول", Lucide.LogIn, c.info, LoginLogR(), "${Fmt.int(d.stats.total)} اليوم"))
         if (d.can.settings) add(Shortcut("إعدادات Hot Spot", Lucide.SlidersHorizontal, c.accent, ModuleSettingsR("hotspot"), "مهلة ${Fmt.int(d.config.timeout)} ثانية"))
     }
-    Grid(items) { s, m ->
+    Grid(items, even = true) { s, m ->
         Glass(m, onClick = { onOpen(s.route) }, tint = s.tint) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconOrb(s.icon, s.tint, size = 36.dp)
@@ -352,7 +353,7 @@ private fun CallsPanel() {
             SdkCalls.forEach {
                 Text(
                     it, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.bg.copy(alpha = 0.6f)).padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().well(RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
         }

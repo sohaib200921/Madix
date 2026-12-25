@@ -10,14 +10,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -25,11 +28,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
@@ -52,6 +58,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.LocalServer
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.field.FieldStore
 import com.madixnexus.android.core.field.FieldWork
 import com.madixnexus.android.core.field.SavedTasks
@@ -61,11 +68,15 @@ import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.AccountBlocked
 import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.screens.admin.AuditScreen
+import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
+import com.madixnexus.android.ui.screens.admin.JobScreen
 import com.madixnexus.android.ui.screens.admin.JobsScreen
+import com.madixnexus.android.ui.screens.admin.ServerScreen
 import com.madixnexus.android.ui.screens.admin.TelegramLinksScreen
 import com.madixnexus.android.ui.screens.admin.TelegramScreen
 import com.madixnexus.android.ui.screens.assistant.AssistantScreen
@@ -82,6 +93,7 @@ import com.madixnexus.android.ui.screens.cards.CategoriesScreen
 import com.madixnexus.android.ui.screens.cards.CategoryFormScreen
 import com.madixnexus.android.ui.screens.cards.GenerateScreen
 import com.madixnexus.android.ui.screens.cards.ImportScreen
+import com.madixnexus.android.ui.screens.cards.LookupScreen
 import com.madixnexus.android.ui.screens.cards.MonitorScreen
 import com.madixnexus.android.ui.screens.cards.PrintScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
@@ -94,10 +106,13 @@ import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
 import com.madixnexus.android.ui.screens.hotspot.PageFileScreen
 import com.madixnexus.android.ui.screens.hotspot.PagePickScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
+import com.madixnexus.android.ui.screens.network.CableCheckScreen
+import com.madixnexus.android.ui.screens.network.CableTestScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
 import com.madixnexus.android.ui.screens.network.ControlScreen
 import com.madixnexus.android.ui.screens.network.DeviceLoginsScreen
 import com.madixnexus.android.ui.screens.network.FilterScreen
+import com.madixnexus.android.ui.screens.network.HistoryScreen
 import com.madixnexus.android.ui.screens.network.LineFormScreen
 import com.madixnexus.android.ui.screens.network.LineScreen
 import com.madixnexus.android.ui.screens.network.LinesScreen
@@ -109,13 +124,20 @@ import com.madixnexus.android.ui.screens.network.MapScreen
 import com.madixnexus.android.ui.screens.network.MetroScreen
 import com.madixnexus.android.ui.screens.network.NetDevicesScreen
 import com.madixnexus.android.ui.screens.network.NetworkScreen
+import com.madixnexus.android.ui.screens.network.OutageFormScreen
+import com.madixnexus.android.ui.screens.network.OutageScreen
 import com.madixnexus.android.ui.screens.network.OutagesScreen
 import com.madixnexus.android.ui.screens.network.PowerDetailScreen
 import com.madixnexus.android.ui.screens.network.PowerScreen
 import com.madixnexus.android.ui.screens.network.RadiusScreen
+import com.madixnexus.android.ui.screens.network.RouterConnectScreen
+import com.madixnexus.android.ui.screens.network.RouterFormScreen
 import com.madixnexus.android.ui.screens.network.RouterScreen
+import com.madixnexus.android.ui.screens.network.RouterTabScreen
 import com.madixnexus.android.ui.screens.network.RoutersScreen
 import com.madixnexus.android.ui.screens.network.SessionsScreen
+import com.madixnexus.android.ui.screens.network.SiteFormScreen
+import com.madixnexus.android.ui.screens.network.SiteScreen
 import com.madixnexus.android.ui.screens.network.SitesScreen
 import com.madixnexus.android.ui.screens.network.TunnelsScreen
 import com.madixnexus.android.ui.screens.network.UsageScreen
@@ -124,11 +146,18 @@ import com.madixnexus.android.ui.screens.ops.BillsScreen
 import com.madixnexus.android.ui.screens.ops.ExpensesScreen
 import com.madixnexus.android.ui.screens.ops.FieldScreen
 import com.madixnexus.android.ui.screens.ops.FieldTaskScreen
+import com.madixnexus.android.ui.screens.ops.InventoryItemScreen
+import com.madixnexus.android.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.android.ui.screens.ops.InventoryScreen
+import com.madixnexus.android.ui.screens.ops.InventoryUnitScreen
+import com.madixnexus.android.ui.screens.ops.InventoryUnitsScreen
 import com.madixnexus.android.ui.screens.ops.OperationsScreen
 import com.madixnexus.android.ui.screens.ops.ReportsScreen
+import com.madixnexus.android.ui.screens.ops.SmsLogScreen
+import com.madixnexus.android.ui.screens.ops.SmsMessageScreen
 import com.madixnexus.android.ui.screens.ops.SmsScreen
 import com.madixnexus.android.ui.screens.ops.SmsSettingsScreen
+import com.madixnexus.android.ui.screens.ops.TaskFormScreen
 import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.WhatIfScreen
@@ -148,23 +177,32 @@ import com.madixnexus.android.ui.screens.sales.DistributorsScreen
 import com.madixnexus.android.ui.screens.sales.NewSaleScreen
 import com.madixnexus.android.ui.screens.sales.SaleScreen
 import com.madixnexus.android.ui.screens.sales.SalesScreen
+import com.madixnexus.android.ui.screens.settings.AboutScreen
 import com.madixnexus.android.ui.screens.settings.AccountScreen
 import com.madixnexus.android.ui.screens.settings.BackupsScreen
 import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
+import com.madixnexus.android.ui.screens.settings.NetworksScreen
 import com.madixnexus.android.ui.screens.settings.OutageSettingsScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.settings.SystemSettingsScreen
 import com.madixnexus.android.ui.screens.subs.AreasScreen
+import com.madixnexus.android.ui.screens.subs.PlanFormScreen
 import com.madixnexus.android.ui.screens.subs.PlansScreen
 import com.madixnexus.android.ui.screens.subs.SmartImportScreen
+import com.madixnexus.android.ui.screens.subs.SubscriberFormScreen
 import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -176,6 +214,9 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * جولة على الشاشات الرئيسية ببيانات الخادم المحلي (dev/local-server.sh)، بالفاتح والداكن.
@@ -187,6 +228,29 @@ class TourShots : Tour("tour") {
     @Test fun light() = tour(ThemeMode.Light)
 
     @Test fun dark() = tour(ThemeMode.Dark)
+}
+
+/**
+ * الجولة نفسها على ثلاثة أجزاء تعمل معاً، فتنتهي في نحو ثلث وقتها:
+ * TOUR_PARTS=1 ./gradlew :app:recordRoborazziDebug --tests '*TourPart*' -Pforks=3
+ */
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
+abstract class TourPart(part: Int) : Tour("tour", part = part) {
+    @Test fun light() = tour(ThemeMode.Light)
+
+    @Test fun dark() = tour(ThemeMode.Dark)
+}
+
+class TourPart1 : TourPart(0)
+
+class TourPart2 : TourPart(1)
+
+class TourPart3 : TourPart(2)
+
+/** الوضع الأسود، وهو بلا خلفية زجاجية: تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/tour/black/ */
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
+class BlackShots : Tour("tour") {
+    @Test fun black() = tour(ThemeMode.Black, asked = true)
 }
 
 /** الصفحة كلها حتى آخرها على أضيق هاتف (360): تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/tall/ */
@@ -221,9 +285,30 @@ class OfflineShots : Tour("offline", offline = true) {
     @Test fun dark() = tour(ThemeMode.Dark, asked = true)
 }
 
+/**
+ * النوافذ التي تفتح من الأزرار: التجديد والتصفية والتأكيد وغيرها، على أضيق هاتف. تعمل مع TOUR_ONLY=windows أو بأسمائها،
+ * والصور في app/build/shots/windows/، وما لم يُفتح منها في missing.txt.
+ */
+@Config(sdk = [35], qualifiers = "w360dp-h780dp-xhdpi", application = android.app.Application::class)
+class WindowShots : Tour("windows", windows = true) {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
+private const val Parts = 3
+
+/** شاشات يجيب عنها رد جاهز لا الخادم المحلي */
+private val Canned = setOf("server", "tunnels")
+
+private const val TunnelScript = """{"ok":true,"id":1,"name":"برج الرمال","address":"10.66.0.2","script":"/interface wireguard add name=madix-tunnel listen-port=13231 private-key=\"EXAMPLE-KEY\"\n/ip address add address=10.66.0.2/24 interface=madix-tunnel\n/interface wireguard peers add interface=madix-tunnel public-key=\"EXAMPLE-KEY\" endpoint-address=panel.example.net endpoint-port=51820 allowed-address=10.66.0.0/24 persistent-keepalive=25s"}"""
+
+/** جهاز المختبر: وحده يرد على الأوامر المباشرة (محاكي RouterOS في الخادم المحلي) */
+private const val Lab = 7L
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-abstract class Tour(private val place: String, private val offline: Boolean = false) {
+abstract class Tour(private val place: String, private val offline: Boolean = false, private val part: Int? = null, private val windows: Boolean = false) {
 
     @get:Rule val compose = createComposeRule()
 
@@ -273,6 +358,64 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
     }
 
+    /**
+     * شاشتان لا يملك الخادم المحلي بياناتهما: حالة الخادم لا تعرضها إلا شبكة وحدها على خادم يديره المحرك، والأنفاق تحتاج WireGuard.
+     * يجيب عنهما هنا رد بصيغة الخادم نفسها.
+     */
+    private val managed = lazy {
+        MockWebServer().apply {
+            dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val path = request.url.encodedPath
+                    val body = when {
+                        path.endsWith("/script") -> TunnelScript
+                        path.endsWith("/tunnels") -> tunnels()
+                        else -> serverStatus(System.currentTimeMillis() / 1000)
+                    }
+                    return MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
+                }
+            }
+            start()
+        }
+    }
+
+    private fun tunnels(): String {
+        fun ago(minutes: Long) = LocalDateTime.now().minusMinutes(minutes).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US))
+        return """{"ok":true,"available":true,"items":[
+            {"id":1,"name":"برج الرمال","address":"10.66.0.2","connected":true,"handshake":"${ago(1)}","rx":18400000000,"tx":2900000000,"router_id":1,"router":"الرمال الرئيسي"},
+            {"id":2,"name":"برج النصيرات","address":"10.66.0.3","connected":false,"handshake":"${ago(560)}","rx":7300000000,"tx":910000000,"router_id":4,"router":"النصيرات"},
+            {"id":3,"name":"جهاز المستودع","address":"10.66.0.4","connected":false,"handshake":null,"rx":0,"tx":0,"router_id":null,"router":null}]}"""
+    }
+
+    private fun serverStatus(now: Long): String {
+        val day = 86_400L
+        val copies = (0..3).joinToString(",") { """{"time":${now - 40_000 - it * day},"dbs":3,"size":${48_300_000 - it * 610_000}}""" }
+        return """{"ok":true,"now":$now,"fresh":true,"time":${now - 24},"version":"2.9.0",
+            "host":{"domain":"panel.example.net","ip":"203.0.113.24","os":"Debian GNU/Linux 12 (bookworm)","uptime":${41 * day + 7 * 3600}},
+            "cpu":{"usage":23.4,"cores":4,"load":[0.62,0.71,0.58]},"mem":{"used":5120,"total":7936,"swap_used":212,"swap_total":2048},
+            "disk":{"used":62300,"total":81920},
+            "services":{"web":true,"db":true,"cron":true,"firewall":true,"guard":true,"tunnel":false},
+            "ssl":{"expires":${now + 61 * day}},"updates":{"pending":12,"security":3,"reboot":false},
+            "backup":{"last":${now - 40_000},"count":14,"size":671000000,"list":[$copies]},"backup_pending":false,
+            "cron":{"last":${now - 38}},"software":{"php":"8.3.14","db":"10.11.6-MariaDB-0+deb12u1"},
+            "tunnel":{"available":true,"total":8,"connected":7},
+            "alerts":[{"id":3,"time":${now - 5_400},"level":"danger","text":"توقفت خدمة نفق أجهزة MikroTik ولم تعد للعمل تلقائياً."},
+              {"id":2,"time":${now - 2 * day},"level":"warning","text":"مساحة القرص المستعملة 76%."},{"id":1,"time":${now - 5 * day},"level":"info","text":"أُنشئت نسخة احتياطية كاملة."}],
+            "offsite":{"enabled":true,"last":"2026-12-25 03:21","status":"ok"},"database":214000000,
+            "config":{"token_set":true,"chat":"123456789","alerts":true,"offsite":true,"pass_set":true}}"""
+    }
+
+    @After
+    fun stopManaged() {
+        if (managed.isInitialized()) managed.value.close()
+    }
+
+    /** تنتقل الجلسة إلى خادم آخر كما يفعل الدخول إليه */
+    private fun moveTo(server: String) = runBlocking {
+        val s = app.session.current
+        app.session.signIn(server, s.tenant, s.token!!, s.user!!, s.network!!, "owner1")
+    }
+
     /** صورة مرسومة تقوم مقام صورة الكاميرا */
     private fun sitePhoto(): ByteArray {
         val b = createBitmap(1200, 900)
@@ -303,6 +446,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "dash-cards" to { MainShell() },
         "dash-money" to { MainShell() },
         "menu" to { MainShell() },
+        "menu-open" to { MainShell() },
+        "menu-tap" to { MainShell() },
         "menu-search" to { MainShell() },
         "quick-long" to { MainShell() },
         "quick" to { MainShell() },
@@ -316,15 +461,44 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "lock" to { LockScreen() },
         "routers" to { RoutersScreen() },
         "routers-area" to { RoutersScreen(area = 1) },
+        "router-form" to { RouterFormScreen(1) },
+        "router-new" to { RouterFormScreen(null) },
+        "router-connect" to { RouterConnectScreen(null) },
         "router" to { RouterScreen(1) },
+        "router-hotspot" to { RouterTabScreen(Lab, "hotspot", "مختبر MADIX") },
+        "router-active" to { RouterTabScreen(Lab, "active", "مختبر MADIX") },
+        "router-hosts" to { RouterTabScreen(Lab, "hosts", "مختبر MADIX") },
+        "router-users" to { RouterTabScreen(Lab, "users", "مختبر MADIX") },
+        "router-ppp" to { RouterTabScreen(Lab, "ppp", "مختبر MADIX") },
+        "router-bindings" to { RouterTabScreen(Lab, "bindings", "مختبر MADIX") },
+        "router-walled" to { RouterTabScreen(Lab, "walled", "مختبر MADIX") },
+        "router-interfaces" to { RouterTabScreen(Lab, "interfaces", "مختبر MADIX") },
+        "router-queues" to { RouterTabScreen(Lab, "queues", "مختبر MADIX") },
+        "router-neighbors" to { RouterTabScreen(Lab, "neighbors", "مختبر MADIX") },
+        "router-logs" to { RouterTabScreen(Lab, "logs", "مختبر MADIX") },
+        "router-tools" to { RouterTabScreen(Lab, "tools", "مختبر MADIX") },
+        "router-files" to { RouterTabScreen(Lab, "files", "مختبر MADIX") },
+        "router-import" to { RouterTabScreen(Lab, "import", "مختبر MADIX") },
+        "router-setup" to { RouterTabScreen(Lab, "setup", "مختبر MADIX") },
+        "router-tasks" to { RouterTabScreen(Lab, "tasks", "مختبر MADIX") },
         "sessions" to { SessionsScreen(null) },
+        "history" to { HistoryScreen(null) },
         "sites" to { SitesScreen() },
+        "site" to { SiteScreen(1) },
+        "site-form" to { SiteFormScreen(1) },
+        "site-new" to { SiteFormScreen(null) },
         "tunnels" to { TunnelsScreen() },
         "cables" to { CablesScreen() },
+        "cable-test" to { CableTestScreen(Lab, "ether2", "مختبر MADIX") },
+        "cable-check" to { CableCheckScreen(1) },
         "power" to { PowerScreen() },
         "power-detail" to { PowerDetailScreen(1) },
         "power-limits" to { PowerDetailScreen(1) },
         "outages" to { OutagesScreen() },
+        "outage" to { OutageScreen(1) },
+        "outage-done" to { OutageScreen(2) },
+        "outage-form" to { OutageFormScreen(1) },
+        "outage-new" to { OutageFormScreen(null) },
         "usage" to { UsageScreen() },
         "usage-settings" to { UsageScreen() },
         "devices" to { NetDevicesScreen() },
@@ -356,6 +530,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "ops-incidents" to { OperationsScreen("incidents") },
         "ops-complaint" to { OperationsScreen("incidents") },
         "card" to { CardScreen(240) },
+        "lookup" to { LookupScreen(null) },
+        "lookup-card" to { LookupScreen("40701113") },
         "monitor" to { MonitorScreen() },
         "generate" to { GenerateScreen(null) },
         "batches" to { BatchesScreen() },
@@ -386,12 +562,21 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "outage-settings" to { OutageSettingsScreen() },
         "system" to { SystemSettingsScreen(null) },
         "system-general" to { SystemSettingsScreen("general") },
+        "system-security" to { SystemSettingsScreen("security") },
+        "system-sync" to { SystemSettingsScreen("sync") },
+        "system-notify" to { SystemSettingsScreen("notify") },
+        "system-retention" to { SystemSettingsScreen("retention") },
+        "system-backup" to { SystemSettingsScreen("backup") },
         "backups" to { BackupsScreen() },
         "drive" to { BackupsScreen() },
         "sub-settings" to { ModuleSettingsScreen("subscribers") },
         "subscriber" to { SubscriberScreen(20) },
+        "subscriber-form" to { SubscriberFormScreen(20) },
+        "subscriber-new" to { SubscriberFormScreen(null) },
         "plans" to { PlansScreen() },
         "plans-order" to { PlansScreen() },
+        "plan-form" to { PlanFormScreen(1) },
+        "plan-new" to { PlanFormScreen(null) },
         "subs-import" to { SmartImportScreen() },
         "subs-import-review" to { SmartImportScreen() },
         "subs-import-edit" to { SmartImportScreen() },
@@ -423,6 +608,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "alerts" to { AlertsScreen() },
         "tasks" to { TasksScreen() },
         "task" to { TaskScreen(1) },
+        "task-form" to { TaskFormScreen(1) },
+        "task-new" to { TaskFormScreen(null) },
         "field" to { FieldScreen() },
         "field-task" to { FieldTaskScreen(1) },
         "field-draft" to { FieldTaskScreen(3) },
@@ -432,13 +619,22 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "commissions" to { CommissionsScreen(null) },
         "whatif" to { WhatIfScreen() },
         "inventory" to { InventoryScreen() },
+        "inventory-item" to { InventoryItemScreen(1) },
+        "inventory-moves" to { InventoryMovesScreen() },
+        "inventory-units" to { InventoryUnitsScreen() },
+        "inventory-unit" to { InventoryUnitScreen(1) },
         "sms" to { SmsScreen() },
+        "sms-log" to { SmsLogScreen() },
+        "sms-message" to { SmsMessageScreen(1) },
         "sms-settings" to { SmsSettingsScreen() },
         "sms-country" to { SmsSettingsScreen() },
         "sms-provider" to { SmsSettingsScreen() },
         "employees" to { EmployeesScreen() },
+        "employee-form" to { EmployeeFormScreen(2) },
+        "employee-new" to { EmployeeFormScreen(null) },
         "audit" to { AuditScreen() },
         "jobs" to { JobsScreen() },
+        "job" to { JobScreen(1) },
         "assistant" to { AssistantScreen() },
         "search" to { SearchScreen() },
         "inbox" to { InboxScreen() },
@@ -451,49 +647,115 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "blocked" to { BlockedScreen(AccountBlocked("الحساب موقوف", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", true, "https://wa.me/970000000000")) },
         "expired" to { BlockedScreen(AccountBlocked("انتهت مدة الاشتراك", "لتفعيل حسابك ومتابعة استخدام النظام تواصل معنا.", false, null)) },
         "settings" to { SettingsScreen() },
+        "networks" to { NetworksScreen() },
+        "about" to { AboutScreen() },
+        "server" to { ServerScreen() },
         "account" to { AccountScreen() },
         "account-code" to { AccountScreen() },
         "security" to { SecurityScreen() },
     )
 
+    /** النافذة: الشاشة التي تفتح منها، ثم ما يُضغط فيها بالترتيب */
+    private val openers = mapOf(
+        "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
+        "subs-filter" to "subscribers>تصفية", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
+        "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",
+        "sales-filter" to "sales>تصفية", "sale-cancel" to "sale>إلغاء العملية", "sale-export" to "sale>تصدير",
+        "commission-settings" to "commissions>العمولة والهدف",
+        "distributor-pay" to "distributor>دفعة", "distributor-export" to "distributor>تصدير", "distributor-delete" to "distributor>حذف",
+        "audit-filter" to "audit>تصفية", "employee-out" to "employee-form>إنهاء كل الجلسات", "employee-delete" to "employee-form>حذف الموظف",
+        "telegram-unlink" to "telegram-links>إلغاء الربط", "server-backup" to "server>نسخة احتياطية الآن",
+        "tasks-filter" to "tasks>تصفية", "task-finish" to "task>إنهاء المهمة", "task-part" to "task>صرف من المخزون", "task-cancel" to "task>إلغاء المهمة", "task-delete" to "task>حذف المهمة",
+        "incident" to "ops-incidents>التفاصيل", "ops-report" to "ops-incidents>تسجيل بلاغ", "sms-template" to "sms-settings>قالب",
+        "item-new" to "inventory>إضافة", "item-edit" to "inventory-item>تعديل", "item-in" to "inventory-item>إدخال", "item-out" to "inventory-item>صرف", "item-delete" to "inventory-item>حذف الصنف",
+        "item-export" to "inventory>تصدير", "units-filter" to "inventory-units>تصفية", "unit-edit" to "inventory-unit>تعديل", "unit-delete" to "inventory-unit>حذف الجهاز", "moves-filter" to "inventory-moves>تصفية",
+        "report-print" to "reports>طباعة", "report-period" to "reports>فترة مخصصة", "report-export" to "reports>المبيعات والتحصيل>تصدير",
+        "bill-edit" to "bills>تعديل", "bill-pay" to "bills>تسجيل الدفع", "bill-delete" to "bills>حذف",
+        "expense-new" to "expenses>إضافة", "expense-edit" to "expenses>سولار للمولد", "partner" to "expenses>محمود سالم", "expense-month" to "expenses>${Fmt.month(Fmt.today().toString())}",
+        "chat-info" to "chat>معلومات المحادثة", "ticket-new" to "support>تذكرة جديدة", "ticket-close" to "ticket>إغلاق التذكرة",
+        "login-server" to "login>!Madix Nexus", "logout" to "settings>تسجيل الخروج", "menu-style" to "settings>تخصيص الاختصارات",
+        "usage-cap" to "usage>تحديد السرعة", "usage-uncap" to "usage>رفع التقييد", "device-block" to "devices>حظر", "session-cut" to "sessions>قطع الاتصال",
+        "map-node-new" to "map>إضافة إلى الخريطة>راوتر>هنا", "map-node-edit" to "map-node>تعديل", "map-node-delete" to "map-node>حذف",
+        "cable-plan" to "cables>الفحص الدوري", "site-link" to "site>إضافة رابط", "site-delete" to "site>حذف", "outage-close" to "outage>إنهاء", "outage-days" to "outage-done>تعويض المشتركين", "outage-delete" to "outage>حذف",
+        "tunnel-new" to "tunnels>إضافة", "tunnel" to "tunnels>أوامر جهاز MikroTik", "tunnel-delete" to "tunnels>حذف", "tunnel-keys" to "tunnels>أوامر جهاز MikroTik>مفاتيح جديدة", "line-delete" to "line-form>حذف", "link-delete" to "link-form>حذف",
+        "router-add" to "routers>إضافة", "router-ping" to "router>Ping", "router-reboot" to "router>إعادة تشغيل", "router-ai" to "router>فحص ذكي", "router-delete" to "router-form>حذف",
+        "router-cut" to "router-active>قطع", "router-block" to "router-hosts>حظر", "router-user-new" to "router-users>إضافة", "router-ppp-off" to "router-ppp>تعطيل",
+        "router-binding-new" to "router-bindings>إضافة", "router-binding-delete" to "router-bindings>حذف", "router-walled-new" to "router-walled>إضافة", "router-walled-delete" to "router-walled>حذف",
+        "router-port-off" to "router-interfaces>تعطيل", "router-port-locked" to "router-interfaces>محمي", "router-file-delete" to "router-files>حذف",
+        "router-key" to "router-setup>تجديد المفتاح", "router-tasks-clear" to "router-tasks>حذف المعلّقة", "router-page" to "router-hotspot>نشر الصفحة الجاهزة", "filter-off" to "filter>إزالة من كل الأجهزة",
+        "batch-push" to "batch>رفع للأجهزة", "batch-delete" to "batch>حذف الدفعة",
+        "monitor-filter" to "monitor>تصفية", "monitor-block" to "monitor>~الدخول الخاطئ>حظر", "short-clear" to "shortener>إزالة>إزالة الأرقام",
+        "card-password" to "card>2:كلمة المرور", "card-extend" to "card>تمديد", "card-reset" to "card>إعادة ضبط", "card-push" to "card>رفع", "card-notes" to "card>ملاحظات", "card-delete" to "card>حذف",
+        "cards-filter" to "cards>تصفية", "cards-actions" to "cards>!~407>الإجراءات", "cards-move" to "cards>!~407>الإجراءات>نقل", "cards-export" to "cards>!~407>الإجراءات>تصدير",
+        "account-delete" to "account-form>حذف الحساب",
+        "backup-restore" to "backups>استعادة", "backup-delete" to "backups>حذف", "login-log-filter" to "login-log>تصفية", "hotspot-deploy" to "hotspot>نشر ملفات الربط",
+        "page-preview" to "login-page>معاينة", "page-color" to "login-page>لون آخر", "page-deploy" to "login-page>نشر", "page-restore" to "login-page>استرجاع", "page-wipe" to "login-page-custom>حذف الكل",
+        "ad-delete" to "ads>حذف", "alert-delete" to "alerts>حذف",
+    )
+
+    /** النوافذ من شاشاتها؛ ومع TOUR_ONLY=windows كلها */
+    private fun openings(only: List<String>): List<Pair<String, @Composable () -> Unit>> {
+        val from = screens().toMap()
+        return openers.filterKeys { "windows" in only || it in only }.map { (name, way) -> name to from.getValue(way.substringBefore('>')) }
+    }
+
     protected fun tour(mode: ThemeMode, asked: Boolean = false) {
         val only = System.getenv("TOUR_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
         if (asked) assumeTrue("بلا TOUR_ONLY", only.isNotEmpty())
-        val list = screens().filter { only.isEmpty() || it.first in only }
+        if (part != null) assumeTrue("بلا TOUR_PARTS", System.getenv("TOUR_PARTS") != null)
+        val all = if (windows) openings(only) else screens().filter { only.isEmpty() || it.first in only }
+        // شاشات متجاورة في كل جزء، فالمتشابهة منها تُحمَّل مرة واحدة
+        val list = if (part == null) all else all.chunked((all.size + Parts - 1) / Parts).getOrNull(part).orEmpty()
+        if (list.isEmpty()) return
         var current by mutableStateOf(list.first())
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
-                MadixTheme(mode) { key(current.first) { Alone(current.second) } }
+                // كما في جذر التطبيق: خلفية واحدة والصفحات فوقها
+                MadixTheme(mode) { Backdrop { key(current.first) { Alone(current.second) } } }
             }
         }
         val folder = mode.name.lowercase()
         val cut = StringBuilder()
         val mixed = StringBuilder()
+        val missing = StringBuilder()
         list.forEach { screen ->
+            val source = if (windows) openers.getValue(screen.first).substringBefore('>') else screen.first
             if (screen.first == "field-draft") runBlocking {
                 val part = app.repo.fieldTasks().items.first()
                 app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = part.id, itemName = part.name, unit = part.unit, qty = "1"))
                 app.field.saveDraftPhoto(3, sitePhoto())
             }
+            if (source in Canned) moveTo(managed.value.url("/").toString().trimEnd('/'))
             current = screen
             settle()
-            interact(screen.first)
+            // نافذة لم تُفتح لا توقف الجولة: تُسجَّل وتُصوَّر الشاشة كما بقيت
+            if (windows) runCatching { interact(screen.first) }.onFailure { missing.appendLine("${screen.first}: ${it.message.orEmpty().lineSequence().first().take(160)}") }
+            else interact(screen.first)
+            if (windows && compose.onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.appendLine("${screen.first}: بلا نافذة")
             // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
             if (screen.first in setOf("invoice", "print", "print-filter", "designer")) {
                 Thread.sleep(2500)
                 settle()
             }
             compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
+            if (System.getenv("TOUR_TEXTS") != null) File("build/shots/$place/$folder/${screen.first}.tsv").writeText(places())
             val texts = texts()
-            texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.appendLine("${screen.first}: $it") }
-            texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.appendLine("${screen.first}: $it") }
+            // سطر واحد لكل ملاحظة: كتل الأوامر طويلة
+            fun StringBuilder.note(s: String) = appendLine("${screen.first}: ${s.replace('\n', ' ').take(180)}")
+            texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.note(it) }
+            texts.mapNotNull(::brokenWord).distinct().forEach { cut.note("[كلمة مكسورة] $it") }
+            hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
+            texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
+            if (source in Canned) moveTo(LocalServer.URL)
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
         // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
         File("build/shots/$place/$folder").mkdirs()
-        File("build/shots/$place/$folder/truncated.txt").writeText(cut.toString())
+        val tail = part?.let { "-${it + 1}" }.orEmpty()
+        File("build/shots/$place/$folder/truncated$tail.txt").writeText(cut.toString())
         // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
-        File("build/shots/$place/$folder/order.txt").writeText(mixed.toString())
+        File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
+        if (windows) File("build/shots/$place/$folder/missing.txt").writeText(missing.toString())
     }
 
     /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
@@ -526,6 +788,24 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
     }
 
+    /** مكان كل نص في الصورة وحجمه ووزنه (TOUR_TEXTS=1): ليُقاس تباينه من البكسلات المرسومة نفسها */
+    private fun places(): String {
+        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        // ما تحت ورقة أو نافذة مفتوحة مظلّل وليس للقراءة الآن
+        val top = nodes.lastOrNull()?.root
+        return nodes.filter { it.root === top }
+            .mapNotNull { node ->
+                val out = mutableListOf<TextLayoutResult>()
+                val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                val r = out.firstOrNull() ?: return@mapNotNull null
+                val box = node.boundsInRoot
+                val style = r.layoutInput.style
+                val size = with(r.layoutInput.density) { style.fontSize.toDp().value }
+                listOf(box.left, box.top, box.right, box.bottom, size, style.fontWeight?.weight ?: 400, r.layoutInput.text.text.replace(Regex("\\s+"), " ")).joinToString("\t")
+            }
+            .joinToString("\n")
+    }
+
     private fun texts(): List<TextLayoutResult> =
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
@@ -538,11 +818,31 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     /** المنقوط، والمقطوع بلا نقاط لأن سطوره أكثر من المسموح */
     private fun cutOff(r: TextLayoutResult) = r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) }
 
+    /** كلمة انقسمت بين سطرين لأن مكانها أضيق منها */
+    private fun brokenWord(r: TextLayoutResult): String? {
+        val text = r.layoutInput.text.text
+        val at = (0 until r.lineCount - 1).map { r.getLineEnd(it) }.firstOrNull { it in 1 until text.length && text[it - 1].isLetter() && text[it].isLetter() } ?: return null
+        return "${text.take(at)}|${text.drop(at)}"
+    }
+
+    /** قيم حقول من سطر واحد أعرض من مكانها الظاهر، كرقم اختفى خلف وحدته */
+    private fun hiddenValues(): List<String> =
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { node ->
+                val out = mutableListOf<TextLayoutResult>()
+                val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                val r = out.firstOrNull() ?: return@mapNotNull null
+                r.layoutInput.text.text.takeIf { it.isNotEmpty() && r.lineCount == 1 && r.size.width > node.size.width + 1 }
+            }
+
     /** النص إن رُسمت فيه كلمة لاتينية أو رقم بغير ترتيبه، ومعه موضع الخلل؛ من أماكن الحروف المرسومة فعلاً */
     private fun outOfOrder(shown: TextLayoutResult): String? {
-        // نص في صف يُسحب أفقياً عرضه بلا حد: أماكنه في نسخة الفحص بعيدة فتفقد دقتها، فيُقاس من جديد بعرضه
-        val r = if (shown.layoutInput.constraints.hasBoundedWidth) shown else with(shown.layoutInput) {
-            TextMeasurer(fontFamilyResolver, LocaleList("ar"), density, layoutDirection).measure(text, style, overflow, softWrap, maxLines)
+        // نسخة الفحص لا تعرف اتجاه الواجهة، فتقرأ «68:D7:9A» من اليسار وهي مرسومة من اليمين. يُقاس النص من جديد كما يُرسم.
+        // والنص في صف يُسحب أفقياً عرضه بلا حد، فتفقد أماكنه دقتها: يُقاس بعرضه هو
+        val r = with(shown.layoutInput) {
+            TextMeasurer(fontFamilyResolver, LocaleList("ar"), density, layoutDirection)
+                .measure(text, style, overflow, softWrap, maxLines, constraints = if (constraints.hasBoundedWidth) constraints else Constraints())
         }
         val text = r.layoutInput.text.text
         fun drawn(i: Int) = i < r.getLineEnd(r.getLineForOffset(i), visibleEnd = true)
@@ -555,10 +855,17 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         words.filter { !arabic(it) }.forEach { w ->
             for (i in w.first until w.last) if (sameLine(i, i + 1) && x(i + 1) <= x(i)) return found(w.first, w.last)
         }
-        if (r.getParagraphDirection(0) != ResolvedTextDirection.Rtl) return null
+        if (r.getParagraphDirection(0) != ResolvedTextDirection.Rtl) {
+            // كلام عربي بأرقام فُرض اتجاهه من اليسار: يقفز عدده إلى آخره. كتل الأوامر مستثناة
+            val forced = words.size > 1 && text.any { it in '\u0621'..'\u064A' } && text.any { it.isDigit() } && text.count { it == '\n' } < 3
+            return if (forced) "$text   ← من اليسار" else null
+        }
         for ((a, b) in words.zipWithNext()) {
             // كلمتان متجاورتان: اللاتينيتان والرقم ووحدته من اليسار، وما فيه عربية من اليمين
-            if (!sameLine(a.last, b.first) || text.substring(a.last + 1, b.first).any { it != ' ' && it != '\u00A0' && it !in Marks }) continue
+            val between = text.substring(a.last + 1, b.first)
+            if (!sameLine(a.last, b.first) || between.any { it != ' ' && it != '\u00A0' && it !in Marks }) continue
+            // بينهما حد عزل: قيمتان لكل منهما ترتيبها، وتتواليان من اليمين كأي سطر عربي
+            if ('\u2066' in between || '\u2069' in between) continue
             // «9 PPPoE» عدد ومعدوده مثل «66 هوتسبوت» بجانبه، لا رقم ووحدته
             val leftward = arabic(a) || arabic(b) || text.substring(b) == "PPPoE"
             if (!leftward && !letters(a) && !letters(b)) continue
@@ -574,7 +881,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
     private val taps = mapOf(
-        "menu" to "القائمة", "menu-search" to "القائمة", "quick" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
+        "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
@@ -611,10 +918,16 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     }
 
     private fun interact(name: String) {
+        if (windows) return openers.getValue(name).split('>').drop(1).forEach(::tap)
         // أسماء من كلمتين طويلتين تختبر اتساع القوس
         if (name.startsWith("quick")) {
             val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
             runBlocking { app.session.setQuick(if (name == "quick-long") long else emptyList()) }
+            compose.waitForIdle()
+        }
+        // الأقسام مطوية أول مرة؛ ومفتوح منها ما تُرك مفتوحاً
+        if (name.startsWith("menu")) {
+            runBlocking { app.session.setMenuOpen(if (name == "menu-open") setOf("الكروت") else emptySet()) }
             compose.waitForIdle()
         }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
@@ -626,17 +939,36 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
     }
 
-    /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة */
-    private fun tap(tap: String) {
+    /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة، و! في أوله: ضغطة طويلة */
+    private fun tap(step: String) {
+        val long = step.startsWith("!")
+        val tap = step.removePrefix("!")
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1
         val part = tap.startsWith("~")
         val label = tap.removePrefix("~").removePrefix("$nth:")
-        val target = hasContentDescription(label) or hasText(label, substring = part)
-        if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+        // القائمة الجانبية المغلقة مرسومة خارج الشاشة، وفيها أسماء تشبه ما في الصفحة
+        val width = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().size.width
+        val named = hasContentDescription(label) or hasText(label, substring = part)
+        val target = named and SemanticsMatcher("ضمن عرض الشاشة") { it.positionInRoot.x in 0f..<width.toFloat() }
+        if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) {
+            // خيار في آخر صف أفقي، أو ما لم يُبنَ بعد في أسفل الصفحة
+            val beside = compose.onAllNodes(named and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)))
+            if (beside.fetchSemanticsNodes().isNotEmpty()) beside[0].performScrollTo() else compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+        }
         val node = compose.onAllNodes(target)[nth - 1]
         // على شاشة قصيرة قد يكون أسفل ما يظهر من نافذته؛ وما لا يُمرَّر أصلاً يُضغط مكانه
-        if (compose.onAllNodes(target and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().size >= nth) node.performScrollTo()
-        node.performClick()
+        if (compose.onAllNodes(target and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().size >= nth) {
+            node.performScrollTo()
+            // ما بقي خلف الشريط السفلي يُرفع فوقه، وإلا وقعت الضغطة على الشريط نفسه. والنافذة المفتوحة فوقه لا شريط فيها
+            val windows = compose.onAllNodes(isRoot())
+            val under = node.getBoundsInRoot().bottom - (windows[0].getBoundsInRoot().bottom - 150.dp)
+            val lists = compose.onAllNodes(hasScrollToNodeAction())
+            if (windows.fetchSemanticsNodes().size == 1 && under > 0.dp && lists.fetchSemanticsNodes().isNotEmpty()) {
+                lists[0].performSemanticsAction(SemanticsActions.ScrollBy) { by -> val _ = by(0f, with(compose.density) { under.toPx() }) }
+                compose.waitForIdle()
+            }
+        }
+        if (long) node.performSemanticsAction(SemanticsActions.OnLongClick) else node.performClick()
         settle()
     }
 

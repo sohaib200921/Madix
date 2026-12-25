@@ -28,14 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
@@ -54,9 +54,11 @@ import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.InfoRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
@@ -72,6 +74,8 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TimeUnits
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.UnitField
+import com.madixnexus.android.ui.components.iconPlate
+import com.madixnexus.android.ui.components.iconShape
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
@@ -129,7 +133,7 @@ fun AccountsScreen() {
         "الحسابات الخاصة",
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} حساب" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(AccountFormR()) }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(AccountFormR()) }, tint = c.primary, label = "إضافة حساب") },
     ) {
         item(key = "overview") {
             if (counts != null) AccountsOverview(counts, f.s("state")) { pager.filter("state", if (f.s("state") == it) "" else it) }
@@ -154,7 +158,7 @@ fun AccountsScreen() {
     val target = st.items.firstOrNull { it.id == pause }
     if (target != null) {
         Confirm(
-            "إيقاف ${target.username}؟", "يتوقف دخوله على كل أجهزة MikroTik ويُقطع اتصاله الحالي.",
+            "إيقاف ${Fmt.ltr(target.username)}؟", "يتوقف دخوله على كل أجهزة MikroTik ويُقطع اتصاله الحالي.",
             confirm = "إيقاف", danger = true, icon = Lucide.Pause, onDismiss = { pause = null },
         ) {
             pause = null
@@ -179,7 +183,7 @@ private fun AccountsOverview(k: AccountCounts, selected: String, onState: (Strin
                     Modifier
                         .padding(start = 6.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (selected == key) color.copy(alpha = 0.16f) else Color.Transparent)
+                        .background(if (selected == key) c.wash(color, chip = true) else Color.Transparent)
                         .pressable(haptic = false) { onState(key) }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -193,7 +197,7 @@ private fun AccountsOverview(k: AccountCounts, selected: String, onState: (Strin
         Row(Modifier.fillMaxWidth().height(10.dp).clip(ChipShape).background(c.stroke), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             parts.filter { it.second > 0 }.forEach { (key, n, color) ->
                 val dim = selected.isNotEmpty() && selected != key
-                Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(if (dim) color.copy(alpha = 0.3f) else color))
+                Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(c.mark(color).copy(alpha = if (dim) 0.3f else 1f)))
             }
         }
     }
@@ -209,11 +213,10 @@ private fun AccountItem(a: SpecialAccount, busy: Boolean, onClick: () -> Unit, o
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 Box(
-                    Modifier.size(46.dp).clip(RoundedCornerShape(15.dp))
-                        .background(Brush.linearGradient(listOf(tint, lerp(tint, Color.Black, 0.45f)))),
+                    Modifier.size(46.dp).iconPlate(tint, iconShape(46.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(a.username.take(2).uppercase(), style = Theme.t.heading, color = Color.White, maxLines = 1)
+                    Text(a.username.take(2).uppercase(), style = Theme.t.heading, color = c.ink(tint), maxLines = 1)
                 }
                 if (a.online > 0) Box(Modifier.align(Alignment.TopEnd)) { StatusDot(c.success, pulse = true, size = 7.dp) }
             }
@@ -434,7 +437,7 @@ fun AccountFormScreen(id: Long?) {
                     }
                     Field(
                         vm.password, { v -> vm.password = v.filter { !it.isWhitespace() }.take(64) }, "كلمة المرور", icon = Lucide.Lock, ltr = true, error = run.err("password"),
-                        trailing = if (vm.password.isNotBlank()) ({ RoundIcon(Lucide.Copy, { copy(vm.password) }, size = 34.dp, tint = c.textDim) }) else null,
+                        trailing = if (vm.password.isNotBlank()) ({ RoundIcon(Lucide.Copy, { copy(vm.password) }, size = 34.dp, tint = c.textDim, label = "نسخ كلمة المرور") }) else null,
                     )
                     Spacer(Modifier.height(12.dp))
                     Field(vm.holder, { vm.holder = it.take(120) }, "صاحب الحساب", icon = Lucide.CircleUser, error = run.err("holder"))
@@ -448,10 +451,10 @@ fun AccountFormScreen(id: Long?) {
                     AnimatedVisibility(!vm.unlimited) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.down, { vm.down = it }, "التنزيل", rateUnits, vm.downUnit, { vm.downUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowDown, error = run.err("rate_down"))
-                                UnitField(vm.up, { vm.up = it }, "الرفع", rateUnits, vm.upUnit, { vm.upUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowUp, error = run.err("rate_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.down, { vm.down = it }, "التنزيل", rateUnits, vm.downUnit, { vm.downUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("rate_down")) },
+                                { m -> UnitField(vm.up, { vm.up = it }, "الرفع", rateUnits, vm.upUnit, { vm.upUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("rate_up")) },
+                            )
                             Spacer(Modifier.height(12.dp))
                             UnitField(vm.time, { vm.time = it }, "مدة الاستخدام", TimeUnits, vm.timeUnit, { vm.timeUnit = it }, icon = Lucide.Clock, error = run.err("time_value"))
                             Spacer(Modifier.height(12.dp))
@@ -470,15 +473,15 @@ fun AccountFormScreen(id: Long?) {
                             AnimatedVisibility(vm.burst) {
                                 Column {
                                     Spacer(Modifier.height(12.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", rateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_down"))
-                                        UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", rateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_up"))
-                                    }
+                                    FieldPair(
+                                        { m -> UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", rateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_rate_down")) },
+                                        { m -> UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", rateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_rate_up")) },
+                                    )
                                     Spacer(Modifier.height(12.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", rateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_down"))
-                                        UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", rateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_up"))
-                                    }
+                                    FieldPair(
+                                        { m -> UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", rateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_threshold_down")) },
+                                        { m -> UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", rateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_threshold_up")) },
+                                    )
                                     Spacer(Modifier.height(12.dp))
                                     Field(vm.burstTime, { v -> vm.burstTime = v.filter { it.isDigit() }.take(4) }, "زمن الدفعة (ثانية)", icon = Lucide.Timer, keyboard = KeyboardType.Number, ltr = true, error = run.err("burst_time"))
                                 }
@@ -514,7 +517,7 @@ fun AccountFormScreen(id: Long?) {
 
     if (delete && id != null) {
         Confirm(
-            "حذف الحساب ${vm.username}؟", "يُحذف نهائياً من النظام ومن أجهزة MikroTik.",
+            "حذف الحساب ${Fmt.ltr(vm.username)}؟", "يُحذف نهائياً من النظام ومن أجهزة MikroTik.",
             confirm = "حذف", danger = true, onDismiss = { delete = false },
         ) {
             delete = false
@@ -529,36 +532,30 @@ fun AccountFormScreen(id: Long?) {
 /** بطاقة الحساب أعلى النموذج: اسم الدخول وكلمة المرور كما سيكتبهما صاحبه */
 @Composable
 private fun AccountPass(vm: AccountFormModel, creating: Boolean, status: String?, facts: AccountFacts?) {
+    val c = Theme.c
     val tint = tintOf(vm.username.ifBlank { "madix" })
     val ended = status == "expired" || status == "depleted"
-    Box(
-        Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(tint, lerp(tint, Color(0xFF0B1230), 0.62f)))),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Lucide.KeyRound, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("حساب خاص", style = Theme.t.label, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-                when {
-                    creating -> Tag("جديد", Color.White, onHero = true)
-                    ended -> Tag("منتهٍ", Color(0xFFFFB4B4), onHero = true)
-                    !vm.enabled -> Tag("موقوف", Color.White, onHero = true, icon = Lucide.Pause)
-                    else -> Tag("صالح", Color(0xFFB6F5D2), onHero = true)
-                }
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 21.dp, end = 21.dp, top = 18.dp, bottom = 20.dp), tint = tint) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.KeyRound, null, tint = c.ink(tint), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("حساب خاص", style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+            when {
+                creating -> Tag("جديد", c.info)
+                ended -> Tag("منتهٍ", c.danger)
+                !vm.enabled -> Tag("موقوف", c.textFaint, icon = Lucide.Pause)
+                else -> Tag("صالح", c.success)
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                vm.username.ifBlank { "—" }, style = Theme.t.title.copy(textDirection = TextDirection.Ltr), color = Color.White,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (vm.password.isBlank()) "يدخل باسم المستخدم فقط" else "كلمة المرور  ${Fmt.ltr(vm.password)}",
-                style = Theme.t.body, color = Color.White.copy(alpha = 0.82f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            facts?.boundMac?.let {
-                Text("مرتبط بالجهاز ${Fmt.ltr(it)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
-            }
+        }
+        Spacer(Modifier.height(18.dp))
+        FitText(vm.username.ifBlank { "—" }, Theme.t.mono.copy(fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold, textDirection = TextDirection.Ltr), c.text)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            if (vm.password.isBlank()) "يدخل باسم المستخدم فقط" else "كلمة المرور  ${Fmt.ltr(vm.password)}",
+            style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        facts?.boundMac?.let {
+            Text("مرتبط بالجهاز ${Fmt.ltr(it)}", style = Theme.t.label, color = c.textDim, maxLines = 1)
         }
     }
 }

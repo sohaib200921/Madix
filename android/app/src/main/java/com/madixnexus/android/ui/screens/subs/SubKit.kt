@@ -5,7 +5,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
@@ -35,7 +34,6 @@ import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.screens.admin.initials
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 
@@ -61,6 +59,7 @@ internal fun LifeRing(
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val anim = remember { Animatable(0f) }
+    val ink = Theme.c.mark(color)
     LaunchedEffect(fraction) { anim.animateTo(fraction.coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing)) }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
@@ -68,7 +67,7 @@ internal fun LifeRing(
             val inset = stroke / 2
             val arc = Size(this.size.width - stroke, this.size.height - stroke)
             drawArc(track, 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-            if (anim.value > 0f) drawArc(color, -90f, 360f * anim.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (anim.value > 0f) drawArc(ink, -90f, 360f * anim.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         content()
     }
@@ -82,7 +81,7 @@ internal fun SubAvatar(row: SubscriberRow, size: Dp = 52.dp) {
     Box {
         LifeRing(row.remaining(), color, size = size) {
             Box(
-                Modifier.size(size - 11.dp).clip(CircleShape).background(color.copy(alpha = if (c.dark) 0.16f else 0.12f)),
+                Modifier.size(size - 11.dp).clip(CircleShape).background(c.wash(color, chip = true)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(initials(row.name), style = Theme.t.bodyStrong.copy(fontSize = (size.value * 0.30f).sp, fontWeight = FontWeight.Bold), color = color, maxLines = 1)
@@ -90,9 +89,9 @@ internal fun SubAvatar(row: SubscriberRow, size: Dp = 52.dp) {
         }
         if (row.online) {
             Box(
-                Modifier.align(Alignment.BottomEnd).size(15.dp).clip(CircleShape).background(c.bg).border(2.dp, c.bg, CircleShape),
+                Modifier.align(Alignment.BottomEnd).size(15.dp).background(c.raised, CircleShape),
                 contentAlignment = Alignment.Center,
-            ) { StatusDot(Brand.Mint, pulse = true, size = 9.dp) }
+            ) { StatusDot(c.live, size = 9.dp) }
         }
     }
 }
@@ -126,5 +125,5 @@ internal val TxTypes = listOf("payment", "charge", "discount", "refund")
 /** شارة صغيرة بنقطة لونية، تُستخدم في مفتاح الحالات */
 @Composable
 internal fun Dot(color: Color, size: Dp = 8.dp) {
-    Box(Modifier.padding(1.dp).size(size).clip(CircleShape).background(color))
+    Box(Modifier.padding(1.dp).size(size).clip(CircleShape).background(Theme.c.mark(color)))
 }

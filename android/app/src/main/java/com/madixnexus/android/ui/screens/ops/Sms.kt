@@ -68,6 +68,7 @@ import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldShape
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
@@ -75,6 +76,7 @@ import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Meter
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PickerChip
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -85,10 +87,13 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
+import com.madixnexus.android.ui.components.gleam
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.SmsLogR
 import com.madixnexus.android.ui.nav.SmsMessageR
@@ -298,8 +303,8 @@ fun SmsScreen(text: String? = null) {
         subtitle = d?.sender?.takeIf { it.isNotBlank() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (d?.can?.log == true) RoundIcon(Lucide.History, { nav.navigate(SmsLogR) })
-            if (d?.can?.manage == true) RoundIcon(Lucide.Settings, { nav.navigate(SmsSettingsR) })
+            if (d?.can?.log == true) RoundIcon(Lucide.History, { nav.navigate(SmsLogR) }, label = "سجل الرسائل")
+            if (d?.can?.manage == true) RoundIcon(Lucide.Settings, { nav.navigate(SmsSettingsR) }, label = "إعدادات الرسائل")
         },
         spacing = 0.dp,
     ) {
@@ -473,7 +478,7 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
             if (info.sender.isNotBlank()) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("المرسل", style = Theme.t.caption, color = c.textDim)
-                    Text(info.sender, style = Theme.t.mono, color = c.text, maxLines = 1)
+                    Text(Fmt.iso(info.sender), style = Theme.t.mono, color = c.text, maxLines = 1)
                 }
             }
         }
@@ -503,9 +508,7 @@ private fun PickBox(picked: List<PickedSub>, modifier: Modifier, onAdd: (PickedS
                 Modifier
                     .padding(top = 6.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.surfaceHigh)
-                    .border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+                    .well(),
             ) {
                 val shown = results.take(8)
                 shown.forEachIndexed { i, r ->
@@ -566,9 +569,7 @@ internal fun SmsEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit
             visualTransformation = highlight,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(if (focused) 1.5.dp else 1.dp, border, RoundedCornerShape(16.dp))
+                .well(FieldShape, border, if (focused) 1.5.dp else 1.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .padding(14.dp),
         )
@@ -581,13 +582,12 @@ internal fun SmsTokenChip(token: String, onClick: () -> Unit) {
     val c = Theme.c
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(c.primary.copy(alpha = 0.10f))
-            .border(1.dp, c.primary.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+            .glass(RoundedCornerShape(12.dp), Pane.Round, shade = false)
+            .clip(RoundedCornerShape(12.dp))
             .pressable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Text(token.trim('{', '}').replace('_', ' '), style = Theme.t.caption, color = c.primary, maxLines = 1)
+        Text(token.trim('{', '}').replace('_', ' '), style = Theme.t.caption, color = c.primaryDeep, maxLines = 1)
     }
 }
 
@@ -600,8 +600,7 @@ internal fun SmsBubble(text: String, modifier: Modifier = Modifier, label: Strin
         Box(
             Modifier
                 .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp))
-                .background(c.brandBrush)
+                .gleam(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 22.dp), glow = 6.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Text(text, style = Theme.t.body, color = Color.White)
@@ -641,7 +640,7 @@ fun SmsLogScreen() {
                         launchSingleTop = true
                         popUpTo<SmsR>()
                     }
-                }, tint = c.primary)
+                }, tint = c.primary, label = "إرسال رسالة")
             }
         },
         spacing = 0.dp,
@@ -796,7 +795,7 @@ fun SmsMessageScreen(id: Long) {
                                     .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(tint))
+                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(c.mark(tint)))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(r.name?.takeIf { it.isNotBlank() } ?: Fmt.ltr(r.phone), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.selected
@@ -45,8 +44,10 @@ import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.FieldR
@@ -64,6 +65,7 @@ import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.screens.ops.canField
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -135,7 +137,6 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
             }
         }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("الافتراضي", { picked = defaults }, Modifier.weight(1f), icon = Lucide.RotateCcw, tone = Tone.Neutral, enabled = picked != defaults)
             Button("حفظ", {
                 scope.launch {
                     // الافتراضية تُحفظ فارغة، فتتبع صلاحيات المستخدم إن تغيّرت
@@ -143,6 +144,7 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
                     onDismiss()
                 }
             }, Modifier.weight(1f), icon = Lucide.Save, enabled = picked.isNotEmpty())
+            Button("الافتراضي", { picked = defaults }, Modifier.weight(1f), icon = Lucide.RotateCcw, tone = Tone.Neutral, enabled = picked != defaults)
         }
     }
 }
@@ -156,7 +158,7 @@ private fun QuickSlot(m: Module?, modifier: Modifier, onRemove: () -> Unit) {
             Box {
                 AppIcon(m.icon, m.tint, 44.dp, CircleShape, "إزالة ${m.label}", onRemove)
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(18.dp).clip(CircleShape).background(c.surface).border(1.dp, c.strokeStrong, CircleShape),
+                    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(18.dp).clip(CircleShape).background(c.raised).border(1.dp, c.strokeStrong, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Lucide.X, null, tint = c.textDim, modifier = Modifier.size(12.dp)) }
             }
@@ -168,7 +170,7 @@ private fun QuickSlot(m: Module?, modifier: Modifier, onRemove: () -> Unit) {
             )
         }
         Spacer(Modifier.height(5.dp))
-        Text(m?.label.orEmpty(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        Text(m?.label.orEmpty(), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -179,9 +181,9 @@ private fun QuickTile(m: Module, place: Int, enabled: Boolean, modifier: Modifie
     val on = place > 0
     val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.clip(shape)
-            .background(if (on) c.primary.copy(alpha = 0.08f) else Color.Transparent)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.4f) else Color.Transparent, shape)
+        modifier
+            .then(if (on) Modifier.glass(shape, Pane.Lit, tint = c.primary, shade = false) else Modifier)
+            .clip(shape)
             .semantics { selected = on }
             .pressable(enabled = enabled, onClick = onClick)
             .alpha(if (enabled) 1f else 0.45f)
@@ -191,7 +193,7 @@ private fun QuickTile(m: Module, place: Int, enabled: Boolean, modifier: Modifie
         Box {
             AppIcon(m.icon, m.tint, 44.dp)
             if (on) Text(
-                Fmt.int(place), style = Theme.t.caption, color = Color.White, textAlign = TextAlign.Center,
+                Fmt.int(place), style = Theme.t.caption, color = over(c.primary), textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp).size(20.dp).clip(CircleShape).background(c.primary),
             )
         }

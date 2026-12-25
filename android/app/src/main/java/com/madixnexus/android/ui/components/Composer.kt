@@ -1,7 +1,5 @@
 package com.madixnexus.android.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -24,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,7 +54,7 @@ fun BoxScope.Composer(
         Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg)))
+            .veil(20.dp, bottom = true)
             .navigationBarsPadding()
             .padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
     ) {
@@ -70,9 +67,7 @@ fun BoxScope.Composer(
                 Modifier
                     .weight(1f)
                     .heightIn(min = 52.dp)
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(c.surfaceHigh)
-                    .border(1.dp, c.stroke, RoundedCornerShape(26.dp))
+                    .glass(RoundedCornerShape(26.dp), Pane.Round)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -93,9 +88,7 @@ fun BoxScope.Composer(
             Box(
                 Modifier
                     .size(52.dp)
-                    .clip(CircleShape)
-                    .background(if (canSend) c.brandBrush else SolidColor(c.surfaceHigh))
-                    .border(1.dp, if (canSend) Color.Transparent else c.stroke, CircleShape)
+                    .then(if (canSend) Modifier.gleam(CircleShape, glow = 7.dp) else Modifier.glass(CircleShape, Pane.Round).clip(CircleShape))
                     .pressable(enabled = canSend, onClick = onSend),
                 contentAlignment = Alignment.Center,
             ) {

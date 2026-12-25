@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.platform
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,11 +31,13 @@ import com.madixnexus.android.data.PlatformStatus
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.BillingR
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 
 // ---------------------------------------------------------------------
 // أدوات مشتركة لميزات المنصة: لون المستوى، شريط التنبيه، وشريط الاشتراك والإعلانات
@@ -64,8 +65,7 @@ internal fun NoticeBar(
     val c = Theme.c
     val shape = RoundedCornerShape(20.dp)
     Row(
-        modifier.fillMaxWidth().clip(shape).background(tint.copy(alpha = if (c.dark) 0.14f else 0.09f))
-            .border(1.dp, tint.copy(alpha = 0.28f), shape).padding(start = 14.dp, end = if (onClose != null) 6.dp else 14.dp, top = 12.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().glass(shape, tint = tint, shade = false).padding(start = 14.dp, end = if (onClose != null) 6.dp else 14.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconOrb(icon, tint, size = 32.dp)
@@ -77,7 +77,7 @@ internal fun NoticeBar(
         if (action != null && onAction != null) {
             Spacer(Modifier.width(10.dp))
             Text(
-                action, style = Theme.t.label, color = Color.White,
+                action, style = Theme.t.label, color = over(tint),
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(tint).pressable(onClick = onAction).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }

@@ -3,7 +3,6 @@ package com.madixnexus.android.ui.screens.ops
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +66,7 @@ import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
@@ -137,8 +137,8 @@ fun ExpensesScreen() {
         "المصاريف والأرباح",
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { editing = Expense(category = "", spentOn = Fmt.today().toString()) }, tint = c.primary)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { editing = Expense(category = "", spentOn = Fmt.today().toString()) }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -157,7 +157,7 @@ fun ExpensesScreen() {
                 item(key = "partners-title") {
                     val used = m.partners.sumOf { it.share }
                     SectionTitle("حصص الشركاء") {
-                        if (m.can.partners && used < 100) RoundIcon(Lucide.Plus, { partner = Partner() }, tint = c.primary, size = 34.dp)
+                        if (m.can.partners && used < 100) RoundIcon(Lucide.Plus, { partner = Partner() }, tint = c.primary, size = 34.dp, label = "إضافة")
                     }
                 }
                 item(key = "partners") { Partners(m, currency, Modifier.padding(bottom = 12.dp)) { p -> if (m.can.partners) partner = p } }
@@ -224,7 +224,7 @@ fun ExpensesScreen() {
 private fun MonthBar(month: String, prev: String?, next: String?, modifier: Modifier, onPick: () -> Unit, onGo: (String) -> Unit) {
     val c = Theme.c
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RoundIcon(Lucide.ChevronRight, { prev?.let(onGo) }, tint = if (prev != null) c.text else c.textFaint)
+        RoundIcon(Lucide.ChevronRight, { prev?.let(onGo) }, tint = if (prev != null) c.text else c.textFaint, label = "الشهر السابق")
         Row(
             Modifier
                 .weight(1f)
@@ -239,7 +239,7 @@ private fun MonthBar(month: String, prev: String?, next: String?, modifier: Modi
             Spacer(Modifier.width(8.dp))
             Text(Fmt.month(month), style = Theme.t.heading, color = c.text)
         }
-        RoundIcon(Lucide.ChevronLeft, { next?.let(onGo) }, tint = if (next != null) c.text else c.textFaint)
+        RoundIcon(Lucide.ChevronLeft, { next?.let(onGo) }, tint = if (next != null) c.text else c.textFaint, label = "الشهر التالي")
     }
 }
 
@@ -289,8 +289,8 @@ private fun Balance(income: Double, spent: Double) {
     val c = Theme.c
     val target = if (income <= 0) (if (spent > 0) 1f else 0f) else (spent / income).toFloat().coerceIn(0f, 1f)
     val part by animateFloatAsState(target, tween(900), label = "balance")
-    Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(c.success.copy(alpha = if (income > 0) 0.85f else 0.15f))) {
-        if (part > 0f) Box(Modifier.fillMaxHeight().weight(part.coerceAtLeast(0.001f)).background(c.danger))
+    Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(if (income > 0) c.mark(c.success) else c.track)) {
+        if (part > 0f) Box(Modifier.fillMaxHeight().weight(part.coerceAtLeast(0.001f)).background(c.mark(c.danger)))
         if (part < 1f) Spacer(Modifier.weight((1f - part).coerceAtLeast(0.001f)))
     }
 }
@@ -322,8 +322,8 @@ private fun Categories(m: ExpensesPage, selected: String, currency: String, modi
                     Text(Fmt.money(cat.total, currency), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
                 }
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceHigh)) {
-                    Box(Modifier.fillMaxWidth((cat.total / top).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(tint))
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.stroke)) {
+                    Box(Modifier.fillMaxWidth((cat.total / top).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(c.mark(tint)))
                 }
             }
             if (i < m.byCategory.lastIndex) Hairline()
@@ -363,7 +363,7 @@ private fun ShareRow(share: String, name: String, amount: String, amountColor: C
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(chip.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(c.wash(chip, chip = true)).padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) { Text(share, style = Theme.t.label, color = chip, maxLines = 1) }
         Spacer(Modifier.width(12.dp))
@@ -468,9 +468,7 @@ internal fun CategoryGrid(categories: List<KeyLabel>, selected: String, onSelect
         val tint = categoryColor(c, cat.key)
         Column(
             m
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
-                .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
+                .choice(on, tint, RoundedCornerShape(16.dp))
                 .pressable { onSelect(cat.key) }
                 .padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -540,9 +538,7 @@ private fun MonthSheet(month: String, onDismiss: () -> Unit, onPick: (String) ->
             val on = ym == current
             Box(
                 mod
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .border(1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(14.dp))
+                    .choice(on)
                     .alpha(if (enabled) 1f else 0.35f)
                     .pressable(enabled = enabled) { onPick(ym.toString()) }
                     .padding(vertical = 14.dp),

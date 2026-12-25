@@ -7,8 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,9 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -51,16 +46,16 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.ui.LocalApp
-import com.madixnexus.android.ui.components.Blueprint
+import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.Constellation
+import com.madixnexus.android.ui.components.Initial
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Stretched
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.findActivity
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pressable
-import com.madixnexus.android.ui.components.softShadow
 import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
 
@@ -112,38 +107,29 @@ fun LockScreen() {
     val pulse by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "pulse")
     val name = s.user?.name?.ifBlank { null } ?: s.lastUsername
 
-    val dark = c.dark
-    // لون البصمة وحلقتها: سماوي على الكحلي، وأزرق العلامة على الفاتح
-    val ring = if (dark) Brand.Cyan else Brand.Electric
-    Box(Modifier.fillMaxSize().background(if (dark) Brush.verticalGradient(listOf(Color(0xFF0A1640), Color(0xFF03060F))) else SolidColor(c.bg))) {
-        if (!dark) Blueprint(Modifier.matchParentSize(), sky = Color(0xFFD0DEFF), grid = 0.55f)
-        Constellation(
-            Modifier.fillMaxSize(),
-            color = if (dark) Brand.Ice else Brand.Royal, accent = if (dark) Brand.Cyan else Brand.Electric,
-            count = 22, intensity = if (dark) 0.6f else 0.45f,
-        )
+    Backdrop {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             val room = maxHeight - 48.dp
             val finger = @Composable {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         Modifier
-                            .size(132.dp)
+                            .size(148.dp)
                             .drawBehind {
                                 val r = size.minDimension / 2
-                                drawCircle(ring.copy(alpha = 0.35f * (1f - pulse)), radius = r * (0.55f + 0.45f * pulse), style = Stroke(2.dp.toPx()))
-                                drawCircle(Brand.Electric.copy(alpha = if (dark) 0.18f else 0.10f), radius = r * 0.52f)
-                            }
-                            .clip(CircleShape)
-                            .pressable(onClick = ::unlock),
+                                drawCircle(c.primary.copy(alpha = 0.40f * (1f - pulse)), radius = r * (0.66f + 0.34f * pulse), style = Stroke(1.5.dp.toPx()))
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Lucide.Fingerprint, "فتح بالبصمة", tint = ring, modifier = Modifier.size(52.dp))
+                        Box(
+                            Modifier.size(98.dp).glass(CircleShape, Pane.Round).clip(CircleShape).pressable(scaleTo = 0.93f, onClick = ::unlock),
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Lucide.Fingerprint, "فتح بالبصمة", tint = c.primary, modifier = Modifier.size(48.dp)) }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(18.dp))
                     message?.let {
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.danger.copy(alpha = 0.12f)).padding(12.dp),
+                            Modifier.fillMaxWidth().glass(RoundedCornerShape(20.dp), tint = c.danger).padding(horizontal = 14.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                         ) {
                             Icon(Lucide.CircleAlert, null, tint = c.danger, modifier = Modifier.size(18.dp))
@@ -162,17 +148,7 @@ fun LockScreen() {
             }
             Stretched(room, Modifier.align(Alignment.TopCenter).verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 460.dp), bottom = finger) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Box(
-                        Modifier
-                            .size(96.dp)
-                            .then(if (dark) Modifier else Modifier.softShadow(CircleShape, Brand.Electric, elevation = 16.dp))
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(Brand.Gradient))
-                            .border(2.dp, Color.White.copy(alpha = 0.3f), CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(name.take(1).uppercase(), style = Theme.t.hero, color = Color.White)
-                    }
+                    Initial(name, 96.dp)
                     Spacer(Modifier.height(18.dp))
                     Text(name, style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
                     s.network?.name?.takeIf { it.isNotBlank() }?.let {

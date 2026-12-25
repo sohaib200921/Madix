@@ -22,14 +22,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -56,6 +58,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -67,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
 import com.madixnexus.android.data.Info
@@ -88,16 +93,15 @@ fun Skeleton(modifier: Modifier = Modifier, height: Dp = 72.dp, shape: RoundedCo
         modifier
             .fillMaxWidth()
             .height(height)
+            .glass(shape, shade = false)
             .clip(shape)
-            .background(c.surface)
             .background(
                 Brush.linearGradient(
-                    listOf(Color.Transparent, c.strokeStrong.copy(alpha = if (c.dark) 0.35f else 0.6f), Color.Transparent),
+                    listOf(Color.Transparent, Color.White.copy(alpha = if (c.dark) 0.10f else 0.55f), Color.Transparent),
                     start = androidx.compose.ui.geometry.Offset(x * 800f, 0f),
                     end = androidx.compose.ui.geometry.Offset(x * 800f + 400f, 200f),
                 ),
-            )
-            .border(1.dp, c.stroke, shape),
+            ),
     )
 }
 
@@ -110,11 +114,10 @@ fun SkeletonList(count: Int = 6, height: Dp = 76.dp) {
 fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, detail: String? = null) {
     val c = Theme.c
     Column(modifier.fillMaxWidth().padding(vertical = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(84.dp).clip(CircleShape).background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.22f), Color.Transparent))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(34.dp)) }
-        Spacer(Modifier.height(12.dp))
+        Box(Modifier.size(76.dp).glass(CircleShape, Pane.Round), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = c.primary, modifier = Modifier.size(28.dp))
+        }
+        Spacer(Modifier.height(16.dp))
         Text(title, style = Theme.t.heading, color = c.textDim, textAlign = TextAlign.Center)
         if (detail != null) {
             Spacer(Modifier.height(6.dp))
@@ -142,13 +145,12 @@ private fun errorIcon(message: String): ImageVector = if (message == NoConnectio
 @Composable
 fun StaleBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val c = Theme.c
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     Row(
         modifier
             .fillMaxWidth()
+            .glass(shape, tint = c.danger)
             .clip(shape)
-            .background(c.danger.copy(alpha = 0.10f))
-            .border(1.dp, c.danger.copy(alpha = 0.30f), shape)
             .pressable(onClick = onRetry)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -185,6 +187,8 @@ class NoticeState {
 
 val LocalNotice = staticCompositionLocalOf { NoticeState() }
 
+private val NoticeShape = RoundedCornerShape(22.dp)
+
 @Composable
 fun NoticeHost(state: NoticeState) {
     val n = state.current
@@ -207,9 +211,10 @@ fun NoticeHost(state: NoticeState) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(c.surfaceHigh)
-                    .border(1.dp, tint.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .dropShadow(NoticeShape) { radius = 28.dp.toPx(); offset = Offset(0f, 12.dp.toPx()); color = Color.Black; alpha = if (c.dark) 0.55f else 0.22f }
+                    .frost(NoticeShape)
+                    .clip(NoticeShape)
+                    .border(1.dp, tint.copy(alpha = 0.35f), NoticeShape)
                     .clickable { state.dismiss() }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -250,31 +255,35 @@ fun Confirm(
     onConfirm: () -> Unit,
 ) {
     val c = Theme.c
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp))
-                .background(c.surface)
-                .border(1.dp, c.stroke, RoundedCornerShape(28.dp))
-                .padding(22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            IconOrb(icon, if (danger) c.danger else c.primary, size = 52.dp, shape = CircleShape)
-            Spacer(Modifier.height(14.dp))
-            Text(title, style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
-            if (message != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(message, style = Theme.t.body, color = c.textDim, textAlign = TextAlign.Center)
-            }
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(confirm, onConfirm, Modifier.weight(1f), tone = if (danger) Tone.Danger else Tone.Brand, height = 48.dp)
-                Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
-            }
+    FrostDialog(onDismiss) {
+        IconOrb(icon, if (danger) c.danger else c.primary, size = 52.dp, shape = CircleShape)
+        Spacer(Modifier.height(14.dp))
+        Text(Fmt.prose(title), style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
+        if (message != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(Fmt.prose(message), style = Theme.t.body, color = c.textDim, textAlign = TextAlign.Center)
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(confirm, onConfirm, Modifier.weight(1f), tone = if (danger) Tone.Danger else Tone.Brand, height = 48.dp)
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
         }
     }
 }
+
+/** نافذة وسط الشاشة من جليد مصنفر، وما فيها من زجاج طبقات شفافة فوقه */
+@Composable
+fun FrostDialog(onDismiss: () -> Unit, properties: DialogProperties = DialogProperties(), padding: Dp = 22.dp, align: Alignment.Horizontal = Alignment.CenterHorizontally, content: @Composable ColumnScope.() -> Unit) {
+    Dialog(onDismiss, properties) {
+        Column(Modifier.fillMaxWidth().frost(DialogShape).clip(DialogShape).padding(padding), horizontalAlignment = align) {
+            val column = this
+            CompositionLocalProvider(LocalOnGlass provides true) { column.content() }
+        }
+    }
+}
+
+val DialogShape = RoundedCornerShape(30.dp)
+private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
 /** لوحة سفلية بعنوان ومحتوى قابل للتمرير؛ scroll = false حين يكون في المحتوى قائمة تمرّر نفسها */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -287,22 +296,27 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: Boolean = true, content:
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = c.surface,
+        containerColor = c.raised,
         contentColor = c.text,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-        dragHandle = { Box(Modifier.padding(top = 10.dp).width(40.dp).height(4.dp).clip(CircleShape).background(c.strokeStrong)) },
+        shape = SheetShape,
+        // المقبض والهوامش بداخل المحتوى: الجليد المصنفر يغطي اللوحة من حافتها إلى أسفل الشاشة
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0) },
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 20.dp),
-            ) {
-                Text(title, style = Theme.t.title, color = c.text, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
-                content()
+        CompositionLocalProvider(LocalLayoutDirection provides direction, LocalOnGlass provides true) {
+            // شريط الحالة فوق اللوحة الطويلة، ولوحة المفاتيح وأزرار الهاتف تحت محتواها: ما يُكتب فيه يبقى ظاهراً
+            Column(Modifier.fillMaxWidth().frost(SheetShape).windowInsetsPadding(BottomSheetDefaults.modalWindowInsets), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(top = 10.dp).width(40.dp).height(4.dp).clip(CircleShape).background(c.strokeStrong))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (scroll) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier)
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 20.dp),
+                ) {
+                    Text(Fmt.prose(title), style = Theme.t.title, color = c.text, modifier = Modifier.padding(top = 10.dp, bottom = 16.dp))
+                    content()
+                }
             }
         }
     }
@@ -335,9 +349,7 @@ fun PickerBox(label: String, value: String?, none: String, modifier: Modifier = 
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
+                .well(edge = if (error != null) c.danger else c.stroke)
                 .clickable(onClickLabel = label, onClick = onOpen)
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -435,11 +447,10 @@ fun <T> PickerChip(
     val tint = if (on) c.primary else c.textDim
     Row(
         modifier
-            .clip(CircleShape)
-            .background(if (on) c.primary.copy(alpha = 0.13f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.45f) else c.stroke, CircleShape)
+            .glass(ChipShape, if (on) Pane.Lit else Pane.Round, tint = if (on) c.primary else Color.Unspecified, shade = false)
+            .clip(ChipShape)
             .clickable { open = true }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
@@ -462,6 +473,8 @@ fun <T> PickerChip(
     }
 }
 
+private val RowShape = RoundedCornerShape(18.dp)
+
 @Composable
 fun PickerRow(text: String, on: Boolean, detail: String? = null, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val c = Theme.c
@@ -469,8 +482,8 @@ fun PickerRow(text: String, on: Boolean, detail: String? = null, leading: (@Comp
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (on) c.primary.copy(alpha = 0.12f) else Color.Transparent)
+            .then(if (on) Modifier.glass(RowShape, Pane.Lit, tint = c.primary, shade = false) else Modifier)
+            .clip(RowShape)
             .clickable(onClick = onClick)
             .padding(horizontal = if (leading == null) 14.dp else 10.dp, vertical = if (leading == null) 14.dp else 9.dp),
         verticalAlignment = Alignment.CenterVertically,

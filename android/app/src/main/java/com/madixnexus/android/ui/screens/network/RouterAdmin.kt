@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +70,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.AppIcon
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
@@ -79,19 +79,24 @@ import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocationFields
 import com.madixnexus.android.ui.components.MiniAction
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.coord
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.iconShape
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.GenerateR
@@ -101,6 +106,7 @@ import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -252,7 +258,7 @@ fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null, lat:
                     )
                     if (d.options.tunnels.isNotEmpty()) {
                         Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             d.options.tunnels.forEach { t ->
                                 ActionChip(dots(t.name, t.address), Lucide.Waypoints, { vm.host = t.address }, tint = if (vm.host == t.address) c.success else c.accent)
                             }
@@ -310,7 +316,7 @@ fun RouterFormScreen(id: Long?, host: String? = null, name: String? = null, lat:
     }
 
     if (delete && id != null) {
-        Confirm("حذف جهاز MikroTik ${load.data?.router?.name.orEmpty()} من النظام؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { delete = false }) {
+        Confirm("حذف جهاز MikroTik ${Fmt.iso(load.data?.router?.name.orEmpty())} من النظام؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { delete = false }) {
             delete = false
             run.run(key = "delete", onDone = {
                 app.changed()
@@ -331,13 +337,12 @@ private fun TestResult(test: RouterTest?, error: String?, wan: String, onWan: (S
     }
     val t = test ?: return
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.success.copy(alpha = 0.08f))
-            .border(1.dp, c.success.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(14.dp),
+        Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.success, shade = false).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Lucide.CircleCheck, null, tint = c.success, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(t.identity ?: t.message.orEmpty(), style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
+            Text(Fmt.iso(t.identity ?: t.message.orEmpty()), style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
             Tag(Fmt.ltr("${t.latency} ms"), c.success)
         }
         Spacer(Modifier.height(8.dp))
@@ -351,37 +356,18 @@ private fun TestResult(test: RouterTest?, error: String?, wan: String, onWan: (S
                 t.interfaces.forEach { i ->
                     val on = i.name == wan
                     Row(
-                        Modifier.clip(RoundedCornerShape(12.dp))
-                            .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                            .border(1.dp, if (on) c.primary.copy(alpha = 0.5f) else c.stroke, RoundedCornerShape(12.dp))
+                        Modifier
+                            .choice(on)
                             .pressable { onWan(i.name) }
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StatusDot(if (i.running) c.success else c.textFaint, size = 7.dp)
                         Spacer(Modifier.width(6.dp))
-                        Text(i.name, style = Theme.t.mono, color = if (on) c.primary else c.text)
+                        Text(Fmt.iso(i.name), style = Theme.t.mono, color = if (on) c.primary else c.text)
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun Banner(icon: ImageVector, text: String, color: Color, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    val c = Theme.c
-    Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f))
-            .border(1.dp, color.copy(alpha = 0.28f), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
-        if (action != null) {
-            Spacer(Modifier.width(8.dp))
-            action()
         }
     }
 }
@@ -412,8 +398,8 @@ private fun WizardSteps(current: Int, done: Boolean = false) {
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
                 Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(color.copy(alpha = if (on || finished) 0.16f else 0.08f))
-                        .border(1.5.dp, color.copy(alpha = if (on || finished) 0.7f else 0.25f), CircleShape),
+                    Modifier.size(34.dp).clip(CircleShape).background(c.wash(color, chip = on || finished))
+                        .border(1.5.dp, c.mark(color).copy(alpha = if (on || finished) 0.8f else 0.3f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (finished) Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(18.dp))
@@ -423,7 +409,7 @@ private fun WizardSteps(current: Int, done: Boolean = false) {
                 Text(label, style = Theme.t.caption, color = if (on) c.text else c.textDim, textAlign = TextAlign.Center, maxLines = 1)
             }
             if (i < labels.size - 1) {
-                Box(Modifier.weight(0.5f).padding(bottom = 22.dp).height(2.dp).clip(CircleShape).background(if (finished) c.success.copy(alpha = 0.6f) else c.stroke))
+                Box(Modifier.weight(0.5f).padding(bottom = 22.dp).height(2.dp).clip(CircleShape).background(if (finished) c.mark(c.success) else c.stroke))
             }
         }
     }
@@ -529,9 +515,9 @@ private fun MethodCard(icon: ImageVector, title: String, text: String, selected:
     val c = Theme.c
     val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f).clip(shape)
-            .background(if (selected) c.primary.copy(alpha = 0.10f) else c.surfaceHigh.copy(alpha = 0.6f))
-            .border(1.5.dp, if (selected) c.primary.copy(alpha = 0.6f) else c.stroke, shape)
+        Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)
+            .glass(shape, if (selected) Pane.Lit else Pane.Card, tint = if (selected) c.primary else Color.Unspecified, shade = false).clip(shape)
+            .then(if (selected) Modifier.border(2.dp, c.primary, shape) else Modifier)
             .pressable(enabled = enabled, onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -553,7 +539,7 @@ private fun MethodCard(icon: ImageVector, title: String, text: String, selected:
             Modifier.size(22.dp).clip(CircleShape).background(if (selected) c.primary else Color.Transparent)
                 .border(1.5.dp, if (selected) c.primary else c.textFaint, CircleShape),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+        ) { if (selected) Icon(Lucide.Check, null, tint = over(c.primary), modifier = Modifier.size(14.dp)) }
     }
 }
 
@@ -720,7 +706,7 @@ private fun StepRow(label: String, icon: ImageVector, state: String, detail: Str
         else -> c.textFaint
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(32.dp).clip(iconShape(32.dp)).background(iconPlate(color, Theme.c.dark)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(32.dp).iconPlate(color, iconShape(32.dp)), contentAlignment = Alignment.Center) {
             when (state) {
                 "done" -> Icon(Lucide.CircleCheck, null, tint = color, modifier = Modifier.size(18.dp))
                 "error" -> Icon(Lucide.TriangleAlert, null, tint = color, modifier = Modifier.size(18.dp))
@@ -758,8 +744,7 @@ internal fun CopyCode(label: String, text: String, maxHeight: Int = 140) {
 internal fun CodeBox(text: String, maxHeight: Int = 220) {
     val c = Theme.c
     Box(
-        Modifier.fillMaxWidth().heightIn(max = maxHeight.dp).clip(RoundedCornerShape(14.dp)).background(c.bg.copy(alpha = 0.6f))
-            .border(1.dp, c.stroke, RoundedCornerShape(14.dp)),
+        Modifier.fillMaxWidth().heightIn(max = maxHeight.dp).well(RoundedCornerShape(16.dp)),
     ) {
         SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
             Text(

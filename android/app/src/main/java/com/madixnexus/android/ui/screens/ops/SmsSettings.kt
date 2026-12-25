@@ -5,8 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -84,6 +81,7 @@ import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Switch
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -289,7 +287,7 @@ fun SmsSettingsScreen() {
         bottomBar = {
             AnimatedVisibility(vm.dirty, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) {
                 ActionBar {
-                    RoundIcon(Lucide.RotateCcw, { vm.base?.let(vm::fill) }, size = 54.dp)
+                    RoundIcon(Lucide.RotateCcw, { vm.base?.let(vm::fill) }, size = 54.dp, label = "تراجع")
                     Button("حفظ التغييرات", { save() }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"))
                 }
             }
@@ -446,7 +444,7 @@ private fun LinkCard(s: SmsSettings, link: SmsLink?, checking: Boolean, modifier
                     if (checking) {
                         CircularProgressIndicator(Modifier.size(22.dp), color = tint, strokeWidth = 2.2.dp)
                     } else {
-                        RoundIcon(Lucide.RefreshCw, onCheck, tint = tint)
+                        RoundIcon(Lucide.RefreshCw, onCheck, tint = tint, label = "تحديث الرصيد")
                     }
                 }
             }
@@ -581,16 +579,14 @@ private fun SenderChip(name: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(
         Modifier
-            .clip(shape)
-            .background(if (on) c.success.copy(alpha = 0.14f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.success.copy(alpha = 0.5f) else c.stroke, shape)
+            .choice(on, c.success, shape)
             .pressable(haptic = false, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(if (on) Lucide.CircleCheck else Lucide.BadgeCheck, null, tint = if (on) c.success else c.textFaint, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
-        Text(name, style = Theme.t.mono, color = if (on) c.success else c.text, maxLines = 1)
+        Text(Fmt.iso(name), style = Theme.t.mono, color = if (on) c.success else c.text, maxLines = 1)
     }
 }
 
@@ -639,7 +635,7 @@ private fun TemplateRow(t: SmsTemplate, modifier: Modifier, onEdit: () -> Unit, 
                 Text(smsTokens(t.body, c.primary), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(6.dp))
-            RoundIcon(Lucide.Trash2, onDelete, tint = c.danger, size = 38.dp)
+            RoundIcon(Lucide.Trash2, onDelete, tint = c.danger, size = 38.dp, label = "حذف")
         }
     }
 }

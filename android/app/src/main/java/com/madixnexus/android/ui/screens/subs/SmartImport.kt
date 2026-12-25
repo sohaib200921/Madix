@@ -61,6 +61,7 @@ import com.madixnexus.android.data.SmartImportInfo
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
@@ -88,7 +89,6 @@ import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -435,7 +435,7 @@ private fun LineCard(number: Int, line: ImportLine, plans: List<IdName>, onOpen:
     val bad = line.errors.isNotEmpty()
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, tint = if (bad) c.danger else null, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background((if (bad) c.danger else c.primary).copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(c.wash(if (bad) c.danger else c.primary, chip = true)), contentAlignment = Alignment.Center) {
                 Text(Fmt.int(number), style = Theme.t.label, color = if (bad) c.danger else c.primary)
             }
             Spacer(Modifier.width(12.dp))

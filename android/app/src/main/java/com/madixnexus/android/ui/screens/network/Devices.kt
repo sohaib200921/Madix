@@ -101,7 +101,7 @@ fun NetDevicesScreen() {
 
     block?.let { mac ->
         var reason by remember(mac) { mutableStateOf("") }
-        Sheet("حظر $mac", onDismiss = { block = null }) {
+        Sheet("حظر ${Fmt.ltr(mac)}", onDismiss = { block = null }) {
             Field(reason, { reason = it }, "السبب", icon = Lucide.FileText)
             Spacer(Modifier.height(16.dp))
             Button("حظر", {
@@ -110,7 +110,7 @@ fun NetDevicesScreen() {
         }
     }
     unblock?.let { mac ->
-        Confirm("فك حظر $mac؟", confirm = "فك الحظر", icon = Lucide.LockOpen, onDismiss = { unblock = null }) {
+        Confirm("فك حظر ${Fmt.ltr(mac)}؟", confirm = "فك الحظر", icon = Lucide.LockOpen, onDismiss = { unblock = null }) {
             unblock = null
             run.run(onDone = { pager.refresh() }) { app.repo.unblock(mac) }
         }

@@ -2,8 +2,14 @@ package com.madixnexus.android.ui.shots
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.madixnexus.android.AppContainer
@@ -14,6 +20,10 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.screens.auth.LoginScreen
 import com.madixnexus.android.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -69,6 +79,50 @@ class LoginShots {
     @Test @Config(qualifiers = "w1440dp-h900dp-mdpi")
     fun wideDark() = shot("wide_dark", ThemeMode.Dark)
 
+    @Test @Config(qualifiers = "w860dp-h400dp-land-xhdpi")
+    fun phoneSideways() = shot("sideways")
+
+    @Test @Config(qualifiers = "w320dp-h500dp-xhdpi")
+    fun phoneSmall() = shot("small")
+
+    /** ما بعد كلمة المرور: خطأ، ثم اختيار الشبكة، ثم رمز التحقق */
+    @Test fun steps() = MockWebServer().use { server ->
+        val answers = ArrayDeque(
+            listOf(
+                422 to """{"ok":false,"message":"اسم المستخدم أو كلمة المرور غير صحيحة."}""",
+                200 to """{"ok":false,"choose":true,"message":"اختر الشبكة.","networks":[
+                    {"slug":"north-net","name":"شبكة الشمال","usable":true,"owner":true},{"slug":"south-net","name":"شبكة الجنوب","usable":true,"owner":false},
+                    {"slug":"east-net","name":"شبكة الشرق","usable":false,"owner":false}]}""",
+                422 to """{"ok":false,"two_factor":true,"message":"اكتب رمز تطبيق المصادقة."}""",
+            ),
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val (code, body) = if (request.url.encodedPath.endsWith("/login")) synchronized(answers) { answers.removeFirst() } else 200 to """{"ok":true,"api":3,"forgot":true}"""
+                return MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
+            }
+        }
+        server.start()
+        runBlocking { app.session.setServer(server.url("/").toString().trimEnd('/')) }
+        shot("empty")
+        fun await(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("تسجيل الدخول").performClick()
+        capture("missing")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("admin")
+        compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("secret-1")
+        capture("typed")
+        compose.onNodeWithText("تسجيل الدخول").performClick()
+        await("اسم المستخدم أو كلمة المرور غير صحيحة.")
+        capture("wrong")
+        compose.onNodeWithText("تسجيل الدخول").performClick()
+        await("شبكة الجنوب")
+        capture("choose")
+        compose.onNodeWithText("شبكة الجنوب").performClick()
+        await("رمز التحقق")
+        compose.onNode(hasSetTextAction()).performTextInput("4821")
+        capture("code")
+    }
+
     private fun shot(name: String, mode: ThemeMode = ThemeMode.Light, english: Boolean = false) {
         if (english) runBlocking { app.session.setLoginLang("en") }
         compose.setContent {
@@ -76,9 +130,13 @@ class LoginShots {
                 MadixTheme(mode) { LoginScreen() }
             }
         }
-        // صورة المشهد تُفكّ خارج خيط الواجهة
+        capture(name)
+    }
+
+    private fun capture(name: String) {
+        // الخلفية تُرسم خارج خيط الواجهة
         compose.waitForIdle()
-        Thread.sleep(1500)
+        Thread.sleep(700)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/shots/login/$name.png")
     }

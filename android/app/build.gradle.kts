@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.Random
 
 plugins {
     alias(libs.plugins.android.application)
@@ -26,8 +27,8 @@ android {
         applicationId = "com.madixnexus.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 310
-        versionName = "3.1.0"
+        versionCode = 320
+        versionName = "3.2.0"
         val server = (project.findProperty("madix.server") as String?) ?: "https://madix.org"
         buildConfigField("String", "SERVER_URL", "\"$server\"")
         // إنشاء الحسابات من الموقع فقط: التطبيق يفتح هذه الصفحة في المتصفح
@@ -63,6 +64,14 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+        }
+        // نسخة تجربة للهاتف: سرعة النسخة النهائية وحجمها، بمفتاح debug، وتُثبَّت بجانب التطبيق باسم آخر
+        create("trial") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".trial"
+            versionNameSuffix = "-trial"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -102,6 +111,47 @@ android {
         // OldTargetApi: targetSdk 36 مقصود حتى يُجرَّب التطبيق على أندرويد 17 (API 37) ثم يُرفع
         disable += setOf("NewerVersionAvailable", "GradleDependency", "AndroidGradlePluginVersion", "ObsoleteLintCustomCheck", "OldTargetApi")
     }
+}
+
+/**
+ * خط ثمانية: رخصته تمنع نشر ملفه، والمستودع عام؛ فملفاته (ThmanyahSerifDisplay-Regular/Medium/Bold.ttf) في مجلد خارجه:
+ * -Pmadix.fonts أو MADIX_FONTS، وإلا ~/.fonts/thmanyah. تدخل التطبيق مخلوطة (تُفك في Faces.kt)، وبدونها يُبنى بخط Alexandria.
+ */
+abstract class SealFonts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val fonts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun seal() {
+        val folder = out.get().asFile.resolve("faces")
+        folder.deleteRecursively()
+        val files = fonts.files.filter { it.isFile }
+        if (files.size < 3) {
+            logger.warn("Thmanyah font files not found: headings fall back to Alexandria")
+            return
+        }
+        folder.mkdirs()
+        files.forEach { f ->
+            val bytes = f.readBytes()
+            val mask = ByteArray(bytes.size).also { Random(0x4D616469784EL).nextBytes(it) }
+            val name = f.nameWithoutExtension.substringAfter('-')
+            folder.resolve("$name.bin").writeBytes(ByteArray(bytes.size) { i -> (bytes[i].toInt() xor mask[i].toInt()).toByte() })
+        }
+    }
+}
+
+val sealFonts = tasks.register<SealFonts>("sealFonts") {
+    val folder = providers.gradleProperty("madix.fonts").orElse(providers.environmentVariable("MADIX_FONTS"))
+        .orElse(providers.systemProperty("user.home").map { "$it/.fonts/thmanyah" })
+    fonts.from(listOf("Regular", "Medium", "Bold").map { w -> folder.map { "$it/ThmanyahSerifDisplay-$w.ttf" } })
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(sealFonts, SealFonts::out) }
 }
 
 dependencies {

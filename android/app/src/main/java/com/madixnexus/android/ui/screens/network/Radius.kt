@@ -1,7 +1,5 @@
 package com.madixnexus.android.ui.screens.network
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +55,7 @@ import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
@@ -323,9 +321,7 @@ private fun AddrInput(value: String, onChange: (String) -> Unit, placeholder: St
                 Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.surfaceHigh)
-                    .border(if (focused) 1.5.dp else 1.dp, if (bad) c.danger else if (focused) c.primary else c.stroke, RoundedCornerShape(12.dp))
+                    .well(RoundedCornerShape(12.dp), if (bad) c.danger else if (focused) c.primary else c.stroke, if (focused) 1.5.dp else 1.dp)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

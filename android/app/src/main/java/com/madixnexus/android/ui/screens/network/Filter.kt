@@ -56,6 +56,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
@@ -181,7 +182,7 @@ fun FilterScreen() {
     ask?.let { (r, on) ->
         Confirm(
             if (on) "تشغيل الفلترة على هذا الجهاز؟" else "إطفاء الفلترة وإزالتها من هذا الجهاز؟",
-            message = r.name,
+            message = Fmt.iso(r.name),
             confirm = if (on) "تشغيل" else "إطفاء",
             danger = !on,
             icon = if (on) Lucide.ShieldBan else Lucide.Power,
@@ -363,7 +364,7 @@ private fun SmallAction(text: String?, icon: ImageVector, tint: Color, busy: Boo
     val box = Modifier
         .height(34.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(color.copy(alpha = 0.12f))
+        .background(c.wash(color, chip = true))
         .pressable(enabled = !busy, onClick = onClick)
     if (text == null) {
         Box(box.width(34.dp), contentAlignment = Alignment.Center) { Icon(icon, label, tint = color, modifier = Modifier.size(16.dp)) }
@@ -429,8 +430,7 @@ private fun PlanChip(p: FilterPlan, picked: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,

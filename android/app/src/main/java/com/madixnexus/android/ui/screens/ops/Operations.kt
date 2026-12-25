@@ -2,7 +2,6 @@ package com.madixnexus.android.ui.screens.ops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,7 +56,9 @@ import com.madixnexus.android.data.SubLookup
 import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.EmptyState
@@ -68,6 +69,7 @@ import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.NoticeKind
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -78,11 +80,15 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.chipSpot
+import com.madixnexus.android.ui.components.choice
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberChipTrack
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
+import com.madixnexus.android.ui.components.trough
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.OutageR
 import com.madixnexus.android.ui.nav.SubscriberR
@@ -250,15 +256,12 @@ private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -
 @Composable
 internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected: String, onSelect: (String) -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
     val track = rememberChipTrack(selected, tabs.size)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.surfaceHigh)
-            .border(1.dp, c.stroke, shape)
-            .horizontalScroll(track.scroll)
+            .trough()
+            .sideScroll(track.scroll)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -267,9 +270,8 @@ internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected:
             Row(
                 Modifier
                     .chipSpot(track, key)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) c.surface else Color.Transparent)
-                    .then(if (on) Modifier.border(1.dp, c.stroke, RoundedCornerShape(14.dp)) else Modifier)
+                    .then(if (on) Modifier.glass(ChipShape, Pane.Lit, shade = false) else Modifier)
+                    .clip(ChipShape)
                     .pressable(haptic = false) { if (!on) onSelect(key) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -604,18 +606,7 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
     var body by remember { mutableStateOf("") }
     Sheet("تسجيل بلاغ", onDismiss) {
         run.err("action")?.let { msg ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(c.danger.copy(alpha = 0.09f))
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(msg, style = Theme.t.body, color = c.text)
-            }
+            Banner(Lucide.TriangleAlert, msg, c.danger)
             Spacer(Modifier.height(12.dp))
         }
         SubscriberField(who, { who = it }, { picked = it }, error = run.err("subscriber"))
@@ -628,7 +619,6 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
         Field(body, { body = it.take(800) }, "نص البلاغ", singleLine = false, minLines = 3)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
             Button(
                 "تسجيل البلاغ", {
                     // الخادم يعيد الانقطاع الذي طابقه البلاغ (show)، فتُفتح تفاصيله كما في الموقع
@@ -646,6 +636,7 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
                 Modifier.weight(1f), icon = Lucide.Check, loading = run.busy != null,
                 enabled = who.isNotBlank() && body.isNotBlank(), height = 48.dp,
             )
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
         }
     }
 }
@@ -741,12 +732,9 @@ private fun SiteChips(d: OperationsData, picked: List<Long>, onToggle: (Long) ->
             d.sites.forEach { site ->
                 val on = site.id in picked
                 val can = on || picked.size < MaxSites
-                val shape = RoundedCornerShape(14.dp)
                 Row(
                     Modifier
-                        .clip(shape)
-                        .background(if (on) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
-                        .border(1.dp, if (on) c.primary.copy(alpha = 0.35f) else c.stroke, shape)
+                        .choice(on)
                         .pressable(enabled = can, haptic = false) { onToggle(site.id) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -783,7 +771,7 @@ private fun CompareTable(rows: List<OpsCompare>, metrics: List<Metric>) {
         val label = if (narrow) 96.dp else 150.dp
         val col = maxOf(if (narrow) 88.dp else 120.dp, (maxWidth - label) / rows.size)
         val total = label + col * rows.size
-        Column(Modifier.horizontalScroll(rememberScrollState())) {
+        Column(Modifier.sideScroll(rememberScrollState())) {
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
                 Text("المؤشر", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.width(label))
                 rows.forEach { s ->

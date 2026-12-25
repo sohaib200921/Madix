@@ -3,7 +3,6 @@ package com.madixnexus.android.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -163,9 +162,8 @@ fun <T> OrderSheet(
                             }
                             .fillMaxWidth()
                             .height(RowHeight)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(c.surfaceHigh)
-                            .border(1.dp, if (lifted) c.primary else c.stroke, RoundedCornerShape(16.dp))
+                            .then(if (lifted) Modifier.background(c.raised, RoundedCornerShape(16.dp)) else Modifier)
+                            .well(RoundedCornerShape(16.dp), if (lifted) c.primary else c.stroke)
                             .semantics(mergeDescendants = true) {
                                 customActions = listOfNotNull(
                                     if (i > 0) CustomAccessibilityAction("أعلى") { move(i, i - 1); true } else null,

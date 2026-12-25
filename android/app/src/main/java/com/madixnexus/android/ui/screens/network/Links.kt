@@ -48,6 +48,7 @@ import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChartSeries
 import com.madixnexus.android.ui.components.Confirm
@@ -75,6 +76,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
@@ -329,8 +331,8 @@ fun LinkScreen(id: Long) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
             val l = d.link
             item(key = "stats") { LinkStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
-            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Notice(Lucide.TriangleAlert, l.reasons, c.danger) }
-            else if (!l.error.isNullOrBlank()) item(key = "err") { Notice(Lucide.CircleAlert, l.error, c.warning) }
+            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Banner(Lucide.TriangleAlert, l.reasons, c.danger) }
+            else if (!l.error.isNullOrBlank()) item(key = "err") { Banner(Lucide.CircleAlert, l.error, c.warning) }
             val range = p.s("range").ifBlank { "24h" }
             val main: @Composable ColumnScope.() -> Unit = {
                 LinkQualityPanel(d, range) { loader.set("range", it) }
@@ -470,7 +472,7 @@ private fun LinkHistoryPanel(d: LinkDetail) {
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (r.bad) c.danger.copy(alpha = 0.07f) else Color.Transparent)
+                    .background(if (r.bad) c.wash(c.danger) else Color.Transparent)
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -518,7 +520,7 @@ private fun LinkHistoryPhone(d: LinkDetail) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (r.bad) c.danger.copy(alpha = 0.07f) else Color.Transparent)
+                .background(if (r.bad) c.wash(c.danger) else Color.Transparent)
                 .padding(vertical = 8.dp),
         ) {
             cells.forEachIndexed { k, (value, note) ->
@@ -767,7 +769,7 @@ fun LinkFormScreen(id: Long?) {
     }
 
     if (confirmDelete && id != null) {
-        Confirm("حذف الرابط ${load.data?.link?.name.orEmpty()} وسجل قراءاته؟", confirm = "حذف", danger = true, onDismiss = { confirmDelete = false }) {
+        Confirm("حذف الرابط ${Fmt.iso(load.data?.link?.name.orEmpty())} وسجل قراءاته؟", confirm = "حذف", danger = true, onDismiss = { confirmDelete = false }) {
             confirmDelete = false
             run.run("delete", onDone = {
                 app.changed()
@@ -784,8 +786,7 @@ private fun FoundChip(main: String, sub: String?, picked: Boolean, onClick: () -
     val c = Theme.c
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

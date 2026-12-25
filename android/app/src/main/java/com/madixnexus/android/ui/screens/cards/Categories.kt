@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.cards
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +11,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,22 +27,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
@@ -58,27 +53,31 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.Figure
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
+import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.OrderSheet
 import com.madixnexus.android.ui.components.RateUnits
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SettingRow
+import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TimeUnits
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.UnitField
+import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.joinRate
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
-import com.madixnexus.android.ui.components.softShadow
 import com.madixnexus.android.ui.components.splitRate
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardsR
@@ -117,8 +116,8 @@ fun CategoriesScreen() {
         subtitle = data?.let { d -> "${Fmt.int(d.items.size)} فئة · ${Fmt.int(d.items.sumOf { it.available })} كرت متاح" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (manage && data.items.size > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true })
-            if (manage) RoundIcon(Lucide.Plus, { nav.navigate(CategoryFormR()) }, tint = Theme.c.primary)
+            if (manage && data.items.size > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true }, label = "ترتيب الفئات")
+            if (manage) RoundIcon(Lucide.Plus, { nav.navigate(CategoryFormR()) }, tint = Theme.c.primary, label = "إضافة")
         },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 196.dp) { d ->
@@ -129,7 +128,7 @@ fun CategoriesScreen() {
             if (full) item(key = "stock") { StockStrip(d.items) }
             item(key = "grid") {
                 Grid(d.items, columns = 2, spacing = 12) { cat, m ->
-                    CategoryTicket(
+                    CategoryPane(
                         cat, m, currency, stock = full,
                         onOpen = if (canCards) ({ nav.navigate(CardsR(category = cat.id, title = cat.name)) }) else null,
                         onEdit = if (d.canManage) ({ nav.navigate(CategoryFormR(cat.id)) }) else null,
@@ -164,7 +163,7 @@ private fun StockStrip(items: List<CategoryStat>) {
         }
         Spacer(Modifier.height(12.dp))
         Row(
-            Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.stroke),
+            Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(c.track),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             items.filter { it.available > 0 }.forEach { cat ->
@@ -180,11 +179,9 @@ private fun StockStrip(items: List<CategoryStat>) {
     }
 }
 
-private val TicketCut = 0.62f
-
-/** تذكرة الفئة: الاسم والسعر والحدود فوق خط التخريم، والمخزون والأزرار في الكعب تحته */
+/** بطاقة الفئة: زجاج بمسحة من لونها. اسمها وسعرها وحدودها، وتحت الخط مخزونها وأزرارها */
 @Composable
-internal fun CategoryTicket(
+internal fun CategoryPane(
     cat: CategoryStat,
     modifier: Modifier,
     currency: String,
@@ -194,61 +191,50 @@ internal fun CategoryTicket(
     onEdit: (() -> Unit)? = null,
     onGenerate: (() -> Unit)? = null,
 ) {
+    val c = Theme.c
     val color = hex(cat.color)
-    val shape = remember { CouponShape(TicketCut) }
-    val deep = lerp(color, Color.Black, 0.52f)
     val low = cat.active && cat.lowStock != null && cat.available <= cat.lowStock
-    Box(
-        modifier
-            .height(216.dp)
-            .graphicsLayer { alpha = if (cat.active) 1f else 0.6f }
-            .then(if (Theme.c.dark) Modifier else Modifier.softShadow(shape, color, elevation = 8.dp))
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color, deep)))
-            .then(if (onOpen != null) Modifier.pressable(onClick = onOpen) else Modifier),
+    Glass(
+        modifier.height(236.dp).graphicsLayer { alpha = if (cat.active) 1f else Faded },
+        onClick = onOpen, shape = RoundedCornerShape(26.dp), padding = PaddingValues(start = 15.dp, end = 12.dp, top = 14.dp, bottom = 13.dp), tint = color,
     ) {
-        // خط التخريم بين الثقبين
-        Canvas(Modifier.fillMaxSize()) {
-            val y = size.height * TicketCut
-            val inset = 16.dp.toPx()
-            drawLine(
-                Color.White.copy(alpha = 0.42f), Offset(inset, y), Offset(size.width - inset, y), 1.4.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())),
-            )
+        Row {
+            StatusDot(color, size = 10.dp, modifier = Modifier.padding(top = 9.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(cat.name, style = Theme.t.heading, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (low) Flag(Lucide.TriangleAlert, c.warning)
+            if (!cat.showOnHotspot) Flag(Lucide.EyeOff, c.textDim)
+            if (!cat.active) Flag(Lucide.Pause, c.textDim)
         }
-        Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(TicketCut).fillMaxWidth().padding(start = 14.dp, end = 12.dp, top = 13.dp, bottom = 10.dp)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(cat.name, style = Theme.t.heading, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (low) Flag(Lucide.TriangleAlert, Color(0xFFFFD166))
-                    if (!cat.showOnHotspot) Flag(Lucide.EyeOff, Color.White)
-                    if (!cat.active) Flag(Lucide.Pause, Color.White)
-                }
-                Row(verticalAlignment = Alignment.Bottom) {
-                    FitText(Fmt.amount(cat.price), Theme.t.number, Color.White)
-                    Spacer(Modifier.width(4.dp))
-                    Text(currency, style = Theme.t.label, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 2.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                TicketSpecs(cat)
-            }
-            Column(Modifier.weight(1f - TicketCut).fillMaxWidth().padding(start = 14.dp, end = 10.dp, top = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (foot != null) {
-                        Text(foot, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
-                    } else {
-                        Text(Fmt.int(cat.available), style = Theme.t.title, color = Color.White)
-                        Spacer(Modifier.width(5.dp))
-                        Text("متاح", style = Theme.t.label, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.weight(1f))
-                    }
-                    if (onEdit != null) TicketIcon(Lucide.Pencil, "تعديل", onEdit)
-                    if (onGenerate != null) TicketIcon(Lucide.WandSparkles, "توليد", onGenerate)
-                }
-                if (stock && cat.total > 0) {
-                    Spacer(Modifier.height(8.dp))
-                    StockBar(cat)
+        Row(verticalAlignment = Alignment.Bottom) {
+            FitText(Fmt.amount(cat.price), Theme.t.number, c.text)
+            Spacer(Modifier.width(5.dp))
+            Text(currency, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Specs(cat)
+        Spacer(Modifier.height(10.dp))
+        Hairline()
+        Spacer(Modifier.height(9.dp))
+        Row(Modifier.heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (foot != null) {
+                Text(foot, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, modifier = Modifier.weight(1f))
+            } else {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                    FitText(Fmt.int(cat.available), Theme.t.number.copy(fontSize = 22.sp, lineHeight = 28.sp), c.text, Modifier.weight(1f, fill = false).alignByBaseline())
+                    Spacer(Modifier.width(5.dp))
+                    Text("متاح", style = Theme.t.label, color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
                 }
             }
+            if (onEdit != null) MiniAction(Lucide.Pencil, "تعديل", c.textDim, size = 34.dp, onClick = onEdit)
+            if (onGenerate != null) {
+                Spacer(Modifier.width(6.dp))
+                MiniAction(Lucide.WandSparkles, "توليد", c.primary, size = 34.dp, onClick = onGenerate)
+            }
+        }
+        if (stock && cat.total > 0) {
+            Spacer(Modifier.height(9.dp))
+            StockBar(cat, c.mark(color))
         }
     }
 }
@@ -256,7 +242,8 @@ internal fun CategoryTicket(
 /** حدود الفئة كقطع صغيرة بأيقوناتها؛ كل قطعة تبقى على سطر واحد */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TicketSpecs(cat: CategoryStat) {
+private fun Specs(cat: CategoryStat) {
+    val c = Theme.c
     val specs = listOfNotNull(
         cat.timeLimit?.let { Lucide.Clock to Fmt.span(it) },
         cat.validity?.let { Lucide.CalendarClock to Fmt.span(it) },
@@ -266,38 +253,27 @@ private fun TicketSpecs(cat: CategoryStat) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp), maxLines = 2) {
         specs.forEach { (icon, text) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(12.dp))
-                Spacer(Modifier.width(3.dp))
-                Text(text, style = Theme.t.caption, color = Color.White.copy(alpha = 0.92f), maxLines = 1, softWrap = false)
+                Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(12.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(text, style = Theme.t.caption, color = c.textDim, maxLines = 1, softWrap = false)
             }
         }
     }
 }
 
 @Composable
-private fun TicketIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(
-        Modifier.padding(start = 4.dp).size(32.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f)).pressable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = Color.White, modifier = Modifier.size(16.dp)) }
-}
-
-@Composable
 private fun Flag(icon: ImageVector, tint: Color) {
-    Box(Modifier.padding(start = 4.dp).size(22.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.padding(start = 5.dp, top = 2.dp).size(24.dp).iconPlate(tint, CircleShape), contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(12.dp))
     }
 }
 
-/** شريط صغير: متاح، مباع، قيد الاستخدام، منتهٍ (بدرجات الأبيض) */
+/** شريط صغير بدرجات لون الفئة: متاح، مباع، قيد الاستخدام، منتهٍ */
 @Composable
-private fun StockBar(cat: CategoryStat) {
-    val parts = listOf(cat.available to 0.95f, cat.sold to 0.62f, cat.inUse to 0.4f, cat.ended to 0.2f).filter { it.first > 0 }
-    Row(
-        Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.12f)),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        parts.forEach { (n, a) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(Color.White.copy(alpha = a))) }
+private fun StockBar(cat: CategoryStat, color: Color) {
+    val parts = listOf(cat.available to 1f, cat.sold to 0.62f, cat.inUse to 0.4f, cat.ended to 0.22f).filter { it.first > 0 }
+    Row(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Theme.c.track), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        parts.forEach { (n, a) -> Box(Modifier.weight(n.toFloat()).fillMaxHeight().background(color.copy(alpha = a))) }
     }
 }
 
@@ -460,7 +436,7 @@ fun CategoryFormScreen(id: Long?) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 150.dp) { f ->
             item(key = "preview") {
                 Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    CategoryTicket(
+                    CategoryPane(
                         vm.preview(id), Modifier.width(212.dp), currency, stock = false,
                         foot = if (id == null) "فئة جديدة" else "${Fmt.int(f.category.cards)} كرت",
                     )
@@ -488,10 +464,10 @@ fun CategoryFormScreen(id: Long?) {
             }
             item(key = "speed") {
                 Panel(Lucide.Gauge, "السرعة والأجهزة") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        UnitField(vm.down, { vm.down = it }, "التنزيل", RateUnits, vm.downUnit, { vm.downUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowDown, error = run.err("rate_down"))
-                        UnitField(vm.up, { vm.up = it }, "الرفع", RateUnits, vm.upUnit, { vm.upUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowUp, error = run.err("rate_up"))
-                    }
+                    FieldPair(
+                        { m -> UnitField(vm.down, { vm.down = it }, "التنزيل", RateUnits, vm.downUnit, { vm.downUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("rate_down")) },
+                        { m -> UnitField(vm.up, { vm.up = it }, "الرفع", RateUnits, vm.upUnit, { vm.upUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("rate_up")) },
+                    )
                     Spacer(Modifier.height(12.dp))
                     Stepper(vm.shared, { vm.shared = it }, "عدد الأجهزة", min = 0, max = 100)
                     run.err("shared_users")?.let { ErrLine(it) }
@@ -507,15 +483,15 @@ fun CategoryFormScreen(id: Long?) {
                     AnimatedVisibility(vm.burst) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", RateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_down"))
-                                UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", RateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", RateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_rate_down")) },
+                                { m -> UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", RateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_rate_up")) },
+                            )
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", RateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_down"))
-                                UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", RateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", RateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_threshold_down")) },
+                                { m -> UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", RateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_threshold_up")) },
+                            )
                             Spacer(Modifier.height(12.dp))
                             Field(vm.burstTime, { v -> vm.burstTime = v.filter { it.isDigit() }.take(4) }, "زمن الدفعة (ثانية)", icon = Lucide.Timer, keyboard = KeyboardType.Number, ltr = true, error = run.err("burst_time"))
                         }
@@ -559,7 +535,7 @@ fun CategoryFormScreen(id: Long?) {
     }
 
     if (delete && id != null) {
-        Confirm("حذف ${vm.name}؟", confirm = "حذف", danger = true, onDismiss = { delete = false }) {
+        Confirm("حذف ${Fmt.iso(vm.name)}؟", confirm = "حذف", danger = true, onDismiss = { delete = false }) {
             delete = false
             run.run(key = "delete", onDone = { nav.popBackStack() }) { app.repo.categoryDelete(id) }
         }

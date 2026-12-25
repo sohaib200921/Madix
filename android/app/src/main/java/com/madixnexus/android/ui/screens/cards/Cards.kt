@@ -1,23 +1,36 @@
 package com.madixnexus.android.ui.screens.cards
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,7 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.madixnexus.android.R
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.CardCounts
 import com.madixnexus.android.data.Category
@@ -42,18 +60,29 @@ import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.CardShape
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ExportSheet
-import com.madixnexus.android.ui.components.FilterChips
+import com.madixnexus.android.ui.components.FitText
+import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalOnGlass
+import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Skeleton
+import com.madixnexus.android.ui.components.StatusDot
+import com.madixnexus.android.ui.components.TextTabs
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.edgeToEdge
+import com.madixnexus.android.ui.components.glass
+import com.madixnexus.android.ui.components.glassGroup
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberExporter
@@ -68,12 +97,15 @@ import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.nav.LookupR
 import com.madixnexus.android.ui.nav.NewSaleR
 import com.madixnexus.android.ui.nav.PrintR
+import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.HideDock
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.hex
+import kotlin.math.abs
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
 @Composable
@@ -182,40 +214,68 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         }
     }
 
+    val packs by rememberLoader("cards-packs") { if (root) app.repo.categories().items.filter { it.active } else emptyList() }.first
+    val list = rememberLazyListState()
+
     Screen(
         if (selecting) "$n محدد" else title ?: "الكروت",
         subtitle = if (!selecting && st.total > 0) "${Fmt.int(st.total)} كرت" else null,
         back = !root || selecting,
         onBack = if (selecting) ({ clear() }) else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
+        state = list, spacing = 0.dp, largeTitle = false,
+        // القائمة كلها على لوح زجاج واحد
+        behindRows = Modifier.glassGroup(list, "head", "__end", PageSide) { it is Long || (it is String && it.startsWith("__")) },
         bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
         actions = {
             if (selecting) {
-                RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } })
+                RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } }, label = "تحديد الكل")
             } else {
-                if (s.can("check.use", "cards.view")) RoundIcon(Lucide.ScanLine, { nav.navigate(LookupR()) })
-                if (s.can("cards.export") && st.total > 0) RoundIcon(Lucide.Download, { exporting = "all" }, tint = if (exporter.busy) c.textFaint else c.text)
-                RoundIcon(Lucide.SlidersHorizontal, { showFilters = true }, badge = activeFilters)
-                if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR(f.l("category"))) }, tint = c.primary)
+                if (s.can("check.use", "cards.view")) RoundIcon(Lucide.ScanLine, { nav.navigate(LookupR()) }, label = "فحص كرت")
+                if (s.can("cards.export") && st.total > 0) RoundIcon(Lucide.Download, { exporting = "all" }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+                RoundIcon(Lucide.SlidersHorizontal, { showFilters = true }, badge = activeFilters, label = "تصفية")
+                if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR(f.l("category"))) }, tint = c.primary, label = "توليد كروت")
             }
         },
         bottomBar = if (selecting) ({
             ActionBar {
                 Button("الإجراءات", { menu = true }, Modifier.weight(1f), icon = Lucide.Zap, enabled = acts.isNotEmpty())
-                if (s.can("cards.delete")) RoundIcon(Lucide.Trash2, { op = "delete" }, tint = c.danger, size = 54.dp)
+                if (s.can("cards.delete")) RoundIcon(Lucide.Trash2, { op = "delete" }, tint = c.danger, size = 54.dp, label = "حذف")
             }
         }) else null,
     ) {
-        if (links.isNotEmpty() && !selecting) item(key = "links") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }, tint = m.tint) }
+        // مكان الباقات والأرقام محجوز من البداية: ما يُضاف فوق القائمة بعد ظهورها يدفعها خارج النظر
+        if (root && !selecting) {
+            item(key = "packs") {
+                val list = packs.data
+                when {
+                    list == null -> if (packs.error == null) PacksWait()
+                    list.isNotEmpty() -> Packs(list, f.l("category"), s.network?.currency ?: "₪") { pager.filter("category", it) }
+                }
+            }
+            item(key = "sum") {
+                // عند تبديل الباقة تبقى الأرقام السابقة حتى تصل الجديدة
+                var last by remember { mutableStateOf(counts) }
+                if (counts != null) last = counts
+                val n = last
+                if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n) { pager.filter("status", if (f.s("status") == it) "" else it) }
+                Spacer(Modifier.height(12.dp))
             }
         }
-        item(key = "filters") {
-            Column {
-                SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) })
-                Spacer(Modifier.height(10.dp))
-                FilterChips(
+        if (links.isNotEmpty() && !selecting) item(key = "links") {
+            Row(
+                Modifier.edgeToEdge().horizontalScroll(rememberScrollState()).padding(horizontal = PageSide),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }) }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        item(key = "head") {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)) {
+                CompositionLocalProvider(LocalOnGlass provides true) { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }) }
+                Spacer(Modifier.height(4.dp))
+                TextTabs(
                     StatusFilters, f.s("status"), { pager.filter("status", it) },
                     counts = counts?.let {
                         buildMap {
@@ -230,10 +290,9 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
             }
         }
         if (selecting && !allMatching && st.total > selected.size && st.items.isNotEmpty() && selected.containsAll(st.items.map { it.id })) {
-            item(key = "all") {
+            item(key = "__all") {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.primary.copy(alpha = 0.10f))
-                        .border(1.dp, c.primary.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.primary, shade = false).clip(RoundedCornerShape(18.dp))
                         .pressable { allMatching = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -243,9 +302,10 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 }
             }
         }
-        paged(st, pager::more, pager::retry, Lucide.Ticket, "لا توجد كروت", key = { it.id }) { card ->
-            CardItem(
-                card,
+        val first = st.items.firstOrNull()?.id
+        paged(st, pager::more, pager::retry, Lucide.Ticket, "لا توجد كروت", key = { it.id }, flat = true) { card ->
+            CardLine(
+                card, line = card.id != first,
                 selected = allMatching || card.id in selected,
                 selecting = selecting,
                 onClick = {
@@ -258,6 +318,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 onLongClick = { if (!allMatching) selected = selected + card.id },
             )
         }
+        item(key = "__end") { Spacer(Modifier.height(6.dp)) }
     }
 
     if (showFilters) FiltersSheet(f, onDismiss = { showFilters = false }) { k, v -> pager.filter(k, v) }
@@ -296,6 +357,106 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
             Confirm(question, confirm = verb, danger = o == "delete", onDismiss = { op = null }) {
                 op = null
                 submit(o)
+            }
+        }
+    }
+}
+
+/** مكان الباقات حتى تصل */
+@Composable
+private fun PacksWait() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Skeleton(Modifier.padding(top = 4.dp, bottom = 26.dp, start = 34.dp, end = 34.dp).widthIn(max = 312.dp), height = PackHeight, shape = CardShape)
+        Spacer(Modifier.height(21.dp))
+    }
+}
+
+private val PackHeight = 196.dp
+
+/** الباقات بطاقات كبيرة تُسحب يميناً وشمالاً؛ والضغط على واحدة يعرض كروتها وحدها */
+@Composable
+private fun Packs(list: List<Category>, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+    val c = Theme.c
+    // تبدأ من الثانية: يظهر طرفا الجارتين فيُعرف أنها تُسحب في الاتجاهين
+    val pager = rememberPagerState(list.indexOfFirst { it.id == selected }.takeIf { it >= 0 } ?: if (list.size > 2) 1 else 0) { list.size }
+    BoxWithConstraints(Modifier.edgeToEdge()) {
+        val w = minOf(maxWidth - 84.dp, 312.dp)
+        val around = (maxWidth - w) / 2
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            HorizontalPager(
+                pager, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = around), pageSpacing = 14.dp,
+                beyondViewportPageCount = 1, key = { list[it].id },
+            ) { i ->
+                val p = list[i]
+                val on = p.id == selected
+                Box(
+                    Modifier
+                        .padding(top = 4.dp, bottom = 26.dp)
+                        .fillMaxWidth()
+                        .height(PackHeight)
+                        .graphicsLayer {
+                            val away = abs(pager.currentPage - i + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
+                            scaleY = 1f - 0.12f * away
+                            scaleX = 1f - 0.04f * away
+                        },
+                ) {
+                    Glass(
+                        Modifier.fillMaxSize(), onClick = { onPick(if (on) null else p.id) }, tint = if (on) c.primary else null,
+                        padding = PaddingValues(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 14.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            StatusDot(hex(p.color, c.primary), size = 9.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("باقة", style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+                            Image(painterResource(R.drawable.brand_mark), null, Modifier.size(32.dp))
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Text(
+                                p.name, style = Theme.t.hero.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = 36.sp),
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(stock(p.available), style = Theme.t.body, color = c.text, maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline())
+                            Text(Fmt.amount(p.price), style = Theme.t.display, color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+                            Spacer(Modifier.width(6.dp))
+                            Text(currency, style = Theme.t.title, color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+                        }
+                    }
+                }
+            }
+            if (list.size > 1) Row(Modifier.padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(list.size) { i ->
+                    val at = pager.currentPage == i
+                    val dot by animateDpAsState(if (at) 22.dp else 7.dp, label = "dot")
+                    Box(Modifier.width(dot).height(7.dp).clip(ChipShape).background(c.primaryDeep.copy(alpha = if (at) 1f else 0.28f)))
+                }
+            }
+        }
+    }
+}
+
+private fun stock(n: Int) = when {
+    n == 0 -> "لا كروت متاحة"
+    n == 1 -> "كرت واحد متاح"
+    n == 2 -> "كرتان متاحان"
+    n % 100 in 3..10 -> "${Fmt.int(n)} كروت متاحة"
+    n % 100 in 11..99 -> "${Fmt.int(n)} كرتاً متاحاً"
+    else -> "${Fmt.int(n)} كرت متاح"
+}
+
+/** المتاحة والنشطة والمباعة: كل رقم يعرض كروته */
+@Composable
+private fun Summary(n: CardCounts, onPick: (String) -> Unit) {
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(6.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            listOf(Triple("available", "متاحة", n.available ?: n.new), Triple("active", "نشطة", n.active), Triple("sold", "مباعة", n.sold)).forEachIndexed { i, (key, label, value) ->
+                if (i > 0) Box(Modifier.padding(vertical = 10.dp).width(1.dp).fillMaxHeight().background(c.stroke))
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(22.dp)).pressable { onPick(key) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text(label, style = Theme.t.body, color = c.textDim, maxLines = 1)
+                    FitText(Fmt.int(value), Theme.t.number, c.text)
+                }
             }
         }
     }

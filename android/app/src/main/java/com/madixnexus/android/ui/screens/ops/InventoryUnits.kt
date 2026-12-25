@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.ops
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -52,6 +51,7 @@ import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
@@ -61,6 +61,7 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.dayHeads
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
@@ -109,7 +110,7 @@ fun InventoryUnitsScreen(item: Long? = null, status: String? = null) {
         "الأجهزة المرقّمة",
         subtitle = itemName,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active) },
+        actions = { RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active, label = "تصفية") },
         spacing = 0.dp,
     ) {
         item(key = "status") {
@@ -169,8 +170,8 @@ private fun UnitCard(u: InvUnit, modifier: Modifier, onClick: () -> Unit) {
             IconOrb(unitIcon(u.status), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(u.item, u.mac).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(u.item, u.mac).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 unitPlace(u)?.let { place ->
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +225,7 @@ fun InventoryUnitScreen(id: Long) {
         load.data?.unit?.serial ?: "الجهاز",
         subtitle = load.data?.unit?.item,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 120.dp) { d ->
             val u = d.unit
@@ -329,7 +330,7 @@ fun InventoryUnitScreen(id: Long) {
         }
     }
     if (deleting) {
-        Confirm("حذف الجهاز ${u.serial}؟", u.item, confirm = "حذف", danger = true, onDismiss = { deleting = false }) {
+        Confirm("حذف الجهاز ${Fmt.ltr(u.serial)}؟", u.item, confirm = "حذف", danger = true, onDismiss = { deleting = false }) {
             deleting = false
             run.run("delete", onDone = { nav.popBackStack() }) { app.repo.unitDelete(id) }
         }
@@ -368,7 +369,7 @@ private fun UnitHead(u: InvUnit, onItem: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Lucide.EthernetPort, null, tint = c.textDim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(mac, style = Theme.t.mono, color = c.textDim)
+                Text(Fmt.ltr(mac), style = Theme.t.mono, color = c.textDim)
             }
         }
     }
@@ -464,8 +465,8 @@ fun InventoryMovesScreen(item: Long? = null) {
         subtitle = itemName,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active, label = "تصفية")
         },
         spacing = 0.dp,
     ) {
@@ -583,9 +584,9 @@ private fun MovesSummary(m: MovesPage, currency: String, type: String, modifier:
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tint.copy(alpha = if (on) 0.22f else if (c.dark) 0.08f else 0.06f))
-                        .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.75f) else c.stroke, RoundedCornerShape(14.dp))
+                        .glass(RoundedCornerShape(16.dp), Pane.Round, tint = if (on) tint else Color.Unspecified, shade = false)
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(if (on) Modifier.border(1.5.dp, c.mark(tint), RoundedCornerShape(16.dp)) else Modifier)
                         .pressable { onType(t.key) }
                         .padding(vertical = 10.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

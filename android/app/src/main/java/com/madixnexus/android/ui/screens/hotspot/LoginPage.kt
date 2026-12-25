@@ -53,6 +53,9 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -83,6 +86,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
@@ -106,6 +110,7 @@ import com.madixnexus.android.ui.components.Switch
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -116,10 +121,10 @@ import com.madixnexus.android.ui.nav.PagePickR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -762,10 +767,8 @@ private fun SizeMeter(label: String, used: Long, max: Long, modifier: Modifier) 
         else -> c.success
     }
     Glass(modifier, padding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("${kb(used)} / ${max / 1024}KB", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = if (f > 1f) c.danger else c.text)
-        }
+        Text(label, style = Theme.t.label, color = c.textDim)
+        Text("${kb(used)} / ${max / 1024}KB", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = if (f > 1f) c.danger else c.text)
         Spacer(Modifier.height(8.dp))
         Meter(f, color = tint)
     }
@@ -815,22 +818,23 @@ private fun ColorRow(colors: List<String>, selected: String, design: String, onS
     val c = Theme.c
     val other = selected.isNotBlank() && colors.none { it.equals(selected, ignoreCase = true) }
     Chips {
-        Swatch(hex(design), selected.isBlank(), Lucide.Sparkles) { onSelect("") }
-        colors.forEach { col -> Swatch(hex(col), col.equals(selected, ignoreCase = true)) { onSelect(col) } }
-        Swatch(if (other) hex(selected) else c.surfaceHigh, other, Lucide.Palette, iconTint = if (other) Color.White else c.textDim, onClick = onOther)
+        Swatch("لون التصميم", hex(design), selected.isBlank(), Lucide.Sparkles) { onSelect("") }
+        colors.forEachIndexed { i, col -> Swatch("لون ${i + 1}", hex(col), col.equals(selected, ignoreCase = true)) { onSelect(col) } }
+        Swatch("لون آخر", if (other) hex(selected) else c.surfaceHigh, other, Lucide.Palette, iconTint = c.textDim, onClick = onOther)
     }
 }
 
 @Composable
-private fun Swatch(color: Color, on: Boolean, icon: ImageVector? = null, iconTint: Color = Color.White, onClick: () -> Unit) {
+private fun Swatch(label: String, color: Color, on: Boolean, icon: ImageVector? = null, iconTint: Color = over(color), onClick: () -> Unit) {
     val c = Theme.c
     Box(
-        Modifier.size(40.dp).clip(CircleShape).border(2.dp, if (on) c.text else Color.Transparent, CircleShape).pressable(onClick = onClick).padding(4.dp),
+        Modifier.size(40.dp).clip(CircleShape).border(2.dp, if (on) c.text else Color.Transparent, CircleShape).pressable(onClick = onClick)
+            .semantics { contentDescription = label; selected = on }.padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight().clip(CircleShape).background(color).border(1.dp, c.stroke, CircleShape), contentAlignment = Alignment.Center) {
             when {
-                on -> Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                on -> Icon(Lucide.Check, null, tint = over(color), modifier = Modifier.size(16.dp))
                 icon != null -> Icon(icon, null, tint = iconTint, modifier = Modifier.size(16.dp))
             }
         }
@@ -846,6 +850,7 @@ private fun SwitchPanel(icon: ImageVector, title: String, checked: Boolean, onCh
             IconOrb(icon, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             Switch(checked, onChange)
         }
         AnimatedVisibility(checked) {
@@ -866,14 +871,14 @@ private fun ReadyCardRow(card: ReadyCard, onChange: ((ReadyCard) -> ReadyCard) -
             .border(1.dp, if (card.on) tint.copy(alpha = 0.35f) else c.stroke, shape).padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(4.dp).height(34.dp).clip(RoundedCornerShape(2.dp)).background(if (card.on) tint else c.strokeStrong))
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (card.on) tint else c.strokeStrong))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(card.name, style = Theme.t.bodyStrong, color = if (card.on) c.text else c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (meta.isNotEmpty()) Text(meta.dots(), style = Theme.t.caption, color = c.textDim)
             }
             Spacer(Modifier.width(8.dp))
-            Text(card.priceText, style = Theme.t.bodyStrong, color = if (card.on) tint else c.textFaint)
+            Text(card.priceText, style = Theme.t.bodyStrong, color = if (card.on) c.ink(tint) else c.textFaint)
             Spacer(Modifier.width(10.dp))
             Switch(card.on, { on -> onChange { it.copy(on = on) } })
         }
@@ -1058,8 +1063,8 @@ private fun FileRow(f: CustomFile, busy: Boolean, enabled: Boolean, onOpen: (() 
                 }
             }
         }
-        RoundIcon(Lucide.Download, { if (enabled) onDownload() }, tint = if (busy) c.textFaint else c.primary, size = 36.dp)
-        onDelete?.let { RoundIcon(Lucide.Trash2, { if (enabled) it() }, tint = c.danger, size = 36.dp) }
+        RoundIcon(Lucide.Download, { if (enabled) onDownload() }, tint = if (busy) c.textFaint else c.primary, size = 36.dp, label = "تنزيل")
+        onDelete?.let { RoundIcon(Lucide.Trash2, { if (enabled) it() }, tint = c.danger, size = 36.dp, label = "حذف") }
     }
 }
 
@@ -1081,7 +1086,7 @@ private fun Notes(p: CustomPage, dropped: List<SkippedFile>) {
 @Composable
 private fun Note(icon: ImageVector, tint: Color, label: String, refs: List<String>) {
     val c = Theme.c
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.08f)).padding(10.dp)) {
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp), tint = tint, shade = false).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
@@ -1168,8 +1173,8 @@ private fun PageRoutersPanel(d: LoginPageData, mode: String, busy: Boolean, onDe
             d.routers.forEach { r -> key(r.id) { PageRouterRow(r) } }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button("استرجاع", onRestore, Modifier.weight(1f), icon = Lucide.Undo2, tone = Tone.Neutral, enabled = active && !busy)
                 Button("نشر", onDeploy, Modifier.weight(1f), icon = Lucide.CloudUpload, enabled = d.panelOk && active && ready && !busy)
+                Button("استرجاع", onRestore, Modifier.weight(1f), icon = Lucide.Undo2, tone = Tone.Neutral, enabled = active && !busy)
             }
         }
     }

@@ -83,6 +83,7 @@ fun SeriesChart(
 ) {
     val c = Theme.c
     val t = Theme.t
+    val lines = remember(series, c.dark) { series.map { it.copy(color = c.mark(it.color)) } }
     val measurer = rememberTextMeasurer()
     val anim = remember { Animatable(0f) }
     LaunchedEffect(series) { anim.snapTo(0f); anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
@@ -94,7 +95,7 @@ fun SeriesChart(
 
     Column(modifier.fillMaxWidth()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            series.forEach { s ->
+            lines.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (s.limit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -144,8 +145,8 @@ fun SeriesChart(
             val bottom = size.height - 24.dp.toPx()
             val w = size.width - left - right
             val h = bottom - top
-            val leftScale = Scale.of(series.filter { !it.right }.flatMap { it.values }, fromZero)
-            val rightScale = Scale.of(series.filter { it.right }.flatMap { it.values }, true)
+            val leftScale = Scale.of(lines.filter { !it.right }.flatMap { it.values }, fromZero)
+            val rightScale = Scale.of(lines.filter { it.right }.flatMap { it.values }, true)
             fun x(i: Int): Float = if (n == 1) left + w / 2 else left + w * i / (n - 1)
             fun y(v: Double, s: Scale): Float = (bottom - ((v - s.lo) / (s.hi - s.lo)) * h).toFloat()
 
@@ -164,7 +165,7 @@ fun SeriesChart(
 
             clipRect(right = left + (w + 8.dp.toPx()) * anim.value) {
                 // الأعمدة أولاً لتبقى الخطوط فوقها
-                series.filter { it.bars }.forEach { s ->
+                lines.filter { it.bars }.forEach { s ->
                     val scale = if (s.right) rightScale else leftScale
                     val bw = min(w / n * 0.6f, 8.dp.toPx()).coerceAtLeast(1.5f)
                     s.values.forEachIndexed { i, v ->
@@ -173,7 +174,7 @@ fun SeriesChart(
                         drawRoundRect(s.color.copy(alpha = 0.55f), Offset(x(i) - bw / 2, yy), Size(bw, bottom - yy), CornerRadius(min(bw / 2, 3.dp.toPx())))
                     }
                 }
-                series.filter { it.limit }.forEach { s ->
+                lines.filter { it.limit }.forEach { s ->
                     val scale = if (s.right) rightScale else leftScale
                     segments(s.values.take(n)).forEach { seg ->
                         val a = Offset(x(seg.first()), y(s.values[seg.first()]!!, scale))
@@ -181,7 +182,7 @@ fun SeriesChart(
                         drawLine(s.color.copy(alpha = 0.75f), a, b, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                     }
                 }
-                series.filter { !it.bars && !it.limit }.forEachIndexed { index, s ->
+                lines.filter { !it.bars && !it.limit }.forEachIndexed { index, s ->
                     val scale = if (s.right) rightScale else leftScale
                     segments(s.values.take(n)).forEach { seg ->
                         val pts = seg.map { i -> Offset(x(i), y(s.values[i]!!, scale)) }
@@ -225,13 +226,13 @@ fun SeriesChart(
             val i = touched ?: return@Canvas
             val hx = x(i)
             drawLine(c.textFaint.copy(alpha = 0.7f), Offset(hx, top), Offset(hx, bottom), 1.dp.toPx())
-            series.filter { !it.bars && !it.limit }.forEach { s ->
+            lines.filter { !it.bars && !it.limit }.forEach { s ->
                 val v = s.values.getOrNull(i) ?: return@forEach
                 val p = Offset(hx, y(v, if (s.right) rightScale else leftScale))
                 drawCircle(s.color, 5.dp.toPx(), p)
                 drawCircle(Color.White, 2.dp.toPx(), p)
             }
-            val rows = series.filter { !it.limit }.map { s ->
+            val rows = lines.filter { !it.limit }.map { s ->
                 val v = s.values.getOrNull(i)
                 Triple(s, measurer.measure(s.label, t.caption.copy(color = c.textDim)), measurer.measure(v?.let { if (s.right) formatRight(it) else format(it) } ?: "—", t.label.copy(color = c.text), layoutDirection = LayoutDirection.Ltr))
             }
@@ -244,7 +245,7 @@ fun SeriesChart(
             val boxH = head.size.height + 4.dp.toPx() + lineH * rows.size + pad * 2
             val bx = if (hx + 14.dp.toPx() + boxW <= size.width - right) hx + 14.dp.toPx() else (hx - 14.dp.toPx() - boxW).coerceAtLeast(left)
             val by = top
-            drawRoundRect(c.surfaceHigh, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()))
+            drawRoundRect(c.raised, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()))
             drawRoundRect(c.strokeStrong, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx()))
             // صفوف بقراءة عربية: الاسم ونقطته في اليمين، والقيمة في اليسار
             drawText(head, topLeft = Offset(bx + boxW - pad - head.size.width, by + pad))

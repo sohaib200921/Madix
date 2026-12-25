@@ -4,7 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,9 +30,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private fun smoothPath(points: List<Offset>): Path {
     val p = Path()
@@ -75,6 +80,7 @@ fun AreaChart(
     val measurer = rememberTextMeasurer()
     val c = Theme.c
     val t = Theme.t
+    val ink = c.mark(color)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -82,7 +88,7 @@ fun AreaChart(
             .then(
                 if (interactive && values.size > 1) Modifier
                     .pointerInput(values) {
-                        detectDragGestures(
+                        detectHorizontalDragGestures(
                             onDragStart = { touch = idx(it.x, size.width.toFloat(), values.size) },
                             onDragEnd = { touch = null },
                             onDragCancel = { touch = null },
@@ -117,26 +123,128 @@ fun AreaChart(
             close()
         }
         clipRect(right = size.width * anim.value) {
-            drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.0f)), top, size.height))
-            drawPath(line, color.copy(alpha = 0.25f), style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round))
-            drawPath(line, color, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(fill, Brush.verticalGradient(listOf(ink.copy(alpha = 0.30f), ink.copy(alpha = 0f)), top, size.height))
+            drawPath(line, ink.copy(alpha = 0.16f), style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(line, ink, style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round))
         }
         if (anim.value >= 1f) {
             val last = pts.last()
-            drawCircle(color.copy(alpha = 0.25f), 9.dp.toPx(), last)
-            drawCircle(color, 4.5.dp.toPx(), last)
+            drawCircle(ink.copy(alpha = 0.25f), 9.dp.toPx(), last)
+            drawCircle(ink, 4.5.dp.toPx(), last)
             drawCircle(Color.White, 2.dp.toPx(), last)
         }
         touch?.let { i ->
             val p = pts[i]
             drawLine(c.textFaint, Offset(p.x, top), Offset(p.x, size.height), 1.dp.toPx())
-            drawCircle(color, 5.dp.toPx(), p)
+            drawCircle(ink, 5.dp.toPx(), p)
             drawCircle(Color.White, 2.2.dp.toPx(), p)
             val label = (labels.getOrNull(i)?.let { "$it  ·  " } ?: "") + format(values[i])
-            bubble(measurer, label, p, t.label.copy(color = c.text), c.surfaceHigh, c.strokeStrong)
+            bubble(measurer, label, p, t.label.copy(color = c.text), c.raised, c.strokeStrong)
         }
     }
 }
+
+/**
+ * رسم بطاقة الرئيسية: خط يلمع وتحته ضوؤه، وقيمة أعلى نقطة فوقها، وآخره «الآن» بنقطة بيضاء تنزل إلى المحور.
+ * السحب الأفقي عليه يقرأ أي نقطة، والعمودي يبقى لتمرير الصفحة. يُرسم من اليسار إلى اليمين دائماً.
+ */
+@Composable
+fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, format: (Double) -> String) {
+    val c = Theme.c
+    val t = Theme.t
+    val measurer = rememberTextMeasurer()
+    // يظهر مرة لكل رسم، والتحديث الصامت يبدّل الخط بلا إعادة الحركة
+    val anim = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) { anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    var touch by remember { mutableStateOf<Int?>(null) }
+    val from = if (c.dark) Color(0xFF3F86F0) else Color(0xFF4C95F5)
+    val deep = if (c.dark) Color(0xFFA9D0FF) else c.primaryDeep
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .pointerInput(values) {
+                val room = size.width - PulseEnd.toPx()
+                detectHorizontalDragGestures(onDragEnd = { touch = null }, onDragCancel = { touch = null }) { change, _ ->
+                    if (values.size > 1) touch = idx(change.position.x.coerceIn(0f, room), room, values.size)
+                }
+            },
+    ) {
+        if (values.size < 2) return@Canvas
+        val small = t.caption.copy(color = c.textDim)
+        val axis = measurer.measure("0", small).size.height
+        val floor = size.height - axis - 16.dp.toPx()
+        val top = 36.dp.toPx()
+        val right = size.width - PulseEnd.toPx()
+        val hi = values.max()
+        val lo = (values.min() - (hi - values.min()) * 0.3).coerceAtLeast(0.0)
+        val range = (hi - lo).takeIf { it > 0 } ?: 1.0
+        val low = floor - 14.dp.toPx()
+        val pts = values.mapIndexed { i, v -> Offset(right * i / (values.size - 1), if (hi <= lo) low else (low - (v - lo) / range * (low - top)).toFloat()) }
+        val line = smoothPath(pts)
+        val fill = Path().apply {
+            addPath(line)
+            lineTo(right, floor)
+            lineTo(0f, floor)
+            close()
+        }
+        val now = pts.last()
+        clipRect(right = if (anim.value >= 1f) size.width else right * anim.value) {
+            val tint = if (c.dark) Color(0xFF4C95F5) else Color(0xFF1C6FE6)
+            drawPath(fill, Brush.verticalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0f)), pts.minOf { it.y }, floor))
+            // ضوء الخط ينزل قليلاً تحته
+            translate(top = 5.dp.toPx()) {
+                drawPath(line, tint.copy(alpha = 0.08f), style = Stroke(11.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(line, tint.copy(alpha = 0.10f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
+            }
+            drawPath(line, Brush.horizontalGradient(listOf(from, deep), 0f, right), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+        }
+        fun note(text: String, x: Float, y: Float, style: TextStyle, edge: Float = 12.dp.toPx()): Float {
+            val l = measurer.measure(text, style, maxLines = 1)
+            val at = (x - l.size.width / 2f).coerceIn(edge, (size.width - edge - l.size.width).coerceAtLeast(edge))
+            drawText(l, topLeft = Offset(at, y))
+            return at
+        }
+        val base = size.height - axis - 4.dp.toPx()
+        // الساعات تحت الرسم، وما يزاحم «الآن» لا يُكتب
+        val nowX = note("الآن", now.x, base, small.copy(color = c.text, fontWeight = FontWeight.SemiBold))
+        var free = 14.dp.toPx()
+        for (k in 0..3) {
+            val i = ((values.size - 1) * (0.10f + 0.225f * k)).roundToInt()
+            val text = labels.getOrNull(i) ?: continue
+            val w = measurer.measure(text, small).size.width
+            val x = pts[i].x.coerceAtLeast(free + w / 2f)
+            if (x + w / 2 + 10.dp.toPx() > nowX) break
+            note(text, x, base, small)
+            free = x + w / 2 + 12.dp.toPx()
+        }
+        if (anim.value < 1f) return@Canvas
+        drawLine(deep.copy(alpha = 0.45f), Offset(now.x, now.y + 7.dp.toPx()), Offset(now.x, floor), 1.dp.toPx())
+        drawCircle(deep.copy(alpha = 0.18f), 11.dp.toPx(), now)
+        drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 7.5.dp.toPx(), now)
+        drawCircle(deep, 4.6.dp.toPx(), now)
+        val strong = t.label.copy(color = c.text, fontWeight = FontWeight.SemiBold)
+        val i = touch?.takeIf { it < pts.size }
+        if (i != null) {
+            val p = pts[i]
+            drawLine(c.strokeStrong, Offset(p.x, top - 8.dp.toPx()), Offset(p.x, floor), 1.dp.toPx())
+            drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 5.5.dp.toPx(), p)
+            drawCircle(deep, 5.5.dp.toPx(), p, style = Stroke(2.2.dp.toPx()))
+            bubble(measurer, (labels.getOrNull(i)?.let { "$it  ·  " } ?: "") + format(values[i]), p, t.label.copy(color = c.text), c.raised, c.strokeStrong)
+        } else if (hi > values.min()) {
+            val p = pts[values.indexOf(hi)]
+            if (p != now) {
+                drawCircle(if (c.dark) Color(0xFF0B1A38) else Color.White, 3.6.dp.toPx(), p)
+                drawCircle(deep, 3.6.dp.toPx(), p, style = Stroke(1.8.dp.toPx()))
+            }
+            val high = measurer.measure("0", strong).size.height
+            note(format(hi), p.x, p.y - high - (if (p == now) 12 else 7).dp.toPx(), strong)
+        }
+    }
+}
+
+/** ما يبقى بعد نقطة «الآن» حتى حافة البطاقة */
+private val PulseEnd = 34.dp
 
 private fun idx(x: Float, w: Float, n: Int): Int = ((x / w) * (n - 1)).toInt().coerceIn(0, n - 1).let {
     // تقريب لأقرب نقطة
@@ -144,7 +252,7 @@ private fun idx(x: Float, w: Float, n: Int): Int = ((x / w) * (n - 1)).toInt().c
     if (exact - it > 0.5f && it < n - 1) it + 1 else it
 }
 
-private fun DrawScope.bubble(measurer: TextMeasurer, text: String, at: Offset, style: androidx.compose.ui.text.TextStyle, bg: Color, border: Color) {
+private fun DrawScope.bubble(measurer: TextMeasurer, text: String, at: Offset, style: TextStyle, bg: Color, border: Color) {
     val layout = measurer.measure(text, style)
     val padH = 10.dp.toPx()
     val padV = 6.dp.toPx()
@@ -159,6 +267,7 @@ private fun DrawScope.bubble(measurer: TextMeasurer, text: String, at: Offset, s
 
 @Composable
 fun Sparkline(values: List<Double>, modifier: Modifier = Modifier, color: Color = Theme.c.primary, strokeWidth: Dp = 2.dp) {
+    val ink = Theme.c.mark(color)
     Canvas(modifier) {
         if (values.size < 2) return@Canvas
         val lo = values.min()
@@ -168,8 +277,8 @@ fun Sparkline(values: List<Double>, modifier: Modifier = Modifier, color: Color 
         val pts = values.mapIndexed { i, v -> Offset(i * stepX, (size.height - ((v - lo) / range * size.height * 0.9) - size.height * 0.05).toFloat()) }
         val line = smoothPath(pts)
         val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), Color.Transparent)))
-        drawPath(line, color, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
+        drawPath(fill, Brush.verticalGradient(listOf(ink.copy(alpha = 0.22f), ink.copy(alpha = 0f))))
+        drawPath(line, ink, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
     }
 }
 
@@ -190,6 +299,8 @@ fun BarChart(
     val c = Theme.c
     val t = Theme.t
     var touch by remember { mutableStateOf<Int?>(null) }
+    val ink = c.mark(color)
+    val top = lerp(ink, Color.White, if (c.dark) 0.35f else 0.22f)
     Canvas(
         modifier
             .fillMaxWidth()
@@ -204,8 +315,8 @@ fun BarChart(
     ) {
         if (values.isEmpty()) return@Canvas
         val labelH = 18.dp.toPx()
-        val top = 26.dp.toPx()
-        val chartH = size.height - labelH - top
+        val head = 26.dp.toPx()
+        val chartH = size.height - labelH - head
         val hi = values.max().takeIf { it > 0 } ?: 1.0
         val slot = size.width / values.size
         val barW = min(slot * 0.52f, 26.dp.toPx())
@@ -216,11 +327,11 @@ fun BarChart(
         values.forEachIndexed { i, v ->
             val h = (v / hi * chartH * anim.value).toFloat().coerceAtLeast(3.dp.toPx())
             val x = slot * i + (slot - barW) / 2
-            val y = top + chartH - h
+            val y = head + chartH - h
             val active = touch == i || (touch == null && highlightLast && i == values.lastIndex)
-            drawRoundRect(c.stroke, Offset(x, top), Size(barW, chartH), CornerRadius(barW / 2))
+            drawRoundRect(c.stroke, Offset(x, head), Size(barW, chartH), CornerRadius(barW / 2))
             drawRoundRect(
-                if (active) Brush.verticalGradient(listOf(c.accent, color)) else Brush.verticalGradient(listOf(color.copy(alpha = 0.75f), color.copy(alpha = 0.45f))),
+                if (active) Brush.verticalGradient(listOf(top, ink), y, y + h) else Brush.verticalGradient(listOf(ink.copy(alpha = 0.66f), ink.copy(alpha = 0.42f)), y, y + h),
                 Offset(x, y), Size(barW, h), CornerRadius(barW / 2),
             )
             val lbl = labels.getOrNull(i) ?: ""
@@ -244,20 +355,20 @@ data class Slice(val value: Double, val color: Color, val label: String = "")
 fun Donut(slices: List<Slice>, modifier: Modifier = Modifier, size: Dp = 140.dp, thickness: Dp = 16.dp, center: @Composable BoxScope.() -> Unit = {}) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(slices) { anim.snapTo(0f); anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-    val track = Theme.c.stroke
+    val c = Theme.c
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val stroke = thickness.toPx()
             val total = slices.sumOf { it.value }.takeIf { it > 0 } ?: 0.0
             val inset = stroke / 2
             val arcSize = Size(this.size.width - stroke, this.size.height - stroke)
-            drawArc(track, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
+            drawArc(c.stroke, 0f, 360f, false, Offset(inset, inset), arcSize, style = Stroke(stroke))
             if (total <= 0) return@Canvas
             val gap = if (slices.count { it.value > 0 } > 1) 6f else 0f
             var start = -90f
             slices.forEach { s ->
                 val sweep = (s.value / total * 360f).toFloat() * anim.value
-                if (sweep > gap) drawArc(s.color, start + gap / 2, sweep - gap, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+                if (sweep > gap) drawArc(c.mark(s.color), start + gap / 2, sweep - gap, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
                 start += sweep
             }
         }
@@ -271,14 +382,16 @@ fun RingGauge(fraction: Float, modifier: Modifier = Modifier, size: Dp = 120.dp,
     val anim = remember { Animatable(0f) }
     LaunchedEffect(fraction) { anim.animateTo(fraction.coerceIn(0f, 1f), tween(1100, easing = FastOutSlowInEasing)) }
     val track = Theme.c.stroke
-    val primary = Theme.c.primary
+    val ink = Theme.c.mark(color)
+    // ضوء خفيف في أول القوس، فتبقى الحلقة بلون واحد
+    val glow = lerp(ink, Color.White, 0.30f)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val stroke = thickness.toPx()
             val inset = stroke / 2
             val arc = Size(this.size.width - stroke, this.size.height - stroke)
             drawArc(track, 135f, 270f, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
-            drawArc(Brush.sweepGradient(listOf(primary, color, primary)), 135f, 270f * anim.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawArc(Brush.linearGradient(listOf(glow, ink)), 135f, 270f * anim.value, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
         }
         center()
     }
@@ -288,11 +401,12 @@ fun RingGauge(fraction: Float, modifier: Modifier = Modifier, size: Dp = 120.dp,
 @Composable
 fun Meter(fraction: Float, modifier: Modifier = Modifier, color: Color = Theme.c.primary, height: Dp = 6.dp) {
     val track = Theme.c.stroke
+    val ink = Theme.c.mark(color)
     Canvas(modifier.fillMaxWidth().height(height)) {
         val r = CornerRadius(size.height / 2)
         drawRoundRect(track, cornerRadius = r)
         val w = size.width * fraction.coerceIn(0f, 1f)
         // يمتلئ من اليمين في الواجهة العربية
-        if (w > 0) drawRoundRect(Brush.horizontalGradient(listOf(color.copy(alpha = 0.7f), color)), Offset(size.width - w, 0f), Size(w, size.height), r)
+        if (w > 0) drawRoundRect(Brush.horizontalGradient(listOf(ink.copy(alpha = 0.72f), ink)), Offset(size.width - w, 0f), Size(w, size.height), r)
     }
 }

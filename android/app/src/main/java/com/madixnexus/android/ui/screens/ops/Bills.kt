@@ -41,6 +41,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.Hairline
@@ -162,7 +163,7 @@ fun BillsScreen() {
     }
     paying?.let { b ->
         Confirm(
-            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = dots(b.name, Fmt.money(b.amount, currency)),
+            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = dots(Fmt.iso(b.name), Fmt.money(b.amount, currency)),
             confirm = "تسجيل الدفع", icon = Lucide.Check, onDismiss = { paying = null },
         ) {
             paying = null
@@ -170,7 +171,7 @@ fun BillsScreen() {
         }
     }
     dropping?.let { b ->
-        Confirm("حذف هذه الفاتورة؟", message = "${b.name}\nالمصاريف المسجّلة منها تبقى.", confirm = "حذف", danger = true, onDismiss = { dropping = null }) {
+        Confirm("حذف هذه الفاتورة؟", message = "${Fmt.iso(b.name)}\nالمصاريف المسجّلة منها تبقى.", confirm = "حذف", danger = true, onDismiss = { dropping = null }) {
             dropping = null
             run.run("delete:${b.id}", onDone = { done() }) { app.repo.billDelete(b.id) }
         }
@@ -226,7 +227,7 @@ private fun BillsPanel(
         }
         d.items.forEachIndexed { i, b ->
             if (i > 0) Hairline()
-            val muted = Modifier.alpha(if (b.active) 1f else 0.55f)
+            val muted = Modifier.alpha(if (b.active) 1f else Faded)
             if (wide) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -459,7 +460,6 @@ private fun BillSheet(
         Field(notes, { notes = it.take(255) }, "ملاحظات", icon = Lucide.FileText, error = err("notes"))
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 50.dp)
             Button(
                 "حفظ", {
                     onSave(
@@ -473,6 +473,7 @@ private fun BillSheet(
                 Modifier.weight(1f), icon = Lucide.Check, loading = saving,
                 enabled = name.isNotBlank() && amount.isNotBlank() && starts.isNotBlank(), height = 50.dp,
             )
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 50.dp)
         }
     }
 }

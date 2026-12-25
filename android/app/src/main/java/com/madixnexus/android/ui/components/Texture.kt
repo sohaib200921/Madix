@@ -35,9 +35,9 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
- * خلفية الصفحات كما يختارها المسؤول من صفحة التصاميم (قسم «خلفية تطبيق الأندرويد»):
- * لون (أبيض سادة، رمادي فاتح، ملوّنة بلطف) وملمس فوقه بلوني الهوية، بالقيم نفسها في ملف تنسيق الموقع.
- * الأسود الكامل بلا ملمس كما في الموقع.
+ * خلفية التطبيق كما يختارها المسؤول من صفحة التصاميم (قسم «خلفية تطبيق الأندرويد»)، والجليد أساسها كلها (Ice.kt):
+ * الأبيض جليد أزرق، والرمادي الفاتح أهدأ لوناً، والملوّنة تميل إلى لون الهوية. الملمس الأول طيّات الجليد،
+ * و«بلا» جليد أملس، والباقي يُرسم فوقه بلوني الهوية. الأسود الكامل بلا جليد ولا ملمس.
  */
 @Immutable
 data class PageSurface(
@@ -51,16 +51,7 @@ data class PageSurface(
 
 val LocalPageSurface = staticCompositionLocalOf { PageSurface() }
 
-/** ألوان الخلفية الثلاثة: الفاتح كالموقع، والداكن يبقى كحلياً إلا «ملوّنة بلطف» */
-fun pageBase(background: String, dark: Boolean, black: Boolean, primary: Color, darkBase: Color): Color = when {
-    black -> Color.Black
-    dark -> if (background == "tinted") lerp(darkBase, primary, 0.08f) else darkBase
-    background == "plain" -> Color(0xFFF3F5F9)
-    background == "tinted" -> lerp(Color(0xFFF3F5F9), primary, 0.06f)
-    else -> Color.White
-}
-
-/** طبقة الملمس فوق لون الخلفية؛ لا شيء لـ «بلا» وللأسود الكامل */
+/** طبقة الملمس فوق الجليد؛ لا شيء لـ «بلا» وللأسود الكامل */
 @Composable
 fun PageTexture(modifier: Modifier = Modifier) {
     val s = LocalPageSurface.current

@@ -67,8 +67,10 @@ import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
@@ -381,7 +383,7 @@ private fun PickSteps(picks: List<FieldPick>) {
             val done = picks.any { it.step == key }
             val tint = if (done) mark else if (key == now) c.primary else c.textFaint
             Row(
-                Modifier.weight(1f).clip(ChipShape).background(tint.copy(alpha = 0.12f)).border(1.dp, tint.copy(alpha = 0.35f), ChipShape)
+                Modifier.weight(1f).glass(ChipShape, Pane.Round, tint = tint, shade = false)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
             ) {

@@ -1,8 +1,5 @@
 package com.madixnexus.android.ui.screens.network
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -31,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,9 +46,12 @@ import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.AreaChart
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.Faded
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
@@ -71,11 +70,14 @@ import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileRows
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CablesR
@@ -112,10 +114,10 @@ fun NetworkScreen() {
 
     Screen(
         "الشبكة", back = false, refreshing = load.refreshing, onRefresh = { loader.refresh() }, bottomPadding = dockClearance(),
-        actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
+        actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         if (links.isNotEmpty()) item(key = "links") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }, tint = m.tint) }
             }
         }
@@ -146,7 +148,7 @@ fun RoutersScreen(area: Long? = null, title: String? = null) {
         "أجهزة MikroTik",
         subtitle = if (area == null) null else title ?: shown?.firstNotNullOfOrNull { it.area },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
+        actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 150.dp) { _ ->
             val list = shown.orEmpty()
@@ -195,19 +197,11 @@ private fun Summary(all: List<RouterRow>) {
     val list = all.filter { it.active && !it.connecting }
     val online = list.count { it.online }
     val users = list.sumOf { it.hotspot + it.ppp }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Pill("$online/${list.size}", "متصل", if (online == list.size) c.success else c.warning, Modifier.weight(1f))
-        Pill(Fmt.int(users), "مستخدم", c.primary, Modifier.weight(1f))
-        Pill(Fmt.int(list.count { !it.online }), "متوقف", if (list.any { !it.online }) c.danger else c.textFaint, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun Pill(value: String, label: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        FitText(value, Theme.t.number, color)
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim)
-    }
+    Figures(
+        Triple(Fmt.ltr("$online/${list.size}"), "متصل", if (online == list.size) c.success else c.warning),
+        Triple(Fmt.int(users), "مستخدم", c.primary),
+        Triple(Fmt.int(list.count { !it.online }), "متوقف", if (list.any { !it.online }) c.danger else c.textFaint),
+    )
 }
 
 @Composable
@@ -215,7 +209,7 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
     val c = Theme.c
     val st = Status.router(c, r.status)
     if (r.connecting || !r.active) {
-        Glass(Modifier.fillMaxWidth().alpha(if (r.active) 1f else 0.62f), onClick = onClick, tint = if (r.connecting) c.warning else null) {
+        Glass(Modifier.fillMaxWidth().alpha(if (r.active) 1f else Faded), onClick = onClick, tint = if (r.connecting) c.warning else null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StatusDot(if (r.connecting) c.warning else c.textFaint, pulse = r.connecting, size = 9.dp)
                 Spacer(Modifier.width(8.dp))
@@ -327,7 +321,7 @@ fun RouterScreen(id: Long) {
         name ?: "جهاز MikroTik",
         subtitle = load.data?.router?.let { listOfNotNull(it.model, it.host).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(RouterFormR(id)) }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(RouterFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }) { d ->
             val r = d.router
@@ -385,26 +379,31 @@ fun RouterScreen(id: Long) {
             }
             item(key = "stats") {
                 val st2 = a.stats
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(
-                            Lucide.Ticket, "الكروت على الجهاز", Fmt.int(st2.cardsPresent), c.violet, Modifier.weight(1f),
-                            foot = if (st2.cardsMissing > 0) "ناقصة ${Fmt.int(st2.cardsMissing)}" else "مكتملة",
-                            onClick = if (d.can.push && st2.cardsMissing > 0 && a.active) ({ push = true }) else null,
-                        )
-                        StatTile(Lucide.Users, "المشتركون", Fmt.int(st2.subscribers), c.info, Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile(
-                            Lucide.History, "جلسات اليوم", Fmt.int(st2.sessionsToday), c.success, Modifier.weight(1f),
-                            onClick = if (s.can("sessions.view")) ({ nav.navigate(SessionsR(id)) }) else null,
-                        )
-                        StatTile(
-                            Lucide.ListChecks, "المهام المعلّقة", Fmt.int(st2.pendingTasks), if (st2.pendingTasks > 0) c.warning else c.textDim, Modifier.weight(1f),
-                            onClick = if ("tasks" in a.tabs) ({ nav.navigate(RouterTabR(id, "tasks", r.name)) }) else null,
-                        )
-                    }
-                }
+                TileRows(
+                    listOf(
+                        { m ->
+                            StatTile(
+                                Lucide.Ticket, "الكروت على الجهاز", Fmt.int(st2.cardsPresent), c.violet, m,
+                                foot = if (st2.cardsMissing > 0) "ناقصة ${Fmt.int(st2.cardsMissing)}" else "مكتملة",
+                                onClick = if (d.can.push && st2.cardsMissing > 0 && a.active) ({ push = true }) else null,
+                            )
+                        },
+                        { m -> StatTile(Lucide.Users, "المشتركون", Fmt.int(st2.subscribers), c.info, m) },
+                        { m ->
+                            StatTile(
+                                Lucide.History, "جلسات اليوم", Fmt.int(st2.sessionsToday), c.success, m,
+                                onClick = if (s.can("sessions.view")) ({ nav.navigate(SessionsR(id)) }) else null,
+                            )
+                        },
+                        { m ->
+                            StatTile(
+                                Lucide.ListChecks, "المهام المعلّقة", Fmt.int(st2.pendingTasks), if (st2.pendingTasks > 0) c.warning else c.textDim, m,
+                                onClick = if ("tasks" in a.tabs) ({ nav.navigate(RouterTabR(id, "tasks", r.name)) }) else null,
+                            )
+                        },
+                    ),
+                    columns = 2,
+                )
             }
             val cables = s.can("routers.cables") && s.has("cables")
             val sections = a.tabs.mapNotNull { t -> RouterSections[t]?.let { t to it } } +
@@ -468,19 +467,19 @@ fun RouterScreen(id: Long) {
         }
     }
 
-    if (reboot) Confirm("إعادة تشغيل الجهاز؟", message = name, confirm = "إعادة تشغيل", danger = true, icon = Lucide.Power, onDismiss = { reboot = false }) {
+    if (reboot) Confirm("إعادة تشغيل الجهاز؟", message = name?.let { Fmt.iso(it) }, confirm = "إعادة تشغيل", danger = true, icon = Lucide.Power, onDismiss = { reboot = false }) {
         reboot = false
         run.run("reboot", onDone = { loader.refresh() }) { app.repo.routerReboot(id) }
     }
     disconnect?.let { row ->
-        Confirm("قطع اتصال ${row.username}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { disconnect = null }) {
+        Confirm("قطع اتصال ${Fmt.ltr(row.username)}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { disconnect = null }) {
             disconnect = null
             run.run("disc", onDone = { loader.patch { d -> d.copy(sessions = d.sessions.filterNot { it.id == row.id }) } }) { app.repo.disconnect(row.id) }
         }
     }
     if (push) {
         val missing = load.data?.admin?.stats?.cardsMissing ?: 0
-        Confirm("رفع ${Fmt.int(missing)} كرت إلى ${name.orEmpty()}؟", confirm = "رفع", icon = Lucide.CloudUpload, onDismiss = { push = false }) {
+        Confirm("رفع ${Fmt.int(missing)} كرت إلى ${Fmt.iso(name.orEmpty())}؟", confirm = "رفع", icon = Lucide.CloudUpload, onDismiss = { push = false }) {
             push = false
             run.run("push", onDone = { r -> r.jobId?.let { nav.navigate(JobR(it)) } ?: loader.refresh(silent = true) }) { app.repo.routerPushCards(id) }
         }
@@ -508,14 +507,12 @@ private fun sectionTint(tab: String): Color {
 @Composable
 private fun SectionTile(label: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Row(
-        modifier.clip(RoundedCornerShape(18.dp)).background(c.surface).border(1.dp, c.stroke, RoundedCornerShape(18.dp))
-            .pressable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconOrb(icon, color, size = 32.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+    Glass(modifier, onClick = onClick, shape = TileShape, padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(icon, color, size = 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
     }
 }
 
@@ -595,7 +592,7 @@ private fun DiagnosisText(text: String) {
 @Composable
 private fun LiveFigure(label: String, value: String, color: Color, series: List<Double>, modifier: Modifier) {
     val c = Theme.c
-    Column(modifier.clip(RoundedCornerShape(16.dp)).background(color.copy(alpha = 0.08f)).padding(12.dp)) {
+    Column(modifier.glass(RoundedCornerShape(18.dp), tint = color, shade = false).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(if (label == "تنزيل") Lucide.ArrowDown else Lucide.ArrowUp, null, tint = color, modifier = Modifier.size(14.dp))
             Spacer(Modifier.width(4.dp))
@@ -628,7 +625,7 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.username, style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text, maxLines = 1)
+                    Text(Fmt.iso(row.username), style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text, maxLines = 1)
                     row.category?.let { Spacer(Modifier.width(6.dp)); Tag(it, c.info) }
                 }
                 Text(

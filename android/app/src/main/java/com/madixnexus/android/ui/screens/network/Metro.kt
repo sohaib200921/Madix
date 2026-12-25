@@ -32,8 +32,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,10 +39,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,10 +97,13 @@ import com.madixnexus.android.data.Simulation
 import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.GlassSlider
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.PickerChip
 import com.madixnexus.android.ui.components.RoundIcon
@@ -112,14 +115,17 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.AlertsR
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.OutageR
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -321,7 +327,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
         target = key
         val row = capacity?.byKey?.get(key)
         cap = MetroModel.plain(row?.capacity)
-        peak = MetroModel.plain(row?.peak)
+        peak = MetroModel.plain(row?.peak?.let { Math.round(it * 100) / 100.0 })
     }
 
     fun fill(n: MetroNode, d: MetroWindow) {
@@ -662,9 +668,8 @@ private fun DepthToggle(on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
+            .glass(CircleShape, Pane.Lit, tint = if (on) c.primary else Color.Unspecified, shade = false)
             .clip(CircleShape)
-            .background(if (on) c.primary.copy(alpha = 0.13f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.45f) else c.stroke, CircleShape)
             .pressable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -684,17 +689,12 @@ private fun StationMap(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit) 
     val c = Theme.c
     val tree = remember(scene) { layoutTree(scene) }
     val base = LocalDensity.current
-    val tones = mapOf(
-        "up" to tone("up"), "down" to tone("down"), "suspect" to tone("suspect"), "branch" to tone("branch"),
-        "record" to tone("record"), "unknown" to tone("unknown"), "reserve" to tone("reserve"),
-    )
+    val tones = listOf("up", "down", "suspect", "branch", "record", "unknown", "reserve").associateWith { c.mark(tone(it)) }
     val dot = c.strokeStrong
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surfaceHigh.copy(alpha = 0.55f))
-            .border(1.dp, c.stroke, RoundedCornerShape(16.dp))
+            .well(RoundedCornerShape(20.dp))
             .drawBehind {
                 val step = 17.dp.toPx()
                 val r = 0.9.dp.toPx()
@@ -787,20 +787,21 @@ private fun Station(n: MetroNode, selected: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     val role = n.status
     val t = tone(role)
+    val dot = c.mark(t)
     val shape = RoundedCornerShape(14.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
             Modifier
-                .then(if (selected) Modifier.border(2.dp, t, RoundedCornerShape(17.dp)).padding(3.dp) else Modifier.padding(3.dp))
+                .then(if (selected) Modifier.border(2.dp, dot, RoundedCornerShape(17.dp)).padding(3.dp) else Modifier.padding(3.dp))
                 .clip(shape)
-                .background(c.surface)
-                .border(1.dp, t.copy(alpha = 0.5f), shape)
+                .background(c.raised)
+                .border(1.dp, dot.copy(alpha = 0.5f), shape)
                 .pressable(onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
             Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(t), contentAlignment = Alignment.Center) {
-                    Text(symbols[role] ?: "?", color = c.surface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Box(Modifier.size(24.dp).clip(CircleShape).background(dot), contentAlignment = Alignment.Center) {
+                    Text(symbols[role] ?: "?", color = over(dot), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Spacer(Modifier.width(7.dp))
                 Column(Modifier.weight(1f)) {
@@ -894,7 +895,7 @@ private fun Sessions(values: List<Long?>, at: Float, onSeek: (Float) -> Unit) {
     val c = Theme.c
     val line = c.primary
     val grid = c.stroke
-    val knob = c.surface
+    val knob = c.raised
     val max = max(1L, values.maxOfOrNull { it ?: 0L } ?: 1L).toFloat()
     Canvas(
         Modifier
@@ -1011,7 +1012,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             n.group?.let { g ->
                 val origin = scene.nodes[g.id]
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.warning, shade = false).padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
@@ -1088,19 +1089,18 @@ private fun Member(text: String, link: Boolean = false, onClick: () -> Unit) {
         style = Theme.t.label,
         color = if (link) c.primary else c.text,
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(c.surface)
-            .border(1.dp, c.stroke, RoundedCornerShape(9.dp))
+            .glass(ChipShape, Pane.Round, shade = false)
+            .clip(ChipShape)
             .pressable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
     )
 }
 
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier) {
     val c = Theme.c
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+    Column(modifier.glass(RoundedCornerShape(18.dp), shade = false).padding(horizontal = 13.dp, vertical = 10.dp)) {
         Text(label, style = Theme.t.caption, color = c.textDim)
         Text(value, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -1235,15 +1235,11 @@ private fun Expansion(vm: MetroVm, cap: MetroCapacity, sim: Simulation?) {
             Text("اشتراكات إضافية", style = Theme.t.label, color = c.textDim)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val count = MetroModel.input(vm.added, 0.0, 1_000_000.0, true)
-                val top = max(100f, min(1_000_000f, (count ?: 0.0).toFloat()))
-                @Suppress("DEPRECATION") // قيمته في MetroVm؛ البديل SliderState يحفظ نسخة ثانية منها
-                Slider(
-                    value = ((count ?: 0.0).toFloat()).coerceIn(0f, top),
-                    onValueChange = { vm.added = it.toInt().toString() },
-                    valueRange = 0f..top,
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.stroke),
-                )
+                val typed = min(1_000_000f, (count ?: 0.0).toFloat())
+                // المدى يتسع لما كُتب ولا يضيق أثناء السحب، وإلا هرب المقبض من تحت الإصبع
+                var top by rememberSaveable { mutableFloatStateOf(100f) }
+                LaunchedEffect(typed) { top = max(top, typed) }
+                GlassSlider(typed, { vm.added = it.toInt().toString() }, 0f..max(top, typed), Modifier.weight(1f))
                 NumberInput(vm.added, { vm.added = it }, null, count == null, Modifier.width(110.dp))
             }
             if (sim != null) {
@@ -1283,9 +1279,7 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
                     Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(c.surfaceHigh)
-                        .border(if (focused) 1.5.dp else 1.dp, if (invalid) c.danger else if (focused) c.primary else c.stroke, RoundedCornerShape(14.dp))
+                        .well(edge = if (invalid) c.danger else if (focused) c.primary else c.stroke, width = if (focused) 1.5.dp else 1.dp)
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -1302,7 +1296,7 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
 private fun Gauge(sim: Simulation?, limit: Double?) {
     val c = Theme.c
     val color = sim?.let { tone(it.state) } ?: c.textDim
-    val track = c.surfaceHigh
+    val track = c.track
     val tick = c.text
     val text = sim?.let { Fmt.ltr(MetroModel.number(it.ratio) + "%") } ?: "—"
     BoxWithConstraints(Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(300f / 168f)) {
@@ -1313,7 +1307,7 @@ private fun Gauge(sim: Simulation?, limit: Double?) {
             val arc = Size(260f * k, 260f * k)
             drawArc(track, 180f, 180f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             val ratio = (sim?.ratio ?: 0.0).coerceIn(0.0, 100.0).toFloat()
-            if (ratio > 0f) drawArc(color, 180f, 180f * ratio / 100f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (ratio > 0f) drawArc(c.mark(color), 180f, 180f * ratio / 100f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             rotate(((limit ?: 0.0) * 1.8 - 90).toFloat(), Offset(150f * k, 150f * k)) {
                 drawLine(tick, Offset(150f * k, 4f * k), Offset(150f * k, 36f * k), 4f * k, cap = StrokeCap.Round)
             }
@@ -1359,7 +1353,7 @@ private fun Trend(
             if (sim != null && limitV != null && addedV != null && demandV != null) {
                 val t = MetroModel.tightest(cap, row, sim, limitV, addedV, demandV)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.warning, shade = false).padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("أقل هامش على المسار المقاس", style = Theme.t.bodyStrong, color = c.warning)

@@ -3,7 +3,6 @@ package com.madixnexus.android.ui.screens.admin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -28,8 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,12 +43,14 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
@@ -66,6 +64,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TimeField
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
@@ -77,9 +76,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -323,10 +320,7 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF2AABEE), Color(0xFF229ED9), Brand.Electric))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.Send, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+            IconOrb(Lucide.Send, c.info, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -374,9 +368,10 @@ private fun Schedule(
 ) {
     val c = Theme.c
     val on = v[key] == "1"
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh.copy(alpha = 0.6f)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), shade = false).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             Switch(on, { set(key, if (it) "1" else "0") })
         }
         Spacer(Modifier.height(10.dp))
@@ -433,7 +428,7 @@ fun TelegramLinksScreen() {
     }
 
     unlink?.let { l ->
-        Confirm("إلغاء ربط ${l.name}؟", "لن تصله رسائل البوت حتى يربط حسابه من جديد.", "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
+        Confirm("إلغاء ربط ${Fmt.iso(l.name)}؟", "لن تصله رسائل البوت حتى يربط حسابه من جديد.", "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
             unlink = null
             run.run(key = "unlink:${l.id}", onDone = { pager.patch { list -> list.filterNot { it.id == l.id } } }) { app.repo.telegramUnlink(l.id) }
         }

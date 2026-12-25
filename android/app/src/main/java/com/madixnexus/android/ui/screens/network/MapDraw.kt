@@ -699,13 +699,13 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
             if (!visible(o)) return@forEach
             if (m !is Mark.Sub) spots += Rect(o, radius(m).toPx()) to rank(m)
             when (m) {
-                is Mark.Sub -> drawSub(m.s, o, Status.subscriber(c, m.s.state).color)
+                is Mark.Sub -> drawSub(m.s, o, c.mark(Status.subscriber(c, m.s.state).color))
                 is Mark.Point -> drawRouterMark(o, radius(m).toPx(), NodeColor, icons.wifi, pulse = null)
                 is Mark.Site -> {
                     drawSite(m, if (paint.replay != null) paint.replay.cell(m)?.state ?: 0 else m.state, o, icons, p)
                     badge(m, o)
                 }
-                is Mark.Router -> drawRouterMark(o, radius(m).toPx(), Status.router(c, m.r.status).color, icons.router, pulse = p.takeIf { m.r.status == "offline" })
+                is Mark.Router -> drawRouterMark(o, radius(m).toPx(), c.pin(Status.router(c, m.r.status).color), icons.router, pulse = p.takeIf { m.r.status == "offline" })
                 is Mark.Link -> Unit
             }
         }
@@ -730,7 +730,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
             val rect = labelRect(t, o, r, m is Mark.Router, above = false).takeIf(::free) ?: labelRect(t, o, r, m is Mark.Router, above = true).takeIf(::free) ?: return
             taken += rect
             labelHits += rect to m
-            drawLabel(t, rect, m, c.dark, if (m is Mark.Router) Status.router(c, m.r.status).color else null)
+            drawLabel(t, rect, m, c.dark, if (m is Mark.Router) c.mark(Status.router(c, m.r.status).color) else null)
         }
         // اسم المختار أولاً فلا يخفيه جاره
         val first = labels.firstOrNull { it.first == paint.selected }

@@ -1,9 +1,8 @@
 package com.madixnexus.android.ui.screens.admin
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,8 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.AuditPage
@@ -37,16 +35,18 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
+import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.components.paged
-import com.madixnexus.android.ui.components.sideLine
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberPager
@@ -74,12 +74,12 @@ fun AuditScreen() {
     Screen(
         "سجل العمليات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = AuditFilters.count { f.s(it).isNotBlank() }) },
+        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = AuditFilters.count { f.s(it).isNotBlank() }, label = "تصفية") },
         spacing = 0.dp,
     ) {
         item(key = "search") { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(bottom = 12.dp)) }
         paged(st, pager::more, pager::retry, Lucide.History, "لا توجد عمليات", key = { it.id }) { row ->
-            Column {
+            Column(Modifier.padding(bottom = 10.dp)) {
                 if (row.id in heads) DayHeader(row.createdAt, top = 14.dp)
                 AuditItem(row, c)
             }
@@ -89,35 +89,35 @@ fun AuditScreen() {
     if (filters) AuditFiltersSheet(f, meta, { filters = false }) { k, v -> pager.filter(k, v) }
 }
 
-/** لون الحدث حسب نوعه: إضافة، تعديل، حذف، دخول */
-private fun tone(p: Palette, action: String): Color = when {
-    action.endsWith(".delete") || action.endsWith(".destroy") || action.contains("cancel") -> p.danger
-    action.endsWith(".create") || action.endsWith(".store") || action.contains("generate") -> p.success
-    action.endsWith(".update") || action.contains("edit") -> p.primary
-    action.startsWith("login") || action.startsWith("auth") || action.contains("logout") -> p.info
-    action.contains("sale") || action.contains("payment") -> p.violet
-    else -> p.textFaint
+/** لون الحدث وأيقونته حسب نوعه: إضافة، تعديل، حذف، دخول، بيع */
+private fun tone(p: Palette, action: String): Pair<Color, ImageVector> = when {
+    action.endsWith(".delete") || action.endsWith(".destroy") || action.contains("cancel") -> p.danger to Lucide.Trash2
+    action.endsWith(".create") || action.endsWith(".store") || action.contains("generate") -> p.success to Lucide.Plus
+    action.endsWith(".update") || action.contains("edit") -> p.primary to Lucide.Pencil
+    action.startsWith("login") || action.startsWith("auth") || action.contains("logout") -> p.info to Lucide.LogIn
+    action.contains("sale") || action.contains("payment") -> p.violet to Lucide.Banknote
+    else -> p.textDim to Lucide.History
 }
 
 @Composable
 private fun AuditItem(row: AuditRow, c: Palette) {
-    val color = tone(c, row.action)
-    Row(Modifier.fillMaxWidth().sideLine(c.stroke, 2.dp, at = 10.dp)) {
-        Box(Modifier.width(22.dp), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.padding(top = 16.dp).size(10.dp).clip(CircleShape).background(color))
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            Text(row.summary.ifBlank { row.actionLabel }, style = Theme.t.body, color = c.text)
-            Spacer(Modifier.height(6.dp))
-            Chips {
-                if (row.actionLabel.isNotBlank()) Tag(row.actionLabel, color)
-                row.employee?.let { Tag(it, c.textDim, icon = Lucide.User) }
-                // الوقت والعنوان قطعة واحدة: تنزل معاً إلى سطر جديد إن ضاق السطر
-                Text(
-                    listOfNotNull(Fmt.time(row.createdAt), row.ip?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString("  "),
-                    style = Theme.t.caption, color = c.textFaint, maxLines = 1, softWrap = false, modifier = Modifier.padding(vertical = 4.dp),
-                )
+    val (color, icon) = tone(c, row.action)
+    Glass(Modifier.fillMaxWidth(), shape = TileShape, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            IconOrb(icon, color, size = 36.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(row.summary.ifBlank { row.actionLabel }, style = Theme.t.body, color = c.text)
+                Spacer(Modifier.height(7.dp))
+                Chips {
+                    if (row.actionLabel.isNotBlank()) Tag(row.actionLabel, color)
+                    row.employee?.let { Tag(it, c.textDim, icon = Lucide.User) }
+                    // الوقت والعنوان قطعة واحدة: تنزل معاً إلى سطر جديد إن ضاق السطر
+                    Text(
+                        listOfNotNull(Fmt.time(row.createdAt), row.ip?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString("  "),
+                        style = Theme.t.caption, color = c.textFaint, maxLines = 1, softWrap = false, modifier = Modifier.padding(vertical = 4.dp),
+                    )
+                }
             }
         }
     }

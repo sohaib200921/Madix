@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -50,8 +52,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -80,7 +84,7 @@ fun Context.findActivity(): FragmentActivity? {
 
 /** حقل رمز التحقق: خانات منفصلة للأرقام */
 @Composable
-fun CodeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, length: Int = 6, onDone: (() -> Unit)? = null) {
+fun CodeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, length: Int = 6, failed: Boolean = false, onDone: (() -> Unit)? = null) {
     val c = Theme.c
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
@@ -98,17 +102,19 @@ fun CodeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
             singleLine = true,
             cursorBrush = SolidColor(Color.Transparent),
-            decorationBox = {
+            textStyle = TextStyle(color = Color.Transparent),
+            decorationBox = { inner ->
+                // النص نفسه لا يُرى: خاناته هي ما يُقرأ
+                Box(Modifier.size(1.dp).graphicsLayer { alpha = 0f }) { inner() }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     repeat(length) { i ->
                         val ch = value.getOrNull(i)?.toString() ?: ""
                         val active = i == value.length
                         Box(
                             Modifier
-                                .size(width = 46.dp, height = 56.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(c.surfaceHigh)
-                                .border(if (active) 1.6.dp else 1.dp, if (active) c.primary else c.stroke, RoundedCornerShape(14.dp)),
+                                .weight(1f, fill = false)
+                                .size(width = 50.dp, height = 58.dp)
+                                .well(RoundedCornerShape(17.dp), if (failed) c.danger else if (active) c.primary else c.stroke, if (active || failed) 1.6.dp else 1.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(ch, style = Theme.t.title.copy(fontSize = 24.sp), color = c.text, textAlign = TextAlign.Center)
@@ -132,16 +138,14 @@ fun DateField(value: String, onChange: (String) -> Unit, label: String, modifier
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
+                .well(edge = if (error != null) c.danger else c.stroke)
                 .pressable(haptic = false) { open = true }
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(value.replace('-', '/').ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(value.replace('-', '/').ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = Theme.t.body.fontSize))
             if (clearable && value.isNotBlank()) {
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
             }
@@ -175,13 +179,13 @@ fun DateDialog(value: String, onPick: (String) -> Unit, onDismiss: () -> Unit, m
             }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
         },
         dismissButton = { TextButton(onDismiss) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-        colors = DatePickerDefaults.colors(containerColor = c.surface),
+        colors = DatePickerDefaults.colors(containerColor = c.raised),
     ) {
         DatePicker(
             state = state,
             showModeToggle = false,
             colors = DatePickerDefaults.colors(
-                containerColor = c.surface, titleContentColor = c.textDim, headlineContentColor = c.text,
+                containerColor = c.raised, titleContentColor = c.textDim, headlineContentColor = c.text,
                 weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
                 todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
                 yearContentColor = c.text, selectedYearContainerColor = c.primary,
@@ -197,7 +201,7 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, label: String, modifier: Modifi
     Column(modifier) {
         Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         Row(
-            Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+            Modifier.fillMaxWidth().height(54.dp).well(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(54.dp).pressable { onChange((value + step).coerceAtMost(max)) }, contentAlignment = Alignment.Center) {
@@ -231,16 +235,13 @@ fun <T> ChoiceRow(label: String?, options: List<T>, selected: T?, text: (T) -> S
         Chips {
             options.forEach { o ->
                 val on = o == selected
-                val tint = color(o) ?: c.primary
-                Box(
-                    Modifier
-                        .clip(ChipShape)
-                        .background(if (on) tint.copy(alpha = 0.18f) else c.surfaceHigh)
-                        .border(1.dp, if (on) tint.copy(alpha = 0.6f) else c.stroke, ChipShape)
-                        .pressable(haptic = false) { onSelect(o) }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                Row(
+                    Modifier.chip(on).pressable(haptic = false) { onSelect(o) }.padding(horizontal = 15.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(text(o), style = Theme.t.label, color = if (on) tint else c.textDim)
+                    color(o)?.let { Bead(it, on) }
+                    Text(text(o), style = Theme.t.label, color = if (on) Color.White else c.textDim)
                 }
             }
         }
@@ -268,7 +269,7 @@ fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifi
 fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, subtitle: String? = null) {
     val c = Theme.c
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(16.dp))
+        modifier.fillMaxWidth().well()
             .pressable(haptic = false) { onChange(!checked) }.padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -280,6 +281,7 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
             Text(title, style = Theme.t.body, color = c.text)
             if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim)
         }
+        Spacer(Modifier.width(12.dp))
         Switch(checked, onChange)
     }
 }
@@ -297,9 +299,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(1.dp, if (error != null) c.danger else c.stroke, RoundedCornerShape(16.dp))
+                .well(edge = if (error != null) c.danger else c.stroke)
                 .pressable(haptic = false) { step = 1 }
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -307,7 +307,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
             Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             // التاريخ ثم الساعة بترتيب القراءة، كما تُعرض الأوقات في بقية التطبيق
-            Text(value.replace('-', '/').replace(" ", "  ").ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(value.replace('-', '/').replace(" ", "  ").ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = Theme.t.body.fontSize))
             if (clearable && value.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
@@ -327,12 +327,12 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
                 }) { Text("التالي", color = c.primary, style = Theme.t.bodyStrong) }
             },
             dismissButton = { TextButton({ step = 0 }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-            colors = DatePickerDefaults.colors(containerColor = c.surface),
+            colors = DatePickerDefaults.colors(containerColor = c.raised),
         ) {
             DatePicker(
                 state = state, showModeToggle = false,
                 colors = DatePickerDefaults.colors(
-                    containerColor = c.surface, titleContentColor = c.textDim, headlineContentColor = c.text,
+                    containerColor = c.raised, titleContentColor = c.textDim, headlineContentColor = c.text,
                     weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
                     todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
                     yearContentColor = c.text, selectedYearContainerColor = c.primary,
@@ -346,7 +346,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: now.hour, parts.getOrNull(1)?.toIntOrNull() ?: now.minute, is24Hour = true)
         AlertDialog(
             onDismissRequest = { step = 0 },
-            containerColor = c.surface,
+            containerColor = c.raised,
             confirmButton = {
                 TextButton({
                     onChange("%s %02d:%02d".format(java.util.Locale.US, date, state.hour, state.minute))
@@ -359,7 +359,7 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
                     TimePicker(
                         state,
                         colors = TimePickerDefaults.colors(
-                            clockDialColor = c.surfaceHigh, selectorColor = c.primary, containerColor = c.surface,
+                            clockDialColor = c.track, selectorColor = c.primary, containerColor = c.raised,
                             timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
                             timeSelectorSelectedContentColor = c.text,
                             clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
@@ -380,9 +380,7 @@ fun TimeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
     val shape = RoundedCornerShape(14.dp)
     Row(
         modifier
-            .clip(shape)
-            .background(c.surfaceHigh)
-            .border(1.dp, if (error) c.danger else c.stroke, shape)
+            .well(shape, if (error) c.danger else c.stroke)
             .pressable(enabled = enabled, haptic = false) { open = true }
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +396,7 @@ fun TimeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: 8, parts.getOrNull(1)?.toIntOrNull() ?: 0, is24Hour = true)
         AlertDialog(
             onDismissRequest = { open = false },
-            containerColor = c.surface,
+            containerColor = c.raised,
             confirmButton = {
                 TextButton({
                     onChange("%02d:%02d".format(java.util.Locale.US, state.hour, state.minute))
@@ -411,7 +409,7 @@ fun TimeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
                     TimePicker(
                         state,
                         colors = TimePickerDefaults.colors(
-                            clockDialColor = c.surfaceHigh, selectorColor = c.primary, containerColor = c.surface,
+                            clockDialColor = c.track, selectorColor = c.primary, containerColor = c.raised,
                             timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
                             timeSelectorSelectedContentColor = c.text,
                             clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
@@ -444,14 +442,14 @@ fun UnitField(
         trailing = {
             Box {
                 Row(
-                    Modifier.clip(ChipShape).background(c.primary.copy(alpha = 0.12f)).pressable(haptic = false) { open = true }.padding(horizontal = 11.dp, vertical = 7.dp),
+                    Modifier.clip(ChipShape).background(c.wash(c.primary, chip = true)).pressable(haptic = false) { open = true }.padding(horizontal = 11.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(units.firstOrNull { it.first == unit }?.second ?: unit, style = Theme.t.label, color = c.primary)
                     Spacer(Modifier.width(4.dp))
                     Icon(Lucide.ChevronDown, null, tint = c.primary, modifier = Modifier.size(14.dp))
                 }
-                DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surfaceHigh, border = BorderStroke(1.dp, c.stroke)) {
+                DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.raised, border = BorderStroke(1.dp, c.stroke)) {
                     units.forEach { (k, l) ->
                         DropdownMenuItem(
                             text = { Text(l, style = Theme.t.body, color = if (k == unit) c.primary else c.text) },
@@ -479,3 +477,9 @@ fun splitRate(rate: String?): Pair<String, String> {
 
 /** قيمة ووحدة إلى صيغة RouterOS (10M، 512k)؛ الفارغ يبقى فارغاً */
 fun joinRate(value: String, unit: String): String = if (value.isBlank()) "" else value.trim() + unit
+
+/** لون الخيار نقطةً قبل اسمه، بحلقة بيضاء حين تكون شريحته زرقاء */
+@Composable
+fun Bead(color: Color, on: Boolean) {
+    Box(Modifier.size(9.dp).background(if (on) Color.White else color, CircleShape).padding(1.5.dp).background(color, CircleShape))
+}

@@ -41,6 +41,7 @@ import com.madixnexus.android.data.SystemSettings
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.EmptyState
@@ -60,7 +61,6 @@ import com.madixnexus.android.ui.nav.BackupsR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.CopyCode
 import com.madixnexus.android.ui.screens.network.DotLabel
 import com.madixnexus.android.ui.theme.Palette
@@ -133,7 +133,7 @@ private fun Identity(d: SystemSettings, values: Map<String, String>, onClick: ()
 @Composable
 private fun SectionTile(s: SettingsSection, tint: Color, summary: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Glass(modifier.height(128.dp), onClick = onClick, tint = tint) {
+    Glass(modifier.height(146.dp), onClick = onClick) {
         IconOrb(sectionIcon(s.icon), tint)
         Spacer(Modifier.weight(1f))
         Text(s.title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

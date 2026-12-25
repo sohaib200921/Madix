@@ -19,7 +19,6 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -107,7 +106,10 @@ import com.madixnexus.android.core.map.mercY
 import com.madixnexus.android.core.map.metersPerPx
 import com.madixnexus.android.core.map.worldPx
 import com.madixnexus.android.data.with
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Status
+import com.madixnexus.android.ui.components.glass
+import com.madixnexus.android.ui.components.gleam
 import com.madixnexus.android.ui.components.motionAllowed
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.screens.subs.tint
@@ -465,9 +467,9 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
             val picked = s.mark.key == paint.selected?.key
             when (val m = s.mark) {
                 is Mark.Site -> drawTower(v, s.ground, half.toDouble(), up(m), towerColor(m.state), picked, path)
-                is Mark.Sub -> drawSub(m.s, s.o, Status.subscriber(c, m.s.state).color, s.k)
+                is Mark.Sub -> drawSub(m.s, s.o, c.mark(Status.subscriber(c, m.s.state).color), s.k)
                 is Mark.Point -> drawRouterMark(s.o, radius(m).toPx() * s.k, NodeColor, icons.wifi, pulse = null)
-                is Mark.Router -> drawRouterMark(s.o, radius(m).toPx() * s.k, Status.router(c, m.r.status).color, icons.router, pulse = pulse.takeIf { m.r.status == "offline" })
+                is Mark.Router -> drawRouterMark(s.o, radius(m).toPx() * s.k, c.pin(Status.router(c, m.r.status).color), icons.router, pulse = pulse.takeIf { m.r.status == "offline" })
                 is Mark.Link -> Unit
             }
             if (picked && s.mark !is Mark.Site) drawCircle(Picked, radius(s.mark).toPx() * s.k + 4.dp.toPx(), s.o, style = Stroke(3.dp.toPx()))
@@ -484,7 +486,7 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
             if (taken.any { it.overlaps(rect) }) return@forEach
             taken += rect
             labelHits += rect to m
-            drawLabel(t, rect, m, c.dark, if (m is Mark.Router) Status.router(c, m.r.status).color else null)
+            drawLabel(t, rect, m, c.dark, if (m is Mark.Router) c.mark(Status.router(c, m.r.status).color) else null)
         }
     }
 }
@@ -641,12 +643,10 @@ private fun Disc(label: String, on: Boolean = false, onClick: () -> Unit, conten
     val c = Theme.c
     Box(
         Modifier
-            .size(42.dp)
+            .size(44.dp)
             .shadow(4.dp, CircleShape)
+            .then(if (on) Modifier.gleam(CircleShape, glow = 0.dp) else Modifier.background(c.surface, CircleShape).glass(CircleShape, Pane.Round))
             .clip(CircleShape)
-            .background(c.surface)
-            .background(if (on) c.primary else c.glass)
-            .border(1.dp, if (on) c.primary else c.stroke, CircleShape)
             .pressable(onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,

@@ -1,8 +1,6 @@
 package com.madixnexus.android.ui.screens.ops
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +25,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.Repo
@@ -40,7 +37,12 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.Pane
+import com.madixnexus.android.ui.components.chip
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.sideMelt
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
@@ -117,14 +119,12 @@ internal fun <T> Rail(
     val state = rememberLazyListState()
     val index = items.indexOfFirst(selected)
     LaunchedEffect(index) { if (index > 0) state.animateScrollToItem((index - 1).coerceAtLeast(0)) }
-    LazyRow(modifier, state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(modifier.sideMelt(state), state = state, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         itemsIndexed(items) { _, it ->
             val on = selected(it)
             Row(
                 Modifier
-                    .clip(ChipShape)
-                    .background(if (on) c.brandBrush else SolidColor(c.surface))
-                    .border(1.dp, if (on) Color.Transparent else c.stroke, ChipShape)
+                    .chip(on)
                     .pressable { onSelect(it) }
                     .padding(horizontal = if (small) 12.dp else 14.dp, vertical = if (small) 8.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -144,8 +144,8 @@ internal fun <T> Rail(
 internal fun ClearChip(label: String, tint: Color, modifier: Modifier = Modifier, icon: ImageVector? = null, onClear: () -> Unit) {
     Row(
         modifier
+            .glass(ChipShape, Pane.Round, tint = tint, shade = false)
             .clip(ChipShape)
-            .background(tint.copy(alpha = 0.14f))
             .pressable(onClick = onClear)
             .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -213,9 +213,7 @@ internal fun SubscriberField(
                 Modifier
                     .padding(top = 6.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.surfaceHigh)
-                    .border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+                    .well(),
             ) {
                 val shown = results.take(6)
                 shown.forEachIndexed { i, r ->
@@ -234,7 +232,7 @@ internal fun SubscriberField(
                         Icon(Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(r.name.ifBlank { r.username }, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(Fmt.iso(r.name.ifBlank { r.username }), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(r.username, r.phone?.takeIf { it.isNotBlank() }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
                         }
                     }

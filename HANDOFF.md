@@ -15,12 +15,17 @@
    - الدخول: `owner1` / `Owner12345` على شبكة `galaxy-net`، وهي التي تحمل كل البيانات التجريبية.
    - جهاز MikroTik التجريبي اسمه «مختبر MADIX»، ويتصل بمحاكي RouterOS في `dev/ros_mock.py` على المنفذ 18728.
    - `start` يشغّل المحاكيات الأربعة أيضاً: RouterOS (18728)، والمساعد `ai_mock.py` (8099)، وGoogle `google_mock.py` (8097)، وتيليجرام `tg_mock.py` (8098، ويسجّل كل طلب في `/tmp/tg_calls.jsonl`).
-   - بيانات أغنى للصفحات الجديدة: `php dev/seed-fleet.php /srv/madix` (الخطوط والروابط والمسارات والفواتير والعمولات والحوادث)، و`php dev/seed-map.php /srv/madix` (الخريطة). وصفحة دخول خاصة للتجربة في `dev/own-page` (تُضغط وتُرفع من «صفحتي»).
+   - بيانات أغنى للصفحات الجديدة: `php dev/seed-fleet.php /srv/madix` (الخطوط والروابط والمسارات والفواتير والعمولات والحوادث)، و`php dev/seed-map.php /srv/madix` (الخريطة)، و`php dev/seed-tour.php /srv/madix` (قراءات آخر يوم، وبوت تيليجرام وDrive وهميان، ورسائل SMS، وأجهزة مرقّمة). وصفحة دخول خاصة للتجربة في `dev/own-page` (تُضغط وتُرفع من «صفحتي»).
 4. **تحقق أن كل شيء سليم:** تأكد أن البناء والاختبارات تنجح (القسم 4) قبل أي تعديل.
 5. **التواصل:** ردّ على المستخدم بالعربي دائماً، بلهجة بسيطة ورسائل قصيرة، وأعطه تحديثاً قصيراً كل فترة.
 6. **سجل التسليم:** بعد كل رفع، أضف سطراً في «سجل التسليم» آخر هذا الملف.
 
-## 0.0 توقيع تطبيق الأندرويد (3.1.0 موقّع)
+## 0.0 توقيع تطبيق الأندرويد (3.1.0 موقّع، و3.2.0 بانتظار موافقة المستخدم)
+
+**3.2.0 هي التصميم الجليدي الزجاجي (رقم البناء 320).** لا توقّعها قبل أن يجرّبها المستخدم على هاتفه ويوافق:
+- عنده نسخة تجربة `release/trial/Madix-Nexus-3.2.0-trial.apk`، من `./gradlew :app:assembleTrial`: سرعة النسخة النهائية وحجمها، لكن بمفتاح debug واسم حزمة آخر (`.trial`)، فتُثبَّت بجانب تطبيقه ولا تمس بياناته. مفتاح debug يتغير مع كل حاوية، فنسخة تجربة من جلسة أخرى تحتاج حذف التي قبلها.
+- **ملفات خط ثمانية ليست في المستودع:** اطلب من المستخدم رفع ملف الخط مرة أخرى في كل جلسة جديدة، وضع الثلاثة في `~/.fonts/thmanyah` قبل البناء.
+- بعد نشر 3.2.0 الموقّعة احذف `release/trial/`.
 
 الملف الموقّع `release/Madix-Nexus-3.1.0.apk` على فرع `sohaib/amazing-clarke-9zgc6w`، وبصمته في README. الخطوات نفسها لكل إصدار بعده، لأن المفتاح عند المستخدم وحده:
 
@@ -122,7 +127,8 @@
   - `int(Number?)`، `plain`، `compact`، `shortMoney`، `signed`، `ltr(s)`، `date`، `dateTime`، و`ago(s)`: «الآن»، «منذ N د»، «أمس hh:mm»...
   - `dots(...)` يجمع أجزاء السطر بـ «·» بمسافة لا تنكسر. لا تكتب `"$name · $number"` بيدك.
   - محاور الرسوم أرقام مستديرة: `nice` و`niceBytes`، و`ChartScale` في `ui/screens/ops/Reports.kt`.
-- `Prose.kt`: النوع `Prose` لحقول الجمل الآتية من الخادم (للعرض فقط)؛ يمر بـ `Fmt.prose` فلا يقلب اختلاط العربي باللاتيني ترتيب الأرقام.
+- `Prose.kt`: النوع `Prose` لحقول الجمل الآتية من الخادم (للعرض فقط)؛ يمر بـ `Fmt.prose` فلا يقلب اختلاط العربي باللاتيني ترتيب الأرقام، ولو كان رقماً وحده بإشارة أو وحدة («+936»، «300 Mbps»).
+- **كل كود يُكتب وحده يُعزل:** نص بلا اتجاه يُرسم باتجاه الواجهة، فيظهر `68:D7:9A` معكوساً `9A:D7:68`. لعنوان MAC أو رقم تسلسلي أو اسم مستخدم `Fmt.ltr`، ولما قد يكون عربياً `Fmt.iso`، و`Fmt.id` لـ #12، و`Fmt.device` لتاريخ يأتي من MikroTik، و`Fmt.path` لاسم ملف طويل فينكسر عند علاماته.
 - `Digits.kt`: `String.latin()` و`amountInput()`. الأرقام العربية والفاصلة «٫» تتحوّل عند الكتابة، لأن الخادم يقرأ «12٫5» صفراً.
 - `field/` (`FieldStore`، `FieldWork`، `FieldJob`): العمل الميداني بلا إنترنت: المهام والزيارات المنتظرة مشفّرة على الجهاز، ولكل زيارة إيصال ثابت فلا تُسجَّل مرتين، والمرفوضة لا تُعاد إلا بطلب الفني.
 - `Chime.kt` صوت غرفة التحكم، و`net/Reach.kt` حالة الاتصال.
@@ -170,24 +176,47 @@
     - `loaded(load, retry, skeleton, skeletonHeight){ d -> }`.
     - `rememberRunner()` يعطي `run(key, success, onUndo, onError, onDone){ ActionResult }`، و `fetch`، و `err(field)`، و `isBusy`.
     - `Stretched(min, top, bottom){}` للصفحات التي بلا قائمة: تملأ الشاشة الطويلة وتتمرّر على القصيرة. لا تضع ابناً بـ `weight` داخل عمود يتمرّر، فهو ينضغط.
-  - `Surfaces.kt`: `Backdrop`، `Glass(onClick, padding, tint)`، `IconOrb`، `StatusDot`، `Tag(onHero)`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`، و `Modifier.softShadow(shape, tint)` لظل الفاتح الناعم.
-  - `Daylight.kt`: `Blueprint(sky, grid, glow)` طبقة خلفية الفاتح: سماء، توهّجات، شبكة مخطط تتلاشى مع علامات «+»، وحبيبات.
-  - `Controls.kt`: `Button(tone = Brand/Neutral/Danger/Success)`، `RoundIcon`، `Field`، `Modifier.pressable`.
+    - `ownHead = true`: البطاقة الأولى تحمل العنوان (كرت، مشترك) فلا يتكرر كبيراً فوقها.
+  - `Surfaces.kt`: `Glass(onClick, shape, padding, tint)`، `StatusDot`، `Tag`، `SectionTitle`، `InfoRow`، `InfoCard`، `Hairline`، `Facts`، و`Figures` (صف أرقام القسم)، و`Banner` (شريط التنبيه الوحيد في التطبيق)، و`Modifier.bubble`.
+  - `Ice.kt` و`GlassPane.kt` و`GlassBar.kt`: الخلفية والزجاج، انظر «التصميم الجليدي الزجاجي» تحت.
+  - `Controls.kt`: `Button(tone = Brand/Neutral/Danger/Success)`، `RoundIcon`، `Field`، `Segmented`، `Modifier.pressable`، `Modifier.chip(on)`، `Modifier.choice(on, tint)` لكل ما يُختار في نموذج، `Modifier.well` لكل حقل أو صندوق غائر (على الصفحة زجاج، وداخل البطاقة طبقة مسطحة)، `Modifier.trough` لمجرى التبويبات، و`Modifier.gleam` للأزرق اللامع.
   - `Inputs.kt`: `ChoiceRow`، `ToggleRow`، `Stepper`، `UnitField`، ووحدات `TimeUnits`/`DataUnits`/`RateUnits` مع `splitRate`/`joinRate` (10M ⇄ "10" + "M").
   - `Rows.kt`: `StatTile`، `ActionChip`، و `Status.router(c, status)`.
   - `Feedback.kt`: `Confirm`، `Sheet`، `EmptyState`، `ErrorState`، `Skeleton`.
   - `Composer.kt`: حقل الكتابة أسفل المحادثات (المساعد، المحادثات، التذاكر) مع رأس اختياري.
   - `Icons.kt`: `AppIcon` و`IconOrb` و`iconPlate`؛ كل أيقونة في لوحة تمر بها. المقاسات 12 و14 و16 و18 و20 و22 و24 و28 فقط.
-  - `ChipTrack.kt`: سطر شرائح تبقى شريحته المختارة ظاهرة. لا تستعمل `bringIntoView` داخل قائمة: يحرّك الصفحة كلها ويقطع تمرير المستخدم.
+  - `ChipTrack.kt`: سطر شرائح تبقى شريحته المختارة ظاهرة، و`Modifier.sideScroll(state)` و`Modifier.sideMelt(state)` لكل صف يُسحب أفقياً: يمتد إلى حافة الشاشة ويتلاشى عندها، فلا تُقص شريحة عند الهامش. لا تستعمل `bringIntoView` داخل قائمة: يحرّك الصفحة كلها ويقطع تمرير المستخدم.
   - `Reorder.kt` (`OrderSheet`): لوحة ترتيب واحدة بالسحب للباقات والأصناف والإعلانات والاختصارات.
-  - أيضاً: `Charts.kt`، `SeriesChart.kt`، `Motion.kt`، `PhotoView.kt`، `Export.kt`، `Location.kt`، `Days.kt`، `Constellation.kt`.
+  - أيضاً: `Charts.kt`، `SeriesChart.kt`، `Motion.kt`، `PhotoView.kt`، `Export.kt`، `Location.kt`، `Days.kt`.
 - `icons/Lucide`: أيقونات Lucide بلونين: خط بسماكة 1.75 وظل داخلي 0.2. في المسار: `T` خط مع ظل، و`G` ظل وحده، و`F` مصمت. لا توجد أيقونة Navigation.
 - `theme/Theme.kt`:
   - `Palette`: Dark، Black، Light. الألوان: bg, surface, surfaceHigh, stroke, text, textDim, textFaint, primary, accent, success, warning, danger, info, violet, glow.
-  - `Type`: hero, display, title, heading, number, body, bodyStrong, label, caption, mono.
+  - `Type`: hero, display, title, heading, number, body, bodyStrong, label, caption, mono. العناوين والأرقام بخط ثمانية، والباقي IBM Plex Sans Arabic.
   - `MadixTheme(mode)` يفرض RTL، و `hex(value, fallback)`.
+- `theme/Faces.kt`: خط ثمانية (Thmanyah Serif Display).
+  - **رخصته تمنع نشر ملفه، والمستودع عام:** ملفاته الثلاثة (`ThmanyahSerifDisplay-Regular/Medium/Bold.ttf`) لا تُرفع أبداً. يعطيها المستخدم من [font.thmanyah.com](https://font.thmanyah.com/)، وتوضع في `~/.fonts/thmanyah` (أو `MADIX_FONTS`).
+  - مهمة `sealFonts` تضعها في التطبيق مخلوطة، و`Faces` يفكها إلى مجلد التطبيق الخاص. من دونها يُبنى التطبيق بخط Alexandria، و`dev/release-apk.sh` يتوقف حتى لا تخرج نسخة بخط غيره.
+  - ليس فيه علامة `₪`، فتُرسم من خط الجهاز. وذيل الياء ينزل تحت السطر، فارتفاع السطر الزائد كله أسفله.
 - `shell/`: `Main.kt`، و`Menu.kt` القائمة الجانبية، و`Dock.kt` الشريط السفلي، و`Quick.kt` اختصارات الزر الأوسط التي يختارها المستخدم.
 - `screens/`: admin، assistant، auth، cards، home، hotspot، more، network، ops، platform، sales، settings، subs.
+
+### التصميم الجليدي الزجاجي (اختيار المستخدم، 2026-12-25)
+كل الشاشات عليه بلا استثناء. المستخدم رفض قبله تصاميم «برموز وأفكار غريبة» وتصاميم «جداول جافة»: يريد الراقي النظيف الرسمي.
+- **الخلفية** (`Ice.kt`): موجات زرقاء هادئة، صورة واحدة لكل مقاس ووضع مع نسخة مموّهة صغيرة منها. `Backdrop` في جذر `App.kt` يرسمها مرة واحدة، والمتداخل شفاف. ما يغطي الشاشة كلها (قفل، حساب موقوف) يأخذ `solid = true`.
+- **الزجاج** (`GlassPane.kt`): `Modifier.glass(shape, pane, tint, shade)` يرسم النسخة المموّهة في مكانها ثم الطبقة واللمعة والحافة، فلا تمويه حي ولا بطء. الأنواع: `Card` و`Round` (دوائر وشرائح وأرقام) و`Lit` (المختار).
+  - ما كان داخل زجاج أو نافذة (`LocalOnGlass`) يصير طبقة شفافة مسطحة تلقائياً.
+  - `surfaceHigh` و`glass` و`stroke` و`strokeStrong` و`track` ألوان شفافة: لا تضع عليها `.copy(alpha = …)`، فهو يستبدل شفافيتها ويصير مربعاً أبيض في الداكن.
+  - الوضع الأسود بلا خلفية، والزجاج فيه طبقة رمادية خفيفة.
+- **الشريط السفلي** (`GlassBar.kt` و`Dock.kt`): «القاع الدائري» الذي اعتمده المستخدم، كبسولة زجاج فيها حفرة على قد زر +. هذا وحده زجاج حي: تمويه وانكسار على أندرويد 13 وأحدث، وتمويه فقط على 12، وطبقة شبه مصمتة على الأقدم.
+- **الألوان فوق الزجاج** (كلها من `Palette`):
+  - ألوان المعاني في الفاتح غامقة لتُقرأ نصاً، فلو خُففت فوق الأزرق لاتسخت. استعمل `wash(color)` لأرضية بطاقة، و`wash(color, chip = true)` لوسم أو قطعة صغيرة، و`mark(color)` لشريط أو حلقة أو نقطة أو خط رسم. لا يُكتب بـ `mark`.
+  - `ink(color, least)` للون من البيانات (فئة، موقع) حين يصير كلمة أو أيقونة: يغمّقه أو يفتّحه حتى يُقرأ.
+  - `pin(color)` لعلامة الخريطة التي فوقها أيقونة بيضاء: واحد في الوضعين. و`over(color)` للكتابة أو العلامة فوق لون مصمت: أزرق الداكن باهت، فالأبيض لا يُرى عليه. و`BadgeRed` لشارة العدد.
+  - `Faded` شفافية الصف المتوقف أو الملغى، و`Tag` على الصفحة نفسها حبة زجاج وعلى البطاقة لون مسطح.
+  - `down` و`up` لخطي التنزيل والرفع، و`series` لسلاسل الرسم بترتيبها، و`heat(f)` لخريطة الذروة. اختيرت لتتمايز لضعيف تمييز الألوان أيضاً، فلا تستعمل `primary` مع `violet` في رسم واحد.
+- **لا أشرطة ملوّنة على جوانب البطاقات:** البطاقة كلها تأخذ `tint` لما يحتاج انتباهاً (`accent` في `ListRow`)، والباقي وسوم.
+- **صفحة الدخول** (`screens/auth/Login.kt`): أُزيل مشهد المدينة القديم. الشعار فوق الخلفية وتحته بطاقة زجاجية واحدة تتبدل خطواتها بداخلها (الدخول، والشبكة، ورمز التحقق)، وبالعرض الشعار في جهة والبطاقة في الأخرى.
+- **القائمة الجانبية** (`Menu.kt`): كقائمة الموقع، كل قسم رئيسي يفتح أقسامه بفروع. تُفتح من تبويب «القائمة» في الشريط. زر ☰ العائم أعلى الشاشات (3.0.1) أزيل مع هذا التصميم.
 
 ### أنماط مهمة
 - **تصميم وحدة جديدة:** الوحدة تُفتح من «المزيد» في `more/More.kt` بالشرط `s.can("<perm>") && s.has("<feature>")`.
@@ -197,11 +226,11 @@
 - **أدوات إدارة الكروت** في `screens/cards/AdminKit.kt`: `CouponShape(at)` شكل التذكرة بثقبين جانبيين، `ColorSwatches`، `MultiChip`، `RouterScope` (كل أجهزة MikroTik أو أجهزة محددة)، و `seconds()`/`bytes()` لمعاينة الحدود. وفي `Categories.kt`: `CategoryTicket` (تُستعمل للمعاينة الحية في النموذج)، وفي `Import.kt`: `ShortFields` لخيارات الأرقام المختصرة.
 - **نماذج قابلة للاختبار:** كل ViewModel نموذج في إدارة الكروت فيه `fill(values)` و `body()`؛ الشاشة ترسل `vm.body()`، واختبار `data/CardAdminFlowTest` يرسل الشيء نفسه للخادم المحلي ويتحقق أن الحفظ دون تعديل لا يغيّر أي قيمة.
 - **رفع الملفات:** `ApiClient.upload(path, fields, Upload(field, name, mime, bytes))` بـ multipart، واختيار الملف بـ `ActivityResultContracts.OpenDocument` (مثال: `screens/cards/Import.kt`، حد 10 ميغابايت كالخادم).
-- **مساعدات حزمة network الداخلية:** `Banner`، `DotLabel`، `Figures`، `MiniAction`، `CodeBox`، `matches()`.
-- **الوضع الفاتح:** كل لون من `Theme.c`، ولا ألوان مكتوبة يدوياً إلا ما يخص الداكن داخل `if (c.dark)`. البطاقات `Glass` تأخذ الظل والحافة المتدرجة تلقائياً. الوسم فوق خلفية ملوّنة (hero) يأخذ `onHero = true`.
+- **مساعدات حزمة network الداخلية:** `DotLabel`، `CodeBox`، `matches()`.
+- **الوضع الفاتح:** هو الافتراضي. كل لون من `Theme.c`، ولا ألوان مكتوبة يدوياً إلا ما يخص الداكن داخل `if (c.dark)`. البطاقات `Glass` تأخذ الظل والحافة تلقائياً.
 - **النص العربي:** لا `letterSpacing` سالب في أي نمط؛ minikin لا يطبّقه على العربية المتصلة لكن Compose يحسبه في العرض فتنكسر الكلمة («الشبك» ثم «ة»). يحرسه `TypeTest`. للأرقام والعناوين التي قد تطول استعمل `autoSize = TextAutoSize.StepBased(...)` بدل القص.
 - **الأزرار العائمة:** داخل `ActionBar` يعطي `LocalAfloat` الزر أرضية مصمتة، فلا يبين النص من خلفه.
-- **حقلان في سطر:** `FieldPair({…},{…})` يصيران فوق بعضهما على الهاتف. والسر المحفوظ (رمز بوت، مفتاح مزوّد) يظهر نقاطاً مع إزالة عبر `SavedSecret`.
+- **حقلان في سطر:** `FieldPair({…},{…})` يصيران فوق بعضهما على الهاتف، وكذلك زران باسمين طويلين. و`Grid(even = true)` يسوّي ارتفاع بلاطات الصف (ليس لما فيه شرائح تلتف). والسر المحفوظ (رمز بوت، مفتاح مزوّد) يظهر نقاطاً مع إزالة عبر `SavedSecret`.
 - **الخريطة** (`screens/network/Map.kt`):
   - `Camera`: المركز بإحداثيات Mercator والتكبير، ويُحفظ مع تدوير الشاشة. كل الرسم على `Canvas` واحد بترتيب الموقع: البلاطات (مكان الناقصة يُرسم من الأب أو الأبناء)، ثم الروابط بألوانها، ثم العلامات، ثم الأسماء دون تراكب (تحت العلامة، وإلا فوقها).
   - الإيماءات: سحب وقرص مع دفع، ونقرتان للتكبير، والضغط يختار أعلى علامة كالموقع ثم الاسم ثم الأقرب.
@@ -378,12 +407,18 @@ cd android
 ./gradlew :app:testDebugUnitTest --max-workers=2 --no-configuration-cache -q
 # 3) لقطات الشاشة، والصور تخرج في app/build/shots/
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.CableShots" --max-workers=2 --no-configuration-cache -q
-# 3ب) جولة على 158 لقطة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
-#     truncated.txt كل نص مقطوع بنقاط، وorder.txt كلمات ظهرت بغير ترتيبها (سطر metro فيه تنبيه كاذب). لشاشات بعينها: TOUR_ONLY=home,cards
-#     المقاسات الأخرى: TallShots (الصفحة كاملة)، WideShots (لوحي)، LandShots (هاتف بالعرض)، OfflineShots، LoginShots، BackdropShots
+# 3ب) جولة على 214 لقطة بالفاتح والداكن من الخادم المحلي (تُتخطى إن لم يعمل). الصور في app/build/shots/tour/<light|dark>/
+#     truncated.txt كل نص مقطوع بنقاط، و[كلمة مكسورة] على سطرين، و[حقل] قيمته أطول منه. وorder.txt كلمات رُسمت بغير ترتيبها. لشاشات بعينها: TOUR_ONLY=home,cards
+#     المتوقع فيهما: كود hotspot (كتلة أوامر)، ونص login-page المتحرك، وعنوان job الطويل في الشريط العلوي (كامل داخل الصفحة)، ورابط الخادم حين يلتف
+#     مع TOUR_ONLY فقط: TallShots (الصفحة كاملة)، WideShots (لوحي)، LandShots (هاتف بالعرض)، OfflineShots، BlackShots (الوضع الأسود). ودونه: LoginShots، BackdropShots
+#     TallShots أوفاها: تُظهر ما تحت حافة الشاشة أيضاً، فابدأ بها بعد أي تعديل. وOfflineShots لشاشات الفني وحدها: TOUR_ONLY=field,field-task
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور (اختصرها بـ TOUR_ONLY=home)
 #     -Pforks=3 يوزّع الأصناف على ثلاث عمليات. لا تشغّل بناءين معاً
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" -Pforks=2 --max-workers=2 --no-configuration-cache -q
+#     الجولة نفسها على ثلاثة أجزاء معاً، في نحو ثلث الوقت:
+TOUR_PARTS=1 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourPart*" -Pforks=3 --max-workers=4 --no-configuration-cache -q
+#     وضوح كل نص من بكسلات الصور (TOUR_TEXTS=1 مع الجولة، ثم):
+python3 ../dev/contrast.py app/build/shots/tour/light
 # 3ج) Lint: يجب ألا يكون في app/build/reports/lint-results-debug.xml أي <issue>
 ./gradlew :app:lintDebug --max-workers=2 --no-configuration-cache -q
 cd ..
@@ -425,7 +460,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 - **اختبارات Compose:** تستعمل `androidx.compose.ui.test.junit4.v2.createComposeRule`، لأن الأولى موقوفة.
 - **نتائج الاختبارات من الذاكرة المؤقتة:** `testDebugUnitTest` بلا `--rerun` قد يُستعاد `FROM-CACHE`، فتظهر نتائج قديمة بتخطي اختبارات التكامل. شغّله دائماً بـ `--rerun` والخادم المحلي يعمل.
 - **اختبارات التكامل على عملية واحدة:** لا تشغّل `testDebugUnitTest` كاملاً بـ `-Pforks=2` أو أكثر والخادم المحلي يعمل: `BatchFlowTest` يولّد كروتاً بطول 9 فيحفظه الخادم افتراضياً، ويفشل `CardAdminFlowTest.moduleSettingsSavedAsIs` إن عمل معه في اللحظة نفسها.
-- **بعد `dev/local-server.sh setup` جديد:** شغّل `dev/seed-fleet.php` و`dev/seed-map.php` قبل الاختبارات (الأول يفعّل ميزة الفني)، واضبط لشبكة `galaxy-net` بوتاً وهمياً (`notify.telegram_token` و`notify.telegram_chat`) واربط Drive بمحاكي Google. من دونها تفشل `OfflineShots` و`SettingsFlowTest.outageAlertLimitsAndEscalation` وتُتخطى اختبارات الفني وDrive.
+- **بعد `dev/local-server.sh setup` جديد:** شغّل `dev/seed-fleet.php` ثم `dev/seed-map.php` ثم `dev/seed-tour.php` قبل الاختبارات (الأول يفعّل ميزة الفني، والأخير يضبط البوت وDrive الوهميين ويملأ قراءات آخر يوم، فأعده إن مرّت ساعات)، واضغط `dev/own-page` في ملف ZIP وارفعه إلى `hotspot/page/custom` (لصور `page-file*`). من دونها تفشل `OfflineShots` و`SettingsFlowTest.outageAlertLimitsAndEscalation` وتُتخطى اختبارات الفني وDrive.
 - **`ModalNavigationDrawer` يطلب التركيز حين يُفتح:** يذهب لأول عنصر يقبله داخله، وهو حقل البحث، فتظهر لوحة المفاتيح. لذلك إطار `SideMenu` عليه `focusTarget()`.
 - **`ModalDrawerSheet(drawerState, …)`** يضيف تصغيراً مع سحب الرجوع. التطبيق يستعمل النسخة بلا `drawerState` ومعها `BackHandler` خاص.
 - **إعادة تسمية مجلد موارد:** قد يفشل الدمج التزايدي بعدها بـ `mipmap/ic_launcher not found`. أعد الدمج كاملاً: `./gradlew :app:mergeDebugResources --rerun :app:packageDebugResources --rerun :app:processDebugResources`.
@@ -489,7 +524,7 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
   - `data/LoginPageFlowTest`: تكامل مع الخادم المحلي.
   - إدخالات `RoutesTest`.
   - 65 شاشة في الجولة.
-  - لقطة الخادم غير مضمّنة، لأن النسخة المحلية منصة فيرد `/server` بـ 404.
+  - لقطة الخادم من ردّ تجريبي (`serverStatus` في `TourShots.kt` عبر `MockWebServer`)، لأن النسخة المحلية منصة فيرد `/server` بـ 404.
 
 ### المهمة 4: ميزات المنصة (#13) — اكتملت
 **الخادم:** commit «Mobile API: platform features…» في الباتش، ومتحكمه `MobilePlatformController`. كله داخل `if (\App\Core\Platform::enabled())`.
@@ -745,4 +780,5 @@ python3 -c "import re,glob;b=re.compile('[\\u200b-\\u200f\\u202a-\\u202e\\u2066-
 | 2026-12-25 | أندرويد 3.1.0 (فرع `claude/madix-android-3.1.0`) | `e491c31` | `dev/release-apk.sh` يبني ويوقّع وينشر، ويقف عند أي مفتاح غير مفتاح النسخ المنشورة، و`.gitignore` في الجذر يمنع رفع المفاتيح. الشريحة المختارة في سطور الفلاتر تظهر وحدها دون تحريك الصفحة (`ChipTrack.kt`). README وهذا الملف على 3.1.0 و2.9.0. **التالي:** توقيع الملف بمفتاح المستخدم (القسم 0.0) |
 | 2026-12-25 | أندرويد 3.1.0 (فرع `claude/madix-android-3.1.0`) | (هذا الرفع) | جُرّب `dev/release-apk.sh` كاملاً بمفتاح تجريبي على نسخة جانبية: بنى ووقّع وحدّث README. ووقف عند غياب كلمة المرور، وكلمة خاطئة، ومفتاح آخر، ومفتاح داخل المستودع، وتعديلات غير مرفوعة. ويقف الآن أيضاً خارج أي فرع، لأن رابط README على اسم الفرع |
 | 2026-12-25 | توقيع 3.1.0 (فرع `sohaib/amazing-clarke-9zgc6w`) | `1aecafe` | **`release/Madix-Nexus-3.1.0.apk` موقّع** بمفتاح النسخ المنشورة (رقم البناء 310، 6,648,041 بايت، SHA-256 `1cc686b8…`) من شيفرة `6e9b9ac` بلا تغيير، وشهادته هي شهادة 3.0.1 نفسها. رفض Maven Central التنزيل بـ 429، فاستُعملت مرآة Google بموافقة المستخدم على تلك الحاوية وحدها. لم يُجرَّب على هاتف حقيقي. التالي: ملاحظات المستخدم بعد التجربة |
-| 2026-12-25 | توقيع 3.1.0 (فرع `sohaib/amazing-clarke-9zgc6w`) | (هذا الرفع) | فحص شيفرة 3.1.0 بعد التوقيع: 256 اختباراً ناجحة بلا تخطٍّ (الجولة على الرئيسية فقط، `TOUR_ONLY=home`)، وLint بلا ملاحظة. رابط README نُزّل وطابقت بصمته الملف الموقّع. أُضيف إلى «مطبّات معروفة» ما يلزم الخادم المحلي الجديد قبل الاختبارات |
+| 2026-12-25 | توقيع 3.1.0 (فرع `sohaib/amazing-clarke-9zgc6w`) | `89fdf6e` | فحص شيفرة 3.1.0 بعد التوقيع: 256 اختباراً ناجحة بلا تخطٍّ (الجولة على الرئيسية فقط، `TOUR_ONLY=home`)، وLint بلا ملاحظة. رابط README نُزّل وطابقت بصمته الملف الموقّع. أُضيف إلى «مطبّات معروفة» ما يلزم الخادم المحلي الجديد قبل الاختبارات |
+| 2026-12-25 | التصميم الجليدي الزجاجي (فرع `sohaib/amazing-clarke-9zgc6w`) | (هذا الرفع) | **كل شاشات التطبيق بتصميم المستخدم الجديد** (3.2.0، رقم البناء 320، غير موقّعة): خلفية جليدية وبطاقات زجاج، وخط ثمانية للعناوين والأرقام، والشريط السفلي «القاع الدائري»، والقائمة الجانبية كقائمة الموقع (كل قسم يفتح أقسامه)، وصفحة دخول جديدة. الجولة صارت 214 لقطة بعد إضافة 53 كانت ناقصة، ومعها إصلاح ما كشفته: كلام مقطوع، وعناوين MAC وأرقام بإشارة كانت معكوسة. ولكل زر دائري اسم يقرؤه قارئ الشاشة. الفحوص: 275 اختباراً بلا فشل (6 منها هي الجولة وتُشغَّل وحدها)، وLint بلا ملاحظة، والجولة الكاملة فاتحاً وداكناً نجحت قبل آخر تعديلات النوافذ وتُعاد مع الرفع التالي. النسخة التجريبية المذكورة في 0.0 لم تُبنَ بعد. لم تُجرَّب على هاتف حقيقي |

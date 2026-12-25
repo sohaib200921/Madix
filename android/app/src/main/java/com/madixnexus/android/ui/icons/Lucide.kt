@@ -5,6 +5,7 @@
 package com.madixnexus.android.ui.icons
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -29,7 +30,22 @@ private fun lucide(name: String, vararg paths: String): ImageVector = ImageVecto
     }
 }.build()
 
+/** أيقونة ممتلئة للقسم المفتوح في الشريط: [body] مصمت، و[holes] تُفرَّغ منه، وحولها [lines] */
+private fun filled(name: String, body: String, holes: String = "", vararg lines: String): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+    val ink = SolidColor(Color.Black)
+    addPath(pathData = addPathNodes(body + holes), pathFillType = PathFillType.EvenOdd, fill = ink)
+    for (p in listOf(body, *lines)) {
+        addPath(pathData = addPathNodes(p), stroke = ink, strokeLineWidth = Line, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+    }
+}.build()
+
 object Lucide {
+    val HouseFill: ImageVector by lazy { filled("HouseFill", "M9 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2h-4v-6a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1Z") }
+    val NetworkFill: ImageVector by lazy { filled("NetworkFill", "M17 16H21A1 1 0 0 1 22 17V21A1 1 0 0 1 21 22H17A1 1 0 0 1 16 21V17A1 1 0 0 1 17 16ZM3 16H7A1 1 0 0 1 8 17V21A1 1 0 0 1 7 22H3A1 1 0 0 1 2 21V17A1 1 0 0 1 3 16ZM10 2H14A1 1 0 0 1 15 3V7A1 1 0 0 1 14 8H10A1 1 0 0 1 9 7V3A1 1 0 0 1 10 2Z", "", "M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3", "M12 12V8") }
+    val TicketFill: ImageVector by lazy { filled("TicketFill", "M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z", "M12.2 6.6h1.6v2.4h-1.6ZM12.2 10.8h1.6v2.4h-1.6ZM12.2 15h1.6v2.4h-1.6Z") }
+    val UsersFill: ImageVector by lazy { filled("UsersFill", "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2ZM5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0Z", "", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75") }
+    val ShoppingCartFill: ImageVector by lazy { filled("ShoppingCartFill", "M5.12 7h16l-1.65 7.43a2 2 0 0 1-1.95 1.57H8.71a2 2 0 0 1-2-1.58ZM7 21a1 1 0 1 0 2 0a1 1 0 1 0 -2 0ZM18 21a1 1 0 1 0 2 0a1 1 0 1 0 -2 0Z", "", "M2.05 2.05h2L5.12 7") }
+    val LayoutGridFill: ImageVector by lazy { filled("LayoutGridFill", "M4 3H9A1 1 0 0 1 10 4V9A1 1 0 0 1 9 10H4A1 1 0 0 1 3 9V4A1 1 0 0 1 4 3ZM15 3H20A1 1 0 0 1 21 4V9A1 1 0 0 1 20 10H15A1 1 0 0 1 14 9V4A1 1 0 0 1 15 3ZM15 14H20A1 1 0 0 1 21 15V20A1 1 0 0 1 20 21H15A1 1 0 0 1 14 20V15A1 1 0 0 1 15 14ZM4 14H9A1 1 0 0 1 10 15V20A1 1 0 0 1 9 21H4A1 1 0 0 1 3 20V15A1 1 0 0 1 4 14Z") }
     val LayoutDashboard: ImageVector by lazy { lucide("LayoutDashboard", "TM4 3H9A1 1 0 0 1 10 4V11A1 1 0 0 1 9 12H4A1 1 0 0 1 3 11V4A1 1 0 0 1 4 3Z", "TM15 3H20A1 1 0 0 1 21 4V7A1 1 0 0 1 20 8H15A1 1 0 0 1 14 7V4A1 1 0 0 1 15 3Z", "TM15 12H20A1 1 0 0 1 21 13V20A1 1 0 0 1 20 21H15A1 1 0 0 1 14 20V13A1 1 0 0 1 15 12Z", "TM4 16H9A1 1 0 0 1 10 17V20A1 1 0 0 1 9 21H4A1 1 0 0 1 3 20V17A1 1 0 0 1 4 16Z") }
     val Router: ImageVector by lazy { lucide("Router", "TM4 14H20A2 2 0 0 1 22 16V20A2 2 0 0 1 20 22H4A2 2 0 0 1 2 20V16A2 2 0 0 1 4 14Z", "M6.01 18H6", "M10.01 18H10", "M15 10v4", "M17.84 7.17a4 4 0 0 0-5.66 0", "M20.66 4.34a8 8 0 0 0-11.31 0") }
     val Server: ImageVector by lazy { lucide("Server", "TM4 2H20A2 2 0 0 1 22 4V8A2 2 0 0 1 20 10H4A2 2 0 0 1 2 8V4A2 2 0 0 1 4 2Z", "TM4 14H20A2 2 0 0 1 22 16V20A2 2 0 0 1 20 22H4A2 2 0 0 1 2 20V16A2 2 0 0 1 4 14Z", "M6 6L6.01 6", "M6 18L6.01 18") }

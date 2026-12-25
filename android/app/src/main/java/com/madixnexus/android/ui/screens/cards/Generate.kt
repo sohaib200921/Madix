@@ -1,25 +1,17 @@
 package com.madixnexus.android.ui.screens.cards
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,17 +40,19 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
-import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.PickTile
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.Stepper
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.ToggleRow
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.BatchR
 import com.madixnexus.android.ui.nav.GenerateR
@@ -197,8 +187,8 @@ fun GenerateScreen(category: Long?) {
             item(key = "categories") {
                 Column {
                     Label("الفئة")
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        d.categories.forEach { cat -> CategoryTile(cat, cat.id == vm.categoryId) { vm.categoryId = cat.id } }
+                    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        d.categories.forEach { cat -> PickTile(cat.name, Fmt.amount(cat.price), "متاح ${Fmt.int(cat.available)}", hex(cat.color), cat.id == vm.categoryId) { vm.categoryId = cat.id } }
                     }
                     run.err("category_id")?.let { ErrText(it) }
                 }
@@ -312,35 +302,6 @@ internal fun Panel(icon: ImageVector, title: String, trailing: (@Composable RowS
     }
 }
 
-/** فئة كتذكرة صغيرة ملونة: الاسم والسعر والمتاح */
-@Composable
-private fun CategoryTile(cat: Category, on: Boolean, onClick: () -> Unit) {
-    val color = hex(cat.color)
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .width(150.dp)
-            .height(104.dp)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.5f))))
-            .border(if (on) 2.5.dp else 0.dp, if (on) Color.White else Color.Transparent, shape)
-            .pressable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Text(cat.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
-            FitText(Fmt.amount(cat.price), Theme.t.number, Color.White)
-            Text("متاح ${Fmt.int(cat.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
-        }
-        if (on) {
-            Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(14.dp))
-            }
-        }
-    }
-}
-
 /** معاينة رمز بالإعدادات الحالية: تتغير مع الطول ونوع الرموز والبادئة */
 @Composable
 private fun Preview(vm: GenerateModel) {
@@ -352,9 +313,8 @@ private fun Preview(vm: GenerateModel) {
     val password = remember(sample, vm.passwordMode, vm.passwordLength) {
         if (vm.passwordMode == "same") sample else (1..vm.passwordLength.coerceIn(1, 32)).joinToString("") { Random.nextInt(10).toString() }
     }
-    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.08f)).border(1.dp, c.primary.copy(alpha = 0.25f), shape).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(TileShape, tint = c.primary, shade = false).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

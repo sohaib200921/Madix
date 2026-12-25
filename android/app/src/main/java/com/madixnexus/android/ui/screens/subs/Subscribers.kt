@@ -3,8 +3,6 @@ package com.madixnexus.android.ui.screens.subs
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +42,7 @@ import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Bead
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.Chips
@@ -63,11 +62,13 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.chip
 import com.madixnexus.android.ui.components.chipSpot
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberChipTrack
 import com.madixnexus.android.ui.components.rememberExporter
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.SmartImportR
@@ -79,7 +80,6 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.shell.dockClearance
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 
 private val States = listOf(
@@ -137,8 +137,8 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         bottomPadding = if (root) dockClearance() else 120.dp,
         actions = {
             // تصدير المشتركين بالفلاتر الحالية، كقائمة «تصدير» في الموقع
-            if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() })
+            if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() }, label = "تصفية")
             if (s.can("subscribers.manage")) {
                 if (s.has("smart_import")) RoundIcon(Lucide.ClipboardPaste, { nav.navigate(SmartImportR) }, label = "استيراد ذكي")
                 RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary, label = "مشترك جديد")
@@ -146,7 +146,7 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         },
     ) {
         if (links.isNotEmpty()) item(key = "links") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }, tint = m.tint) }
             }
         }
@@ -186,7 +186,7 @@ private fun Overview(k: SubscriberCounts, selected: String, onState: (String) ->
                 FitText(Fmt.int(k.all), Theme.t.display, c.text)
                 Text("مشترك", style = Theme.t.label, color = c.textDim)
             }
-            Pulse(Fmt.int(k.online), "متصل الآن", Brand.Mint, live = true, on = selected == "online") { onState("online") }
+            Pulse(Fmt.int(k.online), "متصل الآن", c.success, live = true, on = selected == "online") { onState("online") }
             Spacer(Modifier.width(8.dp))
             Pulse(Fmt.int(k.debt), "عليهم مستحقات", c.violet, on = selected == "debt") { onState("debt") }
         }
@@ -205,7 +205,7 @@ private fun Overview(k: SubscriberCounts, selected: String, onState: (String) ->
                             .height(10.dp)
                             .graphicsLayer { this.alpha = alpha }
                             .clip(ChipShape)
-                            .background(Status.subscriber(c, key).color)
+                            .background(c.mark(Status.subscriber(c, key).color))
                             .pressable(scaleTo = 0.94f) { onState(key) },
                     )
                 }
@@ -217,14 +217,14 @@ private fun Overview(k: SubscriberCounts, selected: String, onState: (String) ->
 @Composable
 private fun Pulse(value: String, label: String, color: Color, live: Boolean = false, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
-    val bg by animateColorAsState(if (on) color.copy(alpha = 0.16f) else Color.Transparent, label = "pulse")
+    val bg by animateColorAsState(if (on) c.wash(color, chip = true) else Color.Transparent, label = "pulse")
     Column(
         Modifier.clip(RoundedCornerShape(16.dp)).background(bg).pressable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.End,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (live) {
-                StatusDot(color, pulse = true, size = 7.dp)
+                StatusDot(c.live, pulse = true, size = 7.dp)
                 Spacer(Modifier.width(6.dp))
             }
             Text(value, style = Theme.t.title, color = color, maxLines = 1)
@@ -239,28 +239,24 @@ private fun StateRail(selected: String, counts: SubscriberCounts?, onSelect: (St
     val c = Theme.c
     val track = rememberChipTrack(selected)
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(track.scroll).padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().sideScroll(track.scroll).padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         States.forEach { (key, label) ->
             val on = key == selected
             val color = if (key.isEmpty()) c.primary else Status.subscriber(c, key).color
-            val bg by animateColorAsState(if (on) color.copy(alpha = 0.18f) else c.surfaceHigh, label = "rail")
-            val stroke by animateColorAsState(if (on) color.copy(alpha = 0.55f) else c.stroke, label = "rail-b")
             Row(
                 Modifier
                     .chipSpot(track, key)
-                    .clip(ChipShape)
-                    .background(bg)
-                    .border(1.dp, stroke, ChipShape)
+                    .chip(on)
                     .pressable { onSelect(key) }
-                    .padding(horizontal = 13.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
-                if (key.isNotEmpty()) Dot(color, 7.dp)
-                Text(label, style = Theme.t.label, color = if (on) c.text else c.textDim, maxLines = 1)
-                counts?.let { Text(Fmt.int(it.of(key)), style = Theme.t.caption, color = if (on) color else c.textFaint) }
+                if (key.isNotEmpty()) Bead(c.mark(color), on)
+                Text(label, style = Theme.t.label, color = if (on) Color.White else c.textDim, maxLines = 1)
+                counts?.let { Text(Fmt.int(it.of(key)), style = Theme.t.caption, color = if (on) Color.White else c.textFaint) }
             }
         }
     }

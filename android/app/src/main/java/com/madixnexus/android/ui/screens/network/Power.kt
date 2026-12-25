@@ -174,7 +174,7 @@ fun PowerDetailScreen(id: Long) {
                 item(key = "chart") {
                     HistoryChart(
                         Lucide.Zap, "الجهد", c.accent, volts(s.low), volts(s.high), s.labels,
-                        pair(ChartSeries("متوسط الجهد", s.avg, c.accent), ChartSeries("أدنى جهد", s.min, c.info)), r.warn, r.crit,
+                        pair(ChartSeries("متوسط الجهد", s.avg, c.down), ChartSeries("أدنى جهد", s.min, c.up)), r.warn, r.crit,
                     ) { "${Fmt.one(it)} V" }
                 }
             } else item(key = "nochart") { EmptyState(Lucide.ChartLine, "لا توجد قراءات في هذه الفترة") }
@@ -182,7 +182,7 @@ fun PowerDetailScreen(id: Long) {
                 item(key = "temp") {
                     HistoryChart(
                         Lucide.Thermometer, "الحرارة", c.violet, degrees(s.heatLow), degrees(s.heatHigh), s.heatLabels,
-                        pair(ChartSeries("متوسط الحرارة", s.heatAvg, c.violet), ChartSeries("أعلى حرارة", s.heatMax, c.info)), d.heat?.limits?.getOrNull(0), d.heat?.limits?.getOrNull(1),
+                        pair(ChartSeries("متوسط الحرارة", s.heatAvg, c.up), ChartSeries("أعلى حرارة", s.heatMax, c.down)), d.heat?.limits?.getOrNull(0), d.heat?.limits?.getOrNull(1),
                     ) { "${Fmt.one(it)}°" }
                 }
             } else {

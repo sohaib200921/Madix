@@ -62,6 +62,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -243,8 +244,8 @@ private fun LoginsPanel(
 private fun LoginRow(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
     val c = Theme.c
     val tint = when {
-        r.strange -> c.danger.copy(alpha = 0.07f)
-        !r.ok -> c.warning.copy(alpha = 0.07f)
+        r.strange -> c.wash(c.danger)
+        !r.ok -> c.wash(c.warning)
         else -> Color.Transparent
     }
     Row(
@@ -258,7 +259,7 @@ private fun LoginRow(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
             Text(Fmt.date(r.at), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
         }
         Text(r.router.orEmpty(), style = Theme.t.body, color = c.text, modifier = cell(1), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(r.user, style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = cell(2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(Fmt.ltr(r.user), style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = cell(2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(r.address?.let { Fmt.ltr(it) } ?: "—", style = Theme.t.body, color = if (r.address == null) c.textFaint else c.text, modifier = cell(3), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(cell(4)) { if (r.via != null) Tag(r.via, c.textDim) else Text("—", style = Theme.t.body, color = c.textFaint) }
         Box(cell(5)) { LoginResultTag(r) }
@@ -287,7 +288,7 @@ private fun KnownButton(text: String, busy: Boolean, onClick: () -> Unit) {
         Modifier
             .height(32.dp)
             .clip(RoundedCornerShape(11.dp))
-            .background(color.copy(alpha = 0.12f))
+            .background(Theme.c.wash(color, chip = true))
             .pressable(enabled = !busy, onClick = onClick)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -312,7 +313,7 @@ private fun LoginCard(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.user, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Fmt.ltr(r.user), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(8.dp))
                 LoginResultTag(r)
             }
@@ -339,8 +340,7 @@ private fun RouterMenu(d: DeviceLoginsPage, router: Long?, onRouter: (Long?) -> 
     Box {
         Row(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (router != null) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+                .choice(router != null)
                 .pressable { open = true }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

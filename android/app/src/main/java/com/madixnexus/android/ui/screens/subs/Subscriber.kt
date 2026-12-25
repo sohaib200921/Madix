@@ -1,8 +1,6 @@
 package com.madixnexus.android.ui.screens.subs
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,16 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,13 +49,18 @@ import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
 import com.madixnexus.android.ui.components.ActionGrid
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
-import com.madixnexus.android.ui.components.Constellation
+import com.madixnexus.android.ui.components.Fact
+import com.madixnexus.android.ui.components.Facts
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.InfoCard
 import com.madixnexus.android.ui.components.InfoRow
@@ -75,14 +70,17 @@ import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Status
-import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Stepper
+import com.madixnexus.android.ui.components.Tag
+import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.coord
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.MapR
 import com.madixnexus.android.ui.nav.SiteR
@@ -93,7 +91,6 @@ import com.madixnexus.android.ui.screens.cards.NotesCard
 import com.madixnexus.android.ui.screens.cards.OptionRow
 import com.madixnexus.android.ui.screens.cards.PasswordSheet
 import com.madixnexus.android.ui.screens.network.SessionCard
-import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
@@ -137,13 +134,14 @@ fun SubscriberScreen(id: Long) {
         d?.subscriber?.name ?: "المشترك",
         subtitle = d?.subscriber?.plan,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (d?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(SubscriberFormR(id)) }) },
+        actions = { if (d?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(SubscriberFormR(id)) }, label = "تعديل") },
+        ownHead = true,
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 220.dp) { data ->
             val sub = data.subscriber
             item(key = "pass") { Pass(sub, currency, copy) }
             // من لم يُفعّل بعدُ تقول البطاقة حالته، ولا يُقال إن اشتراكه انتهى
-            sub.blockReason?.takeIf { sub.state != "new" }?.let { reason -> item(key = "block") { Banner(reason) } }
+            sub.blockReason?.takeIf { sub.state != "new" }?.let { reason -> item(key = "block") { Banner(Lucide.ShieldAlert, reason, c.danger) } }
             if (!sub.phone.isNullOrBlank() || !sub.phone2.isNullOrBlank()) item(key = "contact") { Contact(sub) }
             item(key = "acts") {
                 Actions(data, task = s.can("maintenance.manage") && s.has("maintenance")) { o ->
@@ -212,17 +210,17 @@ fun SubscriberScreen(id: Long) {
             run.run(key = "suspend", onDone = { after() }) { app.repo.subscriberStatus(id, "suspended", reason) }
         }
         "password" -> PasswordSheet(busy, { op = null }, digits = 8) { pw -> action("password", mapOf("password" to pw)) }
-        "delete" -> Confirm("حذف ${sub.name}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
+        "delete" -> Confirm("حذف ${Fmt.iso(sub.name)}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
             op = null
             run.run(key = "delete", onDone = { nav.popBackStack() }) { app.repo.subscriberDelete(id) }
         }
-        "activate" -> Confirm("تفعيل ${sub.name}؟", confirm = "تفعيل", icon = Lucide.Play, onDismiss = { op = null }) {
+        "activate" -> Confirm("تفعيل ${Fmt.iso(sub.name)}؟", confirm = "تفعيل", icon = Lucide.Play, onDismiss = { op = null }) {
             op = null
             run.run(key = "activate", onDone = { after() }) { app.repo.subscriberStatus(id, "active") }
         }
         else -> {
             val (question, verb, icon) = when (o) {
-                "disconnect" -> Triple("فصل اتصال ${sub.name}؟", "فصل", Lucide.Unplug)
+                "disconnect" -> Triple("فصل اتصال ${Fmt.iso(sub.name)}؟", "فصل", Lucide.Unplug)
                 "unbind" -> Triple("فك ربط المشترك بجهازه؟", "فك الربط", Lucide.Link2Off)
                 else -> Triple("ربط المشترك بجهازه الحالي؟", "ربط", Lucide.Link2)
             }
@@ -235,87 +233,59 @@ fun SubscriberScreen(id: Long) {
 }
 
 // ---------------------------------------------------------------------
-// بطاقة الاشتراك: الاسم والحالة وحلقة الأيام، ثم الكعب بالأرقام
+// بطاقة الاشتراك: الاسم والحالة وحلقة الأيام، وتحتها الأرقام
 // ---------------------------------------------------------------------
 
 @Composable
 private fun Pass(sub: SubscriberRow, currency: String, copy: (String) -> Unit) {
     val c = Theme.c
     val st = Status.subscriber(c, sub.state)
-    val color = st.color
-    val deep = lerp(color, Color.Black, 0.58f)
-    val shape = RoundedCornerShape(28.dp)
-    val perforation = c.strokeStrong
     val ppp = sub.service == "ppp" || sub.service == "pppoe"
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.stroke, shape)) {
-        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(color, deep)))) {
-            Constellation(Modifier.matchParentSize(), color = Color.White, accent = Color.White, count = 16, seed = sub.id.toInt(), intensity = 0.45f)
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(Status.service(sub.service), icon = if (ppp) Lucide.Cable else Lucide.Wifi)
-                    Spacer(Modifier.weight(1f))
-                    if (sub.online) {
-                        Pill("متصل", live = true)
-                        Spacer(Modifier.width(6.dp))
-                    }
-                    Pill(st.label)
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(sub.name, style = Theme.t.title.copy(fontSize = 23.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            sub.username,
-                            style = Theme.t.mono.copy(fontSize = 16.sp, letterSpacing = 1.5.sp, textDirection = TextDirection.Ltr),
-                            color = Color.White.copy(alpha = 0.88f), maxLines = 1,
-                            modifier = Modifier.pressable(scaleTo = 0.96f) { copy(sub.username) },
-                        )
-                        sub.plan?.let {
-                            Spacer(Modifier.height(10.dp))
-                            Pill(it, faint = true, icon = Lucide.Package)
-                        }
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    LifeRing(sub.remaining(), Color.White, size = 104.dp, thickness = 7.dp, track = Color.White.copy(alpha = 0.2f)) {
-                        RingCenter(sub)
-                    }
-                }
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(sub.name, style = Theme.t.title, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                FitText(
+                    sub.username,
+                    Theme.t.mono.copy(fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 1.sp, textDirection = TextDirection.Ltr),
+                    c.textDim, Modifier.pressable(scaleTo = 0.96f) { copy(sub.username) },
+                )
             }
+            Spacer(Modifier.width(16.dp))
+            LifeRing(sub.remaining(), st.color, size = 102.dp, thickness = 8.dp, track = c.track) { RingCenter(sub, st.color) }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    val inset = 18.dp.toPx()
-                    drawLine(
-                        perforation, Offset(inset, 0f), Offset(size.width - inset, 0f), strokeWidth = 1.4.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())),
-                    )
-                }
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Stub(if (sub.state == "expired") "انتهى" else "ينتهي", sub.expiresAt?.let { Fmt.date(it) } ?: "—", Modifier.weight(1f))
-            Stub("سعر الباقة", sub.planPrice?.let { Fmt.money(it, currency) } ?: "—", Modifier.weight(1f))
-            val (text, tint) = when {
-                sub.balance > 0.004 -> "عليه ${Fmt.money(sub.balance, currency)}" to c.violet
-                sub.balance < -0.004 -> "له ${Fmt.money(-sub.balance, currency)}" to c.success
-                else -> "مسدّد" to c.textDim
-            }
-            Stub("الرصيد", text, Modifier.weight(1.2f), tint)
+        Spacer(Modifier.height(14.dp))
+        Chips {
+            if (sub.online) Tag("متصل", c.success, live = true)
+            Tag(st.label, st.color)
+            Tag(Status.service(sub.service), if (ppp) c.violet else c.primary, icon = if (ppp) Lucide.Cable else Lucide.Wifi)
+            sub.plan?.let { Tag(it, c.textDim, icon = Lucide.Package) }
         }
+        Spacer(Modifier.height(16.dp))
+        val (text, tint) = when {
+            sub.balance > 0.004 -> "عليه ${Fmt.money(sub.balance, currency)}" to c.violet
+            sub.balance < -0.004 -> "له ${Fmt.money(-sub.balance, currency)}" to c.success
+            else -> "مسدّد" to c.textDim
+        }
+        Facts(
+            listOf(
+                Fact(if (sub.state == "expired") "انتهى" else "ينتهي", sub.expiresAt?.let { Fmt.date(it) } ?: "—"),
+                Fact("سعر الباقة", sub.planPrice?.let { Fmt.money(it, currency) } ?: "—"),
+                Fact("الرصيد", text, tint, weight = 1.2f),
+            ),
+        )
     }
 }
 
 @Composable
-private fun RingCenter(sub: SubscriberRow) {
+private fun RingCenter(sub: SubscriberRow, color: Color) {
+    val c = Theme.c
     val left = sub.daysLeft
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             (sub.state == "active" || sub.state == "expiring") && left != null -> {
-                Text(if (left <= 0) "اليوم" else Fmt.int(left), style = if (left <= 0) Theme.t.title else Theme.t.number.copy(fontSize = 30.sp, lineHeight = 32.sp), color = Color.White, maxLines = 1)
-                Text(if (left <= 0) "ينتهي" else daysWord(left), style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
+                Text(if (left <= 0) "اليوم" else Fmt.int(left), style = if (left <= 0) Theme.t.heading else Theme.t.number.copy(fontSize = 32.sp, lineHeight = 34.sp), color = c.text, maxLines = 1)
+                Text(if (left <= 0) "ينتهي" else daysWord(left), style = Theme.t.caption, color = c.textDim)
             }
             else -> {
                 val (icon, label) = when (sub.state) {
@@ -323,51 +293,11 @@ private fun RingCenter(sub: SubscriberRow) {
                     "suspended" -> Lucide.Pause to "موقوف"
                     else -> Lucide.CalendarClock to "منتهي"
                 }
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
                 Spacer(Modifier.height(4.dp))
-                Text(label, style = Theme.t.label, color = Color.White.copy(alpha = 0.9f))
+                Text(label, style = Theme.t.label, color = c.text)
             }
         }
-    }
-}
-
-@Composable
-private fun Pill(text: String, icon: ImageVector? = null, live: Boolean = false, faint: Boolean = false) {
-    Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = if (faint) 0.14f else 0.22f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (live) {
-            StatusDot(Brand.Mint, pulse = true, size = 6.dp)
-            Spacer(Modifier.width(6.dp))
-        }
-        if (icon != null) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
-            Spacer(Modifier.width(5.dp))
-        }
-        Text(text, style = Theme.t.label, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun Stub(label: String, value: String, modifier: Modifier, color: Color = Theme.c.text) {
-    Column(modifier) {
-        Text(label, style = Theme.t.caption, color = Theme.c.textFaint)
-        Text(value, style = Theme.t.bodyStrong, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun Banner(text: String) {
-    val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.danger.copy(alpha = 0.10f)).border(1.dp, c.danger.copy(alpha = 0.35f), shape).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Lucide.ShieldAlert, null, tint = c.danger, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = Theme.t.bodyStrong, color = c.danger)
     }
 }
 
@@ -376,7 +306,7 @@ private fun Banner(text: String) {
 private fun Contact(sub: SubscriberRow) {
     val c = Theme.c
     val ctx = LocalContext.current
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         sub.phone?.takeIf { it.isNotBlank() }?.let { p ->
             ActionChip("اتصال", Lucide.Phone, { Launch.dial(ctx, p) }, tint = c.success)
             ActionChip("رسالة", Lucide.MessageSquare, { Launch.sms(ctx, p) }, tint = c.info)
@@ -427,9 +357,9 @@ private fun Secret(password: String, copy: (String) -> Unit) {
                     style = Theme.t.mono.copy(fontSize = 17.sp, letterSpacing = 2.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1,
                 )
             }
-            RoundIcon(if (reveal) Lucide.EyeOff else Lucide.Eye, { reveal = !reveal }, tint = c.textDim, size = 38.dp)
+            RoundIcon(if (reveal) Lucide.EyeOff else Lucide.Eye, { reveal = !reveal }, tint = c.textDim, size = 38.dp, label = if (reveal) "إخفاء كلمة المرور" else "إظهار كلمة المرور")
             Spacer(Modifier.width(8.dp))
-            RoundIcon(Lucide.Copy, { copy(password) }, tint = c.textDim, size = 38.dp)
+            RoundIcon(Lucide.Copy, { copy(password) }, tint = c.textDim, size = 38.dp, label = "نسخ كلمة المرور")
         }
     }
 }
@@ -581,16 +511,15 @@ private fun RenewSheet(d: SubscriberDetail, currency: String, busy: Boolean, err
 @Composable
 internal fun Span(from: String, to: String) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.08f)).border(1.dp, c.primary.copy(alpha = 0.25f), shape).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().glass(TileShape, tint = c.primary, shade = false).padding(horizontal = 17.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text("من", style = Theme.t.caption, color = c.textFaint)
             Text(from, style = Theme.t.bodyStrong, color = c.text)
         }
-        Box(Modifier.weight(1f).height(2.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(c.primary.copy(alpha = 0.2f), c.primary))))
+        Box(Modifier.weight(0.7f).height(1.5.dp).background(c.primary.copy(alpha = 0.45f), CircleShape))
         Icon(Lucide.ChevronLeft, null, tint = c.primary, modifier = Modifier.size(18.dp))
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Text("حتى", style = Theme.t.caption, color = c.textFaint)

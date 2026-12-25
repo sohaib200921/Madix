@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.network
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +59,7 @@ import com.madixnexus.android.data.ControlRouter
 import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Backdrop
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Figure
@@ -68,12 +68,14 @@ import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.findActivity
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
@@ -269,7 +271,7 @@ private fun LivePill(updated: LocalDateTime?, stale: Boolean) {
     val c = Theme.c
     val color = if (stale) c.danger else c.success
     Row(
-        Modifier.clip(RoundedCornerShape(50)).background(color.copy(alpha = 0.12f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        Modifier.glass(ChipShape, Pane.Round, tint = color, shade = false).padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StatusDot(color, pulse = !stale)

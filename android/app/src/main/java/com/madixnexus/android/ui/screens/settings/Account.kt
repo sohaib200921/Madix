@@ -51,6 +51,7 @@ import com.madixnexus.android.ui.Every
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.CodeField
 import com.madixnexus.android.ui.components.Confirm
@@ -79,7 +80,6 @@ import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.MainR
 import com.madixnexus.android.ui.rememberLoader
-import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -354,7 +354,7 @@ fun SecurityScreen() {
     }
 
     revoke?.let { (kind, d) ->
-        Confirm(if (kind == "session") "إنهاء جلسة هذا الجهاز؟" else "إلغاء البصمة على هذا الجهاز؟", message = d.name, confirm = "إلغاء", danger = true, onDismiss = { revoke = null }) {
+        Confirm(if (kind == "session") "إنهاء جلسة هذا الجهاز؟" else "إلغاء البصمة على هذا الجهاز؟", message = Fmt.iso(d.name), confirm = "إلغاء", danger = true, onDismiss = { revoke = null }) {
             revoke = null
             run.run(onDone = { loader.refresh() }) { if (kind == "session") app.repo.revokeSession(d.id) else app.repo.revokeTrusted(d.id) }
         }
@@ -417,7 +417,7 @@ fun NetworksScreen() {
     }
 
     target?.let { n ->
-        Confirm("الانتقال إلى ${n.name}؟", icon = Lucide.ArrowLeftRight, confirm = "انتقال", onDismiss = { target = null }) {
+        Confirm("الانتقال إلى ${Fmt.iso(n.name)}؟", icon = Lucide.ArrowLeftRight, confirm = "انتقال", onDismiss = { target = null }) {
             target = null
             switch(n)
         }
@@ -482,7 +482,7 @@ fun AboutScreen() {
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Type, "خط IBM Plex Sans Arabic", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("IBM Plex Sans Arabic", "ibm-plex-sans-arabic-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.Type, "خط Manrope", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("Manrope", "manrope-ofl.txt") })
+                SettingRow(Lucide.Type, "خط ثمانية", subtitle = "© ثمانية للنشر والتوزيع", tint = c.textDim, inset = 14.dp, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, inset = 14.dp, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
@@ -495,7 +495,7 @@ fun AboutScreen() {
 
     license?.let { (title, text) ->
         Sheet(title, onDismiss = { license = null }) {
-            Text(text, style = Theme.t.mono.copy(fontSize = Theme.t.caption.fontSize), color = c.textDim)
+            Text(text, style = Theme.t.mono.copy(fontSize = Theme.t.caption.fontSize, textDirection = TextDirection.Ltr), color = c.textDim)
         }
     }
 }

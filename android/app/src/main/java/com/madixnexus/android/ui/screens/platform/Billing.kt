@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -46,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.Picked
@@ -64,15 +63,16 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
-import com.madixnexus.android.ui.components.Constellation
+import com.madixnexus.android.ui.components.CardShape
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
-import com.madixnexus.android.ui.components.RingGauge
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
@@ -83,13 +83,15 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberCopy
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.InvoiceR
 import com.madixnexus.android.ui.nav.TransferR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.hotspot.CheckRow
 import com.madixnexus.android.ui.screens.subs.ErrLine
-import com.madixnexus.android.ui.theme.Brand
+import com.madixnexus.android.ui.screens.subs.LifeRing
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
@@ -104,11 +106,11 @@ private const val RECEIPT_MAX = 6L * 1024 * 1024
 
 private val ReceiptTypes = arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf")
 
-private fun heroColors(a: BillingAccount): List<Color> = when {
-    a.phase == "grace" -> listOf(Color(0xFF7C2D12), Color(0xFFC2410C), Color(0xFFF59E0B))
-    a.phase == "readonly" || a.phase == "blocked" -> listOf(Color(0xFF450A0A), Color(0xFFB91C1C), Color(0xFFE11D48))
-    a.trial -> listOf(Color(0xFF2E1065), Color(0xFF6D28D9), Color(0xFF2563EB))
-    else -> listOf(Color(0xFF14286E), Color(0xFF1D4ED8), Color(0xFF0E7490))
+private fun phaseColor(c: Palette, a: BillingAccount): Color = when {
+    a.phase == "grace" -> c.warning
+    a.phase == "readonly" || a.phase == "blocked" -> c.danger
+    a.trial -> c.violet
+    else -> c.primary
 }
 
 internal fun transferColor(c: Palette, status: String): Color = when (status) {
@@ -182,7 +184,7 @@ fun BillingScreen() {
             } else {
                 item(key = "plans") {
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().sideScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) { d.plans.forEach { p -> PlanCard(p, d.currency) { nav.navigate(TransferR(p.id)) } } }
                 }
@@ -231,27 +233,19 @@ fun BillingScreen() {
 /** حالة الاشتراك: الباقة، المرحلة، تاريخ الانتهاء، والأيام المتبقية */
 @Composable
 private fun Hero(d: BillingData) {
+    val c = Theme.c
     val a = d.account
-    val shape = RoundedCornerShape(26.dp)
+    val tint = phaseColor(c, a)
     val current = d.plans.firstOrNull { it.current }
-    Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(heroColors(a))).border(1.dp, Color.White.copy(alpha = 0.15f), shape)) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 12, seed = 19, intensity = 0.4f)
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 19.dp, bottom = 20.dp), tint = tint) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (a.phase == "ok") Lucide.BadgeCheck else Lucide.CalendarClock, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        a.planName ?: if (a.trial) "الفترة التجريبية" else "اشتراك مفعّل", style = Theme.t.title, color = Color.White,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Tag(a.phaseLabel, Color.White, onHero = true)
-                    if (d.pending > 0) Tag("طلب بانتظار الموافقة", Color.White, icon = Lucide.Hourglass, onHero = true)
-                }
-                Spacer(Modifier.height(10.dp))
+                IconOrb(if (a.phase == "ok") Lucide.BadgeCheck else Lucide.CalendarClock, tint, size = 44.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    a.planName ?: if (a.trial) "الفترة التجريبية" else "اشتراك مفعّل", style = Theme.t.title, color = c.text,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
                 val end = Fmt.ltr(Fmt.date(a.end))
                 val until = Fmt.ltr(Fmt.date(a.phaseEnds))
                 Text(
@@ -261,19 +255,24 @@ private fun Hero(d: BillingData) {
                         a.phase == "grace" -> "انتهى في $end · يعمل النظام كاملاً حتى $until"
                         else -> "انتهى في $end · العرض فقط حتى $until"
                     },
-                    style = Theme.t.body, color = Color.White.copy(alpha = 0.88f),
+                    style = Theme.t.body, color = c.textDim,
                 )
             }
             if (a.phase == "ok" && a.end != null && a.daysLeft != null) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 val span = ((current?.months ?: 1) * 30).coerceAtLeast(a.daysLeft)
-                RingGauge((a.daysLeft.toFloat() / span.coerceAtLeast(1)).coerceIn(0.02f, 1f), size = 92.dp, thickness = 8.dp, color = Color.White) {
+                LifeRing((a.daysLeft.toFloat() / span.coerceAtLeast(1)).coerceIn(0.02f, 1f), tint, size = 102.dp, thickness = 8.dp, track = c.track) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        FitText(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), Theme.t.number, Color.White)
-                        Text("يوم", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
+                        Text(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), style = Theme.t.number.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.text, maxLines = 1)
+                        Text("يوم", style = Theme.t.caption, color = c.textDim)
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        Chips {
+            Tag(a.phaseLabel, tint)
+            if (d.pending > 0) Tag("طلب بانتظار الموافقة", c.warning, icon = Lucide.Hourglass)
         }
     }
 }
@@ -281,16 +280,10 @@ private fun Hero(d: BillingData) {
 @Composable
 private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(24.dp)
-    val edge = when {
-        p.current -> c.success
-        p.featured -> c.primary
-        else -> c.stroke
-    }
-    Column(
-        Modifier.width(270.dp).clip(shape).background(c.surface)
-            .then(if (p.featured) Modifier.background(c.primary.copy(alpha = 0.05f)) else Modifier)
-            .border(if (p.featured || p.current) 1.6.dp else 1.dp, edge, shape).padding(16.dp),
+    val edge = if (p.current) c.success else if (p.featured) c.primary else null
+    Glass(
+        Modifier.width(270.dp).then(if (edge != null) Modifier.border(1.6.dp, edge.copy(alpha = 0.7f), CardShape) else Modifier),
+        padding = PaddingValues(18.dp), tint = edge,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -370,7 +363,7 @@ private fun PaymentRow(p: PlatformPayment, onOpen: () -> Unit) {
             )
         }
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.clip(RoundedCornerShape(12.dp)).background(c.wash(c.primary, chip = true)).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Lucide.FileDown, null, tint = c.primary, modifier = Modifier.size(14.dp))
@@ -567,7 +560,7 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
     Column {
         if (file == null) {
             Column(
-                Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.4.dp, if (error != null) c.danger else c.strokeStrong, shape)
+                Modifier.fillMaxWidth().well(shape, if (error != null) c.danger else c.strokeStrong, 1.4.dp)
                     .pressable(enabled = !reading, onClick = onPick).padding(vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -579,7 +572,7 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
         } else {
             val preview = remember(file) { if (file.mime.startsWith("image/")) BitmapFactory.decodeByteArray(file.bytes, 0, file.bytes.size) else null }
             Row(
-                Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.stroke, shape).padding(10.dp),
+                Modifier.fillMaxWidth().well(shape).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (preview != null) {

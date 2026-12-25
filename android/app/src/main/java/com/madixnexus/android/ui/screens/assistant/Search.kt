@@ -4,8 +4,6 @@ import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +66,7 @@ import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.routeFor
@@ -300,9 +299,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusR
         modifier
             .fillMaxWidth()
             .height(58.dp)
-            .clip(shape)
-            .background(c.surfaceHigh)
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) c.primary else c.stroke, shape)
+            .well(shape, if (focused) c.primary else c.stroke, if (focused) 1.5.dp else 1.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -357,18 +354,12 @@ private fun RecentRow(text: String, modifier: Modifier, onFill: () -> Unit, onCl
 @Composable
 private fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Row(
-        modifier
-            .clip(TileShape)
-            .background(c.surface)
-            .border(1.dp, c.stroke, TileShape)
-            .pressable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconOrb(icon, tint, size = 36.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Glass(modifier, onClick = onClick, shape = TileShape, padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(icon, tint, size = 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

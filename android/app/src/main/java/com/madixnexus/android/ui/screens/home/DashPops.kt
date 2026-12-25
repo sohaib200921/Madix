@@ -1,7 +1,6 @@
 package com.madixnexus.android.ui.screens.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
@@ -286,12 +286,11 @@ private fun KpiRow(items: List<Kpi>, first: Boolean) {
 @Composable
 private fun KpiCell(k: Kpi, main: Boolean, modifier: Modifier, big: Boolean = false) {
     val c = Theme.c
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
+            .glass(shape, tint = if (main) c.primary else Color.Unspecified, shade = false)
             .clip(shape)
-            .background(if (main) c.primary.copy(alpha = 0.10f) else c.surfaceHigh)
-            .border(1.dp, if (main) c.primary.copy(alpha = 0.30f) else c.stroke, shape)
             .then(if (k.onClick != null) Modifier.pressable(onClick = k.onClick) else Modifier)
             .padding(horizontal = if (big) 16.dp else 12.dp, vertical = if (big) 12.dp else 10.dp),
     ) {
@@ -328,7 +327,7 @@ private fun Line(dot: Color?, name: String, sub: String?, onClick: (() -> Unit)?
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Theme.c.mark(dot)))
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {

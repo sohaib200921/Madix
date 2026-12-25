@@ -50,8 +50,8 @@ data class Session(
     val api: Int = 0,
     val theme: ThemeMode = ThemeMode.Light,
     val menu: MenuStyle = MenuStyle.Drawer,
-    /** مجموعات القائمة الجانبية المطوية */
-    val menuClosed: Set<String> = emptySet(),
+    /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
+    val menuOpen: Set<String> = emptySet(),
     /** اختصارات النواة بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
     val quick: List<String> = emptyList(),
     /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
@@ -96,7 +96,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             api = p[K.api]?.toIntOrNull() ?: 0,
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
-            menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
             mapSatellite = p[K.mapBase] == "satellite",
             mapLabels = p[K.mapLabels] != "0",
@@ -203,9 +203,9 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(menu = style) }
     }
 
-    suspend fun setMenuClosed(groups: Set<String>) {
-        edit { it[K.menuClosed] = groups.joinToString("\n") }
-        _state.update { it.copy(menuClosed = groups) }
+    suspend fun setMenuOpen(groups: Set<String>) {
+        edit { it[K.menuOpen] = groups.joinToString("\n") }
+        _state.update { it.copy(menuOpen = groups) }
     }
 
     suspend fun setQuick(names: List<String>) {
@@ -255,7 +255,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val api = stringPreferencesKey("api")
         val theme = stringPreferencesKey("theme")
         val menu = stringPreferencesKey("menu")
-        val menuClosed = stringPreferencesKey("menu_closed")
+        val menuOpen = stringPreferencesKey("menu_open")
         val quick = stringPreferencesKey("quick")
         val mapBase = stringPreferencesKey("map_base")
         val mapLabels = stringPreferencesKey("map_labels")

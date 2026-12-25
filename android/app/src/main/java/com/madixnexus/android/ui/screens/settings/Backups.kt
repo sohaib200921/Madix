@@ -31,10 +31,12 @@ import com.madixnexus.android.data.BackupsData
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.ListRow
 import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.RoundIcon
@@ -47,8 +49,6 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
-import com.madixnexus.android.ui.screens.network.Banner
-import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.launch
@@ -88,7 +88,7 @@ private fun ServerBackups(tabs: LazyListScope.() -> Unit) {
         "النسخ الاحتياطية",
         subtitle = load.data?.let { if (it.auto) "نسخة يومية تلقائية · الاحتفاظ بـ ${Fmt.int(it.keep)}" else "النسخ التلقائية مطفأة" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.canRestore == true) RoundIcon(Lucide.Upload, { restore = true to null }) },
+        actions = { if (load.data?.canRestore == true) RoundIcon(Lucide.Upload, { restore = true to null }, label = "استعادة من ملف") },
         bottomBar = if (load.data != null) ({
             ActionBar {
                 Button("نسخة الآن", {

@@ -58,6 +58,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
@@ -74,6 +75,7 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
@@ -89,6 +91,7 @@ import com.madixnexus.android.ui.shell.HideDock
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
@@ -157,8 +160,8 @@ fun MonitorScreen(root: Boolean = false) {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
         actions = {
-            if (selecting) RoundIcon(Lucide.ListChecks, { selected = selected + st.items.mapNotNull { (it as? MonItem.Live)?.card?.id } })
-            else RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = activeFilters)
+            if (selecting) RoundIcon(Lucide.ListChecks, { selected = selected + st.items.mapNotNull { (it as? MonItem.Live)?.card?.id } }, label = "تحديد الكل")
+            else RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = activeFilters, label = "تصفية")
         },
         bottomBar = if (selecting) ({
             ActionBar { Button("حذف ${Fmt.int(count)} كرت منتهٍ", { confirm = true }, Modifier.weight(1f), icon = Lucide.Trash2, tone = Tone.Danger, loading = run.busy != null) }
@@ -192,8 +195,7 @@ fun MonitorScreen(root: Boolean = false) {
         if (selecting && !allMatching && st.total > selected.size && loadedIds.isNotEmpty() && selected.containsAll(loadedIds)) {
             item(key = "all") {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.danger.copy(alpha = 0.08f))
-                        .border(1.dp, c.danger.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.danger, shade = false).clip(RoundedCornerShape(18.dp))
                         .pressable { allMatching = true }.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -242,7 +244,7 @@ fun MonitorScreen(root: Boolean = false) {
 
     block?.let { mac ->
         var reason by rememberSaveable(mac) { mutableStateOf("") }
-        Sheet("حظر $mac", onDismiss = { block = null }) {
+        Sheet("حظر ${Fmt.ltr(mac)}", onDismiss = { block = null }) {
             Field(reason, { reason = it }, "السبب", icon = Lucide.FileText)
             Spacer(Modifier.height(16.dp))
             Button("حظر", {
@@ -257,26 +259,12 @@ fun MonitorScreen(root: Boolean = false) {
 private fun Pulse(meta: MonitorPage?) {
     val c = Theme.c
     val k = meta?.counts
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PulseCell(k?.online, "متصلة الآن", c.success, Modifier.weight(1f), live = true)
-        PulseCell(k?.active, "نشطة", c.primary, Modifier.weight(1f))
-        PulseCell(k?.ended, "منتهية", c.warning, Modifier.weight(1f))
-        PulseCell(k?.wrong, "خاطئة", c.danger, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun PulseCell(value: Int?, label: String, color: Color, modifier: Modifier, live: Boolean = false) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FitText(value?.let { Fmt.int(it) } ?: "—", Theme.t.number, color)
-            if (live && (value ?: 0) > 0) {
-                Spacer(Modifier.width(6.dp))
-                StatusDot(color, pulse = true, size = 6.dp)
-            }
-        }
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
-    }
+    fun n(v: Int?) = v?.let { Fmt.int(it) } ?: "—"
+    Figures(
+        Triple(n(k?.online), "متصلة الآن", c.success), Triple(n(k?.active), "نشطة", c.primary),
+        Triple(n(k?.ended), "منتهية", c.warning), Triple(n(k?.wrong), "خاطئة", c.danger),
+        live = if ((k?.online ?: 0) > 0) 0 else -1,
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -289,9 +277,9 @@ private fun LiveCard(card: MonitorCard, ended: Boolean, selecting: Boolean, sele
     Column(
         Modifier
             .fillMaxWidth()
+            .glass(shape, tint = if (selected) c.danger else Color.Unspecified, shade = false)
             .clip(shape)
-            .background(if (selected) c.danger.copy(alpha = 0.10f) else c.surface)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) c.danger else c.stroke, shape)
+            .then(if (selected) Modifier.border(1.5.dp, c.danger, shape) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick?.let { l -> { haptic.performHapticFeedback(HapticFeedbackType.LongPress); l() } })
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
@@ -300,16 +288,16 @@ private fun LiveCard(card: MonitorCard, ended: Boolean, selecting: Boolean, sele
                 Box(
                     Modifier.size(22.dp).clip(CircleShape).background(if (selected) c.danger else Color.Transparent).border(1.5.dp, if (selected) c.danger else c.strokeStrong, CircleShape),
                     contentAlignment = Alignment.Center,
-                ) { if (selected) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+                ) { if (selected) Icon(Lucide.Check, null, tint = over(c.danger), modifier = Modifier.size(14.dp)) }
                 Spacer(Modifier.width(10.dp))
             }
-            Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+            StatusDot(color, size = 10.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(card.username, style = Theme.t.mono.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1)
                 Text(
                     listOfNotNull(card.category.takeIf { it.isNotBlank() }, card.device ?: card.lastMac, card.router).dots(),
-                    style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -385,7 +373,7 @@ private fun WrongCard(log: WrongLogin, canBlock: Boolean, onOpen: (() -> Unit)?,
                 Text(log.login, style = Theme.t.mono.copy(fontSize = 16.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     listOfNotNull(WrongReasons[log.reason] ?: log.reason, log.router).dots(),
-                    style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
             if (canBlock && !log.mac.isNullOrBlank() && !log.macBlocked) {
@@ -458,7 +446,7 @@ fun BatchesScreen() {
     Screen(
         "الدفعات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} دفعة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR()) }, tint = Theme.c.primary) },
+        actions = { if (s.can("cards.generate")) RoundIcon(Lucide.WandSparkles, { nav.navigate(GenerateR()) }, tint = Theme.c.primary, label = "توليد كروت") },
     ) {
         // فلترا صفحة الدفعات في الموقع: المصدر والباقة
         item(key = "filters") {
@@ -489,7 +477,7 @@ private fun BatchCard(b: Batch, onClick: () -> Unit) {
     Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RingGauge(fraction, size = 54.dp, thickness = 5.dp, color = color) {
-                Icon(Lucide.Boxes, null, tint = color, modifier = Modifier.size(20.dp).align(Alignment.Center))
+                Icon(Lucide.Boxes, null, tint = c.ink(color, 3.2f), modifier = Modifier.size(20.dp).align(Alignment.Center))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {

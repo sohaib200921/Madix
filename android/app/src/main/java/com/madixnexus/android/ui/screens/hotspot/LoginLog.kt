@@ -88,7 +88,7 @@ fun LoginLogScreen(result: String? = null, reason: String? = null, router: Long?
     Screen(
         "سجل الدخول", subtitle = if (st.total > 0) "${Fmt.int(st.total)} محاولة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { f.s(it).isNotBlank() }) },
+        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { f.s(it).isNotBlank() }, label = "تصفية") },
         spacing = 0.dp,
     ) {
         item(key = "search") {

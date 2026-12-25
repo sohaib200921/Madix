@@ -6,8 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,9 +72,7 @@ fun ImagePick(
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .clip(shape)
-                .background(c.surfaceHigh)
-                .border(1.dp, if (error != null) c.danger else c.stroke, shape)
+                .well(shape, if (error != null) c.danger else c.stroke)
                 .pressable(enabled = !busy) { launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             contentAlignment = Alignment.Center,
         ) {
@@ -142,7 +138,7 @@ fun PhotoTile(icon: ImageVector, label: String, modifier: Modifier = Modifier, b
     val c = Theme.c
     val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.height(104.dp).clip(shape).background(c.surfaceHigh).border(1.dp, c.stroke, shape).pressable(enabled = enabled && !busy, onClick = onClick),
+        modifier.height(104.dp).glass(shape).clip(shape).pressable(enabled = enabled && !busy, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         if (busy) CircularProgressIndicator(Modifier.size(24.dp), color = c.primary, strokeWidth = 2.dp)

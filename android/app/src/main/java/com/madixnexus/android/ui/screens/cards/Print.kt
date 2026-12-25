@@ -3,8 +3,6 @@ package com.madixnexus.android.ui.screens.cards
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -61,12 +59,14 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.MiniAction
+import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Sheet
@@ -74,9 +74,13 @@ import com.madixnexus.android.ui.components.Stepper
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.choice
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
+import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardFilters
@@ -301,7 +305,7 @@ fun PrintScreen(batch: Long? = null, category: Long? = null, sale: Long? = null,
     }
 
     deleting?.let { t ->
-        Confirm("حذف القالب", "سيُحذف القالب «${t.name}».", confirm = "حذف", danger = true, onDismiss = { deleting = null }) {
+        Confirm("حذف القالب", "سيُحذف القالب «${Fmt.iso(t.name)}».", confirm = "حذف", danger = true, onDismiss = { deleting = null }) {
             deleting = null
             run.run(
                 "delete",
@@ -331,7 +335,7 @@ private fun TemplatesPanel(
     Panel(Lucide.LayoutTemplate, "القالب", trailing = if (canDesign) ({
         MiniAction(Lucide.Plus, "قالب جديد", c.primary, onClick = onNew)
     }) else null) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             info.templates.forEach { t -> key(t.id) { TemplateTile(t, thumbs[t.id], t.id == selected?.id) { onPick(t) } } }
         }
         if (canDesign && selected != null) {
@@ -348,12 +352,8 @@ private fun TemplatesPanel(
 @Composable
 private fun TemplateTile(t: PrintTemplate, thumb: Bitmap?, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
     Column(
-        Modifier.width(168.dp).clip(shape)
-            .background(if (on) c.primary.copy(alpha = 0.10f) else c.surfaceHigh)
-            .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.stroke, shape)
-            .pressable(onClick = onClick).padding(10.dp),
+        Modifier.width(168.dp).choice(on, shape = RoundedCornerShape(18.dp)).pressable(onClick = onClick).padding(10.dp),
     ) {
         val ratio = (t.cardWidth / t.cardHeight).toFloat().coerceIn(0.4f, 4f)
         Box(Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(8.dp)).background(Color.White), contentAlignment = Alignment.Center) {
@@ -382,8 +382,7 @@ private fun TemplateTile(t: PrintTemplate, thumb: Bitmap?, on: Boolean, onClick:
 private fun FixedSource(icon: ImageVector, title: String, value: String) {
     val c = Theme.c
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 13.dp),
+        Modifier.fillMaxWidth().well().padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = c.primary, modifier = Modifier.size(20.dp))
@@ -457,8 +456,7 @@ internal fun Choice(
     val c = Theme.c
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(16.dp))
-            .pressable { open = true }.padding(horizontal = 14.dp, vertical = 11.dp),
+        Modifier.fillMaxWidth().well().pressable { open = true }.padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = if (value != null) c.primary else c.textFaint, modifier = Modifier.size(20.dp))
@@ -503,14 +501,7 @@ private fun PreviewPanel(
         }
     }) {
         if (error != null) {
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Lucide.TriangleAlert, null, tint = c.warning, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(error, style = Theme.t.body, color = c.text)
-            }
+            Banner(Lucide.TriangleAlert, error, c.warning)
             Spacer(Modifier.height(12.dp))
         }
         template?.let { t ->
@@ -550,7 +541,7 @@ private fun PreviewPanel(
 private fun PageArrow(icon: ImageVector, enabled: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Box(
-        Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(14.dp))
+        Modifier.size(42.dp).glass(RoundedCornerShape(14.dp), Pane.Round, shade = false).clip(RoundedCornerShape(14.dp))
             .pressable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = if (enabled) c.text else c.textFaint, modifier = Modifier.size(18.dp)) }

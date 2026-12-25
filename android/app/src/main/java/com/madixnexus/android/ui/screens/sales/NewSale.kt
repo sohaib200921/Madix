@@ -1,22 +1,15 @@
 package com.madixnexus.android.ui.screens.sales
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,11 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,13 +31,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.DistributorLite
-import com.madixnexus.android.data.SaleCategory
 import com.madixnexus.android.data.SaleGroup
 import com.madixnexus.android.data.SaleOptions
 import com.madixnexus.android.data.SaleSelection
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.CardShape
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
@@ -56,13 +45,16 @@ import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.PickTile
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Stepper
+import com.madixnexus.android.ui.components.TileShape
+import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.loaded
-import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideScroll
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardFilters
 import com.madixnexus.android.ui.nav.NewSaleR
@@ -227,8 +219,13 @@ fun NewSaleScreen(distributor: Long?, category: Long? = null, ids: String? = nul
                 item(key = "selection") { SelectionNotice(group, currency) }
             } else item(key = "category") {
                 Panel(Lucide.Layers, "الباقة") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        opts.categories.forEach { k -> CategoryTile(k, currency, k.id == vm.categoryId) { vm.categoryId = k.id; vm.price = null } }
+                    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        opts.categories.forEach { k ->
+                            PickTile(k.name, Fmt.money(k.price, currency), "المتاح ${Fmt.int(k.available)}", hex(k.color), k.id == vm.categoryId, enabled = k.available > 0) {
+                                vm.categoryId = k.id
+                                vm.price = null
+                            }
+                        }
                     }
                     run.err("category_id")?.let { ErrLine(it) }
                 }
@@ -283,9 +280,8 @@ internal fun balanceColor(balance: Double): Color = when {
 @Composable
 private fun Bill(qty: Int, unit: Double, discount: Double, total: Double, paid: Double, dist: DistributorLite?, currency: String) {
     val c = Theme.c
-    val shape = RoundedCornerShape(24.dp)
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.07f)).border(1.dp, c.primary.copy(alpha = 0.25f), shape).padding(18.dp),
+        Modifier.fillMaxWidth().glass(CardShape, tint = c.primary).padding(horizontal = 18.dp, vertical = 17.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BillLine("${Fmt.int(qty)} × ${Fmt.money(unit, currency)}", Fmt.money(unit * qty, currency))
@@ -316,47 +312,15 @@ private fun BillLine(label: String, value: String, color: Color = Theme.c.text) 
 private fun SelectionNotice(g: SaleGroup, currency: String) {
     val c = Theme.c
     val color = g.color?.let { hex(it) } ?: c.primary
-    val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(color.copy(alpha = 0.10f)).border(1.dp, color.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(TileShape, tint = color, shade = false).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Lucide.ListChecks, null, tint = color, modifier = Modifier.size(20.dp))
+        Icon(Lucide.ListChecks, null, tint = c.ink(color), modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text("${Fmt.int(g.n)} كرت محدد", style = Theme.t.bodyStrong, color = c.text)
             Text("من باقة «${g.name}» · ${Fmt.money(g.price, currency)}", style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun CategoryTile(k: SaleCategory, currency: String, on: Boolean, onClick: () -> Unit) {
-    val color = hex(k.color)
-    val empty = k.available <= 0
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .width(148.dp)
-            .height(104.dp)
-            .alpha(if (empty) 0.45f else 1f)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.5f))))
-            .border(if (on) 2.5.dp else 0.dp, if (on) Color.White else Color.Transparent, shape)
-            .pressable(enabled = !empty, onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Text(k.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
-            FitText(Fmt.money(k.price, currency), Theme.t.number, Color.White)
-            Text("المتاح ${Fmt.int(k.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
-        }
-        if (on) {
-            Box(Modifier.align(Alignment.BottomEnd).size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(14.dp))
-            }
         }
     }
 }
