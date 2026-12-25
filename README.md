@@ -15,15 +15,13 @@
 ## تحميل التطبيق
 
 <!-- apk:start -->
-الإصدار 3.1.0 جاهز في الشيفرة، ويبقى أن يوقَّع ملفه بمفتاح صاحب المشروع (`dev/release-apk.sh`). إلى ذلك الحين هذا آخر ملف موقّع:
-
-**[Madix-Nexus-3.0.1.apk](https://github.com/sohaib200921/Madix/raw/refs/heads/claude/android-app-continuation-jcfx15/release/Madix-Nexus-3.0.1.apk)** (5.4 MB)
+**[Madix-Nexus-3.1.0.apk](https://github.com/sohaib200921/Madix/raw/refs/heads/sohaib/amazing-clarke-9zgc6w/release/Madix-Nexus-3.1.0.apk)** (6.6 MB)
 
 | | |
 |---|---|
-| الإصدار | 3.0.1 (رقم البناء 301) |
-| يحتاج | أندرويد 8.0 أو أحدث |
-| بصمة الملف (SHA-256) | `4503e89c4152ec21ad61cbe19d66b95aa7b8ec95591028d7130965a93e111d6b` |
+| الإصدار | 3.1.0 (رقم البناء 310) |
+| يحتاج | أندرويد 8.0 أو أحدث، والخادم `2.9.0` لكل الصفحات |
+| بصمة الملف (SHA-256) | `1cc686b85034c6cba29c31c22915babbd3d577bdae327a4af173c20f597a07ed` |
 | شهادة التوقيع (SHA-256) | `a32190942ffc4d507b97180fff3995dbd385bac0c3efe06405288af6cdb043ac` |
 <!-- apk:end -->
 
