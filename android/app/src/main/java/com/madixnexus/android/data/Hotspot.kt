@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -255,7 +256,7 @@ data class PageRouter(
     val state: String? = null,
     @SerialName("state_label") val stateLabel: String? = null,
     val at: String? = null,
-    val why: String? = null,
+    val why: Prose? = null,
 )
 
 @Serializable

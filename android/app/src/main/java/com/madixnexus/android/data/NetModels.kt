@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -69,7 +70,7 @@ data class RouterValues(
 
 @Serializable
 data class RouterTest(
-    val message: String? = null,
+    val message: Prose? = null,
     val latency: Int = 0,
     val identity: String? = null,
     val version: String? = null,
@@ -101,7 +102,7 @@ data class ConnectInfo(
     val file: String = "",
 )
 
-@Serializable data class ConnectStep(val state: String = "wait", val detail: String? = null)
+@Serializable data class ConnectStep(val state: String = "wait", val detail: Prose? = null)
 
 @Serializable
 data class ConnectStatus(
@@ -355,7 +356,7 @@ data class RouterTask(
     val target: String? = null,
     val status: String = "",
     val attempts: Int = 0,
-    val error: String? = null,
+    val error: Prose? = null,
     @SerialName("created_at") val createdAt: String = "",
 )
 
@@ -375,7 +376,7 @@ data class HsServer(
 
 @Serializable data class HsFile(val name: String = "", val role: String = "", val size: Long = 0, val created: String? = null)
 @Serializable data class HsPage(val mode: String = "", val dir: String = "", val at: String = "")
-@Serializable data class HsDeploy(val status: String = "", val message: String = "", val at: String = "")
+@Serializable data class HsDeploy(val status: String = "", val message: Prose = "", val at: String = "")
 @Serializable data class HsSdk(val name: String = "", val present: Boolean = false, val config: Boolean = false)
 
 @Serializable
@@ -504,7 +505,7 @@ data class CableLink(
     val both: Boolean = false,
     val check: Long = 0,
     val level: String = "ok",
-    val summary: String = "",
+    val summary: Prose = "",
     val at: String? = null,
     val length: Int? = null,
     val pairs: List<CablePairLite> = emptyList(),
@@ -517,7 +518,7 @@ data class CableHistory(
     val router: String = "",
     val port: String = "",
     val level: String = "ok",
-    val summary: String = "",
+    val summary: Prose = "",
     val length: Int? = null,
     val source: String = "manual",
     val by: String? = null,
@@ -566,7 +567,7 @@ data class CablePeer(
     val seen: String? = null,
 )
 
-@Serializable data class CablePortLast(val level: String = "ok", val summary: String = "", val ago: String = "")
+@Serializable data class CablePortLast(val level: String = "ok", val summary: Prose = "", val ago: String = "")
 
 @Serializable
 data class CablePort(
@@ -584,7 +585,7 @@ data class CablePort(
 
 @Serializable data class CablePorts(val router: IdName = IdName(), val ports: List<CablePort> = emptyList())
 
-@Serializable data class CableFinding(val level: String = "info", val text: String = "", val code: String = "")
+@Serializable data class CableFinding(val level: String = "info", val text: Prose = "", val code: String = "")
 
 @Serializable
 data class CablePair(
@@ -615,7 +616,7 @@ data class CableWire(
 @Serializable
 data class CableCounter(val key: String = "", val label: String = "", val group: String = "other", val total: Long = 0, val now: Long? = null, val since: Long? = null)
 
-@Serializable data class DeepOffer(val ok: Boolean = false, val reason: String? = null, val poe: Boolean = false)
+@Serializable data class DeepOffer(val ok: Boolean = false, val reason: Prose? = null, val poe: Boolean = false)
 @Serializable data class CableSaved(val at: String? = null, val ago: String = "", val source: String = "")
 
 /** نتيجة فحص منفذ (يدوي أو عميق أو محفوظ) */
@@ -623,7 +624,7 @@ data class CableCounter(val key: String = "", val label: String = "", val group:
 data class CableResult(
     val id: Long = 0,
     val level: String = "ok",
-    val headline: String = "",
+    val headline: Prose = "",
     val findings: List<CableFinding> = emptyList(),
     val pairs: List<CablePair> = emptyList(),
     val wires: List<CableWire> = emptyList(),

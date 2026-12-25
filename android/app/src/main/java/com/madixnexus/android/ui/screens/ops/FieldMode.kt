@@ -98,6 +98,7 @@ import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** أطول ملاحظة يقبلها الخادم */
@@ -172,7 +173,7 @@ fun FieldScreen() {
         }
         when {
             st.tasks == null && st.error != null -> item(key = "error") { ErrorState(st.error.orEmpty(), { app.scope.launch { app.field.refresh() } }) }
-            st.tasks == null && st.offline && !st.loading -> item(key = "error") { ErrorState("لا مهام محفوظة على هذا الجهاز", { app.scope.launch { app.field.refresh() } }) }
+            st.tasks == null && st.offline && !st.loading -> item(key = "error") { ErrorState("لا مهام محفوظة على هذا الجهاز", { app.scope.launch { app.field.refresh() } }, icon = Lucide.WifiOff) }
             st.tasks == null -> items(4, key = { "wait-$it" }) { Skeleton(height = 112.dp) }
             all.isEmpty() -> item(key = "none") { EmptyState(Lucide.MapPinCheck, "لا مهام مفتوحة") }
             else -> {
@@ -453,7 +454,7 @@ fun FieldTaskScreen(id: Long) {
         when {
             gone -> item(key = "gone") { Banner(Lucide.CircleStop, "المهمة مغلقة أو لم تعد مسندة إليك", c.danger) }
             t == null && st.error != null -> item(key = "error") { ErrorState(st.error.orEmpty(), { app.scope.launch { app.field.refresh() } }) }
-            t == null && st.offline && !st.loading -> item(key = "error") { ErrorState("المهمة غير محفوظة على هذا الجهاز", { app.scope.launch { app.field.refresh() } }) }
+            t == null && st.offline && !st.loading -> item(key = "error") { ErrorState("المهمة غير محفوظة على هذا الجهاز", { app.scope.launch { app.field.refresh() } }, icon = Lucide.WifiOff) }
             t == null -> items(3, key = { "wait-$it" }) { Skeleton(height = 130.dp) }
         }
         if (t != null) {

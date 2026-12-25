@@ -12,7 +12,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,9 +23,13 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.ResolvedTextDirection
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.Lifecycle
@@ -194,6 +200,14 @@ class TallShots : Tour("tall") {
 /** لوح بالعرض: تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/wide/ */
 @Config(sdk = [35], qualifiers = "w1180dp-h820dp-hdpi", application = android.app.Application::class)
 class WideShots : Tour("wide") {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
+/** هاتف بالعرض: ارتفاع قليل. تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/land/ */
+@Config(sdk = [35], qualifiers = "w860dp-h400dp-xhdpi", application = android.app.Application::class)
+class LandShots : Tour("land") {
     @Test fun light() = tour(ThemeMode.Light, asked = true)
 
     @Test fun dark() = tour(ThemeMode.Dark, asked = true)
@@ -395,6 +409,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "map-aim" to { MapScreen("site:1") },
         "map-place" to { MapScreen() },
         "map-link" to { MapScreen("site:1") },
+        "map-3d" to { MapScreen() },
+        "map-3d-site" to { MapScreen("site:1") },
         "distributors" to { DistributorsScreen() },
         "distributor" to { DistributorScreen(1) },
         "distributor-form" to { DistributorFormScreen(1) },
@@ -450,6 +466,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
         val folder = mode.name.lowercase()
         val cut = StringBuilder()
+        val mixed = StringBuilder()
         list.forEach { screen ->
             if (screen.first == "field-draft") runBlocking {
                 val part = app.repo.fieldTasks().items.first()
@@ -465,11 +482,16 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 settle()
             }
             compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
-            truncated().forEach { cut.appendLine("${screen.first}: $it") }
+            val texts = texts()
+            texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.appendLine("${screen.first}: $it") }
+            texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.appendLine("${screen.first}: $it") }
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
         // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
-        File("build/shots/$place/$folder/truncated.txt").apply { parentFile?.mkdirs() }.writeText(cut.toString())
+        File("build/shots/$place/$folder").mkdirs()
+        File("build/shots/$place/$folder/truncated.txt").writeText(cut.toString())
+        // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
+        File("build/shots/$place/$folder/order.txt").writeText(mixed.toString())
     }
 
     /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
@@ -502,16 +524,51 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
     }
 
-    private fun truncated(): List<String> =
+    private fun texts(): List<TextLayoutResult> =
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
             .fetchSemanticsNodes()
             .mapNotNull { node ->
                 val out = mutableListOf<TextLayoutResult>()
                 val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
-                // المنقوط، والمقطوع بلا نقاط لأن سطوره أكثر من المسموح
-                out.firstOrNull()?.takeIf { r -> r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) } }?.layoutInput?.text?.text
+                out.firstOrNull()
             }
-            .distinct()
+
+    /** المنقوط، والمقطوع بلا نقاط لأن سطوره أكثر من المسموح */
+    private fun cutOff(r: TextLayoutResult) = r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) }
+
+    /** النص إن رُسمت فيه كلمة لاتينية أو رقم بغير ترتيبه، ومعه موضع الخلل؛ من أماكن الحروف المرسومة فعلاً */
+    private fun outOfOrder(shown: TextLayoutResult): String? {
+        // نص في صف يُسحب أفقياً عرضه بلا حد: أماكنه في نسخة الفحص بعيدة فتفقد دقتها، فيُقاس من جديد بعرضه
+        val r = if (shown.layoutInput.constraints.hasBoundedWidth) shown else with(shown.layoutInput) {
+            TextMeasurer(fontFamilyResolver, LocaleList("ar"), density, layoutDirection).measure(text, style, overflow, softWrap, maxLines)
+        }
+        val text = r.layoutInput.text.text
+        fun drawn(i: Int) = i < r.getLineEnd(r.getLineForOffset(i), visibleEnd = true)
+        val words = Word.findAll(text).map { it.range }.filter { drawn(it.last) }.toList()
+        fun x(i: Int) = r.getBoundingBox(i).center.x
+        fun arabic(w: IntRange) = text.substring(w).any { it in '\u0600'..'\u06FF' }
+        fun letters(w: IntRange) = text.substring(w).any { it.isLetter() } && !arabic(w)
+        fun sameLine(a: Int, b: Int) = r.getLineForOffset(a) == r.getLineForOffset(b)
+        fun found(a: Int, b: Int) = "$text   ← ${text.substring(a, b + 1)}"
+        words.filter { !arabic(it) }.forEach { w ->
+            for (i in w.first until w.last) if (sameLine(i, i + 1) && x(i + 1) <= x(i)) return found(w.first, w.last)
+        }
+        if (r.getParagraphDirection(0) != ResolvedTextDirection.Rtl) return null
+        for ((a, b) in words.zipWithNext()) {
+            // كلمتان متجاورتان: اللاتينيتان والرقم ووحدته من اليسار، وما فيه عربية من اليمين
+            if (!sameLine(a.last, b.first) || text.substring(a.last + 1, b.first).any { it != ' ' && it != '\u00A0' && it !in Marks }) continue
+            // «9 PPPoE» عدد ومعدوده مثل «66 هوتسبوت» بجانبه، لا رقم ووحدته
+            val leftward = arabic(a) || arabic(b) || text.substring(b) == "PPPoE"
+            if (!leftward && !letters(a) && !letters(b)) continue
+            if (leftward != x(b.first) < x(a.last)) return found(a.first, b.last)
+        }
+        return null
+    }
+
+    private val Marks = "\u200E\u200F\u2066\u2067\u2068\u2069"
+
+    /** كلمة أو رقم بما يلتصق به من رموز لها معنى (@ + - % ° /)، دون علامات الترقيم حولها */
+    private val Word = Regex("[@#+\\-−/…]?[\\p{L}\\p{M}\\p{N}](?:[^\\s·،؛؟«»()\\[\\]$Marks]*[\\p{L}\\p{M}\\p{N}%°+…])?")
 
     /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
     private val taps = mapOf(
@@ -524,6 +581,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "usage-settings" to "الكشف والتنبيه", "plans-order" to "ترتيب الباقات",
         "map-layers" to "الطبقات", "map-search" to "بحث في الخريطة", "map-heat" to "الطبقات>الاستهلاك>تكبير", "map-replay" to "الطبقات>إعادة تشغيل اليوم>اليوم السابق",
         "map-add" to "إضافة إلى الخريطة", "map-aim" to "تحريك", "map-place" to "إضافة إلى الخريطة>جهاز MikroTik>هنا", "map-link" to "رابط",
+        "map-3d" to "الخريطة ثلاثية الأبعاد>كل الشبكة", "map-3d-site" to "الخريطة ثلاثية الأبعاد",
     )
 
     private fun node(): Long = runBlocking { app.repo.map() }.nodes.first().id
@@ -561,7 +619,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         val label = tap.removePrefix("~").removePrefix("$nth:")
         val target = hasContentDescription(label) or hasText(label, substring = part)
         if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
-        compose.onAllNodes(target)[nth - 1].performClick()
+        val node = compose.onAllNodes(target)[nth - 1]
+        // على شاشة قصيرة قد يكون أسفل ما يظهر من نافذته؛ وما لا يُمرَّر أصلاً يُضغط مكانه
+        if (compose.onAllNodes(target and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().size >= nth) node.performScrollTo()
+        node.performClick()
         settle()
     }
 

@@ -64,6 +64,7 @@ import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -140,12 +141,12 @@ fun DateField(value: String, onChange: (String) -> Unit, label: String, modifier
         ) {
             Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
+            Text(value.replace('-', '/').ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
             if (clearable && value.isNotBlank()) {
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
             }
         }
-        if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+        if (error != null) Text(Fmt.prose(error), style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
     }
     if (open) DateDialog(value, { onChange(it); open = false }, { open = false })
 }
@@ -290,14 +291,14 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
             Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(value.ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+                Text(value.replace('-', '/').ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
             }
             if (clearable && value.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })
             }
         }
-        if (error != null) Text(error, style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+        if (error != null) Text(Fmt.prose(error), style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
     }
     if (step == 1) {
         val initial = runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()

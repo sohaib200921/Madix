@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,7 +50,7 @@ fun ListRow(
     icon: ImageVector? = null,
     tint: Color = Theme.c.primary,
     leading: (@Composable () -> Unit)? = null,
-    meta: (@Composable RowScope.() -> Unit)? = null,
+    meta: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     accent: Color? = null,
     onClick: (() -> Unit)? = null,
@@ -72,7 +71,7 @@ fun ListRow(
                 if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) {
                     Spacer(Modifier.height(5.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, content = meta)
+                    Chips(meta)
                 }
             }
             if (trailing != null) {
@@ -121,14 +120,14 @@ fun StatTile(icon: ImageVector, label: String, value: String, tint: Color, modif
     }
 }
 
-/** بلاطات إحصائية في صفوف، وبلاطات الصف الواحد بارتفاع واحد */
+/** بلاطات إحصائية في صفوف، وبلاطات الصف الواحد بارتفاع واحد. الأخيرة المفردة في عمودين تأخذ عرض الصف */
 @Composable
 fun TileRows(tiles: List<@Composable (Modifier) -> Unit>, columns: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         tiles.chunked(columns).forEach { row ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                if (columns > 2) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -172,7 +171,10 @@ fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, cell: @Composa
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Chips(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) { content() }
 }
 
 /** زر إجراء مدمج داخل البطاقات */

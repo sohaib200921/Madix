@@ -31,6 +31,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DayHeader
 import com.madixnexus.android.ui.components.FilterChips
@@ -53,6 +54,7 @@ import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // سجل الدخول: كل محاولة من صفحة Hot Spot أو من جهاز MikroTik
@@ -139,25 +141,13 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
                     Text(it.trimEnd('.'), style = Theme.t.label, color = if (a.result == "reject") c.danger else c.textDim)
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chips {
                     Tag(label, tint)
                     Tag(Events[a.event] ?: a.event, c.textDim)
                     a.router?.let { Tag(it, c.primary, icon = Lucide.Router) }
                 }
-                val device = listOfNotNull(a.hostname?.takeIf { it.isNotBlank() }, a.mac?.takeIf { it.isNotBlank() }, a.ip?.takeIf { it.isNotBlank() })
-                if (device.isNotEmpty() || a.source.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (device.isNotEmpty()) {
-                            Text(
-                                device.dots(), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(Sources[a.source] ?: a.source, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
-                    }
-                }
+                val device = listOfNotNull(a.hostname, a.mac, a.ip, Sources[a.source] ?: a.source).filter { it.isNotBlank() }
+                if (device.isNotEmpty()) Text(device.dots(), style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
             }
         }
     }

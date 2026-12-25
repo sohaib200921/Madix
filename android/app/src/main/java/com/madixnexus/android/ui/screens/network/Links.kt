@@ -92,6 +92,7 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.
@@ -204,7 +205,7 @@ private fun LinkCard(l: LinkRow, modifier: Modifier, onClick: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Sparkline(spark, Modifier.fillMaxWidth().height(34.dp), color = if (l.active && l.state == "degraded") c.danger else if (l.spark?.kind == "signal") c.primary else c.info)
         }
-        val note = if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) Fmt.readings(l.reasons) else l.error?.takeIf { it.isNotBlank() }
+        val note = if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) l.reasons else l.error?.takeIf { it.isNotBlank() }
         if (note != null) {
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -327,7 +328,7 @@ fun LinkScreen(id: Long) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
             val l = d.link
             item(key = "stats") { LinkStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
-            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Notice(Lucide.TriangleAlert, Fmt.readings(l.reasons), c.danger) }
+            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Notice(Lucide.TriangleAlert, l.reasons, c.danger) }
             else if (!l.error.isNullOrBlank()) item(key = "err") { Notice(Lucide.CircleAlert, l.error, c.warning) }
             val range = p.s("range").ifBlank { "24h" }
             val main: @Composable ColumnScope.() -> Unit = {
@@ -733,10 +734,9 @@ fun LinkFormScreen(id: Long?) {
                     Spacer(Modifier.height(12.dp))
                     Field(vm.address, { vm.address = it.take(64) }, "عنوان الطرف الآخر (ping)", icon = Lucide.Crosshair, ltr = true, error = run.err("address"))
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة اللاسلكية", Modifier.weight(1f), icon = Lucide.Wifi, ltr = true, error = run.err("interface"))
-                        Field(vm.mac, { vm.mac = it.take(17) }, "MAC الطرف الآخر", Modifier.weight(1f), icon = Lucide.Fingerprint, ltr = true, error = run.err("remote_mac"))
-                    }
+                    Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة اللاسلكية", icon = Lucide.Wifi, ltr = true, error = run.err("interface"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(vm.mac, { vm.mac = it.take(17) }, "MAC الطرف الآخر", icon = Lucide.Fingerprint, ltr = true, error = run.err("remote_mac"))
                     Spacer(Modifier.height(12.dp))
                     ToggleRow("المراقبة مفعّلة", vm.active, { vm.active = it }, icon = Lucide.Activity)
                 }

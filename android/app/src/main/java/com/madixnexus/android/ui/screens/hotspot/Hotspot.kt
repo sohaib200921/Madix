@@ -74,6 +74,7 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.network.CopyCode
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------
@@ -107,7 +108,7 @@ fun HotspotScreen() {
 
     Screen(
         "ربط Hot Spot",
-        subtitle = load.data?.panel?.takeIf { it.isNotBlank() }?.substringAfter("://")?.trimEnd('/'),
+        subtitle = load.data?.panel?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it.substringAfter("://").trimEnd('/')) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.can?.log == true) RoundIcon(Lucide.List, { nav.navigate(LoginLogR()) }) },
         bottomBar = load.data?.takeIf { it.routers.isNotEmpty() }?.let { d ->

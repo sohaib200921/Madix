@@ -39,9 +39,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.ui.theme.Theme
 
 val CardShape = RoundedCornerShape(24.dp)
@@ -159,25 +164,37 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, trailing: (@Compo
     }
 }
 
-/** سطر معلومة: تسمية وقيمة */
+/** سطر معلومة: تسمية وقيمة. القيمة تأخذ ما تحتاجه، وحين يضيق السطر تلتفان معاً فلا تُسحق التسمية */
 @Composable
 fun InfoRow(label: String, value: String?, modifier: Modifier = Modifier, mono: Boolean = false, valueColor: Color? = null, onClick: (() -> Unit)? = null) {
-    Row(
-        modifier
+    Layout(
+        content = {
+            Text(label, style = Theme.t.body, color = Theme.c.textDim)
+            Text(
+                value?.takeIf { it.isNotBlank() }?.let { Fmt.iso(it) } ?: "—",
+                style = if (mono) Theme.t.mono else Theme.t.bodyStrong,
+                color = valueColor ?: Theme.c.text,
+                textAlign = TextAlign.End,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier)
             .padding(vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = Theme.t.body, color = Theme.c.textDim, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text(
-            value?.takeIf { it.isNotBlank() } ?: "—",
-            style = if (mono) Theme.t.mono else Theme.t.bodyStrong,
-            color = valueColor ?: Theme.c.text,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+    ) { (name, text), space ->
+        val room = (space.maxWidth - 12.dp.roundToPx()).coerceAtLeast(0)
+        val nameWidth = name.maxIntrinsicWidth(space.maxHeight)
+        val textWidth = text.maxIntrinsicWidth(space.maxHeight)
+        val left = if (nameWidth + textWidth <= room) nameWidth else maxOf(minOf(nameWidth, room * 2 / 5), room - textWidth)
+        val n = name.measure(Constraints(maxWidth = left))
+        val t = text.measure(Constraints(maxWidth = room - left))
+        val height = maxOf(n.height, t.height)
+        layout(space.maxWidth, height) {
+            n.placeRelative(0, (height - n.height) / 2)
+            t.placeRelative(space.maxWidth - t.width, (height - t.height) / 2)
+        }
     }
 }
 

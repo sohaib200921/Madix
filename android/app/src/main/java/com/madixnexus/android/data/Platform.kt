@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -9,10 +10,10 @@ import kotlinx.serialization.Serializable
 
 /** إعلان من المنصة يظهر في أعلى التطبيق */
 @Serializable
-data class PlatformNotice(val id: Long = 0, val title: String = "", val body: String = "", val level: String = "info")
+data class PlatformNotice(val id: Long = 0, val title: Prose = "", val body: Prose = "", val level: String = "info")
 
 @Serializable
-data class PlatformBanner(val text: String = "", val level: String = "info")
+data class PlatformBanner(val text: Prose = "", val level: String = "info")
 
 /** حالة الاشتراك وشريطه، والإعلانات، وشارات الرسائل والدعم */
 @Serializable

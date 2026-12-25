@@ -39,9 +39,9 @@ class FormatTest {
         assertEquals("2" to "Gbps", Fmt.rate(2_000_000_000))
     }
 
-    // أول وآخر علامة العزل: يسار (2066) أو يمين (2067)، وإغلاقها (2069)
+    // اللاتيني معزول باتجاه اليسار (2066 وإغلاقها 2069)، والمختلط بين علامتي اتجاه اليمين (200F)
     private fun left(s: String) = "\u2066$s\u2069"
-    private fun right(s: String) = "\u2067$s\u2069"
+    private fun right(s: String) = "\u200F$s\u200F"
 
     @Test
     fun latinNamesDoNotPullTheNumberBesideThem() {
@@ -50,11 +50,20 @@ class FormatTest {
         assertEquals("2026/12/24", Fmt.iso("2026/12/24"))
         assertEquals(left("LiteBeam 5AC"), Fmt.iso("LiteBeam 5AC"))
         assertEquals(right("بطارية 100Ah"), Fmt.iso("بطارية 100Ah"))
-        // نص فيه علامات عزل من قبل لا يوقف التطبيق
-        assertEquals(left(left("1.5 GB")), Fmt.iso(Fmt.bytes(1_500_000_000)))
+        // لا عزل داخل عزل: أندرويد يقلب ترتيبه إن سبقه رقم في السطر
+        assertEquals(left("1.5 GB"), Fmt.iso(Fmt.bytes(1_500_000_000)))
+        assertEquals(left("−40\u00A0USD"), Fmt.money(-40, "USD"))
         assertEquals("${left("LiteBeam 5AC")} · 2 قطعة", dots("LiteBeam 5AC", "2 قطعة"))
         assertEquals("برج الرمال · غزة", listOf("برج الرمال", "غزة").dots())
         assertEquals("", emptyList<String>().dots())
+    }
+
+    @Test
+    fun percentSignStaysRightOfItsNumber() {
+        assertEquals("خصم ${left("10%")}", "خصم ${Fmt.percent(10)}")
+        assertEquals(left("12.5%"), Fmt.percent(12.5))
+        assertEquals(left("−3%"), Fmt.percent(-3))
+        assertEquals("—", Fmt.percent(null))
     }
 
     @Test
@@ -73,13 +82,57 @@ class FormatTest {
     }
 
     @Test
-    fun serverTextTurnsIntoTheAppsShape() {
-        assertEquals("من 1,250\u00A0₪", Fmt.retell("من ${left("1,250 ₪")}", "₪"))
-        assertEquals("ربح ${left("−40")}\u00A0₪", Fmt.retell("ربح ${left("-40 ₪")}", "₪"))
-        assertEquals("بين 2026/12/01 — 2026/12/24", Fmt.retell("بين ${left("2026-12-01 — 2026-12-24")}", "₪"))
-        assertEquals("بلا علامات", Fmt.retell("بلا علامات", "₪"))
-        assertEquals("الإشارة ${left("-81 dBm")} ضعيفة", Fmt.readings("الإشارة -81 dBm ضعيفة"))
-        assertEquals("من 2026-12-24", Fmt.readings("من 2026-12-24"))
+    fun serverAmountsAndPeriodsTurnIntoTheAppsShape() {
+        assertEquals("من \u200F1,250\u00A0₪", Fmt.prose("من ${left("1,250 ₪")}"))
+        assertEquals("ربح \u200F${left("−40")}\u00A0₪", Fmt.prose("ربح ${left("-40 ₪")}"))
+        assertEquals("\u200F760.50\u00A0د.أ", Fmt.prose(left("760.50 د.أ")))
+        assertEquals("العملة اللاتينية تبقى بعد رقمها كما في بقية التطبيق", left("40 USD"), Fmt.prose(left("40 USD")))
+        assertEquals("بين \u200F2026/12/01 — 2026/12/24", Fmt.prose("بين ${left("2026-12-01 — 2026-12-24")}"))
+        assertEquals("الحجم ${left("2.4 GB")}", Fmt.prose("الحجم ${left("2.4 GB")}"))
+        assertEquals("بلا علامات", Fmt.prose("بلا علامات"))
+    }
+
+    @Test
+    fun numbersInServerSentencesKeepTheirOrder() {
+        assertEquals("الإشارة ${left("−81 dBm")} ضعيفة", Fmt.prose("الإشارة -81 dBm ضعيفة"))
+        assertEquals("موعدها ${left("2026/12/28")} · المبلغ", Fmt.prose("موعدها 2026-12-28 · المبلغ"))
+        assertEquals("عمولة شهر ${left("2026/11")} — 84 كرت", Fmt.prose("عمولة شهر 2026-11 — 84 كرت"))
+        assertEquals("نسخة ${left("2026/12/25 03:00")}", Fmt.prose("نسخة 2026-12-25 03:00"))
+        assertEquals("مهمة الصيانة ${left("#12")}: فحص", Fmt.prose("مهمة الصيانة #12: فحص"))
+        assertEquals("الحِمل الحالي ${left("91%")}", Fmt.prose("الحِمل الحالي 91%"))
+        assertEquals("الجهد ${left("23.1 V")} والحرارة ${left("61 °C")}", Fmt.prose("الجهد 23.1 V والحرارة 61 °C"))
+        assertEquals("الورقة ${left("4×10")}", Fmt.prose("الورقة 4×10"))
+        assertEquals("الهاتف ${left("+970590000001")}", Fmt.prose("الهاتف +970590000001"))
+    }
+
+    @Test
+    fun codesAndNamesInServerSentencesStayAsTheyAre() {
+        listOf(
+            "CPU 91% since 2026-12-25", "حفظ backup-2026-12-25.zip", "الرابط https://madix.org/a#12", "الكرت AB-12-34", "الجوال 0590-12-3456",
+            "بطارية 100Ah", "3-5 أيام", "- 5 كروت", "الجزء-5", "الجهاز 10.0.0.1/24", "ether2-5 على الجهاز", "66 هوتسبوت · 9 PPPoE", "الساعة 14:30",
+        ).forEach { assertEquals(it, Fmt.prose(it)) }
+        // تمريرها مرة ثانية لا يغيّر شيئاً
+        val once = Fmt.prose("تجديد حتى 2026-12-28 بخصم 10% (${left("1,250 ₪")}) للمهمة #7")
+        assertEquals(once, Fmt.prose(once))
+    }
+
+    @Test
+    fun serverSentencesArriveTidy() {
+        val row = AppJson.decodeFromString<com.madixnexus.android.data.AuditRow>("""{"id":1,"action":"x","summary":"مهمة #3 بنسبة 5%"}""")
+        assertEquals("مهمة ${left("#3")} بنسبة ${left("5%")}", row.summary)
+        val alert = AppJson.decodeFromString<com.madixnexus.android.data.AlertRow>("""{"title":"تأخر 2026-12-01","message":null}""")
+        assertEquals("تأخر ${left("2026/12/01")}", alert.title)
+        assertEquals(null, alert.message)
+        val job = AppJson.decodeFromString<com.madixnexus.android.data.JobState>("""{"log":["كرت #4: خطأ","ok"]}""")
+        assertEquals(listOf("كرت ${left("#4")}: خطأ", "ok"), job.log)
+    }
+
+    @Test
+    fun partsIsolatedBeforeAreLeftAsTheyAre() {
+        val parts = "${left("1.2 GB")} · ${left("3 Mbps")}"
+        assertEquals(parts, Fmt.iso(parts))
+        assertEquals("عملية ${left("#123")}", "عملية ${Fmt.id(123)}")
+        assertEquals("${left("47×26.3")} ملم", "${Fmt.size(47, 26.3)} ملم")
     }
 
     @Test

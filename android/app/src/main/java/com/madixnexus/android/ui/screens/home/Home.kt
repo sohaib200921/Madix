@@ -97,6 +97,7 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -521,7 +522,7 @@ private fun Routers(list: List<RouterRow>, onClick: (Long) -> Unit) {
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        if (r.online) "${Fmt.int(r.hotspot + r.ppp)} متصل" + (r.cpu?.let { " · المعالج $it%" } ?: "") else (r.lastSeen?.let { "آخر ظهور ${Fmt.ago(it)}" } ?: st.label),
+                        if (r.online) "${Fmt.int(r.hotspot + r.ppp)} متصل" + (r.cpu?.let { " · المعالج ${Fmt.percent(it)}" } ?: "") else (r.lastSeen?.let { "آخر ظهور ${Fmt.ago(it)}" } ?: st.label),
                         style = Theme.t.caption, color = c.textDim, maxLines = 1,
                     )
                 }

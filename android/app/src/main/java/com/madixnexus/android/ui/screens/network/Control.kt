@@ -89,6 +89,7 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -101,7 +102,7 @@ import java.time.format.DateTimeFormatter
 
 private val Clock = DateTimeFormatter.ofPattern("HH:mm")
 private val Seconds = DateTimeFormatter.ofPattern("HH:mm:ss")
-private val Day = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+private val Day = DateTimeFormatter.ofPattern("yyyy/MM/dd")
 
 /** أقصى عدد من الأجهزة أو الخطوط في الصفحة على الهاتف؛ البقية في صفحتها */
 private const val PhoneRows = 12
@@ -491,7 +492,7 @@ private fun RouterLine(r: ControlRouter, onClick: () -> Unit) {
         if (r.status == "online") {
             Column(horizontalAlignment = Alignment.End) {
                 Text("${Fmt.int(r.clients)} متصل", style = Theme.t.label, color = c.text)
-                Text(listOfNotNull(r.cpu?.let { "المعالج $it%" }, Fmt.bps(r.bps)).dots(), style = Theme.t.caption, color = c.textDim)
+                Text(listOfNotNull(r.cpu?.let { "المعالج ${Fmt.percent(it)}" }, Fmt.bps(r.bps)).dots(), style = Theme.t.caption, color = c.textDim)
             }
         } else {
             Column(horizontalAlignment = Alignment.End) {

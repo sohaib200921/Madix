@@ -98,6 +98,8 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 private val TaskStates = listOf("open" to "المفتوحة", "done" to "المنتهية", "cancelled" to "الملغاة", "all" to "الكل")
@@ -380,11 +382,11 @@ fun TaskScreen(id: Long) {
         }
     }
     when (confirm) {
-        "cancel" -> Confirm("إلغاء المهمة #$id؟", confirm = "إلغاء المهمة", danger = true, onDismiss = { confirm = null }) {
+        "cancel" -> Confirm("إلغاء المهمة ${Fmt.id(id)}؟", confirm = "إلغاء المهمة", danger = true, onDismiss = { confirm = null }) {
             confirm = null
             status("cancelled")
         }
-        "delete" -> Confirm("حذف المهمة #$id نهائياً؟", "القطع المصروفة لها تعود إلى المخزون.", confirm = "حذف", danger = true, onDismiss = { confirm = null }) {
+        "delete" -> Confirm("حذف المهمة ${Fmt.id(id)} نهائياً؟", "القطع المصروفة لها تعود إلى المخزون.", confirm = "حذف", danger = true, onDismiss = { confirm = null }) {
             confirm = null
             run.run("delete", onDone = { nav.popBackStack() }) { app.repo.taskDelete(id) }
         }
@@ -681,7 +683,7 @@ fun TaskFormScreen(id: Long?, router: Long? = null, site: Long? = null, subscrib
     }
 
     Screen(
-        if (id == null) "مهمة جديدة" else "تعديل المهمة #$id",
+        if (id == null) "مهمة جديدة" else "تعديل المهمة ${Fmt.id(id)}",
         bottomBar = {
             ActionBar {
                 Button(if (id == null) "إنشاء المهمة" else "حفظ", { save() }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"), enabled = filled && m != null)

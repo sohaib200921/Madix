@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Brand
@@ -263,7 +264,7 @@ fun Field(
             }
         }
         AnimatedVisibility(error != null, enter = fadeIn(), exit = fadeOut()) {
-            Text(error ?: "", style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
+            Text(Fmt.prose(error.orEmpty()), style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
         }
     }
 }

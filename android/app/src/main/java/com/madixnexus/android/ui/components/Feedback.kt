@@ -67,11 +67,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Share
 import com.madixnexus.android.data.Info
+import com.madixnexus.android.ui.NoConnection
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** هيكل متلألئ أثناء التحميل */
@@ -120,16 +124,19 @@ fun EmptyState(icon: ImageVector, title: String, modifier: Modifier = Modifier, 
 }
 
 @Composable
-fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector = errorIcon(message)) {
     val c = Theme.c
     Column(modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        IconOrb(Lucide.WifiOff, c.danger, size = 64.dp, shape = CircleShape)
+        IconOrb(icon, c.danger, size = 64.dp, shape = CircleShape)
         Spacer(Modifier.height(14.dp))
-        Text(message, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
+        Text(Fmt.prose(message), style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp))
         Spacer(Modifier.height(16.dp))
         Button("إعادة المحاولة", onRetry, icon = Lucide.RefreshCw, tone = Tone.Neutral, height = 44.dp)
     }
 }
+
+/** انقطاع الاتصال بأيقونته، وما رفضه الخادم أو لم يجده بعلامة تنبيه */
+private fun errorIcon(message: String): ImageVector = if (message == NoConnection) Lucide.WifiOff else Lucide.CircleAlert
 
 /** تعذّر التحديث والبيانات السابقة ما تزال معروضة */
 @Composable
@@ -146,9 +153,9 @@ fun StaleBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modif
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Lucide.WifiOff, null, tint = c.danger, modifier = Modifier.size(16.dp))
+        Icon(errorIcon(message), null, tint = c.danger, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(10.dp))
-        Text(message, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(Fmt.prose(message), style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
         Icon(Lucide.RefreshCw, null, tint = c.danger, modifier = Modifier.size(16.dp))
     }
@@ -169,7 +176,7 @@ class NoticeState {
 
     fun show(text: String?, kind: NoticeKind = NoticeKind.Success, action: String? = null, onAction: (() -> Unit)? = null) {
         if (text.isNullOrBlank()) return
-        current = Notice(text, kind, action, onAction)
+        current = Notice(Fmt.prose(text), kind, action, onAction)
     }
 
     fun error(text: String?) = show(text, NoticeKind.Error)

@@ -100,6 +100,8 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -158,10 +160,10 @@ fun ReportsScreen() {
             val body = r.report
             if (body.stats.isNotEmpty()) {
                 item(key = "stats:${r.type}") {
-                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, r.currency, m) } }
+                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, m) } }
                 }
             }
-            if (body.insights.isNotEmpty()) item(key = "notes:${r.type}") { NotesCard(body.insights, r.currency, Modifier.alpha(dim)) }
+            if (body.insights.isNotEmpty()) item(key = "notes:${r.type}") { NotesCard(body.insights, Modifier.alpha(dim)) }
             body.chart?.let { ch -> item(key = "chart:${r.type}") { ChartCard(ch, r.currency, Modifier.alpha(dim)) } }
             body.heatmap?.let { h -> item(key = "heat:${r.type}") { HeatCard(h, Modifier.alpha(dim)) } }
             body.tables.forEachIndexed { i, t ->
@@ -272,23 +274,22 @@ private fun RangeSheet(from0: String, to0: String, onDismiss: () -> Unit, onAppl
 // ---------------------------------------------------------------------
 
 @Composable
-private fun StatCard(st: ReportStat, currency: String, modifier: Modifier) {
+private fun StatCard(st: ReportStat, modifier: Modifier) {
     val c = Theme.c
     val tint = toneColor(c, st.tone)
-    val value = Fmt.retell(st.value, currency)
     Glass(modifier, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
         IconOrb(lucideIcon(st.icon), tint, size = 32.dp)
         Spacer(Modifier.height(12.dp))
-        FitText(value, Theme.t.number, c.text)
+        FitText(st.value, Theme.t.number, c.text)
         Spacer(Modifier.height(2.dp))
         Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (st.meta.isNotBlank()) Text(Fmt.retell(st.meta, currency), style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /** ملاحظات مكتوبة من أرقام الفترة (التقارير الذكية) */
 @Composable
-private fun NotesCard(notes: List<ReportNote>, currency: String, modifier: Modifier) {
+private fun NotesCard(notes: List<ReportNote>, modifier: Modifier) {
     val c = Theme.c
     Box(modifier) {
         Panel(Lucide.Sparkles, "ملاحظات الفترة") {
@@ -297,7 +298,7 @@ private fun NotesCard(notes: List<ReportNote>, currency: String, modifier: Modif
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconOrb(lucideIcon(n.icon), toneColor(c, n.tone), size = 32.dp)
                     Spacer(Modifier.width(12.dp))
-                    Text(Fmt.retell(n.text, currency), style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+                    Text(n.text, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -598,10 +599,10 @@ internal fun cellText(v: JsonElement?, kind: String, currency: String): String {
         "money" -> d?.let { Fmt.money(it, currency) }
         "bytes" -> d?.let { Fmt.bytes(it.toLong()) }
         "duration" -> d?.let { Fmt.duration(it.toLong()) }
-        "pct" -> d?.let { Fmt.one(it) + "%" }
+        "pct" -> d?.let { Fmt.percent(Fmt.one(it)) }
         "datetime" -> Fmt.dateTime(p.content)
         else -> null
-    } ?: Share.plain(Fmt.retell(p.content, currency))
+    } ?: Fmt.prose(p.content)
     return out.ifBlank { "—" }
 }
 

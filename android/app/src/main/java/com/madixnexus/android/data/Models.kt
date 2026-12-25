@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -150,8 +151,8 @@ data class AlertRow(
     val id: Long = 0,
     val type: String = "",
     val level: String = "info",
-    val title: String = "",
-    val message: String? = null,
+    val title: Prose = "",
+    val message: Prose? = null,
     val read: Boolean = false,
     @SerialName("type_label") val typeLabel: String? = null,
     @SerialName("router_id") val routerId: Long? = null,
@@ -790,7 +791,7 @@ data class Distributor(
 
 @Serializable data class DistStats(val cards: Int = 0, val total: Double = 0.0, val ops: Int = 0, val paid: Double = 0.0)
 @Serializable data class QtyRow(val name: String = "", val color: String = "#2563eb", val qty: Int = 0, val total: Double = 0.0, val sold: Int = 0, val used: Int = 0)
-@Serializable data class StatementRow(val date: String? = null, val type: String = "", val ref: Long = 0, val description: String = "", val debit: Double = 0.0, val credit: Double = 0.0, val balance: Double = 0.0)
+@Serializable data class StatementRow(val date: String? = null, val type: String = "", val ref: Long = 0, val description: Prose = "", val debit: Double = 0.0, val credit: Double = 0.0, val balance: Double = 0.0)
 @Serializable data class DistCan(val manage: Boolean = false, val payments: Boolean = false, val export: Boolean = false)
 
 @Serializable
@@ -837,7 +838,7 @@ data class SmsRow(
     val failed: Int = 0,
     val segments: Int = 1,
     val status: String = "",
-    val error: String? = null,
+    val error: Prose? = null,
     val employee: String? = null,
     val scheduled: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
@@ -979,7 +980,7 @@ data class Movement(
     val subscriber: String? = null,
     val site: String? = null,
     val receiver: String? = null,
-    val notes: String? = null,
+    val notes: Prose? = null,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -1092,7 +1093,7 @@ data class DeviceSession(
     val current: Boolean = false,
 )
 
-@Serializable data class LoginEntry(val summary: String = "", val ip: String? = null, @SerialName("created_at") val createdAt: String? = null)
+@Serializable data class LoginEntry(val summary: Prose = "", val ip: String? = null, @SerialName("created_at") val createdAt: String? = null)
 
 @Serializable
 data class Account(
@@ -1298,7 +1299,7 @@ data class TasksPage(
 
 @Serializable data class TaskPart(val id: Long = 0, val name: String = "", val unit: String = "", val qty: Double = 0.0, @SerialName("unit_cost") val unitCost: Double? = null, val by: String? = null, @SerialName("created_at") val createdAt: String? = null)
 @Serializable data class StockItem(val id: Long = 0, val name: String = "", val unit: String = "", val quantity: Double = 0.0)
-@Serializable data class HistoryEntry(val summary: String = "", val name: String? = null, @SerialName("created_at") val createdAt: String? = null)
+@Serializable data class HistoryEntry(val summary: Prose = "", val name: String? = null, @SerialName("created_at") val createdAt: String? = null)
 @Serializable data class TaskCan(val work: Boolean = false, val manage: Boolean = false)
 
 @Serializable
@@ -1505,7 +1506,7 @@ data class AuditRow(
     val action: String = "",
     @SerialName("action_label") val actionLabel: String = "",
     @SerialName("entity_type") val entityType: String? = null,
-    val summary: String = "",
+    val summary: Prose = "",
     val ip: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -1524,12 +1525,12 @@ data class AuditPage(
 data class Job(
     val id: Long = 0,
     val type: String = "",
-    val title: String = "",
+    val title: Prose = "",
     val status: String = "",
     val progress: Int = 0,
     val total: Int = 0,
     val errors: Int = 0,
-    val message: String? = null,
+    val message: Prose? = null,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
@@ -1539,13 +1540,13 @@ data class Job(
 @Serializable
 data class JobState(
     val status: String = "pending",
-    val label: String = "",
+    val label: Prose = "",
     val progress: Int = 0,
     val total: Int = 0,
     val errors: Int = 0,
-    val message: String? = null,
-    val log: List<String> = emptyList(),
-    val title: String = "",
+    val message: Prose? = null,
+    val log: List<Prose> = emptyList(),
+    val title: Prose = "",
     val type: String = "",
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
@@ -1639,7 +1640,7 @@ data class MapData(
     val unplaced: Unplaced = Unplaced(),
 )
 
-@Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: String = "", val sub: String? = null, val url: String = "")
+@Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: Prose = "", val sub: Prose? = null, val url: String = "")
 @Serializable data class SearchResult(val items: List<SearchItem> = emptyList(), val actions: List<SearchItem> = emptyList())
 
 @Serializable
@@ -1688,7 +1689,7 @@ data class AiAction(
 data class AiReply(
     val ok: Boolean = false,
     val text: String = "",
-    val message: String = "",
+    val message: Prose = "",
     val actions: List<AiAction> = emptyList(),
     val used: Int? = null,
     val limit: Int? = null,
@@ -1697,7 +1698,7 @@ data class AiReply(
 @Serializable
 data class AiResult(
     val ok: Boolean = false,
-    val message: String = "",
+    val message: Prose = "",
     val rows: List<JsonObject> = emptyList(),
     val url: String? = null,
     val retry: Boolean = false,
@@ -1708,14 +1709,14 @@ data class AiResult(
 // ---------------------------------------------------------------------
 
 @Serializable data class ReportType(val key: String = "", val label: String = "", val icon: String = "")
-@Serializable data class ReportStat(val label: String = "", val value: String = "", val icon: String = "", val tone: String = "", val meta: String = "")
+@Serializable data class ReportStat(val label: String = "", val value: Prose = "", val icon: String = "", val tone: String = "", val meta: Prose = "")
 @Serializable data class ReportDataset(val label: String = "", val line: Boolean = false, val data: List<Double> = emptyList())
 @Serializable data class ReportChart(val format: String = "num", val labels: List<String> = emptyList(), val datasets: List<ReportDataset> = emptyList())
 @Serializable data class HeatRow(val label: String = "", val values: List<Double?> = emptyList())
 @Serializable data class Heatmap(val title: String = "", val max: Double = 0.0, val rows: List<HeatRow> = emptyList())
 @Serializable data class ReportColumn(val label: String = "", val kind: String = "text")
 @Serializable data class ReportTable(val title: String = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
-@Serializable data class ReportNote(val icon: String = "", val tone: String = "", val text: String = "")
+@Serializable data class ReportNote(val icon: String = "", val tone: String = "", val text: Prose = "")
 @Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val insights: List<ReportNote> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
 
 @Serializable

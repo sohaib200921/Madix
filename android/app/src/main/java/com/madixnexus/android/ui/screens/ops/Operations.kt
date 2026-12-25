@@ -90,6 +90,7 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.map
 import java.io.InterruptedIOException
 import java.time.temporal.ChronoUnit
 
@@ -886,9 +887,7 @@ private fun CheckCard(k: RestoreCheck) {
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Mini("الجداول", Fmt.int(k.tables))
             Mini("المدة", checkSpan(k))
-        }
-        if (k.stage != "ok" && k.stageLabel.isNotBlank()) {
-            Text(k.stageLabel, style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp), maxLines = 3)
+            if (k.stage != "ok" && k.stageLabel.isNotBlank()) Mini("توقف عند", k.stageLabel)
         }
     }
 }

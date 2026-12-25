@@ -86,6 +86,7 @@ import com.madixnexus.android.ui.screens.network.Figures
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // إعلانات صفحة Hot Spot: عروض الشبكة ومحلات المنطقة على صفحة الدخول
@@ -172,7 +173,7 @@ private fun AdFigures(items: List<HsAd>) {
         if (scheduled + expired + off > 0 || views > 0) {
             Spacer(Modifier.height(10.dp))
             Chips {
-                if (views > 0) Tag("نسبة الضغط ${Fmt.one(clicks * 100.0 / views)}%", c.violet, icon = Lucide.MousePointer2)
+                if (views > 0) Tag("نسبة الضغط ${Fmt.percent(Fmt.one(clicks * 100.0 / views))}", c.violet, icon = Lucide.MousePointer2)
                 if (scheduled > 0) Tag("مجدول ${Fmt.int(scheduled)}", c.info)
                 if (off > 0) Tag("موقوف ${Fmt.int(off)}", c.warning)
                 if (expired > 0) Tag("انتهت مدته ${Fmt.int(expired)}", c.textFaint)
@@ -423,7 +424,7 @@ fun AdFormScreen(id: Long?) {
                 Panel(Lucide.Eye, "الأداء") {
                     InfoRow("مرات الظهور", Fmt.int(d.ad.views))
                     InfoRow("الضغطات", Fmt.int(d.ad.clicks))
-                    if (d.ad.views > 0) InfoRow("نسبة الضغط", "${Fmt.one(d.ad.clicks * 100.0 / d.ad.views)}%")
+                    if (d.ad.views > 0) InfoRow("نسبة الضغط", Fmt.percent(Fmt.one(d.ad.clicks * 100.0 / d.ad.views)))
                 }
             }
         }

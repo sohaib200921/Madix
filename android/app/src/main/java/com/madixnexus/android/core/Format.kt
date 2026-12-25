@@ -46,38 +46,68 @@ object Fmt {
     private fun priced(n: String, currency: String): String = if (currency.isBlank()) n else iso("$n\u00A0$currency")
 
     /**
-     * نص من الخادم فيه مبالغ وفترات معزولة من اليسار إلى اليمين: تُعاد إلى شكلها في التطبيق،
-     * العملة بعد الرقم باتجاه السطر، والفترة من بدايتها إلى نهايتها كما تُقرأ بالعربية
+     * جملة جاهزة من الخادم: التاريخ والنسبة والقياس و#12 والسالب يبقى كل منها بترتيبه داخل السطر العربي.
+     * وما عزله الخادم من مبالغ وفترات يعود إلى شكله في التطبيق: العملة بعد الرقم باتجاه السطر، والفترة من بدايتها إلى نهايتها.
      */
-    fun retell(s: String, currency: String): String {
-        if ('\u2066' !in s) return s
-        val dates = IsolatedRange.replace(s) { m -> "${date(m.groupValues[1])} — ${date(m.groupValues[2])}" }
-        if (currency.isBlank()) return dates
-        return Regex("\u2066([-−+]?)([\\d.,]+) " + Regex.escape(currency) + "\u2069").replace(dates) { m ->
-            val (sign, n) = m.destructured
-            (if (sign.isEmpty()) n else ltr((if (sign == "-") "−" else sign) + n)) + "\u00A0" + currency
-        }
+    fun prose(s: String): String {
+        val arabic = s.any { it in '\u0600'..'\u06FF' }
+        if (!arabic && '\u2066' !in s) return s
+        return Mixed.replace(s) { m -> if (m.value[0] == '\u2066') isolated(m.value) else if (arabic) ltr(slashed(m.value)) else m.value }
     }
 
-    private val IsolatedRange = Regex("\u2066(\\d{4}-\\d{2}-\\d{2}) — (\\d{4}-\\d{2}-\\d{2})\u2069")
+    private fun isolated(s: String): String {
+        Range.matchEntire(s)?.let { m -> return "\u200F${slashed(m.groupValues[1])} — ${slashed(m.groupValues[2])}" }
+        val (sign, n, currency) = Priced.matchEntire(s)?.destructured ?: return slashed(s)
+        return "\u200F" + (if (sign.isEmpty()) n else ltr((if (sign == "-") "−" else sign) + n)) + "\u00A0" + currency
+    }
 
-    /** قياسات سالبة داخل نص عربي من الخادم (-81 dBm): الإشارة تبقى يسار الرقم والوحدة بعده */
-    fun readings(s: String): String = Negative.replace(s) { ltr(it.value) }
+    /** التاريخ بالشرطة المائلة كما في بقية التطبيق، والسالب بعلامته */
+    private fun slashed(s: String): String = Day.replace(s) { it.value.replace('-', '/') }.let { if (it.startsWith('-')) "−" + it.drop(1) else it }
 
-    private val Negative = Regex("(?<![\\w\u2066])[-−]\\d+(?:[.,]\\d+)*(?: ?(?:dBm|dB|ms|V|°C|%))?")
+    private val Day = Regex("(?<![A-Za-z0-9_/.:#-])(?:19|20)\\d{2}-(?:0[1-9]|1[0-2])(?:-[0-3]\\d)?(?![A-Za-z0-9_/-])")
+    private val Range = Regex("\u2066(\\d{4}-\\d{2}-\\d{2}) — (\\d{4}-\\d{2}-\\d{2})\u2069")
+    private val Priced = Regex("\u2066([-−+]?)([\\d.,]+) ((?:\\p{Sc}|[\u0600-\u06FF.]){1,8})\u2069")
 
-    /** مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم */
-    fun ltr(s: String): String = "\u2066$s\u2069"
+    /** ما يختل ترتيبه بعد كلمة عربية. الحروف مكتوبة صراحة: \w في أندرويد يشمل العربية وفي الاختبارات لا */
+    private val Mixed = Regex(
+        "\u2066[^\u2069]*\u2069" +
+            "|${Day.pattern}(?: \\d{2}:\\d{2}(?::\\d{2})?)?" +
+            "|(?<![A-Za-z0-9_#])#\\d+" +
+            "|(?<![A-Za-z0-9_.×])\\d+(?:\\.\\d+)? ?× ?\\d+(?:\\.\\d+)?" +
+            "|(?:(?<![A-Za-z0-9_.\u0600-\u06FF])[-−+]|(?<![A-Za-z0-9_.,/:#-]))\\d+(?:[.,]\\d+)*(?: ?%| ?°C| (?:dBm|dB|ms|V|A|Ah|W|[KMG]?bps|[KMGT]?B|[MG]Hz|km|m)(?![A-Za-z0-9]))" +
+            "|(?<![A-Za-z0-9_.\u0600-\u06FF])[-−+]\\d+(?:[.,]\\d+)*",
+    )
+
+    /**
+     * مقطع يُعرض من اليسار إلى اليمين داخل سطر عربي، فتبقى الإشارة يسار الرقم. ما فيه من عزل سابق يُزال:
+     * أندرويد يقلب ترتيب العزل المتداخل حين يسبقه رقم في السطر نفسه.
+     */
+    fun ltr(s: String): String = "\u2066${s.replace(Isolates, "")}\u2069"
+
+    private val Isolates = Regex("[\u2066-\u2069]")
+
+    /** نسبة مئوية: علامتها يمين الرقم دائماً، ولو سبقها كلام عربي */
+    fun percent(v: Number?): String = if (v == null) "—" else percent(num(v))
+    fun percent(v: String): String = ltr("$v%")
+
+    /** رقم عملية أو مهمة: #12 ولو سبقه كلام عربي */
+    fun id(v: Any): String = ltr("#$v")
+
+    /** مقاس: العرض يسار علامة الضرب دائماً */
+    fun size(w: Number?, h: Number?): String = ltr("${num(w)}×${num(h)}")
 
     /**
      * اسم أو قيمة قد تكون لاتينية (LiteBeam 5AC) بجانب غيرها في سطر عربي: تُعزل فلا تسحب الرقم الذي يليها
-     * إلى اتجاهها. العربي وحده والأرقام وحدها كما هي.
+     * إلى اتجاهها. العربي وحده والأرقام وحدها وما عُزلت أجزاؤه من قبل كما هي، والمختلط (مختبر MADIX) تحدّه علامتا
+     * اتجاه لا عزل: العزل فيه كلمتان باتجاهين، وأندرويد يقلب ترتيبهما بعد رقم في السطر.
      */
     fun iso(s: String): String = when {
-        s.none { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } -> s
-        s.any { it in '\u0600'..'\u06FF' } -> "\u2067$s\u2069"
+        s.replace(Isolated, "").none { Character.getDirectionality(it) == Character.DIRECTIONALITY_LEFT_TO_RIGHT } -> s
+        s.any { it in '\u0600'..'\u06FF' } -> "\u200F$s\u200F"
         else -> ltr(s)
     }
+
+    private val Isolated = Regex("\u2066[^\u2069]*\u2069")
 
     /** وحدة قياس بجانب رقمها: اللاتينية والرموز (°C) تُعزل باتجاهها، والعربية كما هي */
     fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)

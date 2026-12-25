@@ -72,6 +72,8 @@ import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 private data class GenData(val categories: List<Category>, val options: GenerateOptions, val routers: List<RouterRow>)
@@ -300,7 +302,10 @@ internal fun Panel(icon: ImageVector, title: String, trailing: (@Composable RowS
             IconOrb(icon, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
-            trailing?.invoke(this)
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
         }
         Spacer(Modifier.height(14.dp))
         content()

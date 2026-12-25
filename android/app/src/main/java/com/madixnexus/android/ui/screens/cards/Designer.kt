@@ -105,11 +105,11 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
-import com.madixnexus.android.ui.screens.network.matches
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.serializer
@@ -626,7 +626,7 @@ private fun ElementPanel(
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("مقاس الكرت ${Fmt.num(t.cardWidth)} × ${Fmt.num(t.cardHeight)} مم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
+        Text("مقاس الكرت ${Fmt.size(t.cardWidth, t.cardHeight)} مم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -806,7 +806,7 @@ private fun PaperPanel(t: PrintTemplate, info: PrintInfo, onChange: (PrintTempla
         Spacer(Modifier.height(12.dp))
         val small = t.cardWidth < 10 || t.cardHeight < 8
         Text(
-            "مقاس الكرت ${Fmt.num(t.cardWidth)} × ${Fmt.num(t.cardHeight)} مم · ${Fmt.int(t.perPage)} كرت في الصفحة" + if (small) " · المقاس صغير جداً" else "",
+            "مقاس الكرت ${Fmt.size(t.cardWidth, t.cardHeight)} مم · ${Fmt.int(t.perPage)} كرت في الصفحة" + if (small) " · المقاس صغير جداً" else "",
             style = Theme.t.caption, color = if (small) c.danger else c.textDim,
         )
     }

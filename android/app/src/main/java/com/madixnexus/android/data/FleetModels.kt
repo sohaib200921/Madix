@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -65,7 +66,7 @@ data class ControlAlert(
     val id: Long = 0,
     val type: String = "",
     val level: String = "info",
-    val title: String = "",
+    val title: Prose = "",
     val router: String? = null,
     val at: String? = null,
     val read: Boolean = false,
@@ -138,8 +139,8 @@ data class DashMoney(
 data class ItemEvent(
     val id: Long = 0,
     val level: String = "info",
-    val title: String = "",
-    val message: String = "",
+    val title: Prose = "",
+    val message: Prose = "",
     @SerialName("created_at") val createdAt: String? = null,
     /** مرجع التنبيه (line:down:3 مثلاً) ومنه نوع الحدث */
     val ref: String? = null,
@@ -176,9 +177,9 @@ data class LineRow(
     val rtt: Double? = null,
     val loss: Double? = null,
     @SerialName("checked_at") val checkedAt: String? = null,
-    val error: String? = null,
+    val error: Prose? = null,
     @SerialName("applied_at") val appliedAt: String? = null,
-    @SerialName("apply_error") val applyError: String? = null,
+    @SerialName("apply_error") val applyError: Prose? = null,
     /** بايتات اليوم والشهر */
     val today: Long = 0,
     val month: Long = 0,
@@ -277,7 +278,7 @@ data class LinkRow(
     /** good، degraded، unknown */
     val state: String = "unknown",
     @SerialName("state_changed_at") val stateChangedAt: String? = null,
-    val reasons: String? = null,
+    val reasons: Prose? = null,
     @SerialName("checked_at") val checkedAt: String? = null,
     val signal: Int? = null,
     val snr: Int? = null,
@@ -285,7 +286,7 @@ data class LinkRow(
     val rate: String? = null,
     val rtt: Double? = null,
     val loss: Double? = null,
-    val error: String? = null,
+    val error: Prose? = null,
     val spark: LinkSpark? = null,
 )
 
@@ -400,7 +401,7 @@ data class RadiusRouter(
     val address: String? = null,
     @SerialName("host_ip") val hostIp: String? = null,
     val state: String? = null,
-    val error: String? = null,
+    val error: Prose? = null,
     @SerialName("applied_at") val appliedAt: String? = null,
     /** كروت محلية على الجهاز */
     val local: Int = 0,
@@ -441,8 +442,8 @@ data class FilterRouter(
     val dirty: Boolean = false,
     val applied: Boolean = false,
     @SerialName("applied_at") val appliedAt: String? = null,
-    val error: String? = null,
-    val warning: String? = null,
+    val error: Prose? = null,
+    val warning: Prose? = null,
     @SerialName("checked_at") val checkedAt: String? = null,
     /** طلبات DNS المحوّلة؛ null حين لم تُقرأ بعد */
     val redirected: Long? = null,

@@ -70,6 +70,7 @@ import com.madixnexus.android.ui.screens.more.ProfileCard
 import com.madixnexus.android.ui.screens.more.moduleBadges
 import com.madixnexus.android.ui.screens.more.modulesFor
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** أقسام المجموعات التي تطابق كل الكلمات في اسم القسم أو كلماته الأخرى أو اسم مجموعته */
@@ -213,7 +214,7 @@ private fun MenuFooter() {
             Text(Fmt.date(Fmt.now()), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
         }
         Text(
-            "الإصدار ${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textDim,
+            "الإصدار ${Fmt.ltr(BuildConfig.VERSION_NAME)}", style = Theme.t.caption, color = c.textDim,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(10.dp))
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         )

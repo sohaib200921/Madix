@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Pdf
@@ -134,7 +133,7 @@ private fun Summary(d: InvoiceData) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الإجمالي المدفوع", style = Theme.t.label, color = c.textDim)
-                FitText(amountText(inv.amount, inv.currency), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
+                FitText(Fmt.money(inv.amount, inv.currency), Theme.t.display, c.text)
             }
             Tag("مدفوعة", c.success, icon = Lucide.CircleCheck, solid = true)
         }

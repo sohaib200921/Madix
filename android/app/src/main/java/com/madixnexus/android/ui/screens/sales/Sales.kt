@@ -59,6 +59,7 @@ import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.SaleRow
 import com.madixnexus.android.data.SalesPage
 import com.madixnexus.android.data.SalesSummary
+import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
@@ -106,6 +107,7 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -225,15 +227,17 @@ private fun Summary(m: SalesSummary, currency: String) {
             Divider()
             Cell(Fmt.int(m.cards), "كرت", Modifier.weight(1f))
             Divider()
-            Cell(Fmt.compact(m.total), "الإجمالي", Modifier.weight(1f), c.success)
+            Cell(amount(m.total, currency), "الإجمالي", Modifier.weight(1.25f), c.success)
             if (unpaid > 0.004) {
                 Divider()
-                Cell(Fmt.compact(unpaid), "غير مدفوع", Modifier.weight(1f), c.violet)
+                Cell(amount(unpaid, currency), "غير مدفوع", Modifier.weight(1.25f), c.violet)
             }
         }
-        Text(currency, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.align(Alignment.End).padding(end = 12.dp))
     }
 }
+
+/** مبلغ مختصر بعملته: 12.4K ₪ */
+private fun amount(v: Double, currency: String) = if (currency.isBlank()) Fmt.compact(v) else Fmt.iso("${Fmt.compact(v)}\u00A0$currency")
 
 @Composable
 private fun Divider() {
@@ -287,7 +291,7 @@ private fun SaleItem(row: SaleRow, currency: String, onClick: () -> Unit) {
                 when {
                     cancelled -> Tag("ملغاة", c.danger)
                     unpaid > 0.004 -> Text("متبقي ${Fmt.money(unpaid, currency)}", style = Theme.t.caption, color = c.violet, maxLines = 1)
-                    row.discount > 0 -> Text("خصم ${Fmt.num(row.discount)}%", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                    row.discount > 0 -> Text("خصم ${Fmt.percent(row.discount)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                 }
             }
         }
@@ -379,7 +383,7 @@ fun SaleScreen(id: Long) {
     }.trimEnd()
 
     Screen(
-        "عملية #$id",
+        "عملية ${Fmt.id(id)}",
         subtitle = load.data?.sale?.let { Fmt.dateTime(it.createdAt) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
     ) {
@@ -392,7 +396,7 @@ fun SaleScreen(id: Long) {
                     if (dist != null && s.can("distributors.view")) ActionChip(sale.distributor ?: "الموزع", Lucide.Store, { nav.navigate(DistributorR(dist)) }, tint = c.violet)
                     if (d.cards.isNotEmpty()) {
                         // كصفحة البيع في الموقع: طباعة كروت العملية وتصديرها
-                        if (s.can("cards.print")) ActionChip("طباعة", Lucide.Printer, { nav.navigate(PrintR(sale = id, title = "كروت العملية #$id")) }, tint = c.primary)
+                        if (s.can("cards.print")) ActionChip("طباعة", Lucide.Printer, { nav.navigate(PrintR(sale = id, title = "كروت العملية ${Fmt.id(id)}")) }, tint = c.primary)
                         if (s.can("cards.export")) ActionChip("تصدير", Lucide.Download, { exporting = true }, tint = c.success, enabled = !exporter.busy)
                         ActionChip("نسخ الكروت", Lucide.ClipboardCopy, { copy(text(sale, d.cards)) }, tint = c.primary)
                         ActionChip("مشاركة", Lucide.Send, {
@@ -458,7 +462,7 @@ private fun Receipt(sale: SaleRow, currency: String) {
             Line("الكمية", Fmt.int(sale.quantity))
             Line("سعر الوحدة", Fmt.money(sale.unitPrice, currency))
             if (sale.discount > 0) {
-                Line("الخصم", "${Fmt.num(sale.discount)}%")
+                Line("الخصم", Fmt.percent(sale.discount))
                 Line("بعد الخصم", Fmt.money(net(sale.unitPrice, sale.discount), currency))
             }
             Line("المدفوع", Fmt.money(sale.paid, currency), c.success)

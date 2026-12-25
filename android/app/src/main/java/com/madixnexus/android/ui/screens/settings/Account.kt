@@ -463,7 +463,7 @@ fun AboutScreen() {
                 )
                 Spacer(Modifier.height(12.dp))
                 Text("Madix Nexus", style = Theme.t.title.copy(textDirection = TextDirection.Ltr), color = c.text)
-                Text("الإصدار ${BuildConfig.VERSION_NAME}", style = Theme.t.caption, color = c.textDim)
+                Text("الإصدار ${Fmt.ltr(BuildConfig.VERSION_NAME)}", style = Theme.t.caption, color = c.textDim)
             }
         }
         item(key = "info") {

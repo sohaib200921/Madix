@@ -101,6 +101,8 @@ import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------
@@ -741,7 +743,7 @@ fun SmsMessageScreen(id: Long) {
     }
 
     Screen(
-        "رسالة #$id",
+        "رسالة ${Fmt.id(id)}",
         subtitle = m?.audience,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
     ) {

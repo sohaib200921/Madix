@@ -49,7 +49,8 @@ import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -247,7 +248,7 @@ private fun AskPanel(
                         )
                         if (d.base.towers > 0) {
                             Text(
-                                "متوسط دخل البرج عندك ${Fmt.ltr(Fmt.money(d.base.towerIncome, currency))}",
+                                "متوسط دخل البرج عندك ${Fmt.money(d.base.towerIncome, currency)}",
                                 style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                             )
                         }

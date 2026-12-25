@@ -68,6 +68,7 @@ import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.paletteFor
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable
@@ -95,7 +96,7 @@ fun SettingsScreen() {
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.user?.name ?: "", style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("@${s.user?.username ?: ""}", style = Theme.t.caption, color = c.textDim)
+                        Text(Fmt.ltr("@${s.user?.username ?: ""}"), style = Theme.t.caption, color = c.textDim)
                     }
                     Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(18.dp))
                 }
@@ -153,7 +154,7 @@ fun SettingsScreen() {
         }
         item(key = "about") {
             Section(null) {
-                SettingRow(Lucide.Info, "حول التطبيق", subtitle = "الإصدار ${BuildConfig.VERSION_NAME}", tint = c.textDim, inset = 14.dp, onClick = { nav.navigate(AboutR) })
+                SettingRow(Lucide.Info, "حول التطبيق", subtitle = "الإصدار ${Fmt.ltr(BuildConfig.VERSION_NAME)}", tint = c.textDim, inset = 14.dp, onClick = { nav.navigate(AboutR) })
             }
         }
         item(key = "logout") {

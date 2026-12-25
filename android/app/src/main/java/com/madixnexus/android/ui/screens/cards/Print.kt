@@ -87,6 +87,8 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -111,8 +113,8 @@ internal suspend fun printImages(app: AppContainer, info: PrintInfo): Map<String
 
 /** وصف القالب المختصر: الورق والشبكة وعدد الكروت في الصفحة */
 internal fun templateLine(t: PrintTemplate): String {
-    val paper = if (t.paper == "custom") "${Fmt.num(t.paperWidth)}×${Fmt.num(t.paperHeight)} ملم" else t.paper
-    return dots(paper, "${t.cols}×${t.rows}", "${Fmt.int(t.perPage)} كرت/صفحة")
+    val paper = if (t.paper == "custom") "${Fmt.size(t.paperWidth, t.paperHeight)} ملم" else t.paper
+    return dots(paper, Fmt.size(t.cols, t.rows), "${Fmt.int(t.perPage)} كرت/صفحة")
 }
 
 @Composable
@@ -514,7 +516,7 @@ private fun PreviewPanel(
         template?.let { t ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Tag(templateLine(t), c.primary)
-                Tag("${Fmt.num(t.cardWidth)}×${Fmt.num(t.cardHeight)} ملم", c.info, icon = Lucide.Ruler)
+                Tag("${Fmt.size(t.cardWidth, t.cardHeight)} ملم", c.info, icon = Lucide.Ruler)
             }
             Spacer(Modifier.height(12.dp))
             val ratio = (t.paperWidth / t.paperHeight).toFloat().coerceIn(0.3f, 3f)

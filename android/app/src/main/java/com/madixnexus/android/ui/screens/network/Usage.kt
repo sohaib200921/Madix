@@ -66,6 +66,8 @@ import com.madixnexus.android.ui.nav.SubscriberR
 import com.madixnexus.android.ui.rememberParamLoader
 import com.madixnexus.android.ui.screens.settings.decimal
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 private data class CapTarget(val kind: String, val refId: Long, val name: String)
 
@@ -192,7 +194,7 @@ private fun UsageCard(r: UsageRow, u: Usage, live: Boolean, onOpen: () -> Unit, 
                 Spacer(Modifier.width(10.dp))
                 Meter(r.share / 100f, Modifier.weight(1f), color = load, height = 5.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("${r.share}%", style = Theme.t.label, color = load)
+                Text(Fmt.percent(r.share), style = Theme.t.label, color = load)
             }
             Spacer(Modifier.height(10.dp))
         }

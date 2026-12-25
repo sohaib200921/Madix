@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Fmt
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
@@ -204,7 +205,7 @@ class MetroTest {
         }
         val titles = MetroModel.events(w).filter { it.site == 2L }.map { it.t to it.title }
         assertEquals(
-            listOf(168L to "انخفاض الجهد · \u206610.7 V\u2069", 187L to "فقد الحزم · \u206618%\u2069", 202L to "بدء الانقطاع #2", 302L to "انتهاء الانقطاع #2"),
+            listOf(168L to "انخفاض الجهد · \u206610.7 V\u2069", 187L to "فقد الحزم · \u206618%\u2069", 202L to "بدء الانقطاع ${Fmt.id(2)}", 302L to "انتهاء الانقطاع ${Fmt.id(2)}"),
             titles,
         )
         assertEquals("1,234.57", MetroModel.number(1234.567))

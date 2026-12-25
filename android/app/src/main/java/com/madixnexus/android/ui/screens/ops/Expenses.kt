@@ -77,6 +77,7 @@ import com.madixnexus.android.ui.rememberPager
 import com.madixnexus.android.ui.s
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -275,7 +276,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(if (profit.net >= 0) "صافي الربح" else "صافي الخسارة", style = Theme.t.caption, color = c.textDim)
                     Text(Fmt.money(abs(profit.net), currency), style = Theme.t.bodyStrong, color = if (profit.net >= 0) c.success else c.danger, maxLines = 1)
-                    if (profit.income > 0) Text("هامش ${(profit.net / profit.income * 100).roundToInt()}%", style = Theme.t.caption, color = c.textFaint)
+                    if (profit.income > 0) Text("هامش ${Fmt.percent((profit.net / profit.income * 100).roundToInt())}", style = Theme.t.caption, color = c.textFaint)
                 }
             }
         }
@@ -316,7 +317,7 @@ private fun Categories(m: ExpensesPage, selected: String, currency: String, modi
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(cat.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${Fmt.int(cat.count)} مصروف · ${share.roundToInt()}%", style = Theme.t.caption, color = c.textDim)
+                        Text("${Fmt.int(cat.count)} مصروف · ${Fmt.percent(share.roundToInt())}", style = Theme.t.caption, color = c.textDim)
                     }
                     Text(Fmt.money(cat.total, currency), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
                 }
@@ -504,7 +505,7 @@ private fun PartnerSheet(
         Spacer(Modifier.height(12.dp))
         Field(
             share, { share = amountInput(it, 6) }, "النسبة", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = err("share"),
-            trailing = { Text("من ${pct(available)}%", style = Theme.t.label, color = c.textDim) },
+            trailing = { Text("من ${Fmt.percent(pct(available))}", style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))
         Field(phone, { phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone"))

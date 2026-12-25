@@ -73,6 +73,8 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الموظفون
@@ -134,7 +136,7 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
                         Tag("أنت", c.primary)
                     }
                 }
-                Text("@${e.username}", style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(Fmt.ltr("@${e.username}"), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
@@ -234,7 +236,7 @@ fun EmployeeFormScreen(id: Long?) {
 
     Screen(
         if (id == null) "موظف جديد" else emp?.name ?: "الموظف",
-        subtitle = emp?.let { "@${it.username}" },
+        subtitle = emp?.let { Fmt.ltr("@${it.username}") },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         bottomBar = if (load.data != null) ({
             ActionBar {

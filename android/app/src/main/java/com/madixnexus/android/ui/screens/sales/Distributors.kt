@@ -101,6 +101,8 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------
@@ -315,7 +317,7 @@ private fun Hero(d: Distributor, currency: String) {
             FitText(if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), Color.White)
             Spacer(Modifier.height(12.dp))
             Chips {
-                if (d.discountPercent > 0) HeroPill("خصم ${Fmt.num(d.discountPercent)}%", Lucide.Percent)
+                if (d.discountPercent > 0) HeroPill("خصم ${Fmt.percent(d.discountPercent)}", Lucide.Percent)
                 when {
                     d.commissionOff -> HeroPill("بلا عمولة", Lucide.BadgePercent)
                     (d.targetCards ?: 0) > 0 -> HeroPill("الهدف ${Fmt.int(d.targetCards)} كرت", Lucide.Target)

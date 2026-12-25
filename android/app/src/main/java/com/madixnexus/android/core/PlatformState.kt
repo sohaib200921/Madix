@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 
@@ -67,7 +68,7 @@ class PlatformState(context: Context, private val session: SessionStore, private
     fun onBlocked(body: JsonObject) {
         _blocked.value = AccountBlocked(
             title = body.str("title") ?: "الحساب متوقف",
-            reason = body.str("reason").orEmpty(),
+            reason = Fmt.prose(body.str("reason").orEmpty()),
             severe = body.bool("severe"),
             whatsapp = body.str("whatsapp")?.takeIf { it.isNotBlank() },
         )

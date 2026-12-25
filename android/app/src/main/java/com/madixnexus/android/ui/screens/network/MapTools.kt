@@ -107,6 +107,8 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.max
@@ -206,7 +208,7 @@ internal fun MarkCard(m: Mark, scene: Scene, can: MapCan?, openSites: Boolean, o
             Chips {
                 Tag(st.label, st.color)
                 Tag("${Fmt.int(m.r.clients)} متصل", c.primary, icon = Lucide.Users)
-                m.r.cpu?.let { Tag("المعالج $it%", c.warning, icon = Lucide.Cpu) }
+                m.r.cpu?.let { Tag("المعالج ${Fmt.percent(it)}", c.warning, icon = Lucide.Cpu) }
                 if (m.r.bps > 0) Tag(Fmt.bps(m.r.bps), c.accent, icon = Lucide.Activity)
             }
             m.r.site?.let { name ->

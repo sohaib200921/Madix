@@ -72,6 +72,7 @@ import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
+import kotlinx.coroutines.flow.filter
 
 class NewSaleModel : ViewModel() {
     var ready = false
@@ -288,7 +289,7 @@ private fun Bill(qty: Int, unit: Double, discount: Double, total: Double, paid: 
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BillLine("${Fmt.int(qty)} × ${Fmt.money(unit, currency)}", Fmt.money(unit * qty, currency))
-        if (discount > 0) BillLine("خصم ${Fmt.num(discount)}%", Fmt.signedMoney(total - unit * qty, currency), c.warning)
+        if (discount > 0) BillLine("خصم ${Fmt.percent(discount)}", Fmt.signedMoney(total - unit * qty, currency), c.warning)
         Hairline()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("الإجمالي", style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))

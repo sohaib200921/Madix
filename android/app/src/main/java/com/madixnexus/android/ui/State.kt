@@ -29,9 +29,12 @@ import kotlinx.coroutines.launch
 
 val LocalApp = compositionLocalOf<AppContainer> { error("AppContainer غير متوفر") }
 
+/** رسالة انقطاع الاتصال، وبها تُعرف حالته من بقية الأخطاء */
+const val NoConnection = "تعذّر الاتصال بالخادم"
+
 fun Throwable.friendly(): String = when (this) {
     is ApiException -> message
-    is OfflineException -> "تعذّر الاتصال بالخادم"
+    is OfflineException -> NoConnection
     is kotlinx.serialization.SerializationException -> "رد غير متوقع من الخادم."
     else -> message?.takeIf { it.isNotBlank() } ?: "حدث خطأ غير متوقع."
 }

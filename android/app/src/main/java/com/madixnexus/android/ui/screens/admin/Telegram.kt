@@ -80,6 +80,8 @@ import com.madixnexus.android.ui.screens.network.Banner
 import com.madixnexus.android.ui.screens.subs.ErrLine
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // بوت تيليجرام: الإدارة والتقارير المجدولة وخدمة الزبائن
@@ -221,7 +223,7 @@ fun TelegramScreen() {
                 }
             }
             item(key = "customers") {
-                Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag("@${d.customerBot}", c.info) }) {
+                Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag(Fmt.ltr("@${d.customerBot}"), c.info) }) {
                     ToggleRow("خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)", flag("telegram__customers"), { set("telegram__customers", if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
                     Field(v[CustomerToken].orEmpty(), { set(CustomerToken, it.trim()) }, "رمز بوت منفصل للزبائن (فارغ: نفس بوت الإدارة)", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err(CustomerToken))

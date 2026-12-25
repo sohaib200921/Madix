@@ -247,7 +247,7 @@ private fun Coverage(d: ShortenerData) {
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RingGauge(fraction, size = 96.dp, thickness = 9.dp, color = c.accent) {
-                Text("${(fraction * 100).toInt()}٪", style = Theme.t.title, color = c.text)
+                Text("${(fraction * 100).toInt()}%", style = Theme.t.title, color = c.text)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {

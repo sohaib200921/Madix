@@ -6,6 +6,8 @@ import com.madixnexus.android.core.bool
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -468,8 +470,8 @@ object MetroModel {
                 if (t != null && t != 0L && t >= data.start && t <= data.end) out.add(MetroEvent(t, d.site, title, d.name))
             }
             for (o in d.outages) {
-                add(o.start, "بدء الانقطاع #${o.id}")
-                add(o.end, "انتهاء الانقطاع #${o.id}")
+                add(o.start, "بدء الانقطاع ${Fmt.id(o.id)}")
+                add(o.end, "انتهاء الانقطاع ${Fmt.id(o.id)}")
             }
             d.metrics.forEachIndexed { i, m ->
                 if ((i == 0 && m.online) || (i > 0 && d.metrics[i - 1].online == m.online) ||

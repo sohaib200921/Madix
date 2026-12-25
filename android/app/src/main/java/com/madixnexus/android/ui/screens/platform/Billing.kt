@@ -93,6 +93,7 @@ import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -116,7 +117,7 @@ internal fun transferColor(c: Palette, status: String): Color = when (status) {
     else -> c.warning
 }
 
-private fun money(v: Double, currency: String) = Fmt.ltr(Fmt.money(v, currency))
+private fun money(v: Double, currency: String) = Fmt.money(v, currency)
 
 /** مدة الاشتراك بالأشهر بصياغة المنصة نفسها */
 internal fun monthsLabel(n: Int): String = when {

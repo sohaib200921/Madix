@@ -123,6 +123,8 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -409,7 +411,7 @@ private class ServerClock(zone: String) {
     private val z: ZoneId = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
     private val clock = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(z)
     private val short = DateTimeFormatter.ofPattern("HH:mm").withZone(z)
-    private val stamp = DateTimeFormatter.ofPattern("dd/MM/yyyy, HH:mm:ss").withZone(z)
+    private val stamp = DateTimeFormatter.ofPattern("yyyy/MM/dd  HH:mm:ss").withZone(z)
     fun time(t: Long): String = clock.format(Instant.ofEpochSecond(t))
     fun short(t: Long): String = short.format(Instant.ofEpochSecond(t))
     fun stamp(t: Long): String = stamp.format(Instant.ofEpochSecond(t))
@@ -1069,7 +1071,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             }
             if (n.reading.outages.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    n.reading.outages.forEach { o -> Member("سجل الانقطاع #${o.id}", link = true) { onOutage(o.id) } }
+                    n.reading.outages.forEach { o -> Member("سجل الانقطاع ${Fmt.id(o.id)}", link = true) { onOutage(o.id) } }
                 }
             }
             if (device != null) {

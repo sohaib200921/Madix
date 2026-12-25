@@ -96,6 +96,8 @@ import com.madixnexus.android.ui.screens.network.SessionCard
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // تفاصيل المشترك
@@ -140,7 +142,8 @@ fun SubscriberScreen(id: Long) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 220.dp) { data ->
             val sub = data.subscriber
             item(key = "pass") { Pass(sub, currency, copy) }
-            sub.blockReason?.let { reason -> item(key = "block") { Banner(reason) } }
+            // من لم يُفعّل بعدُ تقول البطاقة حالته، ولا يُقال إن اشتراكه انتهى
+            sub.blockReason?.takeIf { sub.state != "new" }?.let { reason -> item(key = "block") { Banner(reason) } }
             if (!sub.phone.isNullOrBlank() || !sub.phone2.isNullOrBlank()) item(key = "contact") { Contact(sub) }
             item(key = "acts") {
                 Actions(data, task = s.can("maintenance.manage") && s.has("maintenance")) { o ->

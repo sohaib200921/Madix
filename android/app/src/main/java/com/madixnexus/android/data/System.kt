@@ -1,5 +1,6 @@
 package com.madixnexus.android.data
 
+import com.madixnexus.android.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -50,7 +51,7 @@ data class TgStaff(
 data class TgChat(val id: String = "", val name: String = "", val type: String = "private")
 
 @Serializable
-data class TgDetect(val ok: Boolean = false, val bot: String = "", val chats: List<TgChat> = emptyList(), val message: String = "")
+data class TgDetect(val ok: Boolean = false, val bot: String = "", val chats: List<TgChat> = emptyList(), val message: Prose = "")
 
 /** مشترك ربط حسابه ببوت الزبائن */
 @Serializable
@@ -90,7 +91,7 @@ data class SettingsSection(
 )
 
 @Serializable
-data class SettingBadge(val text: String = "", val on: Boolean = false)
+data class SettingBadge(val text: Prose = "", val on: Boolean = false)
 
 @Serializable
 data class CronInfo(
@@ -140,7 +141,7 @@ data class DriveSchedule(
 )
 
 @Serializable
-data class DriveLast(val at: String? = null, val name: String = "", val size: Long = 0, val error: String = "")
+data class DriveLast(val at: String? = null, val name: String = "", val size: Long = 0, val error: Prose = "")
 
 @Serializable
 data class DriveFile(val id: String = "", val name: String = "", val size: Long = 0, val time: String = "")
@@ -211,7 +212,7 @@ data class SrvSoftware(val php: String = "", val db: String = "")
 data class SrvTunnel(val available: Boolean = false, val total: Int = 0, val connected: Int = 0)
 
 @Serializable
-data class SrvAlert(val id: Long = 0, val time: Long = 0, val level: String = "info", val text: String = "")
+data class SrvAlert(val id: Long = 0, val time: Long = 0, val level: String = "info", val text: Prose = "")
 
 @Serializable
 data class SrvOffsite(val enabled: Boolean = false, val last: String? = null, val status: String? = null)
