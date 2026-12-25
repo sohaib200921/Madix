@@ -82,6 +82,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.CapacityRow
@@ -339,7 +340,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
     fun save() {
         if (saving) return
         val f = form
-        val capacity = MetroModel.latin(f.capacity).trim()
+        val capacity = f.capacity.trim()
         if (capacity.isNotEmpty() && (!Regex("^\\d{1,8}(\\.\\d{1,2})?$").matches(capacity) || (capacity.toDoubleOrNull() ?: 0.0) <= 0)) {
             saveError = "سعة غير صالحة."
             return
@@ -1142,7 +1143,7 @@ private fun ProfilePanel(vm: MetroVm, d: MetroWindow, n: MetroNode) {
                 if (f.primary != 0L) Picker("التغذية الاحتياطية", choices, f.backup, name, { vm.form = f.copy(backup = it) })
             }
             Field(
-                f.capacity, { vm.form = f.copy(capacity = it) }, "سعة التنزيل الفعلية (Mbps)",
+                f.capacity, { vm.form = f.copy(capacity = amountInput(it)) }, "سعة التنزيل الفعلية (Mbps)",
                 keyboard = KeyboardType.Decimal, ltr = true,
             )
             vm.saveError?.let { Text(it, style = Theme.t.caption, color = c.danger) }
@@ -1271,7 +1272,7 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
         @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
         BasicTextField(
             value = value,
-            onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' || it == '\u066B' }.take(14)) },
+            onValueChange = { v -> onChange(amountInput(v, 14)) },
             singleLine = true,
             textStyle = style,
             cursorBrush = SolidColor(c.primary),

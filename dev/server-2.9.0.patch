@@ -113,7 +113,7 @@ index f975fed..b0f31c9 100644
          return Response::redirect($target);
      }
 diff --git a/app/Controllers/MobileAuthController.php b/app/Controllers/MobileAuthController.php
-index 0d28424..f5c5bef 100644
+index 0d28424..0ef7a8b 100644
 --- a/app/Controllers/MobileAuthController.php
 +++ b/app/Controllers/MobileAuthController.php
 @@ -11,9 +11,12 @@ use App\Core\Migrator;
@@ -129,7 +129,17 @@ index 0d28424..f5c5bef 100644
  use App\Services\TrustedDevices;
  use App\Services\TwoFactor;
  
-@@ -188,9 +191,41 @@ final class MobileAuthController extends Controller
+@@ -82,7 +85,8 @@ final class MobileAuthController extends Controller
+                     'usable' => Tenant::usable($m['tenant']),
+                     'owner' => (int) $m['emp']['is_owner'] === 1,
+                 ], $pool);
+-                return json_response(['ok' => false, 'choose' => true, 'message' => 'اختر الشبكة.', 'networks' => $networks]);
++                // ok=true: التطبيقات تعدّ ok=false خطأً فلا تعرض القائمة
++                return json_response(['ok' => true, 'choose' => true, 'message' => 'اختر الشبكة.', 'networks' => $networks]);
+             }
+             $chosen = $pool[0];
+         }
+@@ -188,9 +192,41 @@ final class MobileAuthController extends Controller
              'sessions' => $tokens,
              'trusted' => $trusted,
              'logins' => $logins,

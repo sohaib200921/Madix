@@ -41,10 +41,7 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
                 "username" to username.trim(), "password" to password, "tenant" to tenant, "code" to code,
                 "device" to deviceName, "platform" to "android",
             ))
-            if (r.bool("choose")) {
-                val list = AppJson.decodeFromJsonElement(ListSerializer(NetworkChoice.serializer()), r["networks"] ?: kotlinx.serialization.json.JsonArray(emptyList()))
-                return LoginOutcome.Choose(list)
-            }
+            choice(r)?.let { return it }
             val result = AppJson.decodeFromJsonElement(LoginResult.serializer(), r)
             if (result.token.isBlank()) return LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
             session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim(), remember)
@@ -52,7 +49,8 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             refreshFeatures()
             LoginOutcome.Success
         } catch (e: ApiException) {
-            when {
+            // الخادم حتى 2.8.0 يرسل قائمة الشبكات مع ok=false، فتصل هنا كخطأ
+            choice(e.body) ?: when {
                 e.twoFactor -> LoginOutcome.TwoFactor(e.message)
                 e.status == 404 || e.status == 405 -> LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
                 else -> LoginOutcome.Failure(e.message)
@@ -60,6 +58,12 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
         } catch (e: Exception) {
             LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
         }
+    }
+
+    /** الاسم وكلمة المرور نفساهما في أكثر من شبكة: يختار المستخدم شبكته */
+    private fun choice(r: JsonObject?): LoginOutcome.Choose? {
+        val list = r?.takeIf { it.bool("choose") }?.get("networks") ?: return null
+        return LoginOutcome.Choose(AppJson.decodeFromJsonElement(ListSerializer(NetworkChoice.serializer()), list))
     }
 
     /** أقسام الخادم المتاحة (تُخفى الأقسام غير المدعومة على الخوادم الأقدم) */

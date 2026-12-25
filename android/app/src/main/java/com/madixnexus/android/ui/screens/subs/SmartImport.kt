@@ -51,6 +51,7 @@ import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.dots
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.data.IdName
@@ -88,7 +89,6 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.network.Banner
-import com.madixnexus.android.ui.screens.settings.latin
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -489,7 +489,7 @@ private fun LineSheet(line: ImportLine, plans: List<IdName>, onDismiss: () -> Un
     Sheet(r.name.ifBlank { "صف جديد" }, onDismiss) {
         Field(name, { name = it.take(120) }, "الاسم", icon = Lucide.User, error = err("name", r.name, name))
         Spacer(Modifier.height(12.dp))
-        Field(phone, { phone = latin(it).take(20) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone", r.phone, phone))
+        Field(phone, { phone = it.latin().take(20) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone", r.phone, phone))
         Spacer(Modifier.height(12.dp))
         val options = if (plan.isNotBlank() && plans.none { it.name == plan }) listOf(IdName(0, plan)) + plans else plans
         Picker(
@@ -501,11 +501,11 @@ private fun LineSheet(line: ImportLine, plans: List<IdName>, onDismiss: () -> Un
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(
-                username, { username = latin(it).filterNot(Char::isWhitespace).take(64) }, "اسم الدخول", Modifier.weight(1f), keyboard = KeyboardType.Ascii,
+                username, { username = it.latin().filterNot(Char::isWhitespace).take(64) }, "اسم الدخول", Modifier.weight(1f), keyboard = KeyboardType.Ascii,
                 ltr = username.isNotEmpty(), placeholder = "تلقائي", error = err("username", r.username, username),
             )
             Field(
-                password, { password = latin(it).filterNot(Char::isWhitespace).take(64) }, "كلمة المرور", Modifier.weight(1f), keyboard = KeyboardType.Ascii,
+                password, { password = it.latin().filterNot(Char::isWhitespace).take(64) }, "كلمة المرور", Modifier.weight(1f), keyboard = KeyboardType.Ascii,
                 ltr = password.isNotEmpty(), placeholder = "تلقائي", error = err("password", r.password, password),
             )
         }

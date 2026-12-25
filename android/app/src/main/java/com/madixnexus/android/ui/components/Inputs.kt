@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import java.time.Instant
@@ -85,7 +87,11 @@ fun CodeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
         @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
         BasicTextField(
             value = value,
-            onValueChange = { v -> onChange(v.filter { it.isDigit() }.take(length)); if (v.length >= length) onDone?.invoke() },
+            onValueChange = { v ->
+                val digits = v.latin().filter(Char::isDigit).take(length)
+                onChange(digits)
+                if (digits.length == length && digits != value) onDone?.invoke()
+            },
             modifier = modifier.focusRequester(focus),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
@@ -200,7 +206,7 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, label: String, modifier: Modifi
                 @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value.toString(),
-                    onValueChange = { v -> v.filter { it.isDigit() }.take(6).toIntOrNull()?.let { onChange(it.coerceIn(0, max)) } ?: onChange(0) },
+                    onValueChange = { v -> v.latin().filter(Char::isDigit).take(6).toIntOrNull()?.let { onChange(it.coerceIn(0, max)) } ?: onChange(0) },
                     modifier = Modifier.weight(1f),
                     textStyle = Theme.t.title.copy(color = c.text, textAlign = TextAlign.Center),
                     singleLine = true,
@@ -417,7 +423,7 @@ fun UnitField(
     val c = Theme.c
     var open by remember { mutableStateOf(false) }
     Field(
-        value, { v -> onChange(v.filter { it.isDigit() || it == '.' }.take(9)) }, label, modifier,
+        value, { v -> onChange(amountInput(v, 9)) }, label, modifier,
         icon = icon, keyboard = KeyboardType.Decimal, error = error,
         trailing = {
             Box {

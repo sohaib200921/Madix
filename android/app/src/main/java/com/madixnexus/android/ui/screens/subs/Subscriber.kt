@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.SessionRow
@@ -501,8 +502,6 @@ private fun TxRow(tx: Transaction, currency: String, methods: List<KeyLabel>) {
 // اللوحات: تجديد، قيد مالي، إيقاف
 // ---------------------------------------------------------------------
 
-internal fun digitsOnly(s: String, max: Int = 12) = s.filter { it.isDigit() || it == '.' || it == '٫' || it == ',' }.take(max)
-
 @Composable
 private fun RenewSheet(d: SubscriberDetail, currency: String, busy: Boolean, err: (String) -> String?, onDismiss: () -> Unit, onSubmit: (Map<String, Any?>) -> Unit) {
     val c = Theme.c
@@ -540,8 +539,8 @@ private fun RenewSheet(d: SubscriberDetail, currency: String, busy: Boolean, err
         err("periods")?.let { ErrLine(it) }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(amountText, { amount = digitsOnly(it) }, "المبلغ المستحق", Modifier.weight(1f), icon = Lucide.ReceiptText, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
-            Field(paidText, { paid = digitsOnly(it) }, "المدفوع الآن", Modifier.weight(1f), icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true)
+            Field(amountText, { amount = amountInput(it) }, "المبلغ المستحق", Modifier.weight(1f), icon = Lucide.ReceiptText, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
+            Field(paidText, { paid = amountInput(it) }, "المدفوع الآن", Modifier.weight(1f), icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true)
         }
         if (paidValue > 0 && d.methods.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
@@ -616,7 +615,7 @@ private fun TxSheet(d: SubscriberDetail, currency: String, busy: Boolean, err: (
     Sheet("قيد مالي", onDismiss) {
         ChoiceRow("النوع", TxTypes, type, { txStyle(c, it).label }, { type = it }, color = { txStyle(c, it).color })
         Spacer(Modifier.height(12.dp))
-        Field(amount, { amount = digitsOnly(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
+        Field(amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
         if (type == "payment" && d.methods.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             ChoiceRow("طريقة الدفع", d.methods.map { it.key }, method, { k -> d.methods.firstOrNull { it.key == k }?.label ?: k }, { method = it })

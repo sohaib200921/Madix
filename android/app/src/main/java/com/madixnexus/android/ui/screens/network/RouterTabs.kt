@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.DhcpLease
 import com.madixnexus.android.data.HsActive
@@ -536,7 +537,7 @@ private fun AddUserSheet(id: Long, profiles: List<String>, onDismiss: () -> Unit
                 time, { v -> time = v.filter { it.isDigit() }.take(5) }, "مدة الاستخدام",
                 listOf("m" to "دقيقة", "h" to "ساعة", "d" to "يوم", "w" to "أسبوع"), unit, { unit = it }, Modifier.weight(1f), icon = Lucide.Clock,
             )
-            Field(gb, { v -> gb = v.filter { it.isDigit() || it == '.' }.take(7) }, "الحجم (GB)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
+            Field(gb, { v -> gb = amountInput(v, 7) }, "الحجم (GB)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
         }
         Spacer(Modifier.height(12.dp))
         Field(mac, { v -> mac = v.uppercase().filter { it.isLetterOrDigit() || it == ':' || it == '-' }.take(17) }, "عنوان MAC", icon = Lucide.Binary, ltr = true)

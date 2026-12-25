@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.data.KeyLabel
 import com.madixnexus.android.data.ModuleSettings
@@ -287,7 +289,7 @@ internal fun SettingInput(f: SettingField, value: String, onChange: (String) -> 
             }
         }
         "int" -> Field(
-            value, { v -> onChange(latin(v).filter { it in '0'..'9' }.take(digits(f.max))) }, f.label,
+            value, { v -> onChange(v.latin().filter { it in '0'..'9' }.take(digits(f.max))) }, f.label,
             keyboard = KeyboardType.Number, ltr = true, error = error, trailing = suffix,
         )
         "decimal" -> Field(
@@ -301,22 +303,9 @@ internal fun SettingInput(f: SettingField, value: String, onChange: (String) -> 
 /** عدد خانات الجزء الصحيح المسموح بها لحدّ أعلى */
 private fun digits(max: Int?): Int = (max?.toString()?.length ?: 6).coerceIn(1, 9)
 
-/** الأرقام العربية والفاصلة العربية إلى صيغة الخادم */
-internal fun latin(raw: String): String = raw.map { ch ->
-    when (ch) {
-        in '٠'..'٩' -> '0' + (ch - '٠')
-        in '۰'..'۹' -> '0' + (ch - '۰')
-        '٫', ',' -> '.'
-        else -> ch
-    }
-}.joinToString("")
-
 /** رقم عشري: أرقام وفاصلة واحدة ورقمان بعدها على الأكثر */
 internal fun decimal(raw: String, digits: Int): String {
-    val clean = latin(raw).filter { it in '0'..'9' || it == '.' }
+    val clean = amountInput(raw, 32)
     val dot = clean.indexOf('.')
-    if (dot < 0) return clean.take(digits)
-    val whole = clean.substring(0, dot).take(digits)
-    val frac = clean.substring(dot + 1).replace(".", "").take(2)
-    return "$whole.$frac"
+    return if (dot < 0) clean.take(digits) else clean.take(dot).take(digits) + clean.drop(dot).take(3)
 }

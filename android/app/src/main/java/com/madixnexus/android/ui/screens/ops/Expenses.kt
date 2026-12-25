@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.Expense
 import com.madixnexus.android.data.ExpensesPage
@@ -422,7 +423,7 @@ private fun ExpenseSheet(
         CategoryGrid(categories, category, { category = it }, err("category"))
         Spacer(Modifier.height(14.dp))
         Field(
-            amount, { amount = it }, "المبلغ", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
+            amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
             trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))
@@ -502,7 +503,7 @@ private fun PartnerSheet(
         Field(name, { name = it.take(120) }, "اسم الشريك", icon = Lucide.User, error = err("name"))
         Spacer(Modifier.height(12.dp))
         Field(
-            share, { share = it }, "النسبة", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = err("share"),
+            share, { share = amountInput(it, 6) }, "النسبة", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = err("share"),
             trailing = { Text("من ${pct(available)}%", style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))

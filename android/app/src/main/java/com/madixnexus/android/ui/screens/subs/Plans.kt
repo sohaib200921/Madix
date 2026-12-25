@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.Plan
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
@@ -332,7 +333,7 @@ fun PlanFormScreen(id: Long?) {
                     ChoiceRow("نوع الخدمة", listOf("hotspot", "ppp"), vm.service, { Status.service(it) }, { vm.service = it }, color = { if (it == "ppp") c.violet else c.primary })
                     run.err("service")?.let { ErrLine(it) }
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.price, { vm.price = digitsOnly(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
+                    Field(vm.price, { vm.price = amountInput(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
                     Spacer(Modifier.height(12.dp))
                     Stepper(vm.days, { vm.days = it }, "مدة الاشتراك بالأيام", min = 1, max = 3650)
                     Spacer(Modifier.height(10.dp))

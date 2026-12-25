@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.PlanLite
 import com.madixnexus.android.data.SubscriberOptions
@@ -266,8 +267,8 @@ fun SubscriberFormScreen(id: Long?) {
                         Stepper(vm.periods, { vm.periods = it }, "عدد الفترات", min = 1, max = 36)
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Field(amountText, { vm.amount = digitsOnly(it) }, "المبلغ المستحق", Modifier.weight(1f), icon = Lucide.ReceiptText, keyboard = KeyboardType.Decimal, ltr = true)
-                            Field(vm.paid, { vm.paid = digitsOnly(it) }, "المدفوع الآن", Modifier.weight(1f), icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true)
+                            Field(amountText, { vm.amount = amountInput(it) }, "المبلغ المستحق", Modifier.weight(1f), icon = Lucide.ReceiptText, keyboard = KeyboardType.Decimal, ltr = true)
+                            Field(vm.paid, { vm.paid = amountInput(it) }, "المدفوع الآن", Modifier.weight(1f), icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true)
                         }
                         Spacer(Modifier.height(10.dp))
                         ChoiceRow(null, listOf("none", "full"), if ((Fmt.toDouble(vm.paid) ?: 0.0) > 0) "full" else "none", { if (it == "full") "دفع كامل المبلغ" else "بلا دفعة" }, { vm.paid = if (it == "full") amountText else "0" })

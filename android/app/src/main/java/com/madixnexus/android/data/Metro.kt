@@ -3,6 +3,7 @@ package com.madixnexus.android.data
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.arr
 import com.madixnexus.android.core.bool
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.str
 import kotlinx.serialization.json.JsonArray
@@ -542,22 +543,11 @@ object MetroModel {
 
     /** قيمة حقل رقمي كما يقبلها الموقع: ضمن الحدين، وعدد صحيح حيث يلزم. الأرقام العربية مقبولة */
     fun input(raw: String, min: Double, max: Double, integer: Boolean = false): Double? {
-        val s = latin(raw).trim()
+        val s = raw.latin().trim()
         if (!Regex("^(\\d+\\.?\\d*|\\.\\d+)$").matches(s)) return null
         val v = s.toDoubleOrNull() ?: return null
         if (v < min || v > max || (integer && v != floor(v))) return null
         return v
-    }
-
-    fun latin(raw: String): String = buildString {
-        for (ch in raw) append(
-            when (ch) {
-                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
-                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
-                '\u066B' -> '.'
-                else -> ch
-            },
-        )
     }
 
     /** قيمة رقمية في حقل نصي بلا أصفار زائدة */

@@ -3,6 +3,7 @@ package com.madixnexus.android.ui.screens.auth
 import android.content.res.Resources
 import android.graphics.BitmapFactory
 import android.graphics.BlurMaskFilter
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -74,6 +75,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -147,10 +149,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.R
+import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.NetworkChoice
@@ -168,6 +172,7 @@ import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
 import java.time.Year
 import kotlin.math.PI
 import kotlin.math.abs
@@ -184,6 +189,12 @@ import kotlin.math.sin
  */
 
 private enum class Step { Credentials, Choose, Code }
+
+/** قائمة الشبكات تبقى بعد تدوير الشاشة، كالخطوة نفسها */
+private val NetworksSaver = Saver<List<NetworkChoice>, String>(
+    save = { AppJson.encodeToString(ListSerializer(NetworkChoice.serializer()), it) },
+    restore = { AppJson.decodeFromString(ListSerializer(NetworkChoice.serializer()), it) },
+)
 
 // ---------------------------------------------------------------------
 // ألوان التصميم
@@ -504,9 +515,8 @@ fun LoginScreen() {
     var code by rememberSaveable { mutableStateOf("") }
     var keep by rememberSaveable { mutableStateOf(s.remember) }
     var step by rememberSaveable { mutableStateOf(Step.Credentials) }
-    var networks by remember { mutableStateOf<List<NetworkChoice>>(emptyList()) }
+    var networks by rememberSaveable(stateSaver = NetworksSaver) { mutableStateOf(emptyList()) }
     var tenant by rememberSaveable { mutableStateOf<String?>(null) }
-    var codeNote by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var userMissing by remember { mutableStateOf(false) }
@@ -532,7 +542,8 @@ fun LoginScreen() {
             LoginOutcome.Success -> { password = ""; code = "" }
             is LoginOutcome.Choose -> { networks = o.networks; step = Step.Choose; error = null }
             is LoginOutcome.TwoFactor -> {
-                if (step == Step.Code && code.isNotEmpty()) fail(o.message) else { error = null; codeNote = o.message.takeIf { it.isNotBlank() } }
+                // رسالة الخادم الأولى للتطبيقات القديمة التي لا حقل فيها للرمز، فلا تُعرض هنا
+                if (step == Step.Code && code.isNotEmpty()) fail(o.message) else error = null
                 code = ""; step = Step.Code
             }
             is LoginOutcome.Failure -> fail(o.message)
@@ -585,6 +596,8 @@ fun LoginScreen() {
     LaunchedEffect(bioUsable) {
         if (bioUsable && !app.auth.manualLogout) biometric()
     }
+    // زر الرجوع في الهاتف يعود إلى أول خطوة بدل إغلاق التطبيق
+    BackHandler(step != Step.Credentials) { if (!busy) backToCredentials() }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (copy.en) LayoutDirection.Ltr else LayoutDirection.Rtl) {
         BoxWithConstraints(Modifier.fillMaxSize().background(ink.surface)) {
@@ -619,7 +632,7 @@ fun LoginScreen() {
                                 )
                                 Step.Choose -> Choose(m, ink, copy, networks, busy, error, onPick = { n -> tenant = n.slug; submit() }, onBack = ::backToCredentials)
                                 Step.Code -> Code(
-                                    m, ink, copy, code, { code = it; error = null }, codeNote ?: copy.codeIntro, busy, error,
+                                    m, ink, copy, code, { code = it; error = null }, busy, error,
                                     onSubmit = ::submit, onBack = ::backToCredentials,
                                 )
                             }
@@ -890,10 +903,10 @@ private fun ColumnScope.Choose(
 
 @Composable
 private fun ColumnScope.Code(
-    m: Metrics, ink: Ink, copy: Copy, code: String, onCode: (String) -> Unit, note: String, busy: Boolean, error: String?,
+    m: Metrics, ink: Ink, copy: Copy, code: String, onCode: (String) -> Unit, busy: Boolean, error: String?,
     onSubmit: () -> Unit, onBack: () -> Unit,
 ) {
-    Heading(m, ink, copy, copy.codeTitle, note)
+    Heading(m, ink, copy, copy.codeTitle, copy.codeIntro)
     FieldLabel(m, ink, copy, copy.codeLabel)
     CodeBoxes(m, ink, code, onCode, failed = error != null, onDone = onSubmit)
     Alert(m, ink, copy, error)
@@ -1288,7 +1301,7 @@ private fun CodeBoxes(m: Metrics, ink: Ink, value: String, onValue: (String) -> 
         BasicTextField(
             value = value,
             onValueChange = { v ->
-                val digits = v.filter { it.isDigit() }.take(6)
+                val digits = v.latin().filter { it in '0'..'9' }.take(6)
                 onValue(digits)
                 if (digits.length == 6 && digits != value) onDone()
             },

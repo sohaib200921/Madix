@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.KeyLabel
@@ -614,7 +615,7 @@ private fun PartSheet(items: List<StockItem>, busy: Boolean, error: String?, onD
         Picker("الصنف", items, item, { dots(it.name, "${Fmt.num(it.quantity)} ${unitLabel(it.unit)}") }, { picked = it }, icon = Lucide.Package)
         Spacer(Modifier.height(12.dp))
         Field(
-            qty, { qty = it }, "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true, error = error,
+            qty, { qty = amountInput(it) }, "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true, error = error,
             trailing = if (item != null) ({ Text(unitLabel(item.unit), style = Theme.t.label, color = Theme.c.textDim) }) else null,
         )
         Spacer(Modifier.height(16.dp))

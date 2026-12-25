@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.DistributorLite
 import com.madixnexus.android.data.SaleCategory
 import com.madixnexus.android.data.SaleGroup
@@ -69,7 +70,6 @@ import com.madixnexus.android.ui.nav.SaleR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
 import com.madixnexus.android.ui.screens.subs.ErrLine
-import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 
@@ -247,12 +247,12 @@ fun NewSaleScreen(distributor: Long?, category: Long? = null, ids: String? = nul
             item(key = "price") {
                 Panel(Lucide.Coins, "السعر") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Field(priceText, { vm.price = digitsOnly(it) }, "سعر الوحدة", Modifier.weight(1f), icon = Lucide.Tag, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("unit_price"))
-                        Field(discountText, { vm.discount = digitsOnly(it, 6) }, "الخصم %", Modifier.weight(1f), icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount"))
+                        Field(priceText, { vm.price = amountInput(it) }, "سعر الوحدة", Modifier.weight(1f), icon = Lucide.Tag, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("unit_price"))
+                        Field(discountText, { vm.discount = amountInput(it, 6) }, "الخصم %", Modifier.weight(1f), icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount"))
                     }
                     if (toDistributor) {
                         Spacer(Modifier.height(12.dp))
-                        Field(vm.paid, { vm.paid = digitsOnly(it) }, "المدفوع الآن", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("paid"))
+                        Field(vm.paid, { vm.paid = amountInput(it) }, "المدفوع الآن", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("paid"))
                         Spacer(Modifier.height(10.dp))
                         ChoiceRow(null, listOf("none", "full"), if (paid >= total && total > 0) "full" else if (paid <= 0) "none" else null, { if (it == "full") "كامل المبلغ" else "بلا دفعة" }, { vm.paid = if (it == "full") Fmt.plain(total) else "0" })
                     }

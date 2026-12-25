@@ -50,6 +50,7 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.Share
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Upload
@@ -488,7 +489,7 @@ private fun TransferForm(d: BillingData, initialPlan: Long?, onSent: () -> Unit)
             Stepper(periods, { periods = it }, "عدد المدد", min = 1, max = 12)
             Spacer(Modifier.height(12.dp))
             Field(
-                amount, { amount = it.take(14); touched = true }, "المبلغ المحوَّل (${d.currency})",
+                amount, { amount = amountInput(it); touched = true }, "المبلغ المحوَّل (${d.currency})",
                 icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("amount"),
             )
             Spacer(Modifier.height(8.dp))

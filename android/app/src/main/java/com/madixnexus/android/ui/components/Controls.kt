@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
@@ -164,6 +165,8 @@ fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+private val NumericKeyboards = setOf(KeyboardType.Number, KeyboardType.Decimal, KeyboardType.Phone, KeyboardType.NumberPassword)
+
 /** حقل إدخال بإطار زجاجي وتسمية ثابتة أعلاه */
 @Composable
 fun Field(
@@ -220,10 +223,12 @@ fun Field(
                 textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
                 textAlign = if (ltr) TextAlign.Left else TextAlign.Start,
             )
+            // لوحة المفاتيح العربية تكتب ١٢٫٥ في الحقول الرقمية، والخادم يقرأ 12.5
+            val numeric = !password && keyboard in NumericKeyboards
             @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
             BasicTextField(
                 value = value,
-                onValueChange = onChange,
+                onValueChange = if (numeric) { v -> onChange(v.latin()) } else onChange,
                 enabled = enabled,
                 singleLine = singleLine,
                 minLines = minLines,

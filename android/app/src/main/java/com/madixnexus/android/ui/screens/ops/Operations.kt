@@ -36,18 +36,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.net.ApiClient
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.OfflineException
 import com.madixnexus.android.core.obj
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.KeyLabel
-import com.madixnexus.android.data.MetroModel
 import com.madixnexus.android.data.OperationsData
 import com.madixnexus.android.data.OpsCompare
 import com.madixnexus.android.data.OpsFollow
@@ -547,13 +548,13 @@ private fun OutageSheet(o: OpsOutage, money: Boolean, currency: String, onDismis
                 }
                 Spacer(Modifier.height(12.dp))
                 Field(
-                    amount, { amount = it.take(14); bad = false }, "أجرة العمل الفعلية",
-                    ltr = true, error = if (bad) "مبلغ غير صالح." else run.err("action"),
+                    amount, { amount = amountInput(it); bad = false }, "أجرة العمل الفعلية",
+                    keyboard = KeyboardType.Decimal, ltr = true, error = if (bad) "مبلغ غير صالح." else run.err("action"),
                 )
                 Spacer(Modifier.height(12.dp))
                 Button(
                     "حفظ التكلفة", {
-                        val v = MetroModel.latin(amount.trim())
+                        val v = amount.trim()
                         if (!Regex("^\\d{1,10}(\\.\\d{1,2})?$").matches(v)) {
                             bad = true
                         } else {

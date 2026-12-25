@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.bool
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.long
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.data.AiAction
@@ -198,17 +199,8 @@ private object ChatStore {
     }
 }
 
-/** أرقام لاتينية من أي مدخل (العربية والفارسية) */
-private fun latinNumber(raw: String): String = buildString {
-    raw.forEach { ch ->
-        when (ch) {
-            in '٠'..'٩' -> append('0' + (ch - '٠'))
-            in '۰'..'۹' -> append('0' + (ch - '۰'))
-            '٫', ',' -> append('.')
-            else -> if (ch.isDigit() || ch == '.' || ch == '-') append(ch)
-        }
-    }
-}
+/** رقم بأي أرقام كُتب، وقد يكون سالباً */
+private fun latinNumber(raw: String): String = raw.latin().replace(',', '.').filter { it in '0'..'9' || it == '.' || it == '-' }
 
 private fun plain(d: Double): String = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
 

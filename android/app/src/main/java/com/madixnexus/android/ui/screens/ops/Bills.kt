@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.BillRow
 import com.madixnexus.android.data.BillsList
@@ -417,7 +418,7 @@ private fun BillSheet(
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(
-                amount, { amount = it.take(20) }, "المبلغ الشهري", Modifier.weight(1f), icon = Lucide.Banknote,
+                amount, { amount = amountInput(it) }, "المبلغ الشهري", Modifier.weight(1f), icon = Lucide.Banknote,
                 keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )

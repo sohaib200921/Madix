@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.dots
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.RadiusInfo
 import com.madixnexus.android.data.RadiusRouter
 import com.madixnexus.android.data.body
@@ -311,7 +312,7 @@ private fun AddrInput(value: String, onChange: (String) -> Unit, placeholder: St
     @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
     BasicTextField(
         value = value,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' || it in 'A'..'F' }.take(45)) },
+        onValueChange = { v -> onChange(v.latin().filter { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' || it in 'A'..'F' }.take(45)) },
         enabled = enabled,
         singleLine = true,
         textStyle = style,

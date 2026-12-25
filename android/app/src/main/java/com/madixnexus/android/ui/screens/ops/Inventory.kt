@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.data.InvUnit
@@ -748,9 +749,9 @@ private fun ItemSheet(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(min, { min = it }, "الحد الأدنى", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("min_qty"))
+            Field(min, { min = amountInput(it) }, "الحد الأدنى", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("min_qty"))
             Field(
-                cost, { cost = it }, "تكلفة الوحدة", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
+                cost, { cost = amountInput(it) }, "تكلفة الوحدة", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
         }
@@ -763,7 +764,7 @@ private fun ItemSheet(
                 SerialCount(serials)
             } else {
                 Field(
-                    opening, { opening = it }, "الرصيد الافتتاحي", icon = Lucide.PackagePlus, keyboard = KeyboardType.Decimal, ltr = true,
+                    opening, { opening = amountInput(it) }, "الرصيد الافتتاحي", icon = Lucide.PackagePlus, keyboard = KeyboardType.Decimal, ltr = true,
                     trailing = { Text(unitName, style = Theme.t.label, color = c.textDim) },
                 )
             }
@@ -837,7 +838,7 @@ private fun MoveSheet(
             }
         }
         Field(
-            qty, { qty = it }, if (adjust) "الرصيد الفعلي" else "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true,
+            qty, { qty = amountInput(it) }, if (adjust) "الرصيد الفعلي" else "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true,
             error = err("qty"), trailing = { Text(item.unit, style = Theme.t.label, color = c.textDim) },
         )
         if (adjust && n != null && n >= 0 && n != item.qty) {
@@ -849,7 +850,7 @@ private fun MoveSheet(
         if (type == "in") {
             Spacer(Modifier.height(12.dp))
             Field(
-                cost, { cost = it }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
+                cost, { cost = amountInput(it) }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
         }
@@ -906,7 +907,7 @@ private fun SerialsSheet(item: InventoryRow, currency: String, busy: Boolean, er
         SerialCount(serials)
         Spacer(Modifier.height(12.dp))
         Field(
-            cost, { cost = it }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true,
+            cost, { cost = amountInput(it) }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true,
             trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))

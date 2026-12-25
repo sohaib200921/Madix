@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.CardDetail
 import com.madixnexus.android.data.CardRow
 import com.madixnexus.android.data.LookupResult
@@ -550,7 +551,7 @@ private fun ScanInput(value: String, onChange: (String) -> Unit, busy: Boolean, 
                 @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
                 BasicTextField(
                     value = value,
-                    onValueChange = { v -> onChange(v.replace("\n", "").take(40)) },
+                    onValueChange = { v -> onChange(v.latin().replace("\n", "").take(40)) },
                     singleLine = true,
                     textStyle = Theme.t.mono.copy(fontSize = 26.sp, lineHeight = 32.sp, letterSpacing = 2.sp, color = c.text, textDirection = TextDirection.Ltr),
                     cursorBrush = SolidColor(c.primary),

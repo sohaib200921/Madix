@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.CategoryStat
 import com.madixnexus.android.data.CategoryValues
 import com.madixnexus.android.data.body
@@ -86,7 +87,6 @@ import com.madixnexus.android.ui.nav.GenerateR
 import com.madixnexus.android.ui.nav.JobR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.subs.ErrLine
-import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
 
@@ -470,7 +470,7 @@ fun CategoryFormScreen(id: Long?) {
                 Panel(Lucide.Ticket, "الفئة") {
                     Field(vm.name, { vm.name = it.take(100) }, "اسم الفئة", icon = Lucide.Tag, error = run.err("name"))
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.price, { vm.price = digitsOnly(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
+                    Field(vm.price, { vm.price = amountInput(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
                     Spacer(Modifier.height(14.dp))
                     Text("اللون", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                     ColorSwatches(vm.color) { vm.color = it }

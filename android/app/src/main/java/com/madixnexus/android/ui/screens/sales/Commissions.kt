@@ -33,7 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.CommissionRow
 import com.madixnexus.android.data.CommissionsBoard
 import com.madixnexus.android.ui.LocalApp
@@ -407,11 +409,11 @@ private fun SettingsSheet(
     Sheet("العمولة والهدف", onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(
-                target, { target = it; local = local - "target" }, "هدف الشهر لكل موزع (كروت)", Modifier.weight(1f),
+                target, { target = it.latin().filter(Char::isDigit).take(7); local = local - "target" }, "هدف الشهر لكل موزع (كروت)", Modifier.weight(1f),
                 icon = Lucide.Target, keyboard = KeyboardType.Number, ltr = true, error = error("target"), placeholder = "0",
             )
             Field(
-                bonus, { bonus = it; local = local - "bonus" }, "مكافأة بلوغ الهدف", Modifier.weight(1f),
+                bonus, { bonus = amountInput(it); local = local - "bonus" }, "مكافأة بلوغ الهدف", Modifier.weight(1f),
                 icon = Lucide.Gift, keyboard = KeyboardType.Decimal, ltr = true, error = error("bonus"), placeholder = "0",
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
@@ -435,7 +437,7 @@ private fun SettingsSheet(
                         Text(Fmt.money(cat.price, currency), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                     }
                     Field(
-                        rates[cat.id].orEmpty(), { rates[cat.id] = it; local = local - "rate" }, "", Modifier.width(170.dp),
+                        rates[cat.id].orEmpty(), { rates[cat.id] = amountInput(it); local = local - "rate" }, "", Modifier.width(170.dp),
                         keyboard = KeyboardType.Decimal, ltr = true, placeholder = "0",
                         trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
                     )

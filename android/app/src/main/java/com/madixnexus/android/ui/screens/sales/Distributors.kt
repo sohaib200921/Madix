@@ -44,7 +44,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.dots
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.DistStats
 import com.madixnexus.android.data.Distributor
 import com.madixnexus.android.data.DistributorDetail
@@ -96,8 +98,6 @@ import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.screens.cards.NotesCard
 import com.madixnexus.android.ui.screens.cards.Panel
-import com.madixnexus.android.ui.screens.settings.latin
-import com.madixnexus.android.ui.screens.subs.digitsOnly
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
@@ -439,7 +439,7 @@ private fun PaymentSheet(d: DistributorDetail, currency: String, busy: Boolean, 
     var notes by rememberSaveable { mutableStateOf("") }
     val value = Fmt.toDouble(amount) ?: 0.0
     Sheet("دفعة من ${d.distributor.name}", onDismiss) {
-        Field(amount, { amount = digitsOnly(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
+        Field(amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
         if (d.methods.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             ChoiceRow("طريقة الدفع", d.methods.map { it.key }, method, { k -> d.methods.firstOrNull { it.key == k }?.label ?: k }, { method = it })
@@ -544,13 +544,13 @@ fun DistributorFormScreen(id: Long?) {
             }
             item(key = "terms") {
                 Panel(Lucide.Percent, "التعامل") {
-                    Field(vm.discount, { vm.discount = digitsOnly(it, 6) }, "نسبة الخصم %", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount_percent"))
+                    Field(vm.discount, { vm.discount = amountInput(it, 6) }, "نسبة الخصم %", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount_percent"))
                     Spacer(Modifier.height(10.dp))
                     ChoiceRow(null, listOf("0", "5", "10", "15", "20"), vm.discount, { "$it%" }, { vm.discount = it })
                     Spacer(Modifier.height(12.dp))
                     if (d.defaultTarget != null) {
                         Field(
-                            vm.target, { vm.target = latin(it).filter(Char::isDigit).take(7) }, "هدف الشهر (كروت)", icon = Lucide.Target, keyboard = KeyboardType.Number,
+                            vm.target, { vm.target = it.latin().filter(Char::isDigit).take(7) }, "هدف الشهر (كروت)", icon = Lucide.Target, keyboard = KeyboardType.Number,
                             ltr = true, error = run.err("target_cards"), placeholder = d.defaultTarget.takeIf { it > 0 }?.toString(), enabled = !vm.commissionOff,
                         )
                         Spacer(Modifier.height(12.dp))

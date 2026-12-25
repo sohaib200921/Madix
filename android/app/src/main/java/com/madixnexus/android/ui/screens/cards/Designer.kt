@@ -77,6 +77,7 @@ import com.madixnexus.android.core.CardPainter
 import com.madixnexus.android.core.CardSheet
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.core.str
 import com.madixnexus.android.data.CardDesign
 import com.madixnexus.android.data.CardElement
@@ -168,20 +169,6 @@ private val TemplateSaver = Saver<PrintTemplate, String>(
     save = { AppJson.encodeToString(PrintTemplate.serializer(), it) },
     restore = { runCatching { AppJson.decodeFromString(PrintTemplate.serializer(), it) }.getOrNull() },
 )
-
-/** أرقام عربية مكتوبة من لوحة المفاتيح تُقرأ كأرقام */
-private fun latin(s: String): String = buildString {
-    s.forEach { ch ->
-        append(
-            when (ch) {
-                in '٠'..'٩' -> '0' + (ch - '٠')
-                in '۰'..'۹' -> '0' + (ch - '۰')
-                '٫', ',' -> '.'
-                else -> ch
-            },
-        )
-    }
-}
 
 private fun plain(v: Double): String = BigDecimal(v).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
@@ -853,11 +840,11 @@ private fun PagePreview(t: PrintTemplate, info: PrintInfo, images: Map<String, B
 @Composable
 private fun NumField(label: String, value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier, min: Double = 0.0, max: Double = 1000.0) {
     var text by remember { mutableStateOf(plain(value)) }
-    LaunchedEffect(value) { if (latin(text).toDoubleOrNull()?.let { abs(it - value) < 1e-6 } != true) text = plain(value) }
+    LaunchedEffect(value) { if (text.toDoubleOrNull()?.let { abs(it - value) < 1e-6 } != true) text = plain(value) }
     Field(
         text,
         { v ->
-            val clean = latin(v).filter { it.isDigit() || it == '.' || it == '-' }.take(8)
+            val clean = v.latin().replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(8)
             text = clean
             clean.toDoubleOrNull()?.let { onChange(it.coerceIn(min, max)) }
         },
@@ -890,7 +877,7 @@ private fun ColorPick(label: String, value: String, onChange: (String) -> Unit) 
             Field(
                 hex,
                 { v ->
-                    val clean = "#" + latin(v).filter { it.isLetterOrDigit() }.take(6)
+                    val clean = "#" + v.latin().filter { it.isLetterOrDigit() }.take(6)
                     hex = clean
                     if (Regex("^#[0-9a-fA-F]{6}$").matches(clean)) onChange(clean.lowercase())
                 },

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.data.WhatIfData
 import com.madixnexus.android.data.WhatIfInput
 import com.madixnexus.android.data.WhatIfPriceRow
@@ -209,7 +210,7 @@ private fun AskPanel(
                         "سعر الكرت", listOf("up" to "رفع السعر", "down" to "تخفيض السعر"), form.dir, { v -> onEdit("amount") { f -> f.copy(dir = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.amount, { v -> onEdit("amount") { f -> f.copy(amount = v) } }, "", fm,
+                            form.amount, { v -> onEdit("amount") { f -> f.copy(amount = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["amount"], trailing = money, placeholder = "0",
                         )
                     }
@@ -218,7 +219,7 @@ private fun AskPanel(
                         "المبيعات المتوقعة بعد التغيير", listOf("down" to "تنقص", "up" to "تزيد"), form.sdir, { v -> onEdit("change") { f -> f.copy(sdir = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.change, { v -> onEdit("change") { f -> f.copy(change = v) } }, "", fm,
+                            form.change, { v -> onEdit("change") { f -> f.copy(change = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["change"], placeholder = "0",
                             trailing = { Text("%", style = Theme.t.label, color = c.textDim) },
                         )
@@ -228,20 +229,20 @@ private fun AskPanel(
             "tower" -> {
                 Pair2(wide, { m -> periodPicker(m) }) { m ->
                     Field(
-                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = v) } }, "كلفة البرج", m,
+                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = amountInput(v)) } }, "كلفة البرج", m,
                         icon = Lucide.RadioTower, keyboard = KeyboardType.Decimal, ltr = true, error = errors["setup"], trailing = money,
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 Pair2(wide, { m ->
                     Field(
-                        form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = v) } }, "مصروفه الشهري", m,
+                        form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = amountInput(v)) } }, "مصروفه الشهري", m,
                         icon = Lucide.Receipt, keyboard = KeyboardType.Decimal, ltr = true, error = errors["monthly"], trailing = money,
                     )
                 }) { m ->
                     Column(m) {
                         Field(
-                            form.income, { v -> onEdit("income") { f -> f.copy(income = v) } }, "دخله الشهري المتوقع",
+                            form.income, { v -> onEdit("income") { f -> f.copy(income = amountInput(v)) } }, "دخله الشهري المتوقع",
                             icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = errors["income"], trailing = money,
                         )
                         if (d.base.towers > 0) {
@@ -259,7 +260,7 @@ private fun AskPanel(
                         "المصروف الشهري", listOf("add" to "زيادة", "save" to "توفير"), form.kind, { v -> onEdit("monthly") { f -> f.copy(kind = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = v) } }, "", fm,
+                            form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["monthly"], trailing = money,
                         )
                     }
@@ -267,7 +268,7 @@ private fun AskPanel(
                 Spacer(Modifier.height(14.dp))
                 Pair2(wide, { m ->
                     Field(
-                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = v) } }, "كلفة مرة واحدة", m,
+                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = amountInput(v)) } }, "كلفة مرة واحدة", m,
                         icon = Lucide.Wallet, keyboard = KeyboardType.Decimal, ltr = true, error = errors["setup"], trailing = money,
                     )
                 }) { m -> Spacer(m) }

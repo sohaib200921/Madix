@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.core.latin
 import com.madixnexus.android.data.IdName
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
@@ -51,7 +52,7 @@ fun coord(v: Double?): String = v?.let { String.format(Locale.US, "%.7f", it).tr
 
 /** إدخال الإحداثية: أرقام وإشارة سالب ونقطة واحدة (الأرقام العربية تُحوَّل) */
 fun coordInput(raw: String): String {
-    val latin = raw.map { ch -> if (ch in '٠'..'٩') '0' + (ch - '٠') else if (ch == '٫') '.' else ch }.joinToString("")
+    val latin = raw.latin()
     val sb = StringBuilder()
     latin.forEachIndexed { i, ch ->
         when {
