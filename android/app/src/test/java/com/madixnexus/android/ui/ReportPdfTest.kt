@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.LocalServer
+import com.madixnexus.android.core.Share
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.data.FullReport
 import com.madixnexus.android.data.KeyLabel
@@ -12,10 +13,12 @@ import com.madixnexus.android.data.ReportBody
 import com.madixnexus.android.data.ReportChart
 import com.madixnexus.android.data.ReportColumn
 import com.madixnexus.android.data.ReportDataset
+import com.madixnexus.android.data.ReportNote
 import com.madixnexus.android.data.ReportStat
 import com.madixnexus.android.data.ReportTable
 import com.madixnexus.android.ui.screens.ops.ChartScale
 import com.madixnexus.android.ui.screens.ops.ReportDoc
+import com.madixnexus.android.ui.screens.ops.axisValue
 import com.madixnexus.android.ui.screens.ops.reportBitmaps
 import com.madixnexus.android.ui.screens.ops.reportDoc
 import com.madixnexus.android.ui.screens.ops.reportQuery
@@ -102,18 +105,46 @@ class ReportPdfTest {
     }
 
     @Test
+    fun smartNotesPrintUnderTheFigures() {
+        val body = long.report.copy(tables = emptyList())
+        val notes = listOf("المبيعات أعلى بنسبة 18% من الفترة السابقة", "أفضل يوم 2026-11-14 بقيمة 880 ₪", "ملاحظة طويلة تلتف على أكثر من سطر ".repeat(8).trim()).map { ReportNote(text = it) }
+        fun ink(b: Bitmap) = (b.height - 60 downTo 0 step 2).first { y -> (40 until b.width - 40 step 3).any { x -> b.getPixel(x, y) != b.getPixel(2, y) } }
+        val plain = reportBitmaps(context, long.copy(report = body), doc, 1f)
+        val noted = reportBitmaps(context, long.copy(report = body.copy(insights = notes)), doc, 1f)
+        assertEquals(1, plain.size)
+        assertEquals(1, noted.size)
+        save("notes", noted)
+        // الملاحظات الثلاث تزيد المحتوى أربعة أسطر على الأقل
+        assertTrue("${ink(plain.first())} → ${ink(noted.first())}", ink(noted.first()) > ink(plain.first()) + 48)
+    }
+
+    @Test
     fun chartAxisHoldsNegativeLines() {
         // صافي الربح السالب يشارك الأعمدة محورها فيتسع له تحت الصفر
         val shared = ChartScale(listOf(100.0, 400.0), listOf(-150.0, 300.0))
         assertFalse(shared.separate)
-        assertEquals(-150.0, shared.lo, 0.0)
-        assertEquals(400.0, shared.hi, 0.0)
+        assertEquals(listOf(-200.0, 0.0, 200.0, 400.0), shared.ticks)
         // مدى مختلف كثيراً: مقياس مستقل للخطوط
         val separate = ChartScale(listOf(1.0, 3.0), listOf(200.0, 500.0))
         assertTrue(separate.separate)
         assertEquals(3.0, separate.hi, 0.0)
         assertEquals(500.0, separate.lineHi, 0.0)
         assertEquals(-5.0, ChartScale(emptyList(), listOf(-5.0, 10.0)).lo, 0.0)
+    }
+
+    @Test
+    fun chartAxisIsWrittenInRoundNumbers() {
+        fun axis(format: String, vararg v: Double) = ChartScale(v.toList(), emptyList(), format == "bytes").let { s -> s.ticks.map { axisValue(format, it, s.hi) } }
+        assertEquals(listOf("0", "2,000", "4,000", "6,000", "8,000"), axis("money", 6448.25, 1977.75))
+        assertEquals(listOf("0", "2.5K", "5K", "7.5K", "10K"), axis("money", 9999.0))
+        assertEquals(listOf("0", "500K", "1M", "1.5M"), axis("money", 1_400_000.0))
+        // أعداد صحيحة قليلة: لا أنصاف على المحور
+        assertEquals(listOf("0", "1", "2"), axis("num", 2.0, 1.0))
+        assertEquals(listOf("0"), axis("num", 0.0, 0.0))
+        // الأحجام مستديرة بوحدتها
+        val gb = 1024.0 * 1024 * 1024
+        assertEquals(listOf("0 B", "5 GB", "10 GB", "15 GB", "20 GB"), axis("bytes", 18.6 * gb).map(Share::plain))
+        assertEquals(listOf("0 B", "256 GB", "512 GB", "768 GB", "1 TB"), axis("bytes", 1000 * gb).map(Share::plain))
     }
 
     @Test
@@ -137,7 +168,7 @@ class ReportPdfTest {
             assertEquals(t.key, r.type)
             val d = reportDoc(r, "شبكة المجرة", null, "مدير النظام", LocalDateTime.of(2026, 12, 7, 1, 30))
             assertEquals("تقرير " + t.label, d.title)
-            assertTrue(d.period.endsWith(" · " + r.presets.first { it.key == "30d" }.label))
+            assertTrue(d.period.endsWith("· " + r.presets.first { it.key == "30d" }.label))
             val pages = reportBitmaps(context, r, d, 2f)
             assertTrue(pages.isNotEmpty())
             save(t.key, pages)

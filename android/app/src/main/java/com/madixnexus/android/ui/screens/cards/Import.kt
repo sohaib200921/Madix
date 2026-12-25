@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -291,8 +292,8 @@ fun ImportScreen() {
 @Composable
 private fun SourcePicker(source: String, onPick: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SourceTile(Lucide.FileSpreadsheet, "ملف", "Excel · CSV · TXT", source == "file", Modifier.weight(1f)) { onPick("file") }
-        SourceTile(Lucide.ClipboardCopy, "لصق", "من الحافظة", source == "paste", Modifier.weight(1f)) { onPick("paste") }
+        SourceTile(Lucide.FileSpreadsheet, "ملف", "Excel · CSV · TXT", source == "file", Modifier.weight(1f).fillMaxHeight()) { onPick("file") }
+        SourceTile(Lucide.ClipboardCopy, "لصق", "من الحافظة", source == "paste", Modifier.weight(1f).fillMaxHeight()) { onPick("paste") }
     }
 }
 

@@ -55,6 +55,7 @@ import com.madixnexus.android.ui.components.ChartSeries
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.FoldedRows
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
@@ -134,7 +135,7 @@ fun LinesScreen() {
     var settings by remember { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
     // الخطوط تُفحص كل دقيقة على الخادم
-    Every(30_000) { loader.refresh(silent = true) }
+    Every(30_000) { loader.tick() }
     val columns = if (pageWiderThan(900.dp)) 2 else 1
 
     Screen(
@@ -328,7 +329,7 @@ fun LineScreen(id: Long) {
     val load by loader.state.collectAsState()
     val p by loader.params.collectAsState()
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
+    Every(60_000) { loader.tick() }
     val twoColumns = pageWiderThan(980.dp)
 
     Screen(
@@ -396,7 +397,7 @@ private fun LineStats(d: LineDetail, columns: Int) {
         { m ->
             StatTile(
                 Lucide.ChartColumn, "استهلاك الشهر", Fmt.bytes(l.month), c.violet, m,
-                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.ltr(trimNum(quota) + " GB")}" else "اليوم ${Fmt.bytes(l.today)}",
+                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.ltr(Fmt.num(quota) + " GB")}" else "اليوم ${Fmt.bytes(l.today)}",
             )
         },
     )
@@ -483,7 +484,7 @@ private fun InfoPanel(d: LineDetail, currency: String, onRouter: () -> Unit) {
             "السرعة المشترك بها",
             if (l.downMbps != null || l.upMbps != null) Fmt.ltr("${l.downMbps?.let { trimNum(it) } ?: "—"} / ${l.upMbps?.let { trimNum(it) } ?: "—"} Mbps") else null,
         )
-        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.ltr(trimNum(it) + " GB") } ?: "غير محدود")
+        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.ltr(Fmt.num(it) + " GB") } ?: "غير محدود")
         InfoRow("الاشتراك الشهري", l.monthlyCost?.let { Fmt.money(it, currency) })
         InfoRow("آخر فحص", l.checkedAt?.let { Fmt.ago(it) })
         if (!l.notes.isNullOrBlank()) InfoRow("ملاحظات", l.notes)
@@ -676,18 +677,20 @@ fun LineFormScreen(id: Long?) {
             val o = d.options
             item(key = "info") {
                 Panel(Lucide.Globe, "بيانات الخط") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Field(vm.name, { vm.name = it.take(100) }, "الاسم", Modifier.weight(1f), icon = Lucide.Globe, error = run.err("name"))
-                        Field(vm.provider, { vm.provider = it.take(100) }, "المزوّد", Modifier.weight(1f), icon = Lucide.Building2, error = run.err("provider"))
-                    }
+                    FieldPair(
+                        { Field(vm.name, { vm.name = it.take(100) }, "الاسم", it, icon = Lucide.Globe, error = run.err("name")) },
+                        { Field(vm.provider, { vm.provider = it.take(100) }, "المزوّد", it, icon = Lucide.Building2, error = run.err("provider")) },
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Picker(
-                            "جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::routerText,
-                            { r -> vm.routerId = r.id; vm.found = null; vm.suggestCheck(o) }, Modifier.weight(1f), icon = Lucide.Router, error = run.err("router_id"),
-                        )
-                        Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة", Modifier.weight(1f), icon = Lucide.Cable, ltr = true, error = run.err("interface"))
-                    }
+                    FieldPair(
+                        { m ->
+                            Picker(
+                                "جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::routerText,
+                                { r -> vm.routerId = r.id; vm.found = null; vm.suggestCheck(o) }, m, icon = Lucide.Router, error = run.err("router_id"),
+                            )
+                        },
+                        { Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة", it, icon = Lucide.Cable, ltr = true, error = run.err("interface")) },
+                    )
                     Spacer(Modifier.height(10.dp))
                     Button(
                         "اكتشاف واجهات الجهاز", {
@@ -727,10 +730,10 @@ fun LineFormScreen(id: Long?) {
                 Panel(Lucide.Route, "التحويل التلقائي") {
                     ToggleRow("تحويل الشبكة إلى خط آخر عند انقطاع هذا الخط (على جهاز MikroTik)", vm.failover, { vm.failover = it }, icon = Lucide.Shuffle)
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.gateway, { vm.gateway = it.take(64) }, "البوابة", Modifier.weight(1f), icon = Lucide.Network, ltr = true, error = run.err("gateway"))
-                        Field(vm.checkIp, { vm.checkIp = it.take(45) }, "عنوان الفحص", Modifier.weight(1f), icon = Lucide.Crosshair, ltr = true, error = run.err("check_ip"))
-                    }
+                    FieldPair(
+                        { Field(vm.gateway, { vm.gateway = it.take(64) }, "البوابة", it, icon = Lucide.Network, ltr = true, error = run.err("gateway")) },
+                        { Field(vm.checkIp, { vm.checkIp = it.take(45) }, "عنوان الفحص", it, icon = Lucide.Crosshair, ltr = true, error = run.err("check_ip")) },
+                    )
                     Spacer(Modifier.height(12.dp))
                     val levels = (1..9).toList()
                     Picker(

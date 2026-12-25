@@ -131,7 +131,7 @@ fun ControlScreen() {
         }
     }
     LaunchedEffect(load.data) { if (load.data != null && load.error == null) updated = clock() }
-    Every(15_000) { loader.refresh(silent = true) }
+    Every(15_000) { loader.tick() }
 
     // صوت لكل تنبيه جديد يستحقه ما دامت الصفحة مفتوحة؛ أول تحميل يحدد البداية فلا يرنّ لتنبيهات قديمة
     var lastAlert by remember { mutableStateOf<Long?>(null) }

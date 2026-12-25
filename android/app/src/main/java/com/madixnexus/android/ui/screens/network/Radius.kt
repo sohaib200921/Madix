@@ -47,6 +47,7 @@ import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
+import com.madixnexus.android.ui.components.SavedSecret
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Switch
@@ -68,7 +69,7 @@ import com.madixnexus.android.ui.theme.Theme
 
 /** ما يُعدَّل في الصفحة قبل الحفظ، مأخوذ من آخر قراءة */
 class RadiusModel : ViewModel() {
-    var ready by mutableStateOf(false)
+    var ready = false
     var enabled by mutableStateOf(false)
     var serverId by mutableStateOf<Long?>(null)
     var address by mutableStateOf("")
@@ -80,6 +81,7 @@ class RadiusModel : ViewModel() {
     val addr = mutableStateMapOf<Long, String>()
 
     fun fill(d: RadiusInfo) {
+        ready = true
         enabled = d.enabled
         serverId = d.serverId
         address = d.address
@@ -129,19 +131,17 @@ fun RadiusScreen() {
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.fill(d)
+        if (!vm.ready) vm.fill(d)
     }
 
     /** بعد إجراء على الخادم: تُقرأ الحالة من جديد وتُملأ الحقول بما حُفظ */
-    fun reload() {
-        vm.ready = false
-        loader.refresh(silent = true)
+    fun reload(silent: Boolean = true) {
+        loader.refresh(silent) { vm.fill(it) }
     }
 
+
     Screen(
-        "RADIUS", subtitle = "User Manager", refreshing = load.refreshing, onRefresh = { reload() },
+        "RADIUS", subtitle = "User Manager", refreshing = load.refreshing, onRefresh = { reload(silent = false) },
         actions = {
             if (manage && load.data?.enabled == true) {
                 RoundIcon(Lucide.Activity, { run.run("test", onDone = { reload() }) { app.repo.radiusTest() } }, tint = if (run.isBusy("test")) c.textFaint else c.text, label = "فحص الاتصال")
@@ -150,7 +150,7 @@ fun RadiusScreen() {
             }
         },
     ) {
-        loaded(load, { reload() }, skeleton = 2, skeletonHeight = 160.dp) { d ->
+        loaded(load, { reload(silent = false) }, skeleton = 2, skeletonHeight = 160.dp) { d ->
             item(key = "stats") { RadiusStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
             val main: @Composable ColumnScope.() -> Unit = { RadiusRouters(d, vm, manage, run.err("nas")) { id -> run.err("addr.$id") } }
             val side: @Composable ColumnScope.() -> Unit = {
@@ -354,7 +354,7 @@ private fun RadiusSettings(d: RadiusInfo, vm: RadiusModel, manage: Boolean, err:
         Spacer(Modifier.height(12.dp))
         Field(
             vm.secret, { vm.secret = it.take(64) }, "كلمة السر المشتركة", icon = Lucide.KeyRound, password = true, ltr = true, enabled = manage,
-            error = err("secret"), placeholder = if (d.hasSecret) "••••••••••••" else null,
+            error = err("secret"), placeholder = if (d.hasSecret) SavedSecret else null,
         )
         Spacer(Modifier.height(12.dp))
         val interims = d.interims.ifEmpty { listOf(1, 2, 5, 10, 15, 30) }

@@ -169,7 +169,7 @@ fun TicketScreen(id: Long) {
     val open = d != null && d.ticket.status != "closed"
 
     // رد الدعم يظهر دون مغادرة الشاشة
-    Every(30_000, key = id, enabled = d != null) { loader.refresh(silent = true) }
+    Every(30_000, key = id, enabled = d != null) { loader.tick() }
     LaunchedEffect(d?.messages?.size) {
         val n = list.layoutInfo.totalItemsCount
         if (n > 0) list.animateScrollToItem(n - 1)

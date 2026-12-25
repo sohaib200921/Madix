@@ -117,7 +117,7 @@ fun AccountScreen() {
     // الربط يكتمل في تيليجرام: تُفحص الحالة ما دام الرمز معروضاً وعند العودة إلى التطبيق
     val linked = load.data?.telegram?.linked == true
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(4_000, enabled = code != null) { loader.refresh(silent = true) }
+    Every(4_000, enabled = code != null) { loader.tick() }
     LaunchedEffect(linked) {
         if (linked && code != null) {
             code = null

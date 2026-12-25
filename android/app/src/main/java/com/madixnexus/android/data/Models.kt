@@ -1715,7 +1715,7 @@ data class AiResult(
 @Serializable data class HeatRow(val label: String = "", val values: List<Double?> = emptyList())
 @Serializable data class Heatmap(val title: String = "", val max: Double = 0.0, val rows: List<HeatRow> = emptyList())
 @Serializable data class ReportColumn(val label: String = "", val kind: String = "text")
-@Serializable data class ReportTable(val title: String = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
+@Serializable data class ReportTable(val title: Prose = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
 @Serializable data class ReportNote(val icon: String = "", val tone: String = "", val text: Prose = "")
 @Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val insights: List<ReportNote> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
 

@@ -247,6 +247,22 @@ fun <T> ChoiceRow(label: String?, options: List<T>, selected: T?, text: (T) -> S
     }
 }
 
+/** حقلان في سطر واحد حين يتسع العرض، وتحت بعضهما على الهاتف: نصف الشاشة يقصّ رقم الهاتف والعنوان والاسم الطويل */
+@Composable
+fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (pageWiderThan(480.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            first(Modifier.weight(1f))
+            second(Modifier.weight(1f))
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            first(Modifier)
+            second(Modifier)
+        }
+    }
+}
+
 /** صف تبديل بعنوان */
 @Composable
 fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, subtitle: String? = null) {
@@ -290,9 +306,8 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
         ) {
             Icon(Lucide.CalendarClock, null, tint = c.textFaint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(value.replace('-', '/').ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
-            }
+            // التاريخ ثم الساعة بترتيب القراءة، كما تُعرض الأوقات في بقية التطبيق
+            Text(value.replace('-', '/').replace(" ", "  ").ifBlank { "—" }, style = Theme.t.body, color = if (value.isBlank()) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1)
             if (clearable && value.isNotBlank()) {
                 Spacer(Modifier.width(8.dp))
                 Icon(Lucide.X, "مسح", tint = c.textFaint, modifier = Modifier.size(18.dp).clip(RoundedCornerShape(9.dp)).pressable { onChange("") })

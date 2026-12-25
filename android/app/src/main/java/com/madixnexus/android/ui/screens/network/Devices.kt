@@ -80,13 +80,14 @@ fun NetDevicesScreen() {
             paged(st, pager::more, pager::retry, Lucide.MonitorSmartphone, "لا توجد أجهزة", key = { it.mac }) { d ->
                 ListRow(
                     d.hostname?.takeIf { it.isNotBlank() } ?: d.mac,
-                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip, d.router).dots(),
+                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip).dots().ifBlank { null },
                     leading = {
                         IconOrb(if (d.blocked) Lucide.ShieldBan else Lucide.Smartphone, if (d.blocked) c.danger else c.info)
                     },
                     meta = {
                         if (d.online) { StatusDot(c.success, size = 6.dp); Tag("متصل", c.success) } else Tag(Fmt.ago(d.lastSeen), c.textDim, icon = Lucide.Clock)
                         d.lastCard?.let { Tag(it, c.primary, icon = Lucide.Ticket) }
+                        d.router?.let { Tag(it, c.textDim, icon = Lucide.Router) }
                         if (d.blocked) Tag("محظور", c.danger)
                     },
                     trailing = if (canBlock) ({

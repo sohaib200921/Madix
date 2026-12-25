@@ -206,19 +206,16 @@ private fun SystemSection(key: String) {
 
     LaunchedEffect(section) {
         val s = section ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        s.fields.forEach { vm.values[it.name] = it.value }
+        if (!vm.ready) vm.fill(s.fields)
     }
 
     fun save() {
         val s = section ?: return
         val body = settingsBody(s.fields, vm.values) + (if (key == "general" && removeLogo && logo == null) mapOf("remove_logo" to "1") else emptyMap())
         run.run(key = "save", onDone = {
-            vm.ready = false
             logo = null
             removeLogo = false
-            loader.refresh(silent = true)
+            loader.refresh(silent = true) { d -> d.sections.firstOrNull { it.key == key }?.let { vm.fill(it.fields) } }
         }) { app.repo.systemSave(key, body, listOfNotNull(logo)) }
     }
 

@@ -64,6 +64,7 @@ import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.DateTimeField
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -166,7 +167,7 @@ fun OperationsScreen(initial: String?) {
     val running = data?.tab == "restore" && data.checks.any { k ->
         k.finishedAt == null && (Fmt.parse(k.startedAt)?.let { ChronoUnit.MINUTES.between(it, Fmt.now()) < 45 } ?: false)
     }
-    Every(10_000, enabled = running) { loader.refresh(silent = true) }
+    Every(10_000, enabled = running) { loader.tick() }
 
     fun verify() {
         run.run(
@@ -620,13 +621,10 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
         }
         SubscriberField(who, { who = it }, { picked = it }, error = run.err("subscriber"))
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DateTimeField(at, { at = it }, "وقت البلاغ", Modifier.weight(1f), clearable = true)
-            Picker(
-                "الانقطاع", outages, outage, { it.title }, { outage = it }, Modifier.weight(1f),
-                allowNone = "مطابقة تلقائية", onNone = { outage = null },
-            )
-        }
+        FieldPair(
+            { DateTimeField(at, { at = it }, "وقت البلاغ", it, clearable = true) },
+            { Picker("الانقطاع", outages, outage, { o -> o.title }, { o -> outage = o }, it, allowNone = "مطابقة تلقائية", onNone = { outage = null }) },
+        )
         Spacer(Modifier.height(12.dp))
         Field(body, { body = it.take(800) }, "نص البلاغ", singleLine = false, minLines = 3)
         Spacer(Modifier.height(16.dp))

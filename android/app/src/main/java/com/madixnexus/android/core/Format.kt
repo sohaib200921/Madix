@@ -1,5 +1,7 @@
 package com.madixnexus.android.core
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.time.Instant
@@ -15,14 +17,23 @@ import kotlin.math.roundToLong
 
 /** تنسيق الأرقام والمدد والتواريخ بأرقام لاتينية وتسميات عربية */
 object Fmt {
-    private val sym = DecimalFormatSymbols(Locale.US)
-    private val num0 = DecimalFormat("#,##0", sym)
-    private val num2 = DecimalFormat("#,##0.##", sym)
-    private val num1 = DecimalFormat("0.#", sym)
+    private val num0 = Pattern("#,##0")
+    private val num2 = Pattern("#,##0.##")
+    private val num1 = Pattern("#,##0.#")
+    private val cents = Pattern("#,##0.00")
     private val serverFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US)
     private val dayFmt = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.US)
     private val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
     private val shortDayFmt = DateTimeFormatter.ofPattern("MM/dd", Locale.US)
+
+    /**
+     * نمط أرقام يقرّب كالخادم: النصف إلى أعلى (12.25 ← 12.3) على الرقم كما يُكتب لا كما يُخزَّن.
+     * القفل لأن DecimalFormat لا يحتمل خيطين معاً: التقرير يُرسم للطباعة في الخلفية والشاشة تعرض أرقامها.
+     */
+    private class Pattern(pattern: String) {
+        private val f = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).apply { roundingMode = RoundingMode.HALF_UP }
+        fun format(v: Number): String = synchronized(f) { if (v is Double && v.isFinite()) f.format(BigDecimal.valueOf(v)) else f.format(v) }
+    }
 
     /** توقيت الشبكة كما أرسله الخادم: الأوقات الواردة منه محلية، فيُقاس عليها ولو اختلف توقيت الهاتف */
     @Volatile var zone: ZoneOffset? = null
@@ -37,9 +48,22 @@ object Fmt {
     /** السالب معزول باتجاه اليسار، وإلا انتقلت إشارته إلى يمين الرقم في السطر العربي */
     private fun minus(s: String): String = if (s == "-0") "0" else if (s.startsWith('-')) ltr("−" + s.drop(1)) else s
 
+    /** المبلغ كما في الموقع: بلا كسور إن كان صحيحاً، وإلا فبمنزلتين (45 ₪، 45.50 ₪) */
     fun money(v: Number?, currency: String): String {
         if (v == null) return "—"
-        return priced(num(v), currency)
+        return priced(amount(v), currency)
+    }
+
+    /** رقم المبلغ وحده، لمن يكتب العملة بخط أصغر بجانبه */
+    fun amount(v: Number?): String = if (v == null) "—" else minus(price(v.toDouble()))
+
+    private fun price(v: Double): String = (if (abs(v - Math.rint(v)) < 0.005) num0 else cents).format(v)
+
+    /** مبلغ في مساحة ضيقة: كاملاً حتى عشرة آلاف، ثم مختصراً (12.4K ₪) والعملة في موضعها المعتاد */
+    fun shortMoney(v: Double, currency: String): String = when {
+        abs(v) < 10_000 -> money(v, currency)
+        currency.isNotBlank() && currency.none { Character.isLetter(it) } -> "\u200F${compact(v)}\u200F\u00A0$currency"
+        else -> priced(compact(v), currency)
     }
 
     /** الرقم وعملته لا يفترقان في سطرين، والعملة اللاتينية (USD) تبقى بعد رقمها */
@@ -113,51 +137,49 @@ object Fmt {
     fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)
 
     /** رقم بإشارته: +5 أو −12.5 */
-    fun signed(v: Number?, suffix: String = ""): String {
-        if (v == null) return "—"
-        val d = v.toDouble()
-        val sign = if (d > 0) "+" else if (d < 0) "−" else ""
-        return ltr(sign + num2.format(abs(d)) + suffix)
-    }
+    fun signed(v: Number?, suffix: String = ""): String = if (v == null) "—" else signed(v.toDouble(), num2::format, suffix)
+
+    private fun signed(d: Double, text: (Double) -> String, suffix: String = ""): String = ltr((if (d > 0) "+" else if (d < 0) "−" else "") + text(abs(d)) + suffix)
 
     /** مبلغ بإشارته، والعملة في موضعها المعتاد */
     fun signedMoney(v: Number?, currency: String): String {
         if (v == null) return "—"
-        val s = signed(v)
-        return priced(s, currency)
+        return priced(signed(v.toDouble(), ::price), currency)
     }
 
-    /** اختصار الأرقام الكبيرة: 12.4K */
-    fun compact(v: Double): String = when {
-        abs(v) >= 1_000_000 -> num1.format(v / 1_000_000) + "M"
-        abs(v) >= 10_000 -> num1.format(v / 1_000) + "K"
-        else -> num2.format(v)
-    }
+    /** اختصار الأرقام الكبيرة: 12.4K و1.25M. top أكبر قيم المحور، فتُكتب قيمه كلها بوحدة واحدة (2.5K و10K) */
+    fun compact(v: Double, top: Double = v): String = minus(
+        when {
+            abs(v) >= 1_000_000 -> num2.format(v / 1_000_000) + "M"
+            abs(v) >= (if (abs(top) >= 10_000) 1_000 else 10_000) -> num1.format(v / 1_000) + "K"
+            else -> num2.format(v)
+        },
+    )
 
-    /** الحجم بوحدته، ويبقى من اليسار إلى اليمين داخل السطر العربي: 1.2 GB */
+    /**
+     * الحجم بوحدته، ويبقى من اليسار إلى اليمين داخل السطر العربي: 1.2 GB. الوحدة 1024 كما يخزّن الخادم حدود
+     * الباقات ويعرضها الموقع: باقة 10 GB تظهر 10 GB لا 10.7
+     */
     fun bytes(b: Long?): String {
         if (b == null) return "—"
-        val v = b.toDouble()
-        return ltr(when {
-            v >= 1e12 -> num1.format(v / 1e12) + " TB"
-            v >= 1e9 -> num1.format(v / 1e9) + " GB"
-            v >= 1e6 -> num1.format(v / 1e6) + " MB"
-            v >= 1e3 -> num1.format(v / 1e3) + " KB"
-            else -> num0.format(v) + " B"
-        })
+        var v = b.toDouble().coerceAtLeast(0.0)
+        var i = 0
+        while (v >= 1024 && i < ByteUnits.lastIndex) { v /= 1024; i++ }
+        return ltr(num1.format(v) + " " + ByteUnits[i])
     }
 
-    /** السرعة بوحدتها، من اليسار إلى اليمين كذلك: 65.5 Mbps */
+    private val ByteUnits = listOf("B", "KB", "MB", "GB", "TB", "PB")
+
+    /** السرعة بوحدتها (1000)، من اليسار إلى اليمين كذلك: 65.5 Mbps، ومن 100 فأكثر بلا كسور كما في الموقع */
     fun bps(b: Long?): String {
         if (b == null) return "—"
-        val v = b.toDouble()
-        return ltr(when {
-            v >= 1e9 -> num1.format(v / 1e9) + " Gbps"
-            v >= 1e6 -> num1.format(v / 1e6) + " Mbps"
-            v >= 1e3 -> num1.format(v / 1e3) + " Kbps"
-            else -> num0.format(v) + " bps"
-        })
+        var v = b.toDouble()
+        var i = 0
+        while (v >= 1000 && i < RateUnits.lastIndex) { v /= 1000; i++ }
+        return ltr((if (i == 0 || v >= 100) num0 else num1).format(v) + " " + RateUnits[i])
     }
+
+    private val RateUnits = listOf("bps", "Kbps", "Mbps", "Gbps")
 
     /** السرعة رقماً ووحدة منفصلين: 465 و Mbps */
     fun rate(bps: Long?): Pair<String, String> {
@@ -230,13 +252,13 @@ object Fmt {
     /** اليوم والشهر بلا سنة للجداول الضيقة: 12/24 */
     fun dayMonth(s: String?): String = parse(s)?.format(shortDayFmt) ?: "—"
 
-    /** وقت حدث في سجل: الساعة وحدها لليوم، ومعها اليوم لما قبله، والتاريخ كاملاً لسنة أخرى */
+    /** وقت حدث في سجل: الساعة وحدها لليوم، ومعها اليوم لما قبله، والتاريخ كاملاً لسنة أخرى. التاريخ قبل الساعة بترتيب القراءة كما في [dateTime] */
     fun stamp(s: String?, now: LocalDateTime = Fmt.now()): String {
         val t = parse(s) ?: return "—"
         return when {
             t.toLocalDate() == now.toLocalDate() -> t.format(timeFmt)
-            t.year == now.year -> ltr("${t.format(shortDayFmt)}  ${t.format(timeFmt)}")
-            else -> ltr("${t.format(dayFmt)}  ${t.format(timeFmt)}")
+            t.year == now.year -> "${t.format(shortDayFmt)}  ${t.format(timeFmt)}"
+            else -> dateTime(s)
         }
     }
 
@@ -264,8 +286,9 @@ object Fmt {
         return if (sec <= 0) "انتهى" else "بعد ${duration(sec)}"
     }
 
+    /** «ديسمبر 2026»: أسماء الشهور كما في الموقع وما يرسله الخادم */
     fun month(ym: String): String {
-        val months = listOf("كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران", "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول")
+        val months = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
         val parts = ym.split("-")
         val m = parts.getOrNull(1)?.toIntOrNull() ?: return ym
         return "${months[(m - 1).coerceIn(0, 11)]} ${parts[0]}"
@@ -274,7 +297,7 @@ object Fmt {
     /** رقم لحقل إدخال: بلا فواصل آلاف ولا أصفار زائدة (150 أو 37.5) */
     fun plain(v: Double?): String {
         if (v == null) return ""
-        return java.math.BigDecimal.valueOf((v * 100).roundToLong(), 2).stripTrailingZeros().toPlainString()
+        return BigDecimal.valueOf((v * 100).roundToLong(), 2).stripTrailingZeros().toPlainString()
     }
 
     /** قراءة رقم كتبه المستخدم بأرقام عربية أو لاتينية */
@@ -302,6 +325,6 @@ object Fmt {
 }
 
 /** أجزاء سطر واحد تفصلها نقطة (اسم · قيمة · وقت)، كل جزء معزول عن اتجاه جاره */
-fun Iterable<String>.dots(): String = joinToString(" · ") { Fmt.iso(it) }
+fun Iterable<String>.dots(): String = joinToString("\u00A0· ") { Fmt.iso(it) }
 
 fun dots(vararg parts: String): String = parts.asIterable().dots()

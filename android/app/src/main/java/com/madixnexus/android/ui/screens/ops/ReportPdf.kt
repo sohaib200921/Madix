@@ -539,11 +539,10 @@ private fun PdfCanvas.plot(ch: ReportChart, left0: Float, right: Float, top: Flo
     val w = right - left
     val bars = ch.datasets.withIndex().filter { !it.value.line }
     val lines = ch.datasets.withIndex().filter { it.value.line }
-    val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data })
+    val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data }, ch.format == "bytes")
     val hi = scale.hi
     val lo = scale.lo
-    val range = (hi - lo).takeIf { it > 0 } ?: 1.0
-    fun y(v: Double): Float = top + ((hi - v) / range * h).toFloat()
+    fun y(v: Double): Float = top + ((hi - v) / (hi - lo) * h).toFloat()
     fun yLine(v: Double): Float = if (!scale.separate) y(v) else top + ((scale.lineHi - v) / ((scale.lineHi - scale.lineLo).takeIf { it > 0 } ?: 1.0) * h).toFloat()
 
     val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -552,11 +551,10 @@ private fun PdfCanvas.plot(ch: ReportChart, left0: Float, right: Float, top: Flo
         color = LINE
         pathEffect = DashPathEffect(floatArrayOf(3f, 3f), 0f)
     }
-    for (g in 0..3) {
-        val v = lo + range * g / 3
+    scale.ticks.forEach { v ->
         val yy = y(v)
-        if (g == 0 && lo == 0.0) line(left, yy, right, yy, LINE_STRONG, 0.6f) else canvas.drawLine(left, yy, right, yy, dash)
-        text(axisValue(ch.format, v), left0, yy - 4.5f, axisW - 5f, 6.5f, FAINT, align = Layout.Alignment.ALIGN_OPPOSITE, rtl = false, maxLines = 1)
+        if (v == 0.0) line(left, yy, right, yy, LINE_STRONG, 0.6f) else canvas.drawLine(left, yy, right, yy, dash)
+        text(axisValue(ch.format, v, hi), left0, yy - 4.5f, axisW - 5f, 6.5f, FAINT, align = Layout.Alignment.ALIGN_OPPOSITE, rtl = false, maxLines = 1)
     }
     if (lo < 0) line(left, y(0.0), right, y(0.0), LINE_STRONG, 0.75f)
     val slot = w / n

@@ -88,6 +88,7 @@ import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.FilterChips
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
@@ -528,16 +529,10 @@ fun LoginPageScreen(tab: String? = null) {
                         Spacer(Modifier.height(10.dp))
                         Field(vm.tagline, { vm.tagline = it.take(80) }, "الوصف", icon = Lucide.Type, error = run.err("tagline"))
                         Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Field(
-                                vm.phone, { vm.phone = it.take(25) }, "الهاتف", Modifier.weight(1f),
-                                icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"),
-                            )
-                            Field(
-                                vm.whatsapp, { vm.whatsapp = it.take(25) }, "واتساب", Modifier.weight(1f),
-                                icon = Lucide.MessageCircle, keyboard = KeyboardType.Phone, ltr = true, error = run.err("whatsapp"),
-                            )
-                        }
+                        FieldPair(
+                            { Field(vm.phone, { vm.phone = it.take(25) }, "الهاتف", it, icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone")) },
+                            { Field(vm.whatsapp, { vm.whatsapp = it.take(25) }, "واتساب", it, icon = Lucide.MessageCircle, keyboard = KeyboardType.Phone, ltr = true, error = run.err("whatsapp")) },
+                        )
                         Spacer(Modifier.height(10.dp))
                         Field(vm.ticker, { vm.ticker = it.take(160) }, "نص الشريط", icon = Lucide.Megaphone, error = run.err("ticker"))
                         Spacer(Modifier.height(10.dp))

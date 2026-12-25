@@ -285,7 +285,7 @@ fun JobsScreen() {
     val st by pager.state.collectAsState()
     val anyRunning = st.items.any { it.status == "pending" || it.status == "running" }
     RefreshOnReturn { pager.refresh(silent = true) }
-    LaunchedEffect(anyRunning) { while (anyRunning) { delay(5_000); pager.refresh(silent = true) } }
+    LaunchedEffect(anyRunning) { while (anyRunning) { delay(5_000); pager.tick() } }
 
     Screen("العمليات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null, refreshing = st.refreshing, onRefresh = { pager.refresh() }) {
         paged(st, pager::more, pager::retry, Lucide.Activity, "لا توجد عمليات", key = { it.id }) { job -> JobRow(job) { nav.navigate(JobR(job.id)) } }

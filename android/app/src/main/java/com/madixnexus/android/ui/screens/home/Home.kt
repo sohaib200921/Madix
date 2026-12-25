@@ -501,7 +501,7 @@ private fun Money(d: Dashboard, currency: String, onSales: () -> Unit) {
             BarChart(
                 d.sales7.map { it.value },
                 d.sales7.map { Fmt.parse(it.date)?.dayOfMonth?.toString() ?: it.date.takeLast(2) },
-                color = c.accent, height = 120.dp, format = { Fmt.compact(it) },
+                color = c.accent, height = 120.dp, format = { Fmt.shortMoney(it, currency) },
             )
         }
     }

@@ -30,10 +30,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
@@ -165,6 +170,16 @@ fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, cell: @Composa
             }
         }
     }
+}
+
+/**
+ * خط ملوّن بكامل ارتفاع المحتوى، يبعد [at] عن بدايته ويبدأ بعد [top] من أعلاه.
+ * يُرسم خلف المحتوى ولا يوضع عموداً بجانبه: العمود يحتاج ارتفاعاً محسوباً سلفاً (IntrinsicSize)، وهذا يُسقط الشرائح التي تنزل إلى سطر جديد.
+ */
+fun Modifier.sideLine(color: Color, width: Dp, at: Dp = 0.dp, top: Dp = 0.dp): Modifier = drawBehind {
+    val w = width.toPx()
+    val y = top.toPx()
+    drawRect(color, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - at.toPx() - w else at.toPx(), y), Size(w, size.height - y))
 }
 
 /** شرائح صغيرة متتابعة */

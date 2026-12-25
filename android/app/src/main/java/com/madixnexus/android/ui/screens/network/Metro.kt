@@ -511,7 +511,7 @@ private fun MetroHead(vm: MetroVm, d: MetroWindow?) {
             val live = vm.live
             Tag(if (live) "مباشر" else "عرض تاريخي", if (live) c.success else c.warning, icon = if (live) Lucide.Radio else Lucide.History)
             Spacer(space)
-            Text(Fmt.ltr(ServerClock(d.zone).stamp(vm.instant)), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
+            Text(ServerClock(d.zone).stamp(vm.instant), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
         }
     }
     if (pageWiderThan(700.dp)) {
@@ -948,6 +948,7 @@ private fun EventsPanel(vm: MetroVm, d: MetroWindow, clock: ServerClock, onJump:
             Text("لا أحداث مسجّلة في هذه الساعة", style = Theme.t.body, color = c.textDim, modifier = Modifier.padding(vertical = 8.dp))
             return@Panel
         }
+        val wide = pageWiderThan(700.dp)
         Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             vm.events.forEachIndexed { i, e ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.stroke))
@@ -963,13 +964,16 @@ private fun EventsPanel(vm: MetroVm, d: MetroWindow, clock: ServerClock, onJump:
                         .padding(horizontal = 6.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val place = listOfNotNull(d.sites[e.site]?.name, e.device).dots()
                     Text(Fmt.ltr(clock.time(e.t)), style = Theme.t.bodyStrong, color = c.primary, modifier = Modifier.width(80.dp))
-                    Text(e.title, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        listOfNotNull(d.sites[e.site]?.name, e.device).dots(),
-                        style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, style = Theme.t.body, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (!wide) Text(place, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (wide) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(place, style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -1024,12 +1028,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (id in g.members) {
                             val m = scene.nodes[id] ?: continue
-                            val text = buildString {
-                                append(m.name)
-                                m.since?.let { append(" · ").append(Fmt.ltr(clock.time(it))) }
-                                m.subs?.let { append(" · اشتراكات: ").append(fmt(it)) }
-                            }
-                            Member(text) { vm.selected = id }
+                            Member(listOfNotNull(m.name, m.since?.let(clock::time), m.subs?.let { "اشتراكات: ${fmt(it)}" }).dots()) { vm.selected = id }
                         }
                     }
                 }

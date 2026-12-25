@@ -590,7 +590,7 @@ internal fun AutoCard(s: CableSettings, lastScan: String?, onClick: () -> Unit) 
                 Text("الفحص الدوري", style = Theme.t.heading, color = c.text)
                 if (s.auto) {
                     Text(
-                        "كل ${intervalLabel(s.intervalHours)} · حد الأخطاء ${Fmt.int(s.errorsMin)} · حد الانقطاعات ${Fmt.int(s.downsMin)}",
+                        dots("كل ${intervalLabel(s.intervalHours)}", "حد\u00A0الأخطاء\u00A0${Fmt.int(s.errorsMin)}", "حد\u00A0الانقطاعات\u00A0${Fmt.int(s.downsMin)}"),
                         style = Theme.t.caption, color = c.textDim,
                     )
                 }

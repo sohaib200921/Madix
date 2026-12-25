@@ -18,6 +18,8 @@ data class TgStats(val links: Int = 0, val chats: Int = 0)
 @Serializable
 data class TelegramData(
     val values: Map<String, String> = emptyMap(),
+    /** الرموز المحفوظة: لا يعيدها الخادم، والحقل الفارغ يُبقيها كما هي */
+    val saved: Map<String, Boolean> = emptyMap(),
     val bot: String = "",
     @SerialName("customer_bot") val customerBot: String = "",
     val enabled: Boolean = false,

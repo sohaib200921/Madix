@@ -147,7 +147,7 @@ fun MonitorScreen(root: Boolean = false) {
     BackHandler(selecting) { clear() }
 
     // القائمة النشطة تتجدد وحدها بهدوء
-    LaunchedEffect(tab) { while (tab == "active") { delay(20_000); pager.refresh(silent = true) } }
+    LaunchedEffect(tab) { while (tab == "active") { delay(20_000); pager.tick() } }
 
     Screen(
         if (selecting) "${Fmt.int(count)} محدد" else "مراقبة الكروت",

@@ -5,13 +5,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,6 +51,7 @@ import com.madixnexus.android.ui.components.ToggleRow
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideLine
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.SmsSettingsR
 import com.madixnexus.android.ui.nav.TelegramR
@@ -73,6 +70,11 @@ private val ModuleTitles = mapOf("cards" to "إعدادات الكروت", "subs
 class SettingsFormModel : ViewModel() {
     var ready = false
     val values = mutableStateMapOf<String, String>()
+
+    fun fill(fields: List<SettingField>) {
+        ready = true
+        fields.forEach { values[it.name] = it.value }
+    }
 }
 
 @Composable
@@ -100,9 +102,7 @@ private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend
 
     LaunchedEffect(data) {
         val d = data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        d.all.forEach { vm.values[it.name] = it.value }
+        if (!vm.ready) vm.fill(d.all)
     }
     // العودة من ضبط البوت أو الرسائل: يختفي تنبيه القناة، وتبقى القيم المعدّلة كما هي
     RefreshOnReturn { loader.refresh(silent = true) }
@@ -114,7 +114,7 @@ private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend
             ActionBar {
                 Button("حفظ", {
                     val body = settingsBody(data.all, vm.values, data.forms)
-                    run.run(key = "save", onDone = { vm.ready = false; loader.refresh(silent = true) }) { save(body) }
+                    run.run(key = "save", onDone = { loader.refresh(silent = true) { vm.fill(it.all) } }) { save(body) }
                 }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"))
             }
         }) else null,
@@ -231,11 +231,8 @@ internal fun SettingFields(fields: List<SettingField>, values: Map<String, Strin
             AnimatedVisibility(depth != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                 val lines = depth ?: last
                 val gap = if (i == 0) 0.dp else 12.dp
-                Row(if (lines > 0) Modifier.height(IntrinsicSize.Min) else Modifier) {
-                    repeat(lines) { n ->
-                        Box(Modifier.padding(top = if (n < before) 0.dp else gap).width(2.dp).fillMaxHeight().background(c.primary.copy(alpha = 0.3f)))
-                        Spacer(Modifier.width(12.dp))
-                    }
+                val sides = (0 until lines).fold(Modifier as Modifier) { m, n -> m.sideLine(c.primary.copy(alpha = 0.3f), 2.dp, at = 14.dp * n, top = if (n < before) 0.dp else gap) }
+                Row(sides.padding(start = 14.dp * lines)) {
                     row.forEachIndexed { n, f ->
                         if (n > 0) Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f).padding(top = gap)) { SettingItem(f, values[f.name] ?: f.value, { onChange(f.name, it) }, error(f.name)) }

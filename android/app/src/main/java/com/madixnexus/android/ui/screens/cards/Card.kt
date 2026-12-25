@@ -127,7 +127,7 @@ fun CardScreen(id: Long) {
 
     // ما دام الكرت متصلاً تبقى أرقامه حيّة
     val online = (d?.card?.online ?: 0) > 0
-    LaunchedEffect(online) { while (online) { delay(15_000); loader.refresh(silent = true) } }
+    LaunchedEffect(online) { while (online) { delay(15_000); loader.tick() } }
 
     fun act(o: String, extra: Map<String, Any?> = emptyMap()) {
         run.run(key = o, onDone = { r ->

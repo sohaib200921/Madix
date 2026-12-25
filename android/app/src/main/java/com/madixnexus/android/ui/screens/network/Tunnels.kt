@@ -73,7 +73,7 @@ fun TunnelsScreen() {
     var create by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Pair<TunnelRow?, TunnelScript?>?>(null) }
     var remove by remember { mutableStateOf<TunnelRow?>(null) }
-    Every(15_000) { loader.refresh(silent = true) }
+    Every(15_000) { loader.tick() }
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(

@@ -107,7 +107,7 @@ fun NetworkScreen() {
     val load by state
     var add by remember { mutableStateOf(false) }
 
-    Every(30_000) { loader.refresh(silent = true) }
+    Every(30_000) { loader.tick() }
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
@@ -139,7 +139,7 @@ fun RoutersScreen(area: Long? = null, title: String? = null) {
     val (state, loader) = rememberLoader("routers") { app.repo.routersAll() }
     val load by state
     var add by remember { mutableStateOf(false) }
-    Every(30_000) { loader.refresh(silent = true) }
+    Every(30_000) { loader.tick() }
     RefreshOnReturn { loader.refresh(silent = true) }
     val shown = load.data?.items?.filter { area == null || it.areaId == area }
     Screen(

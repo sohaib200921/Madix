@@ -41,6 +41,7 @@ import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalNav
@@ -444,10 +445,10 @@ private fun BillSheet(
             Spacer(Modifier.width(8.dp))
             Text("العقد", style = Theme.t.heading, color = c.text)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(party, { party = it.take(120) }, "المؤجّر أو الجهة", Modifier.weight(1f), icon = Lucide.User, error = err("party"))
-            Field(phone, { phone = it.take(30) }, "الهاتف", Modifier.weight(1f), icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone"))
-        }
+        FieldPair(
+            { Field(party, { party = it.take(120) }, "المؤجّر أو الجهة", it, icon = Lucide.User, error = err("party")) },
+            { Field(phone, { phone = it.take(30) }, "الهاتف", it, icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone")) },
+        )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField(ends, { ends = it }, "ينتهي العقد", Modifier.weight(1f), clearable = true, error = err("ends_on"))

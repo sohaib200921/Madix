@@ -227,17 +227,14 @@ private fun Summary(m: SalesSummary, currency: String) {
             Divider()
             Cell(Fmt.int(m.cards), "كرت", Modifier.weight(1f))
             Divider()
-            Cell(amount(m.total, currency), "الإجمالي", Modifier.weight(1.25f), c.success)
+            Cell(Fmt.shortMoney(m.total, currency), "الإجمالي", Modifier.weight(1.4f), c.success)
             if (unpaid > 0.004) {
                 Divider()
-                Cell(amount(unpaid, currency), "غير مدفوع", Modifier.weight(1.25f), c.violet)
+                Cell(Fmt.shortMoney(unpaid, currency), "غير مدفوع", Modifier.weight(1.4f), c.violet)
             }
         }
     }
 }
-
-/** مبلغ مختصر بعملته: 12.4K ₪ */
-private fun amount(v: Double, currency: String) = if (currency.isBlank()) Fmt.compact(v) else Fmt.iso("${Fmt.compact(v)}\u00A0$currency")
 
 @Composable
 private fun Divider() {
@@ -246,7 +243,7 @@ private fun Divider() {
 
 @Composable
 private fun Cell(value: String, label: String, modifier: Modifier, color: Color = Theme.c.text) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         FitText(value, Theme.t.number.copy(fontSize = 19.sp), color)
         Spacer(Modifier.height(4.dp))
         Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)

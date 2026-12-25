@@ -123,7 +123,7 @@ fun SubscriberScreen(id: Long) {
     RefreshOnReturn { loader.refresh(silent = true) }
     // ما دام المشترك متصلاً تبقى جلساته وأرقامه حيّة
     val online = d?.subscriber?.online == true
-    LaunchedEffect(online) { while (online) { delay(20_000); loader.refresh(silent = true) } }
+    LaunchedEffect(online) { while (online) { delay(20_000); loader.tick() } }
 
     fun after() {
         op = null

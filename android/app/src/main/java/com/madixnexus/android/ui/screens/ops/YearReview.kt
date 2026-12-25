@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +49,7 @@ import com.madixnexus.android.core.dots
 import com.madixnexus.android.data.YearReview
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Constellation
+import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.RoundIcon
@@ -140,7 +140,7 @@ private fun Poster(d: YearReview, currency: String) {
             Spacer(Modifier.height(22.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PosterFigure(Fmt.int(y.cardsSold), "كرت مباع", Modifier.weight(1f))
-                if (y.revenue != null) PosterFigure(Fmt.money(y.revenue, currency), "إيراد الكروت", Modifier.weight(1f))
+                if (y.revenue != null) PosterFigure(Fmt.shortMoney(y.revenue, currency), "إيراد الكروت", Modifier.weight(1.4f))
                 PosterFigure(Fmt.int(y.newSubscribers), "مشترك جديد", Modifier.weight(1f))
             }
             Spacer(Modifier.height(22.dp))
@@ -162,9 +162,9 @@ private fun PosterFigure(value: String, label: String, modifier: Modifier) {
             .clip(RoundedCornerShape(18.dp))
             .background(Color.White.copy(alpha = 0.10f))
             .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 11.dp, vertical = 12.dp),
     ) {
-        Text(value, style = Theme.t.number, color = Color.White, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 19.sp))
+        FitText(value, Theme.t.number.copy(fontSize = 19.sp), Color.White)
         Text(label, style = Theme.t.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
     }
 }

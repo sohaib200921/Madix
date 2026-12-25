@@ -248,7 +248,7 @@ private fun ActiveTab(id: Long, name: String?) {
     var q by remember { mutableStateOf("") }
     var cut by remember { mutableStateOf<Pair<String, Pair<String, String>>?>(null) }
     var block by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Every(15_000) { loader.refresh(silent = true) }
+    Every(15_000) { loader.tick() }
 
     Screen(sectionTitle("active"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 110.dp) { d ->
@@ -340,7 +340,7 @@ private fun HostsTab(id: Long, name: String?) {
     var seg by remember { mutableIntStateOf(0) }
     var q by remember { mutableStateOf("") }
     var block by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Every(20_000) { loader.refresh(silent = true) }
+    Every(20_000) { loader.tick() }
 
     Screen(sectionTitle("hosts"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->

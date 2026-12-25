@@ -53,6 +53,7 @@ import com.madixnexus.android.ui.components.ChartSeries
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.FoldedRows
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Hairline
@@ -119,7 +120,7 @@ fun LinksScreen() {
     val load by state
     var settings by remember { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
+    Every(60_000) { loader.tick() }
     val columns = if (pageWiderThan(900.dp)) 2 else 1
 
     Screen(
@@ -309,7 +310,7 @@ fun LinkScreen(id: Long) {
     val load by loader.state.collectAsState()
     val p by loader.params.collectAsState()
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
+    Every(60_000) { loader.tick() }
     val twoColumns = pageWiderThan(980.dp)
 
     Screen(
@@ -664,13 +665,15 @@ fun LinkFormScreen(id: Long?) {
             val g = o.defaults
             item(key = "link") {
                 Panel(Lucide.Signal, "الرابط") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.name, { vm.name = it.take(120) }, "الاسم", Modifier.weight(1f), icon = Lucide.Signal, error = run.err("name"))
-                        Picker(
-                            "البرج", o.sites, o.sites.firstOrNull { it.id == vm.siteId }, PickItem::name, { vm.siteId = it.id }, Modifier.weight(1f),
-                            icon = Lucide.RadioTower, error = run.err("site_id"), allowNone = "—", onNone = { vm.siteId = null },
-                        )
-                    }
+                    FieldPair(
+                        { Field(vm.name, { vm.name = it.take(120) }, "الاسم", it, icon = Lucide.Signal, error = run.err("name")) },
+                        { m ->
+                            Picker(
+                                "البرج", o.sites, o.sites.firstOrNull { it.id == vm.siteId }, PickItem::name, { vm.siteId = it.id }, m,
+                                icon = Lucide.RadioTower, error = run.err("site_id"), allowNone = "—", onNone = { vm.siteId = null },
+                            )
+                        },
+                    )
                     Spacer(Modifier.height(12.dp))
                     Picker(
                         "يُقاس من جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::linkRouterText,

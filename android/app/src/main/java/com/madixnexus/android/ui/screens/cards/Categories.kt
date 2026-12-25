@@ -225,7 +225,7 @@ internal fun CategoryTicket(
                     if (!cat.active) Flag(Lucide.Pause, Color.White)
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
-                    FitText(Fmt.num(cat.price), Theme.t.number, Color.White)
+                    FitText(Fmt.amount(cat.price), Theme.t.number, Color.White)
                     Spacer(Modifier.width(4.dp))
                     Text(currency, style = Theme.t.label, color = Color.White.copy(alpha = 0.8f), modifier = Modifier.padding(bottom = 2.dp))
                 }

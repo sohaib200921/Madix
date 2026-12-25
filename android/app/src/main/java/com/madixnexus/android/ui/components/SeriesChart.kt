@@ -287,19 +287,29 @@ private class Scale(val lo: Double, val hi: Double) {
             return Scale(lo, lo + step * 4)
         }
 
-        private fun nice(v: Double): Double {
-            val mag = 10.0.pow(floor(log10(v)))
-            val f = v / mag
-            val n = when {
-                f <= 1.0 -> 1.0
-                f <= 2.0 -> 2.0
-                f <= 2.5 -> 2.5
-                f <= 5.0 -> 5.0
-                else -> 10.0
-            }
-            return n * mag
-        }
     }
+}
+
+/** أصغر خطوة مستديرة لمحور لا تقل عن v: 1 أو 2 أو 2.5 أو 5 × قوة العشرة */
+internal fun nice(v: Double): Double {
+    val mag = 10.0.pow(floor(log10(v)))
+    val f = v / mag
+    val n = when {
+        f <= 1.0 -> 1.0
+        f <= 2.0 -> 2.0
+        f <= 2.5 -> 2.5
+        f <= 5.0 -> 5.0
+        else -> 10.0
+    }
+    return n * mag
+}
+
+/** مثلها للأحجام: مستديرة داخل وحدتها (1024)، فيُكتب المحور 5 GB و256 MB لا 4.7 GB */
+internal fun niceBytes(v: Double): Double {
+    var unit = 1.0
+    while (v >= unit * 1024) unit *= 1024
+    val x = v / unit
+    return (listOf(1, 2, 5, 10, 20, 50, 100, 256, 512).firstOrNull { it >= x } ?: 1024) * unit
 }
 
 /** مقاطع النقاط المتصلة (تنقطع السلسلة عند القراءة المفقودة) */

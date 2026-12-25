@@ -87,7 +87,7 @@ fun ServerScreen() {
     val (state, loader) = rememberLoader("server") { app.repo.server() }
     val load by state
     var confirmBackup by remember { mutableStateOf(false) }
-    Every(10_000) { loader.refresh(silent = true) }
+    Every(10_000) { loader.tick() }
 
     Screen(
         "الخادم", refreshing = load.refreshing, onRefresh = { loader.refresh() },

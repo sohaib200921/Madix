@@ -299,10 +299,10 @@ private fun HistoryChart(
 private fun PowerLimits(d: PowerDetail, run: Runner, onDismiss: () -> Unit, onSave: (Map<String, Any?>) -> Unit) {
     val r = d.router
     val general = d.heat?.general.orEmpty()
-    var warn by rememberSaveable { mutableStateOf(r.warn?.let { Fmt.one(it) } ?: "") }
-    var crit by rememberSaveable { mutableStateOf(r.crit?.let { Fmt.one(it) } ?: "") }
-    var heatWarn by rememberSaveable { mutableStateOf(r.heatWarn?.let { Fmt.one(it) } ?: "") }
-    var heatCrit by rememberSaveable { mutableStateOf(r.heatCrit?.let { Fmt.one(it) } ?: "") }
+    var warn by rememberSaveable { mutableStateOf(Fmt.plain(r.warn)) }
+    var crit by rememberSaveable { mutableStateOf(Fmt.plain(r.crit)) }
+    var heatWarn by rememberSaveable { mutableStateOf(Fmt.plain(r.heatWarn)) }
+    var heatCrit by rememberSaveable { mutableStateOf(Fmt.plain(r.heatCrit)) }
 
     @Composable
     fun Limit(value: String, onChange: (String) -> Unit, label: String, unit: String, error: String?, hint: String?, modifier: Modifier) {

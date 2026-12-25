@@ -304,7 +304,7 @@ private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            FitText(Fmt.num(p.price), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
+            FitText(Fmt.amount(p.price), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
             Spacer(Modifier.width(6.dp))
             Text("$currency / ${p.monthsLabel}", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
         }
@@ -482,7 +482,7 @@ private fun TransferForm(d: BillingData, initialPlan: Long?, onSent: () -> Unit)
                 d.plans.forEach { x ->
                     CheckRow(
                         x.name, x.id == planId, { planId = x.id; touched = false },
-                        subtitle = "${Fmt.num(x.price)} ${d.currency} / ${x.monthsLabel}" + if (x.current) " · باقتك الحالية" else "",
+                        subtitle = listOfNotNull("${Fmt.money(x.price, d.currency)} / ${x.monthsLabel}", if (x.current) "باقتك الحالية" else null).dots(),
                     )
                 }
             }

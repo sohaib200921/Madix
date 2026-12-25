@@ -166,6 +166,9 @@ fun RoundIcon(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modif
     }
 }
 
+/** قيمة سرية محفوظة على الخادم: لا يعيدها، والحقل الفارغ يُبقيها كما هي */
+const val SavedSecret = "••••••••••••"
+
 private val NumericKeyboards = setOf(KeyboardType.Number, KeyboardType.Decimal, KeyboardType.Phone, KeyboardType.NumberPassword)
 
 /** حقل إدخال بإطار زجاجي وتسمية ثابتة أعلاه */
@@ -252,7 +255,8 @@ fun Field(
                     .padding(vertical = 15.dp)
                     .onFocusChanged { focused = it.isFocused },
             )
-            if (password) {
+            // محفوظ على الخادم والحقل فارغ: لا شيء يُكشف
+            if (password && (placeholder == null || value.isNotEmpty())) {
                 Icon(
                     if (reveal) Lucide.EyeOff else Lucide.Eye, null, tint = c.textFaint,
                     modifier = Modifier.size(36.dp).clip(CircleShape).clickable { reveal = !reveal }.padding(8.dp),

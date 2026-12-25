@@ -59,6 +59,7 @@ import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Runner
+import com.madixnexus.android.ui.components.SavedSecret
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
 import com.madixnexus.android.ui.components.Sheet
@@ -317,7 +318,7 @@ private fun DriveClientCard(client: DriveClient, open: Boolean, run: Runner, onS
                 Spacer(Modifier.height(12.dp))
                 Field(id, { id = it.trim().take(220) }, "Client ID", ltr = true, error = run.err("client_id"))
                 Spacer(Modifier.height(12.dp))
-                Field(secret, { secret = it.trim().take(100) }, "Client Secret", password = true, ltr = true, error = run.err("client_secret"), placeholder = if (client.hasSecret) "••••••••••••" else null)
+                Field(secret, { secret = it.trim().take(100) }, "Client Secret", password = true, ltr = true, error = run.err("client_secret"), placeholder = if (client.hasSecret) SavedSecret else null)
                 Spacer(Modifier.height(14.dp))
                 Button(
                     "حفظ", { onSave(id, secret) }, Modifier.fillMaxWidth(), icon = Lucide.Save, loading = run.isBusy("client"),

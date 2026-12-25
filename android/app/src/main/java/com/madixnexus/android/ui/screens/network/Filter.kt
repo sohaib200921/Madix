@@ -72,7 +72,7 @@ import com.madixnexus.android.ui.theme.Theme
 
 /** الإعدادات قبل الحفظ، مأخوذة من آخر قراءة */
 class FilterModel : ViewModel() {
-    var ready by mutableStateOf(false)
+    var ready = false
     var provider by mutableStateOf("cloudflare")
     var scope by mutableStateOf("network")
     val plans = mutableStateListOf<Long>()
@@ -81,6 +81,7 @@ class FilterModel : ViewModel() {
     var force by mutableStateOf(false)
 
     fun fill(d: FilterInfo) {
+        ready = true
         val st = d.settings
         provider = st.provider
         scope = st.scope
@@ -131,18 +132,17 @@ fun FilterScreen() {
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.fill(d)
+        if (!vm.ready) vm.fill(d)
     }
 
-    fun reload() {
-        vm.ready = false
-        loader.refresh(silent = true)
+    /** بعد إجراء على الخادم: تُقرأ الحالة من جديد وتُملأ الإعدادات بما حُفظ */
+    fun reload(silent: Boolean = true) {
+        loader.refresh(silent) { vm.fill(it) }
     }
 
-    Screen("الشبكة الآمنة", refreshing = load.refreshing, onRefresh = { reload() }) {
-        loaded(load, { reload() }, skeleton = 2, skeletonHeight = 160.dp) { d ->
+
+    Screen("الشبكة الآمنة", refreshing = load.refreshing, onRefresh = { reload(silent = false) }) {
+        loaded(load, { reload(silent = false) }, skeleton = 2, skeletonHeight = 160.dp) { d ->
             item(key = "stats") { FilterStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
             val main: @Composable ColumnScope.() -> Unit = {
                 FilterRouters(

@@ -837,10 +837,10 @@ index 9dc1768..55681b3 100644
  
      public static function log(
 diff --git a/app/Lang/en.php b/app/Lang/en.php
-index 73764be..43bc59a 100644
+index 73764be..5f52f7d 100644
 --- a/app/Lang/en.php
 +++ b/app/Lang/en.php
-@@ -6756,4 +6756,42 @@ return [
+@@ -6756,4 +6756,47 @@ return [
      // 2.8.0: خلفية صفحات التطبيقين
      'خلفية تطبيق الويندوز' => 'Windows app background',
      'خلفية تطبيق الأندرويد' => 'Android app background',
@@ -882,7 +882,26 @@ index 73764be..43bc59a 100644
 +    'تنزيل ملف نفق' => 'Tunnel file downloaded',
 +    'مفاتيح جديدة لنفق' => 'New tunnel keys',
 +    'حذف نفق' => 'Tunnel deleted',
++    'اشتراك واحد ينتهي' => 'one subscription ends',
++    'اشتراكان ينتهيان' => 'two subscriptions end',
++    'اشتراكات تنتهي' => 'subscriptions end',
++    'اشتراكاً ينتهي' => 'subscriptions end',
++    'اشتراكات تنتهي خلال {0} أيام' => 'subscriptions end within {0} days',
  ];
+diff --git a/app/Services/CronService.php b/app/Services/CronService.php
+index 2d52984..3ff9db8 100644
+--- a/app/Services/CronService.php
++++ b/app/Services/CronService.php
+@@ -237,7 +237,8 @@ final class CronService
+             [now(), date('Y-m-d H:i:s', time() + $days * 86400)]
+         );
+         if ($count > 0) {
+-            Notifier::alert('expiring', 'info', ar_plural($count, 'اشتراك واحد', 'اشتراكان', 'اشتراكات', 'اشتراكاً') . ' ينتهي خلال ' . $days . ' أيام', null, null, 'expiring:' . date('Y-m-d'), 1440);
++            $who = ar_plural($count, 'اشتراك واحد ينتهي', 'اشتراكان ينتهيان', 'اشتراكات تنتهي', 'اشتراكاً ينتهي');
++            Notifier::alert('expiring', 'info', $who . ' خلال ' . ar_plural($days, 'يوم واحد', 'يومين', 'أيام', 'يوماً'), null, null, 'expiring:' . date('Y-m-d'), 1440);
+         }
+     }
+ 
 diff --git a/app/Services/GoogleDrive.php b/app/Services/GoogleDrive.php
 index 41d0b18..36307e6 100644
 --- a/app/Services/GoogleDrive.php

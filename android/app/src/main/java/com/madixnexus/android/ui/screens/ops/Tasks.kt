@@ -85,6 +85,7 @@ import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.sideLine
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.nav.FieldR
@@ -210,34 +211,31 @@ internal fun TaskItem(t: Task, modifier: Modifier, pending: Int = 0, onClick: ()
         modifier.fillMaxWidth().alpha(if (t.status == "cancelled") 0.6f else 1f),
         onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(0.dp),
     ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
-            Row(Modifier.weight(1f).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
-                IconOrb(taskIcon(t.type), status.color)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(t.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Text("#${t.id}", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 3.dp))
+        Row(Modifier.fillMaxWidth().sideLine(accent, 4.dp).padding(14.dp), verticalAlignment = Alignment.Top) {
+            IconOrb(taskIcon(t.type), status.color)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(t.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(Fmt.id(t.id), style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 3.dp))
+                }
+                if (where.isNotEmpty()) {
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (where.isNotEmpty()) {
-                        Spacer(Modifier.height(3.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Spacer(Modifier.height(9.dp))
-                    Chips {
-                        Tag(status.label, status.color)
-                        if (open && t.priority != "normal") Status.priority(c, t.priority).let { Tag(it.label, it.color) }
-                        if (t.dueOn != null && t.status != "cancelled") Tag(dueText(t.dueOn), if (t.late) c.danger else c.textDim, icon = Lucide.CalendarClock)
-                        Tag(t.assignee ?: "غير مسندة", if (t.assignee != null) c.textDim else c.textFaint, icon = Lucide.UserRoundCheck)
-                        if (t.parts > 0) Tag("${Fmt.int(t.parts)} قطعة", c.textDim, icon = Lucide.Package)
-                        if (pending > 0) Tag("${visitCount(pending)} بانتظار المزامنة", c.warning, icon = Lucide.CloudUpload)
-                    }
+                }
+                Spacer(Modifier.height(9.dp))
+                Chips {
+                    Tag(status.label, status.color)
+                    if (open && t.priority != "normal") Status.priority(c, t.priority).let { Tag(it.label, it.color) }
+                    if (t.dueOn != null && t.status != "cancelled") Tag(dueText(t.dueOn), if (t.late) c.danger else c.textDim, icon = Lucide.CalendarClock)
+                    Tag(t.assignee ?: "غير مسندة", if (t.assignee != null) c.textDim else c.textFaint, icon = Lucide.UserRoundCheck)
+                    if (t.parts > 0) Tag("${Fmt.int(t.parts)} قطعة", c.textDim, icon = Lucide.Package)
+                    if (pending > 0) Tag("${visitCount(pending)} بانتظار المزامنة", c.warning, icon = Lucide.CloudUpload)
                 }
             }
         }

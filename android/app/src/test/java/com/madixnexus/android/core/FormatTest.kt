@@ -27,6 +27,40 @@ class FormatTest {
         assertEquals("—", Fmt.ago(null, now))
     }
 
+    /** الأحجام والسرعات كما يكتبها الموقع نفسه (fmt_bytes وfmt_rate): الباقة 10 GB تظهر 10 GB في الاثنين */
+    @Test
+    fun sizesAndRatesReadAsOnTheSite() {
+        assertEquals(left("0 B"), Fmt.bytes(0))
+        assertEquals(left("1,000 B"), Fmt.bytes(1000))
+        assertEquals(left("1 KB"), Fmt.bytes(1024))
+        assertEquals(left("10 GB"), Fmt.bytes(10L * 1024 * 1024 * 1024))
+        assertEquals(left("512 MB"), Fmt.bytes(512L * 1024 * 1024))
+        assertEquals(left("1.2 TB"), Fmt.bytes(1_300_000_000_000))
+        assertEquals("—", Fmt.bytes(null))
+        assertEquals(left("950 bps"), Fmt.bps(950))
+        assertEquals(left("65.5 Mbps"), Fmt.bps(65_500_000))
+        assertEquals(left("442 Mbps"), Fmt.bps(442_343_951))
+        assertEquals(left("1.3 Gbps"), Fmt.bps(1_250_000_000))
+    }
+
+    /** المبالغ بمنزلتين إن كان فيها كسر، والتقريب كالخادم: النصف إلى أعلى */
+    @Test
+    fun amountsKeepBothDecimals() {
+        assertEquals("45\u00A0₪", Fmt.money(45.0, "₪"))
+        assertEquals("45.50\u00A0₪", Fmt.money(45.5, "₪"))
+        assertEquals("1,962.75\u00A0₪", Fmt.money(1962.75, "₪"))
+        assertEquals("12.35\u00A0₪", Fmt.money(12.345, "₪"))
+        assertEquals("${left("−40.50")}\u00A0₪", Fmt.money(-40.5, "₪"))
+        assertEquals("${left("+0.50")}\u00A0₪", Fmt.signedMoney(0.5, "₪"))
+        assertEquals("1.50", Fmt.amount(1.5))
+        assertEquals("0.3", Fmt.one(0.25))
+        // المختصر: كامل حتى عشرة آلاف، والعملة في موضعها بعده
+        assertEquals("9,999.50\u00A0₪", Fmt.shortMoney(9999.5, "₪"))
+        assertEquals("\u200F12.4K\u200F\u00A0₪", Fmt.shortMoney(12_400.0, "₪"))
+        assertEquals("\u200F1.25M\u200F\u00A0₪", Fmt.shortMoney(1_250_000.0, "₪"))
+        assertEquals(left("12.4K\u00A0USD"), Fmt.shortMoney(12_400.0, "USD"))
+    }
+
     @Test
     fun rateSplitsValueAndUnit() {
         assertEquals("—" to "Mbps", Fmt.rate(null))
@@ -51,10 +85,11 @@ class FormatTest {
         assertEquals(left("LiteBeam 5AC"), Fmt.iso("LiteBeam 5AC"))
         assertEquals(right("بطارية 100Ah"), Fmt.iso("بطارية 100Ah"))
         // لا عزل داخل عزل: أندرويد يقلب ترتيبه إن سبقه رقم في السطر
-        assertEquals(left("1.5 GB"), Fmt.iso(Fmt.bytes(1_500_000_000)))
+        assertEquals(left("1.4 GB"), Fmt.iso(Fmt.bytes(1_500_000_000)))
         assertEquals(left("−40\u00A0USD"), Fmt.money(-40, "USD"))
-        assertEquals("${left("LiteBeam 5AC")} · 2 قطعة", dots("LiteBeam 5AC", "2 قطعة"))
-        assertEquals("برج الرمال · غزة", listOf("برج الرمال", "غزة").dots())
+        assertEquals("${left("LiteBeam 5AC")}\u00A0· 2 قطعة", dots("LiteBeam 5AC", "2 قطعة"))
+        // النقطة تلتصق بما قبلها: لا يبدأ سطر بها حين يضيق العرض
+        assertEquals("برج الرمال\u00A0· غزة", listOf("برج الرمال", "غزة").dots())
         assertEquals("", emptyList<String>().dots())
     }
 
@@ -138,8 +173,8 @@ class FormatTest {
     @Test
     fun eventTimesAreAsShortAsTheirDayAllows() {
         assertEquals("16:30", Fmt.stamp("2026-12-20 16:30:00", now))
-        assertEquals(left("12/19  16:30"), Fmt.stamp("2026-12-19 16:30:00", now))
-        assertEquals(left("2025/12/19  16:30"), Fmt.stamp("2025-12-19 16:30:00", now))
+        assertEquals("12/19  16:30", Fmt.stamp("2026-12-19 16:30:00", now))
+        assertEquals("2025/12/19  16:30", Fmt.stamp("2025-12-19 16:30:00", now))
         assertEquals("—", Fmt.stamp(null, now))
         assertEquals("12/19", Fmt.dayMonth("2026-12-19 16:30:00"))
     }

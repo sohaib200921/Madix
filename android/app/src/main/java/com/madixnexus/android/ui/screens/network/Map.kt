@@ -359,7 +359,7 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     DisposableEffect(tiles) { onDispose { tiles.release() } }
     RefreshOnReturn { loader.refresh(silent = true) }
     Every(30_000, enabled = extra && data != null) { orNull { app.repo.mapLive() }?.let { list -> live = list.associateBy { it.id } } }
-    Every(if (extra) 600_000 else 30_000, enabled = embedded) { loader.refresh(silent = true) }
+    Every(if (extra) 600_000 else 30_000, enabled = embedded) { loader.tick() }
     BackHandler(enabled = aiming || selected != null || replayOn || heatOn || space.open) { back() }
 
     val panel = when {

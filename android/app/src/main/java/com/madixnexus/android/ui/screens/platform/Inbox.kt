@@ -94,7 +94,7 @@ fun InboxScreen(f: String? = null) {
     val selected = fl.s("f").ifBlank { extra?.filter.orEmpty() }
 
     RefreshOnReturn { pager.refresh(silent = true); app.platform.refresh(force = true) }
-    Every(20_000) { pager.refresh(silent = true) }
+    Every(20_000) { pager.tick() }
 
     Screen(
         "رسائل المشتركين",

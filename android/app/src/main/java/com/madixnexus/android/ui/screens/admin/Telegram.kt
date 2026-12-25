@@ -58,6 +58,7 @@ import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.MiniAction
 import com.madixnexus.android.ui.components.PickerChip
 import com.madixnexus.android.ui.components.Runner
+import com.madixnexus.android.ui.components.SavedSecret
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Switch
@@ -91,6 +92,18 @@ import kotlinx.coroutines.flow.map
 class TelegramModel : ViewModel() {
     var ready = false
     val values = mutableStateMapOf<String, String>()
+
+    fun fill(d: TelegramData) {
+        ready = true
+        RemoveToken.values.forEach { values.remove(it) }
+        values.putAll(d.values)
+    }
+
+    /** النموذج كاملاً كما في الموقع، ومعه إزالة رمز محفوظ إن طُلبت ولم يُكتب مكانه رمز جديد */
+    fun body(d: TelegramData): Map<String, String> {
+        val form = d.values.keys.associateWith { k -> (values[k] ?: "").trim() }
+        return form + RemoveToken.filter { (token, flag) -> form[token].isNullOrEmpty() && values[flag] == "1" }.values.associateWith { "1" }
+    }
 }
 
 private const val Enabled = "notify__telegram_enabled"
@@ -98,6 +111,9 @@ private const val Token = "notify__telegram_token"
 private const val Chat = "notify__telegram_chat"
 private const val CustomerToken = "telegram__customer_token"
 private const val Actions = "telegram__actions"
+
+/** حقل الرمز، وخيار إزالته في نموذج الموقع */
+private val RemoveToken = mapOf(Token to "remove_token", CustomerToken to "remove_customer_token")
 
 @Composable
 fun TelegramScreen() {
@@ -115,9 +131,7 @@ fun TelegramScreen() {
 
     LaunchedEffect(data) {
         val d = data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.values.putAll(d.values)
+        if (!vm.ready) vm.fill(d)
     }
     val v = vm.values
     fun set(key: String, value: String) { v[key] = value }
@@ -128,8 +142,8 @@ fun TelegramScreen() {
         bottomBar = if (data != null) ({
             ActionBar {
                 Button("حفظ", {
-                    val body = data.values.keys.associateWith { k -> (v[k] ?: "").trim() }
-                    run.run(key = "save", onDone = { vm.ready = false; loader.refresh(silent = true) }) { app.repo.telegramSave(body) }
+                    val body = vm.body(data)
+                    run.run(key = "save", onDone = { loader.refresh(silent = true) { vm.fill(it) } }) { app.repo.telegramSave(body) }
                 }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"))
             }
         }) else null,
@@ -146,7 +160,7 @@ fun TelegramScreen() {
                 Panel(Lucide.Bot, "البوت") {
                     ToggleRow("تفعيل البوت والتنبيهات", flag(Enabled), { set(Enabled, if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[Token].orEmpty(), { set(Token, it.trim()) }, "رمز البوت (Bot Token)", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err(Token))
+                    TokenField(Token, "رمز البوت (Bot Token)", "123456789:AA...", d, v, ::set, run.err(Token))
                     Spacer(Modifier.height(12.dp))
                     Field(v[Chat].orEmpty(), { set(Chat, it) }, "معرّفات المحادثات (Chat ID)", icon = Lucide.MessageCircle, ltr = true, error = run.err(Chat))
                     Spacer(Modifier.height(8.dp))
@@ -226,7 +240,7 @@ fun TelegramScreen() {
                 Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag(Fmt.ltr("@${d.customerBot}"), c.info) }) {
                     ToggleRow("خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)", flag("telegram__customers"), { set("telegram__customers", if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[CustomerToken].orEmpty(), { set(CustomerToken, it.trim()) }, "رمز بوت منفصل للزبائن (فارغ: نفس بوت الإدارة)", icon = Lucide.KeyRound, password = true, ltr = true, error = run.err(CustomerToken))
+                    TokenField(CustomerToken, "رمز بوت منفصل للزبائن", "نفس بوت الإدارة", d, v, ::set, run.err(CustomerToken))
                     Spacer(Modifier.height(8.dp))
                     ActionChip("اختبار الرمز", Lucide.Send, {
                         run.run(key = "ctest") { app.repo.telegramCustomerTest(v[CustomerToken].orEmpty().trim()) }
@@ -261,6 +275,20 @@ fun TelegramScreen() {
             unlink = null
             run.run(key = "staff:${m.id}", onDone = { loader.patch { d -> d.copy(staff = d.staff?.filterNot { it.id == m.id }) } }) { app.repo.telegramStaffUnlink(m.id) }
         }
+    }
+}
+
+/** رمز بوت: المحفوظ منه نقاط في حقل فارغ، ومعه خيار إزالته ما لم يُكتب رمز جديد */
+@Composable
+private fun TokenField(key: String, label: String, hint: String, d: TelegramData, v: Map<String, String>, set: (String, String) -> Unit, error: String?) {
+    val stored = d.saved[key] == true
+    val flag = RemoveToken.getValue(key)
+    Field(
+        v[key].orEmpty(), { set(key, it.trim()) }, label, icon = Lucide.KeyRound, password = true, ltr = true, error = error,
+        placeholder = if (stored) SavedSecret else hint,
+    )
+    AnimatedVisibility(stored && v[key].isNullOrEmpty()) {
+        ToggleRow("إزالة الرمز", v[flag] == "1", { set(flag, if (it) "1" else "0") }, Modifier.padding(top = 12.dp), icon = Lucide.Trash2)
     }
 }
 

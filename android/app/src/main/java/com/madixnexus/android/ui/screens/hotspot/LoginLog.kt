@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.screens.hotspot
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -146,8 +147,11 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
                     Tag(Events[a.event] ?: a.event, c.textDim)
                     a.router?.let { Tag(it, c.primary, icon = Lucide.Router) }
                 }
-                val device = listOfNotNull(a.hostname, a.mac, a.ip, Sources[a.source] ?: a.source).filter { it.isNotBlank() }
-                if (device.isNotEmpty()) Text(device.dots(), style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
+                // الجهاز ومصدر المحاولة، ثم عنوانا الجهاز: كل زوج في سطره حين يضيق العرض
+                val lines = listOf(listOf(a.hostname, Sources[a.source] ?: a.source), listOf(a.mac, a.ip)).map { part -> part.filterNot { it.isNullOrBlank() }.filterNotNull().dots() }.filter { it.isNotEmpty() }
+                if (lines.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    lines.forEach { Text(it, style = Theme.t.caption, color = c.textDim) }
+                }
             }
         }
     }

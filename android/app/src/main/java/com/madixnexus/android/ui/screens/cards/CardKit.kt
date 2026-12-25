@@ -235,7 +235,7 @@ fun MoveSheet(title: String, busy: Boolean, onDismiss: () -> Unit, onSubmit: (Lo
             list.isEmpty() -> EmptyState(Lucide.Layers, "لا توجد فئات")
             else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 list.forEach { cat ->
-                    OptionRow(cat.name, Fmt.num(cat.price), hex(cat.color), picked == cat.id) { picked = cat.id }
+                    OptionRow(cat.name, Fmt.amount(cat.price), hex(cat.color), picked == cat.id) { picked = cat.id }
                 }
             }
         }

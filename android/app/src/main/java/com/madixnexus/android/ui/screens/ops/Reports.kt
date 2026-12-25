@@ -89,6 +89,8 @@ import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.TileShape
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
+import com.madixnexus.android.ui.components.nice
+import com.madixnexus.android.ui.components.niceBytes
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.friendly
@@ -109,7 +111,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -315,9 +319,10 @@ private fun chartValue(format: String, v: Double, currency: String): String = wh
     else -> Fmt.num(v)
 }
 
-internal fun axisValue(format: String, v: Double): String = when (format) {
+/** قيمة على المحور؛ top أعلى المحور، فتُكتب قيمه كلها بوحدة واحدة */
+internal fun axisValue(format: String, v: Double, top: Double): String = when (format) {
     "bytes" -> Fmt.bytes(v.toLong())
-    else -> Fmt.compact(v)
+    else -> Fmt.compact(v, top)
 }
 
 @Composable
@@ -357,16 +362,26 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
 
 /**
  * مقياس الرسم: الخطوط بمقياس مستقل إن اختلف مداها كثيراً عن الأعمدة (مثل المتصلين مقابل الميغابت)،
- * وإلا تشاركها المحور فيتسع لقيمها كلها، ومنها الصافي السالب تحت الصفر
+ * وإلا تشاركها المحور فيتسع لقيمها كلها، ومنها الصافي السالب تحت الصفر. وحدّاه وخطوطه (ticks) أرقام مستديرة
  */
-internal class ChartScale(bars: List<Double>, lines: List<Double>) {
+internal class ChartScale(bars: List<Double>, lines: List<Double>, bytes: Boolean = false) {
     private val barHi = max(bars.maxOrNull() ?: 0.0, 0.0)
     private val barLo = min(bars.minOrNull() ?: 0.0, 0.0)
     val lineHi = max(lines.maxOrNull() ?: 0.0, 0.0)
     val lineLo = min(lines.minOrNull() ?: 0.0, 0.0)
     val separate = bars.isNotEmpty() && lines.isNotEmpty() && barHi > 0 && lineHi > 0 && (lineHi / barHi > 4 || lineHi / barHi < 0.25)
-    val hi = if (bars.isEmpty()) lineHi else if (separate) barHi else max(barHi, lineHi)
-    val lo = if (bars.isEmpty()) lineLo else if (separate) barLo else min(barLo, lineLo)
+    private val top = if (bars.isEmpty()) lineHi else if (separate) barHi else max(barHi, lineHi)
+    private val low = if (bars.isEmpty()) lineLo else if (separate) barLo else min(barLo, lineLo)
+
+    /** قيم خطوط الإرشاد من الأدنى إلى الأعلى؛ الأعداد الصحيحة خطوتها واحد على الأقل، والفارغ خطه الصفر وحده */
+    val ticks: List<Double> = run {
+        if (top <= low) return@run listOf(0.0)
+        val whole = (bars + lines).all { it == floor(it) }
+        val step = ((top - low) / 4).let { if (bytes) niceBytes(it) else nice(it) }.let { if (whole) max(it, 1.0) else it }
+        (floor(low / step + 1e-9).toInt()..ceil(top / step - 1e-9).toInt()).map { it * step }
+    }
+    val lo = ticks.first()
+    val hi = if (ticks.size > 1) ticks.last() else 1.0
 }
 
 private fun smooth(points: List<Offset>): Path {
@@ -418,22 +433,20 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         val h = size.height - top - bottomPad
         val bars = ch.datasets.withIndex().filter { !it.value.line }
         val lines = ch.datasets.withIndex().filter { it.value.line }
-        val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data })
+        val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data }, ch.format == "bytes")
         val hi = scale.hi
         val lo = scale.lo
-        val range = (hi - lo).takeIf { it > 0 } ?: 1.0
-        fun y(v: Double): Float = top + ((hi - v) / range * h).toFloat()
+        fun y(v: Double): Float = top + ((hi - v) / (hi - lo) * h).toFloat()
         fun yLine(v: Double): Float = if (!scale.separate) y(v) else {
             val r = (scale.lineHi - scale.lineLo).takeIf { it > 0 } ?: 1.0
             top + ((scale.lineHi - v) / r * h).toFloat()
         }
         // خطوط الإرشاد وقيمها
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))
-        for (g in 0..3) {
-            val v = lo + range * g / 3
+        scale.ticks.forEach { v ->
             val yy = y(v)
-            drawLine(c.stroke, Offset(left, yy), Offset(size.width, yy), 1f, pathEffect = if (g == 0 && lo == 0.0) null else dash)
-            val layout = measurer.measure(axisValue(ch.format, v), t.caption.copy(color = c.textFaint))
+            drawLine(c.stroke, Offset(left, yy), Offset(size.width, yy), 1f, pathEffect = if (v == 0.0) null else dash)
+            val layout = measurer.measure(axisValue(ch.format, v, hi), t.caption.copy(color = c.textFaint))
             drawText(layout, topLeft = Offset(left - layout.size.width - 6.dp.toPx(), (yy - layout.size.height / 2f).coerceIn(0f, size.height - layout.size.height)))
         }
         if (lo < 0) drawLine(c.strokeStrong, Offset(left, y(0.0)), Offset(size.width, y(0.0)), 1.dp.toPx())
@@ -527,7 +540,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                 val text = if (p != null) {
                     val row = hm.rows[p.first]
                     val v = row.values.getOrNull(p.second)
-                    dots(row.label, "%02d:00".format(p.second), v?.let { "${Fmt.one(it)} متصل" } ?: "—")
+                    dots(row.label, "%02d:00".format(Locale.US, p.second), v?.let { "${Fmt.one(it)} متصل" } ?: "—")
                 } else "الأعلى ${Fmt.one(hm.max)} متصل"
                 Text(text, style = Theme.t.caption, color = if (p != null) c.accent else c.textDim)
             }
@@ -571,7 +584,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                     }
                     for (hour in listOf(0, 6, 12, 18, 23)) {
                         if (hour >= cols) continue
-                        val layout = measurer.measure("%02d".format(hour), t.caption.copy(color = c.textFaint))
+                        val layout = measurer.measure("%02d".format(Locale.US, hour), t.caption.copy(color = c.textFaint))
                         val cx = hour * cw + cw / 2
                         drawText(layout, topLeft = Offset((cx - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width), size.height - layout.size.height))
                     }

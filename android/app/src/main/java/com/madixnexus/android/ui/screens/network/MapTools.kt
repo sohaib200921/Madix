@@ -89,6 +89,7 @@ import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.DateDialog
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Field
+import com.madixnexus.android.ui.components.FieldPair
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Meter
@@ -717,10 +718,10 @@ internal fun LinkSheet(scene: Scene, from: Mark?, types: List<KeyLabel>, run: Ru
         Spacer(Modifier.height(12.dp))
         ChoiceRow("النوع", types, type, KeyLabel::label, { type = it })
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(capacity, { capacity = it.take(40) }, "السعة", Modifier.weight(1f), icon = Lucide.Gauge, ltr = true, placeholder = "300 Mbps")
-            Field(label, { label = it.take(120) }, "الوصف", Modifier.weight(1f))
-        }
+        FieldPair(
+            { Field(capacity, { capacity = it.take(40) }, "السعة", it, icon = Lucide.Gauge, ltr = true, placeholder = "300 Mbps") },
+            { Field(label, { label = it.take(120) }, "الوصف", it, icon = Lucide.FileText) },
+        )
         Spacer(Modifier.height(16.dp))
         Button("حفظ", {
             val x = a

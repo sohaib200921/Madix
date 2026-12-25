@@ -55,12 +55,17 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
     private val _params = MutableStateFlow(initial)
     val params: StateFlow<Params> = _params
     private var job: Job? = null
+    private var after: ((T) -> Unit)? = null
 
     init { refresh() }
 
-    /** silent: تحديث في الخلفية دون إظهار مؤشر التحميل أو أخطاء عابرة */
-    fun refresh(silent: Boolean = false) {
-        if (silent && job?.isActive == true) return
+    /**
+     * قراءة جديدة تحلّ محلّ أي قراءة جارية: الجارية قد تكون بدأت قبل الإجراء الذي طلب التحديث، فتعيد القيم القديمة.
+     * silent: في الخلفية دون إظهار مؤشر التحميل أو أخطاء عابرة.
+     * [done] يُستدعى بما قرأه الخادم ولو ساوى المعروض (نموذج يُعاد ملؤه بعد الحفظ)؛ وإن فشلت القراءة ينتظر التي بعدها.
+     */
+    fun refresh(silent: Boolean = false, done: ((T) -> Unit)? = null) {
+        if (done != null) after = done
         job?.cancel()
         if (!silent) _state.update { it.copy(loading = true, error = null) }
         val p = _params.value
@@ -68,12 +73,19 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
             try {
                 val d = fetch(p)
                 _state.value = Load(d, loading = false)
+                after?.let { after = null; it(d) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                if (!silent || _state.value.data == null) _state.update { it.copy(loading = false, error = e.friendly()) }
+                // الصامت يُخفي الخطأ، إلا إن حلّ محلّ تحميل ظاهر ينتظره المستخدم
+                _state.update { if (silent && it.data != null && !it.loading) it else it.copy(loading = false, error = e.friendly()) }
             }
         }
+    }
+
+    /** التحديث الدوري: صامت، ولا يقطع قراءة جارية ولو طالت أكثر من الفترة بين تحديثين */
+    fun tick() {
+        if (job?.isActive != true) refresh(silent = true)
     }
 
     fun set(key: String, value: Any?) {
@@ -137,8 +149,16 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
 
     init { load(1) }
 
-    /** إعادة التحميل من الصفحة الأولى؛ الصامت لا يُظهر مؤشر السحب (للتحديث الدوري) */
+    /**
+     * إعادة التحميل من الصفحة الأولى. الصامت لا يُظهر مؤشر السحب، ويقرأ كل ما وصل إليه المستخدم من الصفحات:
+     * لو اكتفى بالأولى لقصرت القائمة وضاع مكانه فيها كلما عاد من تفاصيل عنصر.
+     */
     fun refresh(silent: Boolean = false) = load(1, silent = silent)
+
+    /** التحديث الدوري: صامت، ولا يقطع قراءة جارية (صفحة تالية طلبها المستخدم مثلاً) */
+    fun tick() {
+        if (job?.isActive != true) refresh(silent = true)
+    }
 
     fun more() {
         val s = _state.value
@@ -169,14 +189,20 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
         job?.cancel()
         _state.update { it.copy(loading = true, error = null, refreshing = !silent && page == 1 && it.items.isNotEmpty() && wait == 0L) }
         val f = _filters.value
+        val last = if (silent) maxOf(1, _state.value.page) else page
         job = viewModelScope.launch {
             try {
                 if (wait > 0) delay(wait)
-                val r = fetch(page, f)
-                _state.update {
-                    val items = if (page == 1) r.items else it.items + r.items
-                    Paged(items, page, r.hasMore, r.total, loading = false, extra = r.extra ?: it.extra)
+                var at = page
+                var r = fetch(at, f)
+                val rows = r.items.toMutableList()
+                var extra = r.extra
+                while (at < last && r.hasMore) {
+                    r = fetch(++at, f)
+                    rows += r.items
+                    extra = r.extra ?: extra
                 }
+                _state.update { Paged(if (page == 1) rows else it.items + rows, at, r.hasMore, r.total, loading = false, extra = extra ?: it.extra) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {

@@ -330,7 +330,7 @@ private fun CategoryTile(cat: Category, on: Boolean, onClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Text(cat.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.weight(1f))
-            FitText(Fmt.num(cat.price), Theme.t.number, Color.White)
+            FitText(Fmt.amount(cat.price), Theme.t.number, Color.White)
             Text("متاح ${Fmt.int(cat.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
         }
         if (on) {

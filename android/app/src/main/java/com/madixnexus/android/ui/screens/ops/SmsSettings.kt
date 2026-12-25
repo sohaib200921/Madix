@@ -75,6 +75,7 @@ import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.PickerBox
 import com.madixnexus.android.ui.components.PickerRow
 import com.madixnexus.android.ui.components.RoundIcon
+import com.madixnexus.android.ui.components.SavedSecret
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchPicker
 import com.madixnexus.android.ui.components.SectionTitle
@@ -530,7 +531,7 @@ private fun ProviderFields(vm: SmsSettingsModel, p: SmsProvider, err: (String) -
                 Field(
                     value, { v -> vm.fields[key] = v.take(if (f.multiline) 2000 else f.max) }, label, password = f.secret, ltr = true,
                     singleLine = !f.multiline, minLines = if (f.multiline) 3 else 1, error = err("pf_${f.key}"),
-                    placeholder = if (f.secret && f.stored) "••••••••••••" else f.placeholder.ifBlank { null },
+                    placeholder = if (f.secret && f.stored) SavedSecret else f.placeholder.ifBlank { null },
                 )
             }
             if (f.hint.isNotBlank()) Text(f.hint, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(start = 6.dp, top = 5.dp))

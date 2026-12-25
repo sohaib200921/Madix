@@ -353,6 +353,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "ops-renewals" to { OperationsScreen("renewals") },
         "ops-compare" to { OperationsScreen("compare") },
         "ops-restore" to { OperationsScreen("restore") },
+        "ops-incidents" to { OperationsScreen("incidents") },
+        "ops-complaint" to { OperationsScreen("incidents") },
         "card" to { CardScreen(240) },
         "monitor" to { MonitorScreen() },
         "generate" to { GenerateScreen(null) },
@@ -364,7 +366,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "categories" to { CategoriesScreen() },
         "category-form" to { CategoryFormScreen(2) },
         "accounts" to { AccountsScreen() },
-        "account-form" to { AccountFormScreen(241) },
+        "account-form" to { AccountFormScreen(account()) },
         "account-new" to { AccountFormScreen(null) },
         "import" to { ImportScreen() },
         "shortener" to { ShortenerScreen(6) },
@@ -576,7 +578,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
-        "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
+        "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة", "ops-complaint" to "تسجيل بلاغ",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
         "usage-settings" to "الكشف والتنبيه", "plans-order" to "ترتيب الباقات",
         "map-layers" to "الطبقات", "map-search" to "بحث في الخريطة", "map-heat" to "الطبقات>الاستهلاك>تكبير", "map-replay" to "الطبقات>إعادة تشغيل اليوم>اليوم السابق",
@@ -585,6 +587,18 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     )
 
     private fun node(): Long = runBlocking { app.repo.map() }.nodes.first().id
+
+    /** بيانات التجربة بلا حسابات خاصة: يُنشأ واحد في أول جولة */
+    private fun account(): Long = runBlocking {
+        suspend fun last() = app.repo.accounts(1, emptyMap()).items.lastOrNull()?.id
+        last() ?: run {
+            app.repo.accountSave(
+                null,
+                mapOf("username" to "admin-office", "password" to "72Kd91", "holder" to "مكتب الإدارة", "unlimited" to true, "shared_users" to 3, "enabled" to true, "router_scope" to "all"),
+            )
+            last()!!
+        }
+    }
 
     /** قائمة ملصوقة تُرتّب في جدول، ثم يُحفظ فيه خطأ أو يُفتح صف منه */
     private fun sorted(step: String) {

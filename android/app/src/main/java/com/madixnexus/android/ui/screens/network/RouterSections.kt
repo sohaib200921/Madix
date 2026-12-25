@@ -105,7 +105,7 @@ internal fun InterfacesTab(id: Long, name: String?) {
     val load by state
     var toggle by remember { mutableStateOf<RouterIface?>(null) }
     var locked by remember { mutableStateOf<RouterIface?>(null) }
-    Every(20_000) { loader.refresh(silent = true) }
+    Every(20_000) { loader.tick() }
 
     Screen(sectionTitle("interfaces"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->
@@ -188,7 +188,7 @@ internal fun QueuesTab(id: Long, name: String?) {
     val (state, loader) = rememberLoader("rtab:$id:queues") { app.repo.routerTab(TabQueues.serializer(), id, "queues") }
     val load by state
     var q by remember { mutableStateOf("") }
-    Every(10_000) { loader.refresh(silent = true) }
+    Every(10_000) { loader.tick() }
 
     Screen(sectionTitle("queues"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->

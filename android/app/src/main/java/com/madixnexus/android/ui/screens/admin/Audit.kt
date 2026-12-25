@@ -4,10 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,6 +46,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.dayHeads
 import com.madixnexus.android.ui.components.paged
+import com.madixnexus.android.ui.components.sideLine
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
 import com.madixnexus.android.ui.rememberPager
@@ -103,9 +102,8 @@ private fun tone(p: Palette, action: String): Color = when {
 @Composable
 private fun AuditItem(row: AuditRow, c: Palette) {
     val color = tone(c, row.action)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(22.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.width(2.dp).fillMaxHeight().background(c.stroke))
+    Row(Modifier.fillMaxWidth().sideLine(c.stroke, 2.dp, at = 10.dp)) {
+        Box(Modifier.width(22.dp), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.padding(top = 16.dp).size(10.dp).clip(CircleShape).background(color))
         }
         Spacer(Modifier.width(10.dp))
