@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.Matrix
 import android.graphics.Shader
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Rich
+import com.madixnexus.android.ui.theme.Silk
+import com.madixnexus.android.ui.theme.Weave
 import kotlin.random.Random
 
 /** بطاقة بارزة بتدرّجها وضوئها، وكل ما بداخلها بألوان تُقرأ فوقها ([Rich.palette]) */
@@ -73,10 +76,21 @@ internal class RichPainter(private val r: Rich) {
     private fun layers(w: Float, h: Float) = buildList {
         // ميل 165 درجة كما في التصميم
         val lean = h * 0.268f
-        add(Brush.linearGradient(r.ramp, Offset(w / 2 - lean / 2, 0f), Offset(w / 2 + lean / 2, h)))
+        add(r.silk?.let { silk(it, w, h) } ?: Brush.linearGradient(r.ramp, Offset(w / 2 - lean / 2, 0f), Offset(w / 2 + lean / 2, h)))
         if (r.glow.alpha > 0f) add(light(r.glow, Offset(w, -h * 0.06f), maxOf(w * 0.66f, h * 0.78f)))
         if (r.spill.alpha > 0f) add(light(r.spill, Offset(0f, h), maxOf(w * 0.62f, h * 0.72f)))
         if (r.sheen > 0f) add(sheen(w, h, r.sheen))
+    }
+
+    /** الحرير يملأ البطاقة من وسطه */
+    private fun silk(silk: Silk, w: Float, h: Float): Brush {
+        val sheet = silk.sheet
+        val scale = maxOf(w / sheet.width, h / sheet.height)
+        val place = Matrix().apply {
+            setScale(scale, scale)
+            postTranslate((w - sheet.width * scale) / 2, (h - sheet.height * scale) / 2)
+        }
+        return ShaderBrush(BitmapShader(sheet.bitmap(), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(place) })
     }
 
     /** لمعتان بزاوية 118 درجة: عند الطرف الأيسر، وفي الوسط أخف منها */
@@ -102,6 +116,8 @@ internal class RichPainter(private val r: Rich) {
         if (r.grain > 0f) fill(Grain, r.grain)
     }
 }
+
+internal fun Weave.bitmap(): Bitmap = Bitmap.createBitmap(dots, width, height, Bitmap.Config.ARGB_8888)
 
 /** حبيبات بيضاء وسوداء دقيقة تكسر نعومة التدرّج، تتكرر فلا يظهر لها حد */
 internal val GrainTile: Bitmap by lazy {

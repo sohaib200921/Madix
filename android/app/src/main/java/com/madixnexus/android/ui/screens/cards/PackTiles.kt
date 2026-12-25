@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -85,7 +87,7 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
     val shown = if (open || list.indexOfFirst { it.id == selected } >= Shown) list else list.take(Shown)
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
-        else if (pile == Pile.Deck) PackDeck(list, tones, selected, currency, onPick)
+        else if (pile.turns) PackDeck(list, tones, pile == Pile.Fan, selected, currency, onPick)
         else if (pile == Pile.Strips) shown.forEachIndexed { i, p -> PackStrip(p, tones[i % tones.size], p.id == selected, currency) { onPick(if (p.id == selected) null else p.id) } }
         else shown.withIndex().chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -96,7 +98,7 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
                 if (pair.size == 1 && shown.size > 1) Spacer(Modifier.weight(1f))
             }
         }
-        if (shown.size < list.size && pile != Pile.Deck) Button("كل الباقات (${Fmt.int(list.size)})", { open = true }, Modifier.fillMaxWidth(), icon = Lucide.ChevronDown, tone = Tone.Neutral, height = 46.dp)
+        if (shown.size < list.size && !pile.turns) Button("كل الباقات (${Fmt.int(list.size)})", { open = true }, Modifier.fillMaxWidth(), icon = Lucide.ChevronDown, tone = Tone.Neutral, height = 46.dp)
     }
 }
 
@@ -235,15 +237,26 @@ private val DeckGap = 32.dp
 /** ما يظهر خلف الأمامية */
 private const val Behind = 2
 
+/** باقات تُسحب واحدة بعد أخرى */
+private val Pile.turns get() = this == Pile.Deck || this == Pile.Fan
+
+/** المروحة: عرض الأمامية، وما فوقها وتحتها لزوايا ما خلفها، وميل الأولى خلفها ثم الثانية */
+private val FanWidth = 318.dp
+private val FanTop = 38.dp
+private val FanBottom = 14.dp
+private const val FanNear = -6f
+private const val FanFar = 8f
+
 @Composable
 private fun deckHeight() = 152.dp + (DeckHeight - 152.dp) * LocalDensity.current.fontScale.coerceAtLeast(1f)
 
 /**
  * الباقات رزمة: الأمامية كلها، وخلفها حافتا ما بعدها. تُسحب الأمامية جانباً فتأتي التالية، وتدور بلا نهاية.
  * الضغط على الأمامية يعرض كروتها وحدها، وبعده تتبع القائمة ما يُسحب إلى الأمام.
+ * [fan]: أضيق من الصفحة، وما خلفها مائل يميناً ويساراً فتظهر أطرافه حولها.
  */
 @Composable
-private fun PackDeck(list: List<Category>, tones: List<Rich>, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
     val turns = if (list.size > 1) DeckTurns else 1
     val first = list.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = list.size * (turns / 2) + first) { list.size * turns }
@@ -260,59 +273,74 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, selected: Long?, c
     }
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     val tall = deckHeight()
-    val lift = DeckStep * minOf(Behind, list.size - 1)
-    HorizontalPager(
-        pager, Modifier.edgeToEdge().height(lift + tall), contentPadding = PaddingValues(horizontal = PageSide), pageSpacing = DeckGap, beyondViewportPageCount = Behind,
-    ) { page ->
-        val at = page % list.size
-        val p = list[at]
-        val on = p.id == selected
-        // صفر الأمامية، وسالب ما يُسحب بعيداً، وموجب ما خلفها
-        val away = { (page - pager.currentPage) - pager.currentPageOffsetFraction }
-        Box(
-            Modifier.zIndex(-(page - pager.currentPage).toFloat()).padding(top = lift).fillMaxWidth().height(tall).graphicsLayer {
-                val a = away()
-                if (a > 0f) {
-                    // تبقى مكانها خلف الأمامية: تضيق وترتفع بقدر بعدها
-                    translationX = side * a * (size.width + DeckGap.toPx())
-                    val near = a.coerceAtMost(Behind.toFloat())
-                    val k = 1f - near * 2 * DeckInset.toPx() / size.width
-                    scaleX = k
-                    scaleY = k
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    translationY = -near * DeckStep.toPx()
-                    alpha = (Behind + 1 - a).coerceIn(0f, 1f)
-                } else rotationZ = -a * 3f * side
-            },
-        ) {
-            val front = page == pager.currentPage
-            RichCard(
-                tones[at % tones.size], Modifier.fillMaxSize().then(if (front) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }),
-                onClick = { if (front) onPick(if (on) null else p.id) else scope.launch { pager.animateScrollToPage(page) } },
-                corner = 30.dp, padding = PaddingValues(start = 23.dp, end = 23.dp, top = 18.dp, bottom = 16.dp),
+    val lift = if (fan) FanTop else DeckStep * minOf(Behind, list.size - 1)
+    val foot = if (fan) FanBottom else 0.dp
+    BoxWithConstraints(Modifier.edgeToEdge()) {
+        val edge = if (fan) ((maxWidth - FanWidth) / 2).coerceAtLeast(PageSide + 12.dp) else PageSide
+        // ما سُحب يخرج كله من الشاشة، وزاوية المائل معه
+        val gap = if (fan) edge + 24.dp else DeckGap
+        HorizontalPager(
+            pager, Modifier.fillMaxWidth().height(lift + tall + foot), contentPadding = PaddingValues(horizontal = edge), pageSpacing = gap, beyondViewportPageCount = Behind,
+        ) { page ->
+            val at = page % list.size
+            val p = list[at]
+            val on = p.id == selected
+            // صفر الأمامية، وسالب ما يُسحب بعيداً، وموجب ما خلفها
+            val away = { (page - pager.currentPage) - pager.currentPageOffsetFraction }
+            Box(
+                Modifier.zIndex(-(page - pager.currentPage).toFloat()).padding(top = lift, bottom = foot).fillMaxWidth().height(tall).graphicsLayer {
+                    val a = away()
+                    if (a > 0f && fan) {
+                        // تميل الأولى إلى جهة والثانية إلى الأخرى، وما بينهما ينتقل بالسحب
+                        val near = a.coerceAtMost(Behind.toFloat())
+                        val far = (near - 1f).coerceAtLeast(0f)
+                        val first = near.coerceAtMost(1f)
+                        translationX = side * a * (size.width + gap.toPx()) + 28.dp.toPx() * far - 12.dp.toPx() * first
+                        translationY = -12.dp.toPx() * first - 4.dp.toPx() * far
+                        rotationZ = FanNear * first + (FanFar - FanNear) * far
+                        alpha = (Behind + 1 - a).coerceIn(0f, 1f)
+                    } else if (a > 0f) {
+                        // تبقى مكانها خلف الأمامية: تضيق وترتفع بقدر بعدها
+                        translationX = side * a * (size.width + DeckGap.toPx())
+                        val near = a.coerceAtMost(Behind.toFloat())
+                        val k = 1f - near * 2 * DeckInset.toPx() / size.width
+                        scaleX = k
+                        scaleY = k
+                        transformOrigin = TransformOrigin(0.5f, 0f)
+                        translationY = -near * DeckStep.toPx()
+                        alpha = (Behind + 1 - a).coerceIn(0f, 1f)
+                    } else rotationZ = -a * 3f * side
+                },
             ) {
-                val c = Theme.c
-                Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.textDim, maxLines = 1)
-                    if (on) {
-                        Spacer(Modifier.width(10.dp))
-                        Chosen(tones[at % tones.size])
+                val front = page == pager.currentPage
+                RichCard(
+                    tones[at % tones.size], Modifier.fillMaxSize().then(if (front) Modifier else Modifier.clearAndSetSemantics { hideFromAccessibility() }),
+                    onClick = { if (front) onPick(if (on) null else p.id) else scope.launch { pager.animateScrollToPage(page) } },
+                    corner = 30.dp, padding = PaddingValues(start = 23.dp, end = 23.dp, top = 18.dp, bottom = 16.dp),
+                ) {
+                    val c = Theme.c
+                    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.textDim, maxLines = 1)
+                        if (on) {
+                            Spacer(Modifier.width(10.dp))
+                            Chosen(tones[at % tones.size])
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Image(painterResource(R.drawable.brand_mark), null, Modifier.size(34.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Image(painterResource(R.drawable.brand_mark), null, Modifier.size(34.dp))
-                }
-                Spacer(Modifier.weight(1f))
-                Text(
-                    p.name, style = Theme.t.title.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 36.sp),
-                )
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
-                    Spacer(Modifier.width(12.dp))
-                    Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    Spacer(Modifier.width(6.dp))
-                    Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    Text(
+                        p.name, style = Theme.t.title.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 36.sp),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
+                        Spacer(Modifier.width(12.dp))
+                        Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+                        Spacer(Modifier.width(6.dp))
+                        Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+                    }
                 }
             }
         }
@@ -346,6 +374,9 @@ internal fun PackTilesWait(pile: Pile) {
         val grow = LocalDensity.current.fontScale.coerceAtLeast(1f)
         Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = Peek * grow * (Shown - 1) + 128.dp + 48.dp * grow, shape = RoundedCornerShape(Corner))
         return
+    }
+    if (pile == Pile.Fan) return Box(Modifier.fillMaxWidth().padding(top = 2.dp + FanTop, bottom = 12.dp + FanBottom), contentAlignment = Alignment.Center) {
+        Skeleton(Modifier.widthIn(max = FanWidth), height = deckHeight(), shape = RoundedCornerShape(30.dp))
     }
     if (pile == Pile.Deck) return Skeleton(Modifier.padding(top = 2.dp + DeckStep * Behind, bottom = 12.dp), height = deckHeight(), shape = RoundedCornerShape(30.dp))
     if (pile == Pile.Strips) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

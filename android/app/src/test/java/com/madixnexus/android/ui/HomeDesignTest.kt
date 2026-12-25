@@ -33,6 +33,7 @@ import com.madixnexus.android.data.Category
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.barsOf
 import com.madixnexus.android.ui.screens.cards.PackTiles
 import com.madixnexus.android.ui.screens.home.HomeScreen
 import com.madixnexus.android.ui.theme.Design
@@ -191,10 +192,20 @@ class HomeDesignTest {
 
     /** الرزمة: الأمامية وحدها تُقرأ، والسحب يأتي بالتالية، والضغط يختارها، وما اختير من التصفية يأتي إلى الأمام */
     @Test
-    fun theDeckTurnsAndPicks() {
+    fun theDeckTurnsAndPicks() = turns(Designs.Violet)
+
+    /** المروحة تُقلَّب كالرزمة، على الهاتف وعلى شاشة عريضة لا تملؤها */
+    @Test
+    fun theFanTurnsAndPicks() = turns(Designs.Coral)
+
+    @Test
+    @Config(qualifiers = "w1000dp-h700dp-xhdpi")
+    fun theFanTurnsOnAWideScreen() = turns(Designs.Coral)
+
+    private fun turns(d: Design) {
         var picked by mutableStateOf<Long?>(null)
         compose.setContent {
-            MadixTheme(ThemeMode.Light, design = Designs.Violet) { Column { PackTiles(packs, Designs.Violet.board!!.packs(false), Pile.Deck, picked, "₪") { picked = it } } }
+            MadixTheme(ThemeMode.Light, design = d) { Column { PackTiles(packs, d.board!!.packs(false), d.board.pile, picked, "₪") { picked = it } } }
         }
         fun front() = compose.onNode(hasText("باقة") and hasClickAction())
         front().assert(hasText("شهر"))
@@ -267,6 +278,40 @@ class HomeDesignTest {
         compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
         compose.waitForIdle()
         assertNull(picked)
+    }
+
+    /** المرجاني: كبسولتان تحت العدد، ثم الإجراءات، ثم مربعان متجاوران بما يُعرض من أرقام، ثم المتوقف والأجهزة */
+    @Test
+    fun pillsActionsThenTwoTiles() {
+        dashboard.countDown()
+        show(Designs.Coral)
+        await("المتصلون الآن")
+        await("برج ب")
+        compose.waitForIdle()
+        fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("هوتسبوت أولاً من اليمين", bounds("هوتسبوت").left > bounds("PPPoE").right)
+        assertTrue(top("المتصلون الآن") < bounds("150").top && bounds("150").top < top("توليد"))
+        // بلا صلاحية المبيعات والسرعة: الكروت والأجهزة مكانهما
+        val cards = bounds("كروت متاحة")
+        val devices = bounds("أجهزة تعمل")
+        assertEquals("في صف واحد", cards.top, devices.top)
+        assertTrue(cards.left > devices.right && top("توليد") < cards.top && cards.top < top("أجهزة MikroTik"))
+    }
+
+    /** أعمدة الرسم: قراءات اليوم كما هي، والأكثر منها متوسطات، وآخرها دائماً القراءة الأخيرة وحدها */
+    @Test
+    fun barsKeepTheLastReading() {
+        assertTrue(barsOf(listOf(5.0), listOf("1:00")).isEmpty())
+        val day = barsOf(List(24) { it.toDouble() }, List(24) { "$it:00" })
+        assertEquals(List(24) { it.toDouble() }, day.map { it.value })
+        assertEquals("0:00", day.first().label)
+        for (n in 2..150) {
+            val bars = barsOf(List(n) { it.toDouble() }, List(n) { "$it" })
+            assertTrue("$n قراءة: ${bars.size} عموداً", bars.size in 2..24)
+            assertEquals(n - 1.0, bars.last().value, 0.0)
+            assertEquals("0", bars.first().label)
+            assertTrue(bars.zipWithNext().all { (a, b) -> a.value < b.value })
+        }
     }
 
     /** أرقام على الصفحة نفسها: الاسم بلا صورة، ثم العدد، ثم الأرقام الثلاثة، ثم زرّان فالمتوقف فالأجهزة */

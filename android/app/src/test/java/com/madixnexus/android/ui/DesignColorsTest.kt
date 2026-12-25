@@ -5,6 +5,7 @@ import android.view.ContextThemeWrapper
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.ui.components.Scenery
@@ -120,6 +121,11 @@ class DesignColorsTest {
     }
 
     private fun spots(r: Rich): List<Pair<String, Color>> {
+        // الحرير بكل نقاطه: أفتحها وأغمقها
+        r.silk?.sheet?.let { sheet ->
+            val all = sheet.dots.map { Color(it) }
+            return listOf("أفتح الحرير" to all.maxBy { it.luminance() }, "أغمق الحرير" to all.minBy { it.luminance() })
+        }
         val ends = r.ramp.first() to r.ramp.last()
         val plain = listOf("أعلى" to ends.first, "وسط" to lerp(ends.first, ends.second, 0.5f), "أسفل" to ends.second)
         // اللمعة عند الطرف الأيسر أقواها، والاسم والسعر بعد أولها

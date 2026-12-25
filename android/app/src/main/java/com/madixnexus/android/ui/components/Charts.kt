@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -267,6 +269,98 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
             note(format(hi), p.x, p.y - high - (if (p == now) 12 else 7).dp.toPx(), strong)
         }
     }
+}
+
+/**
+ * رسم بطاقة الرئيسية أعمدةً من الصفر: آخرها «الآن» بلون الكتابة وقيمته فوقه، وما قبله باهت.
+ * السحب الأفقي عليه يقرأ أي عمود، والقراءات الكثيرة تُجمع حتى يبقى لكل عمود عرضه. يُرسم من اليسار إلى اليمين دائماً.
+ */
+@Composable
+fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, format: (Double) -> String) {
+    val c = Theme.c
+    val t = Theme.t
+    val measurer = rememberTextMeasurer()
+    val anim = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) { anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    val bars = remember(values, labels) { barsOf(values, labels) }
+    var touch by remember { mutableStateOf<Int?>(null) }
+    val ink = c.skin.pulse
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .pointerInput(bars) {
+                val edge = BarEdge.toPx()
+                detectHorizontalDragGestures(onDragEnd = { touch = null }, onDragCancel = { touch = null }) { change, _ ->
+                    if (bars.isNotEmpty()) touch = ((change.position.x - edge) / (size.width - 2 * edge) * bars.size).toInt().coerceIn(0, bars.lastIndex)
+                }
+            },
+    ) {
+        if (bars.size < 2) return@Canvas
+        val small = t.caption.copy(color = c.textDim)
+        val strong = t.label.copy(color = c.text, fontWeight = FontWeight.SemiBold)
+        val axis = measurer.measure("0", small).size.height
+        val floor = size.height - axis - 10.dp.toPx()
+        val top = measurer.measure("0", strong).size.height + 14.dp.toPx()
+        val edge = BarEdge.toPx()
+        val hi = bars.maxOf { it.value }.takeIf { it > 0 } ?: 1.0
+        val step = (size.width - 2 * edge) / bars.size
+        val gap = (step * 0.28f).coerceIn(2.dp.toPx(), 6.dp.toPx())
+        val round = CornerRadius(minOf(4.dp.toPx(), (step - gap) / 2))
+        fun center(i: Int) = edge + step * (i + 0.5f)
+        fun rise(i: Int) = ((bars[i].value / hi).toFloat() * (floor - top)).coerceAtLeast(3.dp.toPx())
+        val at = touch?.takeIf { it < bars.size }
+        bars.indices.forEach { i ->
+            val h = rise(i) * anim.value
+            val left = center(i) - (step - gap) / 2
+            val bar = Path().apply { addRoundRect(RoundRect(Rect(left, floor - h, left + step - gap, floor), topLeft = round, topRight = round)) }
+            drawPath(bar, if (i == (at ?: bars.lastIndex)) ink.deep else ink.fill)
+        }
+        fun note(text: String, x: Float, y: Float, style: TextStyle): ClosedFloatingPointRange<Float> {
+            val l = measurer.measure(text, style, maxLines = 1)
+            val from = (x - l.size.width / 2f).coerceIn(edge / 2, (size.width - edge / 2 - l.size.width).coerceAtLeast(edge / 2))
+            drawText(l, topLeft = Offset(from, y))
+            return from..from + l.size.width
+        }
+        // الساعات تحت أعمدتها، وما يزاحم «الآن» أو ما قبله لا يُكتب
+        val base = size.height - axis - 3.dp.toPx()
+        val now = note("الآن", center(bars.lastIndex), base, small.copy(color = c.text, fontWeight = FontWeight.SemiBold))
+        val space = 10.dp.toPx()
+        var free = 0f
+        for (k in 0..3) {
+            val i = (bars.size * (0.055f + 0.25f * k)).roundToInt().coerceAtMost(bars.lastIndex)
+            val text = bars[i].label
+            val w = measurer.measure(text, small).size.width
+            val x = center(i).coerceAtLeast(maxOf(edge, free) + w / 2f)
+            if (text.isEmpty() || x + w / 2 + space > now.start) continue
+            free = note(text, x, base, small).endInclusive + space
+        }
+        if (anim.value < 1f) return@Canvas
+        if (at == null) note(format(bars.last().value), center(bars.lastIndex), floor - rise(bars.lastIndex) - top + 9.dp.toPx(), strong)
+        else bubble(measurer, bars[at].label.let { if (it.isEmpty()) "" else "$it  ·  " } + format(bars[at].value), Offset(center(at), floor - rise(at)), t.label.copy(color = c.text), c.raised, c.strokeStrong)
+    }
+}
+
+/** ما بين الأعمدة وحافتي البطاقة */
+private val BarEdge = 20.dp
+
+/** أكثر ما يُرسم من الأعمدة */
+private const val MostBars = 24
+
+internal class Bar(val value: Double, val label: String)
+
+/** أعمدة الرسم: كل عمود متوسط ما جُمع فيه وباسم أوله، وآخرها القراءة الأخيرة وحدها */
+internal fun barsOf(values: List<Double>, labels: List<String>): List<Bar> {
+    if (values.size < 2) return emptyList()
+    val before = values.lastIndex
+    val each = (before + MostBars - 2) / (MostBars - 1)
+    // الناقص في أول المدة لا في آخرها
+    val short = before % each
+    val starts = (if (short > 0) listOf(0) else emptyList()) + (short until before step each)
+    return starts.mapIndexed { i, from ->
+        val to = starts.getOrElse(i + 1) { before }
+        Bar(values.subList(from, to).average(), labels.getOrElse(from) { "" })
+    } + Bar(values.last(), labels.getOrElse(before) { "" })
 }
 
 /** ما يبقى بعد نقطة «الآن» حتى حافة البطاقة */

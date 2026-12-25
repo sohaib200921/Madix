@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,8 +68,10 @@ import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalOnGlass
+import com.madixnexus.android.ui.components.Meter
 import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.Pane
+import com.madixnexus.android.ui.components.PulseBars
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RichCard
 import com.madixnexus.android.ui.components.Tone
@@ -92,6 +95,7 @@ import com.madixnexus.android.ui.theme.Board
 import com.madixnexus.android.ui.theme.Lead
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.Trace
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -122,6 +126,7 @@ internal fun LazyListScope.boardHome(
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(d, x, currency, open, go) }
+            Block.Twin -> item(key = "numbers") { Twin(d, x, currency, open, go) }
             Block.Strip -> item(key = "numbers") { Strip(d, x, currency, bare = board.sheet, lines = board.open, open, go) }
             Block.Actions -> if (quick.isNotEmpty()) {
                 item(key = "quick") {
@@ -175,7 +180,10 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
                 Box(Modifier.align(Alignment.CenterEnd)) { change() }
             }
             FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 104.sp, lineHeight = 112.sp), c.text)
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (board.pills) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Pill("هوتسبوت", k.onlineHotspot)
+                Pill("PPPoE", k.onlinePpp)
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Count(k.onlineHotspot, "هوتسبوت")
                 Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(16.dp).background(c.strokeStrong))
                 Count(k.onlinePpp, "PPPoE")
@@ -198,15 +206,17 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
         if (now == null) Spacer(Modifier.height(20.dp)) else {
             val clock = Fmt.now().toLocalTime()
             val hm = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
-            PulseChart(
-                values = when (now) {
-                    PulseView.Day -> d.online24.map { it.value }
-                    PulseView.Hour -> live.map { it.online.toDouble() }
-                    PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
-                },
-                labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) },
-                height = chart, key = now, flow = true,
-            ) { v -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
+            val values = when (now) {
+                PulseView.Day -> d.online24.map { it.value }
+                PulseView.Hour -> live.map { it.online.toDouble() }
+                PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
+            }
+            val labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) }
+            val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
+            when (board.trace) {
+                Trace.Line -> PulseChart(values, labels, height = chart, key = now, flow = true, format = say)
+                Trace.Bars -> PulseBars(values, labels, height = chart, key = now, format = say)
+            }
             Spacer(Modifier.height(10.dp))
         }
     }
@@ -218,6 +228,20 @@ private fun Count(value: Int, label: String) {
     Text(Fmt.int(value), style = Theme.t.bodyStrong.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
     Spacer(Modifier.width(6.dp))
     Text(label, style = Theme.t.body.copy(fontSize = 15.sp), color = Theme.c.textDim, maxLines = 1)
+}
+
+/** اسم العدد ثم العدد في كبسولة من لون الكتابة */
+@Composable
+private fun Pill(label: String, value: Int) {
+    val c = Theme.c
+    Row(
+        Modifier.height(34.dp).clip(ChipShape).background(c.skin.solid?.lit ?: c.surfaceHigh).border(1.dp, c.strokeStrong, ChipShape).padding(horizontal = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = Theme.t.body.copy(fontSize = 15.sp), color = c.textDim, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        Text(Fmt.int(value), style = Theme.t.bodyStrong.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = c.text, maxLines = 1)
+    }
 }
 
 /** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها، أو الصفحة */
@@ -333,6 +357,55 @@ private fun Bento(d: Dashboard, x: DashDetails?, currency: String, open: (DashPo
             side.forEach { FactTile(it, Modifier.weight(1f).fillMaxWidth().heightIn(min = (BentoHeight - Gap) / 2)) }
         }
     }
+}
+
+/**
+ * مربعان متجاوران: مبيعات اليوم بأعمدة أيامها، والسرعة بما فيها من رفع وحصة التنزيل منها.
+ * ومكان ما لا يُعرض منهما الكروت المتاحة ثم الأجهزة، وتحت كل رقم نسبته.
+ */
+@Composable
+private fun Twin(d: Dashboard, x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+    val k = d.kpi
+    val days = (x?.money?.days?.map { it.value } ?: d.sales7.map { it.value }).takeLast(12)
+    val tiles = buildList<Pair<Fact, @Composable ColumnScope.() -> Unit>> {
+        if (k.financial) add(Fact("مبيعات اليوم", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) } to { if (days.size > 1) DayBars(days, Modifier.fillMaxWidth().height(42.dp)) })
+        if (x != null) {
+            val (v, u) = Fmt.rate(x.rx + x.tx)
+            add(
+                Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) } to {
+                    val (up, unit) = Fmt.rate(x.tx)
+                    Share("رفع ${Fmt.ltr("$up $unit")}", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
+                },
+            )
+        }
+        if (size < 2) add(
+            Fact("كروت متاحة", Fmt.int(k.cardsAvailable)) {
+                val route = CardsR(status = "new", title = "الكروت المتاحة")
+                if (x != null) open(DashPop.Cards, route) else go(route)
+            } to {},
+        )
+        if (size < 2 && k.routersTotal > 0) add(
+            Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) } to {},
+        )
+    }
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        tiles.forEach { (f, under) ->
+            Glass(Modifier.weight(1f).fillMaxHeight(), onClick = f.onClick, shape = TileCorner, padding = PaddingValues(start = 17.dp, end = 17.dp, top = 13.dp, bottom = 16.dp)) {
+                FactText(f, 31)
+                Spacer(Modifier.weight(1f).heightIn(min = 10.dp))
+                under()
+            }
+        }
+    }
+}
+
+/** ملاحظة تحت رقم، وشريط بحصة [part] من الواحد */
+@Composable
+private fun Share(note: String, part: Float) {
+    val c = Theme.c
+    Text(note, style = Theme.t.label, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.height(7.dp))
+    Meter(part, height = 7.dp)
 }
 
 @Composable

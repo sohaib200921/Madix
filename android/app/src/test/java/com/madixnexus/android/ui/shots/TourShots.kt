@@ -1051,7 +1051,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
         // باقة من وسط الباقات الملوّنة
         if (name == "cards-pick") {
-            if (design().board?.pile == Pile.Deck) {
+            if (design().board?.pile in listOf(Pile.Deck, Pile.Fan)) {
                 // الرزمة: تُقلَّب إلى التالية ثم تُختار
                 fun front() = compose.onAllNodes(hasText("باقة") and hasClickAction())[0]
                 front().performTouchInput { swipeRight() }
