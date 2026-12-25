@@ -575,7 +575,8 @@ private fun Person(s: Session, onSettings: () -> Unit) {
                     .semantics { contentDescription = "الإعدادات" },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Initial(s.user?.name?.takeIf { it.isNotBlank() } ?: "M", 42.dp)
+                // بلا ظلها الأزرق: حد الصف كان يقصّه من تحت
+                Initial(s.user?.name?.takeIf { it.isNotBlank() } ?: "M", 42.dp, Modifier.clip(CircleShape))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(s.user?.name.orEmpty(), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
