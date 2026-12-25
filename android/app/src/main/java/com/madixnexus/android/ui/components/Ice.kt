@@ -130,11 +130,15 @@ val LocalOnGlass = staticCompositionLocalOf { false }
 /**
  * خلفية الشاشات. الأولى ترسم الجليد، وما بداخلها من شاشات شفاف فوقه؛ فتتبدل الصفحات والخلفية ثابتة مكانها.
  * [solid]: ترسمه ولو كان خلفها مثله، لما يغطي التطبيق كله (كشاشة توقف الحساب).
+ * وهي ما تُفتح النوافذ فوقه ([Floor])؛ و[above] ما يبقى واضحاً فوقها حينئذ.
  */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, above: @Composable BoxScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
     if (LocalScene.current != null && !solid) {
-        Box(modifier.fillMaxSize(), content = content)
+        Box(modifier.fillMaxSize()) {
+            content()
+            above()
+        }
         return
     }
     val dark = Theme.c.dark
@@ -150,25 +154,30 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, content: @Co
         if (key != null || page.black) Ices.started = true
     }
     val base = remember(key) { key?.let(::baseStops) }
-    Box(
-        modifier
-            .fillMaxSize()
-            .onPlaced { scene.place = it }
-            .drawBehind {
-                if (base == null) {
-                    drawRect(Color.Black)
-                    return@drawBehind
-                }
-                val ice = scene.ice
-                if (ice == null || shown.value < 1f) drawRect(iceBrush(base, size))
-                if (ice != null) {
-                    drawImage(ice.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
-                }
-            },
-    ) {
-        CompositionLocalProvider(LocalScene provides scene, LocalOnGlass provides false) {
-            if (page.texture != "mesh") PageTexture(Modifier.matchParentSize())
-            content()
+    val floor = rememberFloor()
+    CompositionLocalProvider(LocalScene provides scene, LocalOnGlass provides false, LocalFloor provides floor) {
+        Box(modifier.fillMaxSize()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .hazy { floor.depth }
+                    .onPlaced { scene.place = it }
+                    .drawBehind {
+                        if (base == null) {
+                            drawRect(Color.Black)
+                            return@drawBehind
+                        }
+                        val ice = scene.ice
+                        if (ice == null || shown.value < 1f) drawRect(iceBrush(base, size))
+                        if (ice != null) {
+                            drawImage(ice.image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()), alpha = shown.value, filterQuality = FilterQuality.Low)
+                        }
+                    },
+            ) {
+                if (page.texture != "mesh") PageTexture(Modifier.matchParentSize())
+                content()
+            }
+            above()
         }
     }
 }

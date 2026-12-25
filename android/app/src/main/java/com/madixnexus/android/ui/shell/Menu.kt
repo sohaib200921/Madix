@@ -111,11 +111,11 @@ import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.StatusDot
-import com.madixnexus.android.ui.components.frost
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.searchNorm
+import com.madixnexus.android.ui.components.window
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.ControlR
@@ -219,7 +219,7 @@ private val LeafStart = RowPad + TileSize + 6.dp
  * كل قسم سطر بعدد صفحاته ينفتح تحته، وتتذكر القائمة ما تُرك مفتوحاً. تُختار بدل صفحة «المزيد» من الإعدادات.
  */
 @Composable
-fun SideMenu(drawer: DrawerState, tabs: List<Tab>, selected: Tab, onOpen: (Any) -> Unit, onClose: () -> Unit, onSettings: () -> Unit) {
+fun SideMenu(drawer: DrawerState, tabs: List<Tab>, selected: Tab, modifier: Modifier = Modifier, onOpen: (Any) -> Unit, onClose: () -> Unit, onSettings: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val s by app.session.state.collectAsState()
@@ -249,7 +249,7 @@ fun SideMenu(drawer: DrawerState, tabs: List<Tab>, selected: Tab, onOpen: (Any) 
     val typing by remember(ime, density) { derivedStateOf { ime.getBottom(density) > 0 } }
 
     ModalDrawerSheet(
-        modifier = Modifier.width((window.first * 0.86f).coerceIn(280.dp, 348.dp)),
+        modifier = modifier.width((window.first * 0.86f).coerceIn(280.dp, 348.dp)),
         drawerShape = PanelShape,
         drawerContainerColor = Color.Transparent,
         drawerContentColor = c.text,
@@ -258,7 +258,7 @@ fun SideMenu(drawer: DrawerState, tabs: List<Tab>, selected: Tab, onOpen: (Any) 
     ) {
         CompositionLocalProvider(LocalOnGlass provides true) {
             // تنقل القائمة التركيز إليها حين تُفتح: يأخذه إطارها لا حقل البحث، كي لا تظهر لوحة المفاتيح وحدها
-            Column(Modifier.fillMaxSize().frost(PanelShape).focusTarget().statusBarsPadding().imePadding()) {
+            Column(Modifier.fillMaxSize().window(PanelShape).focusTarget().statusBarsPadding().imePadding()) {
                 val head = @Composable { NetworkCard(s, drawer, tabs, onOpen, onClose) }
                 if (!low) Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) { head() }
                 SearchBox(

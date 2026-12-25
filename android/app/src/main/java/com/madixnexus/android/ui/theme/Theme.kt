@@ -321,7 +321,7 @@ fun MadixTheme(mode: ThemeMode = ThemeMode.Light, network: NetworkInfo? = null, 
         bodyLarge = type.body.copy(fontSize = 15.sp), bodyMedium = type.body, bodySmall = type.caption,
         labelLarge = type.bodyStrong, labelMedium = type.label, labelSmall = type.caption,
         titleLarge = type.title, titleMedium = type.heading, titleSmall = type.bodyStrong,
-        headlineSmall = type.display, headlineMedium = type.display, headlineLarge = type.hero,
+        headlineSmall = type.display, headlineMedium = type.display, headlineLarge = type.hero, displayLarge = type.hero,
     )
     CompositionLocalProvider(
         LocalPalette provides palette,

@@ -310,7 +310,7 @@ fun MadixRoot() {
 
     CompositionLocalProvider(LocalNotice provides notice) {
         // خلفية واحدة للتطبيق كله: الصفحات شفافة فوقها وتتبدل وهي ثابتة
-        Backdrop {
+        Backdrop(above = { NoticeHost(notice) }) {
             AnimatedContent(
                 targetState = stage,
                 transitionSpec = { (fadeIn(tween(360, delayMillis = OUT)) + scaleIn(tween(420, delayMillis = OUT, easing = Smooth), initialScale = 0.97f)) togetherWith fadeOut(tween(OUT)) },
@@ -331,7 +331,6 @@ fun MadixRoot() {
                 contentKey = { it != null },
                 label = "blocked",
             ) { b -> if (b != null) BlockedScreen(b) }
-            NoticeHost(notice)
         }
     }
 }

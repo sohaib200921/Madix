@@ -344,11 +344,10 @@ fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (
         // صف منحنٍ فوق النواة: تباعد أفقي ثابت تتسع له الأسماء، وارتفاع على قوس ناقص يعلو وسطه
         val step = if (n > 1) minOf(QuickStep, minOf(QuickReach, maxWidth / 2 - 31.dp) * 2 / (n - 1)) else 120.dp
         val room = maxOf(step - 4.dp, QuickCircle)
+        // الصفحة خلفها مموّهة (في MainShell)، ولمسها يغلقها
         Box(
             Modifier
                 .fillMaxSize()
-                // الخلفية وحدها تبقى خلف الاختصارات
-                .veil(0.dp) { p }
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         // كل عنصر يُقاس بحجمه الكامل ويوضع مركز دائرته على نقطته من القوس

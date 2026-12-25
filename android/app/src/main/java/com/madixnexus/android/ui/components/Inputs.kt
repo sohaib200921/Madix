@@ -7,7 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,20 +24,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CalendarLocale
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DatePickerFormatter
+import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.TimePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -54,11 +56,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,10 +74,12 @@ import com.madixnexus.android.core.amountInput
 import com.madixnexus.android.core.latin
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.flow.filter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Locale
 
 fun Context.findActivity(): FragmentActivity? {
     var c: Context? = this
@@ -159,38 +167,100 @@ fun DateField(value: String, onChange: (String) -> Unit, label: String, modifier
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateDialog(value: String, onPick: (String) -> Unit, onDismiss: () -> Unit, min: String? = null, max: String? = null) {
-    val c = Theme.c
-    fun ms(day: String?): Long? = day?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
-    val first = remember(min) { ms(min) ?: Long.MIN_VALUE }
-    val last = remember(max) { ms(max) ?: Long.MAX_VALUE }
-    val state = rememberDatePickerState(
-        initialSelectedDateMillis = ms(value) ?: System.currentTimeMillis(),
-        selectableDates = remember(first, last) {
-            object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in first..last
-            }
+    val state = remember { calendar(value, min, max) }
+    PickerDialog("اختيار", { state.selectedDateMillis?.let { onPick(day(it).toString()) } ?: onDismiss() }, onDismiss, CalendarWidth) { Calendar(state) }
+}
+
+/** المنتقي يعدّ الأيام بتوقيت غرينتش */
+private fun day(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
+private fun ms(d: LocalDate): Long = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+private fun ms(date: String?): Long? = date?.let { runCatching { LocalDate.parse(it.take(10)) }.getOrNull() }?.let(::ms)
+
+/** أيام المنتقي وأرقامه كبقية التطبيق أياً كانت لغة الهاتف، والأسبوع من السبت */
+private val CalendarWords = Locale.forLanguageTag("ar-EG-u-nu-latn")
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun calendar(value: String?, min: String? = null, max: String? = null): DatePickerState {
+    val days = (ms(min) ?: Long.MIN_VALUE)..(ms(max) ?: Long.MAX_VALUE)
+    return DatePickerState(
+        CalendarWords,
+        initialSelectedDateMillis = ms(value) ?: ms(Fmt.today()),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in days
         },
     )
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton({
-                state.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()) } ?: onDismiss()
-            }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-        colors = DatePickerDefaults.colors(containerColor = c.raised),
-    ) {
-        DatePicker(
-            state = state,
-            showModeToggle = false,
-            colors = DatePickerDefaults.colors(
-                containerColor = c.raised, titleContentColor = c.textDim, headlineContentColor = c.text,
-                weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
-                todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
-                yearContentColor = c.text, selectedYearContainerColor = c.primary,
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+private object DayWords : DatePickerFormatter {
+    override fun formatMonthYear(monthMillis: Long?, locale: CalendarLocale) = monthMillis?.let { Fmt.month(day(it).toString()) }
+    override fun formatDate(dateMillis: Long?, locale: CalendarLocale, forContentDescription: Boolean) =
+        dateMillis?.let(::day)?.let { "${Fmt.weekday(it)} ${Fmt.longDate(it)}" }
+}
+
+/** عرض منتقي التاريخ كما صُمّم؛ وفي نافذة أضيق منه يصغر كله بدل أن تُقصّ أيامه */
+private val CalendarWidth = 360.dp
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Calendar(state: DatePickerState) {
+    val c = Theme.c
+    BoxWithConstraints {
+        val density = LocalDensity.current
+        val fit = (maxWidth / CalendarWidth).coerceAtMost(1f)
+        CompositionLocalProvider(LocalDensity provides Density(density.density * fit, density.fontScale)) {
+            DatePicker(
+                state = state,
+                dateFormatter = DayWords,
+                title = null,
+                headline = {
+                    val picked = state.selectedDateMillis?.let(::day)
+                    Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 12.dp)) {
+                        Text(picked?.let(Fmt::weekday).orEmpty(), style = Theme.t.label, color = c.textDim)
+                        Text(picked?.let(Fmt::longDate) ?: "—", style = Theme.t.display.copy(fontSize = 28.sp, lineHeight = 42.sp), color = c.text)
+                    }
+                },
+                showModeToggle = false,
+                colors = DatePickerDefaults.colors(
+                    containerColor = Color.Transparent, headlineContentColor = c.text, dividerColor = c.stroke,
+                    weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary, selectedDayContentColor = over(c.primary),
+                    todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
+                    yearContentColor = c.text, selectedYearContainerColor = c.primary, selectedYearContentColor = over(c.primary), currentYearContentColor = c.primary,
+                ),
+            )
+        }
+    }
+}
+
+/** منتقي الساعة داخل نافذته: الأرقام من اليسار كما تُقرأ الساعة */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Clock(state: TimePickerState) {
+    val c = Theme.c
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        TimePicker(
+            state,
+            TimePickerDefaults.shapes(timeFieldShape = RoundedCornerShape(18.dp)),
+            Modifier.padding(top = 18.dp, bottom = 8.dp),
+            colors = TimePickerDefaults.colors(
+                clockDialColor = c.track, selectorColor = c.primary, containerColor = Color.Transparent,
+                clockDialSelectedContentColor = over(c.primary), clockDialContentColor = c.text,
+                timeSelectorSelectedContainerColor = c.wash(c.primary, chip = true), timeSelectorSelectedContentColor = c.text,
+                timeSelectorContainerColor = c.surfaceHigh, timeSelectorContentColor = c.textDim,
             ),
         )
+    }
+}
+
+/** نافذة منتقي التاريخ أو الساعة بزرّيها */
+@Composable
+private fun PickerDialog(confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, width: Dp, content: @Composable () -> Unit) {
+    GlassDialog(onDismiss, PaddingValues(bottom = 18.dp), width) {
+        content()
+        Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(confirm, onConfirm, Modifier.weight(1f), height = 48.dp)
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
+        }
     }
 }
 
@@ -316,60 +386,34 @@ fun DateTimeField(value: String, onChange: (String) -> Unit, label: String, modi
         if (error != null) Text(Fmt.prose(error), style = Theme.t.caption, color = c.danger, modifier = Modifier.padding(start = 6.dp, top = 5.dp))
     }
     if (step == 1) {
-        val initial = runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
-        val state = rememberDatePickerState(initialSelectedDateMillis = initial ?: System.currentTimeMillis())
-        DatePickerDialog(
-            onDismissRequest = { step = 0 },
-            confirmButton = {
-                TextButton({
-                    date = state.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString() } ?: Fmt.today().toString()
-                    step = 2
-                }) { Text("التالي", color = c.primary, style = Theme.t.bodyStrong) }
+        val state = remember { calendar(value) }
+        PickerDialog(
+            "التالي",
+            {
+                date = (state.selectedDateMillis?.let(::day) ?: Fmt.today()).toString()
+                step = 2
             },
-            dismissButton = { TextButton({ step = 0 }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-            colors = DatePickerDefaults.colors(containerColor = c.raised),
-        ) {
-            DatePicker(
-                state = state, showModeToggle = false,
-                colors = DatePickerDefaults.colors(
-                    containerColor = c.raised, titleContentColor = c.textDim, headlineContentColor = c.text,
-                    weekdayContentColor = c.textDim, dayContentColor = c.text, selectedDayContainerColor = c.primary,
-                    todayDateBorderColor = c.primary, todayContentColor = c.primary, navigationContentColor = c.text,
-                    yearContentColor = c.text, selectedYearContainerColor = c.primary,
-                ),
-            )
-        }
+            { step = 0 }, CalendarWidth,
+        ) { Calendar(state) }
     }
     if (step == 2) {
         val parts = value.substringAfter(' ', "").split(':')
         val now = Fmt.now().toLocalTime()
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: now.hour, parts.getOrNull(1)?.toIntOrNull() ?: now.minute, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { step = 0 },
-            containerColor = c.raised,
-            confirmButton = {
-                TextButton({
-                    onChange("%s %02d:%02d".format(java.util.Locale.US, date, state.hour, state.minute))
-                    step = 0
-                }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
+        PickerDialog(
+            "اختيار",
+            {
+                onChange("%s %02d:%02d".format(Locale.US, date, state.hour, state.minute))
+                step = 0
             },
-            dismissButton = { TextButton({ step = 0 }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-            text = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    TimePicker(
-                        state,
-                        colors = TimePickerDefaults.colors(
-                            clockDialColor = c.track, selectorColor = c.primary, containerColor = c.raised,
-                            timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
-                            timeSelectorSelectedContentColor = c.text,
-                            clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
-                        ),
-                    )
-                }
-            },
-        )
+            { step = 0 }, clockWidth(),
+        ) { Clock(state) }
     }
 }
+
+/** بالعرض تجلس أرقام الساعة بجانب قرصها */
+@Composable
+private fun clockWidth(): Dp = LocalWindowInfo.current.containerSize.let { if (it.width > it.height) 580.dp else 340.dp }
 
 /** وقت بصيغة HH:mm في شريحة صغيرة تفتح منتقي الساعة */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -394,30 +438,14 @@ fun TimeField(value: String, onChange: (String) -> Unit, modifier: Modifier = Mo
     if (open) {
         val parts = value.split(':')
         val state = rememberTimePickerState(parts.getOrNull(0)?.toIntOrNull() ?: 8, parts.getOrNull(1)?.toIntOrNull() ?: 0, is24Hour = true)
-        AlertDialog(
-            onDismissRequest = { open = false },
-            containerColor = c.raised,
-            confirmButton = {
-                TextButton({
-                    onChange("%02d:%02d".format(java.util.Locale.US, state.hour, state.minute))
-                    open = false
-                }) { Text("اختيار", color = c.primary, style = Theme.t.bodyStrong) }
+        PickerDialog(
+            "اختيار",
+            {
+                onChange("%02d:%02d".format(Locale.US, state.hour, state.minute))
+                open = false
             },
-            dismissButton = { TextButton({ open = false }) { Text("إلغاء", color = c.textDim, style = Theme.t.bodyStrong) } },
-            text = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    TimePicker(
-                        state,
-                        colors = TimePickerDefaults.colors(
-                            clockDialColor = c.track, selectorColor = c.primary, containerColor = c.raised,
-                            timeSelectorSelectedContainerColor = c.primary.copy(alpha = 0.2f),
-                            timeSelectorSelectedContentColor = c.text,
-                            clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
-                        ),
-                    )
-                }
-            },
-        )
+            { open = false }, clockWidth(),
+        ) { Clock(state) }
     }
 }
 

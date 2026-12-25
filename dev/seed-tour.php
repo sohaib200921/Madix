@@ -3,8 +3,10 @@ declare(strict_types=1);
 
 /*
  * Local data that the app's picture tour needs beyond the other seeds: the last day of router readings, a fake Telegram
- * bot and Google client (both answered by the mocks), SMS batches, numbered devices and the cards of the last sale.
- * Development only. Run after dev/seed-fleet.php and dev/seed-map.php, and again when the last readings are hours old.
+ * bot and Google client (both answered by the mocks), SMS batches, live usage, a long outage, numbered devices and the
+ * cards of the last sale.
+ * Development only. Run after dev/seed-fleet.php and dev/seed-map.php, and again right before a tour: live usage counts for
+ * a quarter of an hour only.
  *   php dev/seed-tour.php /srv/madix
  */
 
@@ -75,6 +77,26 @@ if (!$count('sms_messages')) {
     $m->execute(['manual', 'الفعّالون', 'عرض خاص: جدّد اشتراكك هذا الأسبوع واحصل على 5 أيام إضافية.', 0, 1, 18, 0, 0, 'queued', 1, $at(1), null]);
 }
 echo 'sms: ', $count('sms_messages'), "\n";
+
+// ---- الاستهلاك الآن: جلسات مفتوحة بسرعات متفاوتة (يعدّها الخادم حية ربع ساعة)، وثانيها مقيّد السرعة
+$open = $pdo->query('SELECT id, card_id, subscriber_id, username FROM sessions WHERE stopped_at IS NULL ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$rate = $pdo->prepare('UPDATE sessions SET updated_at = ?, rate_down = ?, rate_up = ?, heavy_since = ? WHERE id = ?');
+foreach ($open as $i => $s) {
+    $down = (int) (26e6 / ($i + 1) ** 0.7);
+    $rate->execute([$at(0), $down, intdiv($down, 9), $i === 0 ? $at(1) : null, $s['id']]);
+}
+$pdo->exec("DELETE FROM speed_caps WHERE reason = 'بيانات تجريبية'");
+if (isset($open[1])) {
+    $kind = $open[1]['subscriber_id'] ? 'subscriber' : 'card';
+    $pdo->prepare('INSERT INTO speed_caps (kind, ref_id, username, rate_down, rate_up, reason, auto, ends_at, created_by, created_at) VALUES (?,?,?,?,?,?,0,?,1,?)')
+        ->execute([$kind, $open[1][$kind . '_id'], $open[1]['username'], '2M', '1M', 'بيانات تجريبية', $at(-6), $at(0)]);
+}
+echo 'live sessions: ', count($open), "\n";
+
+// ---- انقطاع دام أكثر من يوم وانتهى: مشتركوه يستحقون التعويض
+$set->execute(['outages.comp_enabled', '1']);
+$ended = $pdo->query('SELECT id FROM outages WHERE ended_at IS NOT NULL AND compensated_at IS NULL ORDER BY id LIMIT 1')->fetchColumn();
+$pdo->prepare('UPDATE outages SET started_at = ?, ended_at = ? WHERE id = ?')->execute([$at(31), $at(5), $ended]);
 
 // ---- أجهزة مرقّمة على أول الأصناف: عند مشترك، وفي موقع، وفي المخزن، ومعطّل
 if (!$count('inventory_units')) {

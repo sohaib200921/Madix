@@ -351,7 +351,7 @@ private fun RouterMenu(d: DeviceLoginsPage, router: Long?, onRouter: (Long?) -> 
             Spacer(Modifier.width(4.dp))
             Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
         }
-        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surfaceHigh, border = BorderStroke(1.dp, c.stroke)) {
+        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.raised, border = BorderStroke(1.dp, c.stroke)) {
             (listOf<Pair<Long?, String>>(null to "كل الأجهزة") + d.routers.map { it.id to it.name }).forEach { (id, label) ->
                 DropdownMenuItem(
                     text = { Text(label, style = Theme.t.body, color = if (id == router) c.primary else c.text) },

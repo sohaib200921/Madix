@@ -1,6 +1,7 @@
 package com.madixnexus.android.ui.shots
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -212,6 +213,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.util.ReflectionHelpers
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDateTime
@@ -286,11 +288,26 @@ class OfflineShots : Tour("offline", offline = true) {
 }
 
 /**
- * النوافذ التي تفتح من الأزرار: التجديد والتصفية والتأكيد وغيرها، على أضيق هاتف. تعمل مع TOUR_ONLY=windows أو بأسمائها،
- * والصور في app/build/shots/windows/، وما لم يُفتح منها في missing.txt.
+ * النوافذ التي تفتح من الأزرار: التجديد والتصفية والتأكيد وغيرها، على أضيق هاتف، وثلاثة أجزاء تعمل معاً. كلها أو بأسمائها:
+ * TOUR_PARTS=1 TOUR_ONLY=windows ./gradlew :app:recordRoborazziDebug --tests '*WindowPart*' -Pforks=3
+ * الصور في app/build/shots/windows/، وما لم يُفتح منها في missing-*.txt.
  */
 @Config(sdk = [35], qualifiers = "w360dp-h780dp-xhdpi", application = android.app.Application::class)
-class WindowShots : Tour("windows", windows = true) {
+abstract class WindowPart(part: Int) : Tour("windows", part = part, windows = true) {
+    @Test fun light() = tour(ThemeMode.Light, asked = true)
+
+    @Test fun dark() = tour(ThemeMode.Dark, asked = true)
+}
+
+class WindowPart1 : WindowPart(0)
+
+class WindowPart2 : WindowPart(1)
+
+class WindowPart3 : WindowPart(2)
+
+/** النوافذ على هاتف بالعرض: تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/windows-land/ */
+@Config(sdk = [35], qualifiers = "w780dp-h360dp-xhdpi", application = android.app.Application::class)
+class WindowLandShots : Tour("windows-land", windows = true) {
     @Test fun light() = tour(ThemeMode.Light, asked = true)
 
     @Test fun dark() = tour(ThemeMode.Dark, asked = true)
@@ -320,6 +337,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     @Before
     fun signIn() {
         assumeTrue("الخادم المحلي لا يعمل", LocalServer.up())
+        // TOUR_SDK=30: كما يرسمه التطبيق على هاتف أقدم لا تمويه فيه
+        System.getenv("TOUR_SDK")?.toIntOrNull()?.let { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", it) }
         app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
         runBlocking { LocalServer.signIn(app) }
         if (offline) leaveCoverage()
@@ -671,10 +690,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "item-export" to "inventory>تصدير", "units-filter" to "inventory-units>تصفية", "unit-edit" to "inventory-unit>تعديل", "unit-delete" to "inventory-unit>حذف الجهاز", "moves-filter" to "inventory-moves>تصفية",
         "report-print" to "reports>طباعة", "report-period" to "reports>فترة مخصصة", "report-export" to "reports>المبيعات والتحصيل>تصدير",
         "bill-edit" to "bills>تعديل", "bill-pay" to "bills>تسجيل الدفع", "bill-delete" to "bills>حذف",
-        "expense-new" to "expenses>إضافة", "expense-edit" to "expenses>سولار للمولد", "partner" to "expenses>محمود سالم", "expense-month" to "expenses>${Fmt.month(Fmt.today().toString())}",
+        "expense-new" to "expenses>إضافة", "day" to "expenses>إضافة>~20", "moment" to "outage-form>~20", "hour" to "outage-form>~20>التالي", "expense-edit" to "expenses>سولار للمولد", "partner" to "expenses>محمود سالم", "expense-month" to "expenses>${Fmt.month(Fmt.today().toString())}",
         "chat-info" to "chat>معلومات المحادثة", "ticket-new" to "support>تذكرة جديدة", "ticket-close" to "ticket>إغلاق التذكرة",
         "login-server" to "login>!Madix Nexus", "logout" to "settings>تسجيل الخروج", "menu-style" to "settings>تخصيص الاختصارات",
-        "usage-cap" to "usage>تحديد السرعة", "usage-uncap" to "usage>رفع التقييد", "device-block" to "devices>حظر", "session-cut" to "sessions>قطع الاتصال",
+        "usage-cap" to "usage>تحديد السرعة", "usage-uncap" to "usage>~المقيّدون>رفع التقييد", "device-block" to "devices>حظر", "session-cut" to "sessions>قطع الاتصال",
         "map-node-new" to "map>إضافة إلى الخريطة>راوتر>هنا", "map-node-edit" to "map-node>تعديل", "map-node-delete" to "map-node>حذف",
         "cable-plan" to "cables>الفحص الدوري", "site-link" to "site>إضافة رابط", "site-delete" to "site>حذف", "outage-close" to "outage>إنهاء", "outage-days" to "outage-done>تعويض المشتركين", "outage-delete" to "outage>حذف",
         "tunnel-new" to "tunnels>إضافة", "tunnel" to "tunnels>أوامر جهاز MikroTik", "tunnel-delete" to "tunnels>حذف", "tunnel-keys" to "tunnels>أوامر جهاز MikroTik>مفاتيح جديدة", "line-delete" to "line-form>حذف", "link-delete" to "link-form>حذف",
@@ -755,7 +774,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         File("build/shots/$place/$folder/truncated$tail.txt").writeText(cut.toString())
         // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
         File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
-        if (windows) File("build/shots/$place/$folder/missing.txt").writeText(missing.toString())
+        if (windows) File("build/shots/$place/$folder/missing$tail.txt").writeText(missing.toString())
     }
 
     /** لكل شاشة مخزن نماذجها، وإلا بقيت حالة الشاشة السابقة (نفس المفتاح) في التالية */
@@ -946,14 +965,21 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1
         val part = tap.startsWith("~")
         val label = tap.removePrefix("~").removePrefix("$nth:")
-        // القائمة الجانبية المغلقة مرسومة خارج الشاشة، وفيها أسماء تشبه ما في الصفحة
-        val width = compose.onAllNodes(isRoot())[0].fetchSemanticsNode().size.width
-        val named = hasContentDescription(label) or hasText(label, substring = part)
+        // القائمة الجانبية المغلقة مرسومة خارج الشاشة، وفيها أسماء تشبه ما في الصفحة. وما تغطيه نافذة لا يُضغط
+        val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+        val width = roots.first().size.width
+        val top = roots.last().root
+        val named = (hasContentDescription(label) or hasText(label, substring = part)) and SemanticsMatcher("في النافذة العليا") { it.root === top }
         val target = named and SemanticsMatcher("ضمن عرض الشاشة") { it.positionInRoot.x in 0f..<width.toFloat() }
         if (compose.onAllNodes(target).fetchSemanticsNodes().isEmpty()) {
             // خيار في آخر صف أفقي، أو ما لم يُبنَ بعد في أسفل الصفحة
             val beside = compose.onAllNodes(named and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)))
-            if (beside.fetchSemanticsNodes().isNotEmpty()) beside[0].performScrollTo() else compose.onNode(hasScrollToNodeAction()).performScrollToNode(target)
+            if (beside.fetchSemanticsNodes().isNotEmpty()) beside[0].performScrollTo() else {
+                // سطور الشرائح قبل الصفحة: تمريرها إلى آخرها يُخرج السطور من الشاشة
+                val lists = compose.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher("في النافذة العليا") { it.root === top })
+                val rows = lists.fetchSemanticsNodes().indices.sortedBy { SemanticsProperties.HorizontalScrollAxisRange !in lists[it].fetchSemanticsNode().config }
+                check(rows.any { runCatching { lists[it].performScrollToNode(target) }.isSuccess }) { "لا يوجد «$label»" }
+            }
         }
         val node = compose.onAllNodes(target)[nth - 1]
         // على شاشة قصيرة قد يكون أسفل ما يظهر من نافذته؛ وما لا يُمرَّر أصلاً يُضغط مكانه

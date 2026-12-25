@@ -3,33 +3,42 @@ package com.madixnexus.android.ui.components
 import android.content.ClipData
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,18 +50,22 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -63,6 +76,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -169,26 +183,39 @@ fun StaleBanner(message: String, onRetry: () -> Unit, modifier: Modifier = Modif
 
 enum class NoticeKind { Success, Error, Info, Warning }
 
-data class Notice(val text: String, val kind: NoticeKind = NoticeKind.Success, val action: String? = null, val onAction: (() -> Unit)? = null, val id: Long = System.nanoTime())
+data class Notice(
+    val text: String, val kind: NoticeKind = NoticeKind.Success, val action: String? = null, val onAction: (() -> Unit)? = null,
+    val id: Long = System.nanoTime(), internal val window: Any? = null,
+)
 
 @Stable
 class NoticeState {
     var current by mutableStateOf<Notice?>(null)
         private set
 
+    /** النوافذ المفتوحة بترتيب فتحها */
+    private val windows = mutableStateListOf<Any>()
+
     fun show(text: String?, kind: NoticeKind = NoticeKind.Success, action: String? = null, onAction: (() -> Unit)? = null) {
         if (text.isNullOrBlank()) return
-        current = Notice(Fmt.prose(text), kind, action, onAction)
+        current = Notice(Fmt.prose(text), kind, action, onAction, window = windows.lastOrNull())
     }
 
     fun error(text: String?) = show(text, NoticeKind.Error)
     fun dismiss() { current = null }
+
+    /** ما يُعرض في [window]: ما ظهر وهي أعلى النوافذ. وفي الصفحة (null) الباقي، ومنه ما أُغلقت نافذته */
+    internal fun shownIn(window: Any?): Notice? = current?.takeIf { n -> n.window.takeIf { it in windows } === window }
+
+    internal fun opened(window: Any) = windows.add(window)
+    internal fun closed(window: Any) = windows.remove(window)
 }
 
 val LocalNotice = staticCompositionLocalOf { NoticeState() }
 
 private val NoticeShape = RoundedCornerShape(22.dp)
 
+/** التنبيه أعلى الصفحة؛ وما كان لنافذة مفتوحة يظهر فيها، لأن الصفحة تحتها مموّهة */
 @Composable
 fun NoticeHost(state: NoticeState) {
     val n = state.current
@@ -198,46 +225,68 @@ fun NoticeHost(state: NoticeState) {
             if (state.current?.id == n.id) state.dismiss()
         }
     }
-    val c = Theme.c
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
-        AnimatedVisibility(n != null, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
-            val shown = n ?: return@AnimatedVisibility
-            val tint = when (shown.kind) {
-                NoticeKind.Success -> c.success
-                NoticeKind.Error -> c.danger
-                NoticeKind.Info -> c.info
-                NoticeKind.Warning -> c.warning
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .dropShadow(NoticeShape) { radius = 28.dp.toPx(); offset = Offset(0f, 12.dp.toPx()); color = Color.Black; alpha = if (c.dark) 0.55f else 0.22f }
-                    .frost(NoticeShape)
-                    .clip(NoticeShape)
-                    .border(1.dp, tint.copy(alpha = 0.35f), NoticeShape)
-                    .clickable { state.dismiss() }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    when (shown.kind) {
-                        NoticeKind.Success -> Lucide.CircleCheck
-                        NoticeKind.Error -> Lucide.CircleAlert
-                        NoticeKind.Info -> Lucide.Info
-                        NoticeKind.Warning -> Lucide.TriangleAlert
-                    }, null, tint = tint, modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(shown.text, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
-                if (shown.action != null) {
-                    Text(
-                        shown.action, style = Theme.t.bodyStrong, color = c.primary,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { shown.onAction?.invoke(); state.dismiss() }.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-            }
+        NoticeSlot(state, null, slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut())
+    }
+}
+
+/** مكان تنبيهات [window]؛ يبقى نصها ظاهراً حتى تكتمل حركة اختفائها */
+@Composable
+private fun NoticeSlot(state: NoticeState, window: Any?, enter: EnterTransition, exit: ExitTransition, modifier: Modifier = Modifier) {
+    val n = state.shownIn(window)
+    val last = remember { arrayOfNulls<Notice>(1) }
+    if (n != null) last[0] = n
+    AnimatedVisibility(n != null, modifier, enter, exit) { last[0]?.let { NoticeCard(it) { state.dismiss() } } }
+}
+
+@Composable
+private fun NoticeCard(n: Notice, onDismiss: () -> Unit) {
+    val c = Theme.c
+    val tint = when (n.kind) {
+        NoticeKind.Success -> c.success
+        NoticeKind.Error -> c.danger
+        NoticeKind.Info -> c.info
+        NoticeKind.Warning -> c.warning
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .dropShadow(NoticeShape) { radius = 28.dp.toPx(); offset = Offset(0f, 12.dp.toPx()); color = Color.Black; alpha = if (c.dark) 0.55f else 0.22f }
+            .frost(NoticeShape)
+            .clip(NoticeShape)
+            .border(1.dp, tint.copy(alpha = 0.35f), NoticeShape)
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            when (n.kind) {
+                NoticeKind.Success -> Lucide.CircleCheck
+                NoticeKind.Error -> Lucide.CircleAlert
+                NoticeKind.Info -> Lucide.Info
+                NoticeKind.Warning -> Lucide.TriangleAlert
+            }, null, tint = tint, modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(n.text, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+        if (n.action != null) {
+            Text(
+                n.action, style = Theme.t.bodyStrong, color = c.primary,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { n.onAction?.invoke(); onDismiss() }.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
         }
     }
+}
+
+/** النافذة المفتوحة: ما يظهر من تنبيهات وهي أعلى النوافذ يُعرض في [NoticeSlot] الذي فيها */
+@Composable
+private fun rememberNoticeWindow(state: NoticeState): Any {
+    val window = remember { Any() }
+    DisposableEffect(state, window) {
+        state.opened(window)
+        onDispose { state.closed(window) }
+    }
+    return window
 }
 
 // ---------------------------------------------------------------------
@@ -255,7 +304,7 @@ fun Confirm(
     onConfirm: () -> Unit,
 ) {
     val c = Theme.c
-    FrostDialog(onDismiss) {
+    GlassDialog(onDismiss) {
         IconOrb(icon, if (danger) c.danger else c.primary, size = 52.dp, shape = CircleShape)
         Spacer(Modifier.height(14.dp))
         Text(Fmt.prose(title), style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
@@ -271,13 +320,37 @@ fun Confirm(
     }
 }
 
-/** نافذة وسط الشاشة من جليد مصنفر، وما فيها من زجاج طبقات شفافة فوقه */
+/**
+ * نافذة زجاج وسط الشاشة، وما فيها من زجاج طبقات شفافة فوقها. الصفحة خلفها مموّهة، ولمسها يغلق النافذة.
+ * [width] أقصى عرضها. وما زاد من محتواها عن الشاشة (هاتف بالعرض، خط كبير) يتمرّر فيها.
+ */
 @Composable
-fun FrostDialog(onDismiss: () -> Unit, properties: DialogProperties = DialogProperties(), padding: Dp = 22.dp, align: Alignment.Horizontal = Alignment.CenterHorizontally, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismiss, properties) {
-        Column(Modifier.fillMaxWidth().frost(DialogShape).clip(DialogShape).padding(padding), horizontalAlignment = align) {
-            val column = this
-            CompositionLocalProvider(LocalOnGlass provides true) { column.content() }
+fun GlassDialog(onDismiss: () -> Unit, padding: PaddingValues = PaddingValues(22.dp), width: Dp = 380.dp, content: @Composable ColumnScope.() -> Unit) {
+    val notice = LocalNotice.current
+    val floor = rememberWindowFloor()
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, scrimAlpha = 0f)) {
+        ClearWindow()
+        val window = rememberNoticeWindow(notice)
+        val close by rememberUpdatedState(onDismiss)
+        Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { close() } }.safeDrawingPadding()) {
+            Column(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 22.dp, vertical = 8.dp)
+                    .widthIn(max = width)
+                    .fillMaxWidth()
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    .window(DialogShape, shade = true)
+                    .hazy(DialogShape) { floor.depth }
+                    .clip(DialogShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(padding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val column = this
+                CompositionLocalProvider(LocalContentColor provides Theme.c.text, LocalOnGlass provides true, LocalFloor provides floor) { column.content() }
+            }
+            NoticeSlot(notice, window, slideInVertically { -it } + fadeIn(), slideOutVertically { -it } + fadeOut(), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
 }
@@ -285,7 +358,7 @@ fun FrostDialog(onDismiss: () -> Unit, properties: DialogProperties = DialogProp
 val DialogShape = RoundedCornerShape(30.dp)
 private val SheetShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
 
-/** لوحة سفلية بعنوان ومحتوى قابل للتمرير؛ scroll = false حين يكون في المحتوى قائمة تمرّر نفسها */
+/** لوحة سفلية من زجاج بعنوان ومحتوى قابل للتمرير؛ scroll = false حين يكون في المحتوى قائمة تمرّر نفسها */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Sheet(title: String, onDismiss: () -> Unit, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
@@ -293,20 +366,30 @@ fun Sheet(title: String, onDismiss: () -> Unit, scroll: Boolean = true, content:
     val state = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     // النافذة تُقاس أول مرة باتجاه لغة الهاتف ثم باتجاه التطبيق، فتبقى المبالغ في الصفوف متساوية الارتفاع مقلوبة: الاتجاه ثابت من البداية
     val direction = LocalLayoutDirection.current
+    val notice = LocalNotice.current
+    // الصفحة تتموّه مع صعود اللوحة، وتصفو مع نزولها لا بعد اختفائها
+    val floor = rememberWindowFloor(state.targetValue != SheetValue.Hidden)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
-        containerColor = c.raised,
+        containerColor = Color.Transparent,
         contentColor = c.text,
+        scrimColor = Color.Transparent,
         shape = SheetShape,
-        // المقبض والهوامش بداخل المحتوى: الجليد المصنفر يغطي اللوحة من حافتها إلى أسفل الشاشة
+        // المقبض والهوامش بداخل المحتوى: الزجاج يغطي اللوحة من حافتها إلى أسفل الشاشة
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        CompositionLocalProvider(LocalLayoutDirection provides direction, LocalOnGlass provides true) {
+        ClearWindow()
+        val window = rememberNoticeWindow(notice)
+        CompositionLocalProvider(LocalLayoutDirection provides direction, LocalOnGlass provides true, LocalFloor provides floor) {
             // شريط الحالة فوق اللوحة الطويلة، ولوحة المفاتيح وأزرار الهاتف تحت محتواها: ما يُكتب فيه يبقى ظاهراً
-            Column(Modifier.fillMaxWidth().frost(SheetShape).windowInsetsPadding(BottomSheetDefaults.modalWindowInsets), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().window(SheetShape, sink = 60.dp).hazy(SheetShape) { floor.depth }.windowInsetsPadding(BottomSheetDefaults.modalWindowInsets),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Box(Modifier.padding(top = 10.dp).width(40.dp).height(4.dp).clip(CircleShape).background(c.strokeStrong))
+                NoticeSlot(notice, window, expandVertically() + fadeIn(), shrinkVertically() + fadeOut(), Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
                 Column(
                     Modifier
                         .fillMaxWidth()

@@ -3,6 +3,7 @@ package com.madixnexus.android.ui.shell
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +40,7 @@ import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.hazy
 import com.madixnexus.android.ui.components.rememberBehind
 import com.madixnexus.android.ui.components.seenThrough
 import com.madixnexus.android.ui.nav.SettingsR
@@ -79,6 +82,10 @@ fun MainShell() {
     val behind = rememberBehind()
     val density = LocalDensity.current
     val c = Theme.c
+    // الصفحة خلف القائمة مموّهة بقدر ما خرج منها، وخلف الاختصارات ما دامت مفتوحة
+    var menuWidth by remember { mutableIntStateOf(0) }
+    val menuOut = { drawer.currentOffset.let { if (menuWidth == 0 || it.isNaN()) 0f else (1f + it / menuWidth).coerceIn(0f, 1f) } }
+    val quickOut = animateFloatAsState(if (orb && !dock.hidden) 1f else 0f, tween(320), label = "quick")
     // زر القائمة في شاشات التبويبات
     val openMenu: () -> Unit = remember {
         {
@@ -101,18 +108,18 @@ fun MainShell() {
 
     ModalNavigationDrawer(
         drawerContent = {
-            if (menu) SideMenu(drawer, tabs, tab, onOpen = ::open, onClose = { scope.launch { drawer.close() } }, onSettings = { open(SettingsR) })
+            if (menu) SideMenu(drawer, tabs, tab, Modifier.onSizeChanged { menuWidth = it.width }, onOpen = ::open, onClose = { scope.launch { drawer.close() } }, onSettings = { open(SettingsR) })
             else Box(Modifier.width(1.dp).fillMaxHeight())
         },
         drawerState = drawer,
         gesturesEnabled = menu && menuShown,
-        scrimColor = Color.Black.copy(alpha = if (c.dark) 0.5f else 0.32f),
+        scrimColor = Color.Transparent,
     ) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().hazy(bare = true, depth = menuOut)) {
             CompositionLocalProvider(LocalDock provides dock) {
                 AnimatedContent(
                     targetState = tab,
-                    modifier = Modifier.seenThrough(behind),
+                    modifier = Modifier.hazy(bare = true, cover = 0.62f) { quickOut.value }.seenThrough(behind),
                     // الصفحات شفافة فوق خلفية واحدة: القديمة تختفي قبل أن تظهر الجديدة
                     transitionSpec = { fadeIn(tween(220, delayMillis = 90)) togetherWith fadeOut(tween(90)) },
                     label = "tab",

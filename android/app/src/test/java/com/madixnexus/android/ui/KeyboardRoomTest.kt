@@ -124,7 +124,7 @@ class KeyboardRoomTest {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
                 MadixTheme(ThemeMode.Light) {
                     val drawer = rememberDrawerState(DrawerValue.Open)
-                    ModalNavigationDrawer({ SideMenu(drawer, emptyList(), Tab.Home, {}, {}, {}) }, drawerState = drawer) { Box {} }
+                    ModalNavigationDrawer({ SideMenu(drawer, emptyList(), Tab.Home, onOpen = {}, onClose = {}, onSettings = {}) }, drawerState = drawer) { Box {} }
                 }
             }
         }

@@ -13,15 +13,19 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -43,6 +47,7 @@ import com.madixnexus.android.ui.theme.Palette
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** أنواع الزجاج: بطاقة، وزر دائري، وعنصر بارز (التبويب المختار مثلاً) */
@@ -62,8 +67,32 @@ fun Modifier.glass(shape: Shape = CardShape, pane: Pane = Pane.Card, tint: Color
 /** الخلفية نفسها فوق ما يمرّ تحتها وحافتها تذوب: تخفي المحتوى خلف العنوان بلا حد ظاهر، لأن الخلفية ثابتة مكانها */
 fun Modifier.veil(fade: Dp, bottom: Boolean = false, strength: () -> Float = { 1f }): Modifier = this then VeilElement(fade, bottom, strength)
 
-/** سطح الأوراق والنوافذ والقوائم المنسدلة: جليد مصنفر لا يبين ما خلفه، يُقرأ فوقه أي نص */
-fun Modifier.frost(shape: Shape): Modifier = this then FrostElement(shape)
+/** سطح التنبيهات وما يطفو فوق صفحة واضحة: جليد مصنفر لا يبين ما خلفه، يُقرأ فوقه أي نص */
+fun Modifier.frost(shape: Shape): Modifier = this then FrostElement(shape, clear = false, sink = 0.dp, shade = false)
+
+/**
+ * سطح النوافذ: زجاج يشفّ عمّا خلفه، وما خلفه مموّه أصلاً ([hazy]). قبل أندرويد 12 لا تمويه، فهو جليد مصنفر.
+ * [sink] ما ينزل منه تحت أسفل الشاشة فلا يظهر له حد هناك، و[shade] ظله حوله.
+ */
+fun Modifier.window(shape: Shape, sink: Dp = 0.dp, shade: Boolean = false): Modifier = this then FrostElement(shape, LiveBlur, sink, shade)
+
+/**
+ * ما بداخله يُرى من خلف زجاج بقدر [depth]: مموّه وعليه لون الخلفية. صفر كما هو، وواحد كله.
+ * [bare]: ما بداخله شفاف فوق الخلفية، فتتموّه هي معه. و[cover] ما تغطيه الخلفية منه، وإلا فما يناسب الوضع.
+ */
+fun Modifier.hazy(shape: Shape = RectangleShape, bare: Boolean = false, cover: Float = Float.NaN, depth: () -> Float): Modifier =
+    this then HazeElement(shape, bare, cover, depth) then Modifier.graphicsLayer {
+        val d = depth().coerceIn(0f, 1f)
+        val r = blurRadius(HazeSigma.toPx() * d)
+        renderEffect = if (LiveBlur && d > 0f) BlurEffect(r, r, TileMode.Clamp) else null
+        this.shape = shape
+        clip = d > 0f
+    }
+
+/** تمويه ما يُرسم حياً متاح من أندرويد 12 */
+internal val LiveBlur get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+private val HazeSigma = 11.dp
 
 // ---------------------------------------------------------------------
 // ألوان الزجاج في كل وضع
@@ -72,6 +101,8 @@ fun Modifier.frost(shape: Shape): Modifier = this then FrostElement(shape)
 internal class Look(
     val fill: IntArray, val lit: IntArray, val rim: IntArray, val gloss: Int, val pool: Int,
     val shade: Color, val shadeAlpha: Float, val frost: IntArray, val solid: Int? = null,
+    // النوافذ: لون زجاجها، ثم ما يغطي ما تحتها من لون الخلفية (مموّهاً، وبلا تمويه) ومن الظل
+    val pane: IntArray, val cover: Float, val bareCover: Float, val dusk: Color,
 )
 
 private fun white(a: Float) = Color.White.copy(alpha = a).toArgb()
@@ -83,6 +114,7 @@ internal val LightLook = Look(
     gloss = white(0.75f), pool = white(0.34f),
     shade = Color(0xFF0A3278), shadeAlpha = 0.46f,
     frost = intArrayOf(white(0.80f), white(0.66f), white(0.72f)),
+    pane = intArrayOf(white(0.78f), white(0.58f), white(0.66f)), cover = 0.44f, bareCover = 0.84f, dusk = Color(0x1A0B2B66),
 )
 internal val DarkLook = Look(
     fill = intArrayOf(white(0.115f), white(0.045f), white(0.07f)),
@@ -91,6 +123,7 @@ internal val DarkLook = Look(
     gloss = white(0.20f), pool = white(0.04f),
     shade = Color.Black, shadeAlpha = 0.62f,
     frost = intArrayOf(Color(0xE6152847).toArgb(), Color(0xEB0D1B36).toArgb(), Color(0xEB0F1F3D).toArgb()),
+    pane = intArrayOf(Color(0xB81C335C).toArgb(), Color(0xC20E1D3B).toArgb(), Color(0xBD142547).toArgb()), cover = 0.42f, bareCover = 0.84f, dusk = Color(0x4D000814),
 )
 internal val BlackLook = Look(
     fill = intArrayOf(white(0.10f), white(0.055f), white(0.07f)),
@@ -100,6 +133,7 @@ internal val BlackLook = Look(
     shade = Color.Black, shadeAlpha = 0f,
     frost = intArrayOf(Color(0xFF141A26).toArgb(), Color(0xFF0C1019).toArgb(), Color(0xFF0E131D).toArgb()),
     solid = Color.Black.toArgb(),
+    pane = intArrayOf(Color(0xD61A2130).toArgb(), Color(0xE00E131D).toArgb(), Color(0xDB131924).toArgb()), cover = 0f, bareCover = 0f, dusk = Color(0x99000000),
 )
 
 internal val Palette.black get() = dark && bg == Color.Black
@@ -250,7 +284,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         val dp = scope.density
         val canvas = scope.drawContext.canvas.nativeCanvas
         // الظل: عريض تحت البطاقة، وخفيف حولها. ما على زجاج لا يلقي ظلاً عريضاً
-        if (shade && look.shadeAlpha > 0f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) shadow(canvas, f, look, dp, wide = !onGlass, hollow = ice == null)
+        if (shade) shadow(canvas, f, look, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = ice == null)
         when {
             ice != null -> f.fill(
                 canvas,
@@ -273,23 +307,26 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         f.edge(canvas, 1.2f * dp, paint { shader = rim })
         if (tint != Color.Unspecified) f.edge(canvas, 1f * dp, paint { color = palette.mark(tint).copy(alpha = if (palette.dark) 0.42f else 0.34f).toArgb() })
     }
+}
 
-    private fun shadow(canvas: android.graphics.Canvas, f: Cut, look: Look, dp: Float, wide: Boolean, hollow: Boolean) = canvas.withSave {
+/** ظل عريض تحت السطح ([wide]) وآخر خفيف حوله؛ و[hollow]: تحت زجاج شفاف لا يُرى إلا خارج حدوده */
+private fun shadow(canvas: android.graphics.Canvas, f: Cut, look: Look, dp: Float, wide: Boolean, lift: Float, hollow: Boolean) {
+    if (look.shadeAlpha <= 0f || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    canvas.withSave {
         val w = f.size.width
         val h = f.size.height
         if (hollow) {
-            // تحت زجاج شفاف لا يُرى الظل إلا خارج حدوده
             val hole = f.path ?: android.graphics.Path().apply { addRoundRect(0f, 0f, w, h, f.radius, f.radius, android.graphics.Path.Direction.CW) }
             clipOutPath(hole)
         }
         val inset = min(22f * dp, w * 0.22f)
-        if (wide && pane != Pane.Round && h > 30 * dp) {
+        if (wide && h > 30 * dp) {
             val top = min(inset, h * 0.4f)
             val r = (f.radius - inset * 0.4f).coerceAtLeast(6 * dp)
             drawRoundRect(
                 inset, top + 22 * dp, w - inset, h - top + 22 * dp, r, r,
                 paint {
-                    color = look.shade.copy(alpha = look.shadeAlpha * pane.lift).toArgb()
+                    color = look.shade.copy(alpha = look.shadeAlpha * lift).toArgb()
                     maskFilter = Blur.wide(dp)
                 },
             )
@@ -460,34 +497,94 @@ private class VeilNode(var fade: Dp, var bottom: Boolean, var strength: () -> Fl
 }
 
 // ---------------------------------------------------------------------
-// الجليد المصنفر
+// ما تحت النوافذ، وأسطح النوافذ نفسها
 // ---------------------------------------------------------------------
 
-private data class FrostElement(val shape: Shape) : ModifierNodeElement<FrostNode>() {
-    override fun create() = FrostNode(shape)
-    override fun update(node: FrostNode) {
+private data class HazeElement(val shape: Shape, val bare: Boolean, val cover: Float, val depth: () -> Float) : ModifierNodeElement<HazeNode>() {
+    override fun create() = HazeNode(shape, bare, cover, depth)
+    override fun update(node: HazeNode) {
         node.shape = shape
+        node.bare = bare
+        node.cover = cover
+        node.depth = depth
         node.invalidateDraw()
     }
 
+    override fun InspectorInfo.inspectableProperties() {
+        name = "hazy"
+    }
+}
+
+private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, var depth: () -> Float) : Placed() {
+    override fun ContentDrawScope.draw() {
+        val d = depth().coerceIn(0f, 1f)
+        if (d <= 0f || size.minDimension <= 0f) return drawContent()
+        val look = lookOf(currentValueOf(LocalPalette))
+        val ice = currentValueOf(LocalScene)?.ice
+        val f = Cut(shape.createOutline(size, layoutDirection, this), size)
+        val canvas = drawContext.canvas.nativeCanvas
+        fun ground(strength: Float) {
+            if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
+        }
+        if (bare) ground(1f)
+        drawContent()
+        // بلا تمويه يُقرأ ما تحت النافذة من خلفها: تغطيه الخلفية أكثر
+        ground(if (!LiveBlur) look.bareCover else if (cover.isNaN()) look.cover else cover)
+        f.fill(canvas, paint { color = look.dusk.copy(alpha = look.dusk.alpha * d).toArgb() })
+    }
+}
+
+private data class FrostElement(val shape: Shape, val clear: Boolean, val sink: Dp, val shade: Boolean) : ModifierNodeElement<FrostNode>() {
+    override fun create() = FrostNode(shape, clear, sink, shade)
+    override fun update(node: FrostNode) = node.set(shape, clear, sink, shade)
     override fun InspectorInfo.inspectableProperties() {
         name = "frost"
     }
 }
 
-private class FrostNode(var shape: Shape) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+private class FrostNode(var shape: Shape, var clear: Boolean, var sink: Dp, var shade: Boolean) : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    private var figure: Cut? = null
+    private var key: Any? = null
+    private var fill: Shader? = null
+    private var rim: Shader? = null
+    private var gloss: Shader? = null
+
+    fun set(shape: Shape, clear: Boolean, sink: Dp, shade: Boolean) {
+        this.shape = shape
+        this.clear = clear
+        this.sink = sink
+        this.shade = shade
+        key = null
+        invalidateDraw()
+    }
+
+    private fun DrawScope.prepare(look: Look): Cut {
+        val now = listOf(size, layoutDirection, density, look)
+        figure?.takeIf { key == now }?.let { return it }
+        val box = Size(size.width, size.height + sink.toPx())
+        fill = slope(box.width, box.height, 165.0, if (clear) look.pane else look.frost, FillStops)
+        rim = slope(box.width, box.height, 135.0, look.rim, RimStops)
+        gloss = LinearGradient(0f, 0f, 0f, 16 * density, look.gloss, look.gloss and 0xFFFFFF, Shader.TileMode.CLAMP)
+        key = now
+        return Cut(shape.createOutline(box, layoutDirection, this), box).also { figure = it }
+    }
+
     override fun ContentDrawScope.draw() {
         if (size.minDimension <= 0f) return drawContent()
         val palette = currentValueOf(LocalPalette)
         val look = lookOf(palette)
-        val f = Cut(shape.createOutline(size, layoutDirection, this), size)
+        val f = prepare(look)
         val canvas = drawContext.canvas.nativeCanvas
-        val ice = currentValueOf(LocalScene)?.ice
-        f.fill(canvas, paint { color = palette.raised.toArgb() })
-        // أسفل الخلفية هو ما تجلس عليه الأوراق عادة
-        if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(Offset(0f, (ice.size.height - size.height).coerceAtLeast(0f))) })
-        f.fill(canvas, paint { shader = slope(size.width, size.height, 165.0, look.frost, FillStops) })
+        if (shade) shadow(canvas, f, look, density, wide = true, lift = 1f, hollow = clear)
+        if (!clear) {
+            f.fill(canvas, paint { color = palette.raised.toArgb() })
+            // أسفل الخلفية هو ما تجلس عليه النوافذ عادة
+            val ice = currentValueOf(LocalScene)?.ice
+            if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(Offset(0f, (ice.size.height - size.height).coerceAtLeast(0f))) })
+        }
+        f.fill(canvas, paint { shader = fill })
+        if (clear) f.edge(canvas, 1.6f * density, paint { shader = gloss })
         drawContent()
-        f.edge(canvas, 1.2f * density, paint { shader = slope(size.width, size.height, 135.0, look.rim, RimStops) })
+        f.edge(canvas, 1.2f * density, paint { shader = rim })
     }
 }

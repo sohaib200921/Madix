@@ -315,11 +315,19 @@ object Fmt {
 
     /** «ديسمبر 2026»: أسماء الشهور كما في الموقع وما يرسله الخادم */
     fun month(ym: String): String {
-        val months = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
         val parts = ym.split("-")
         val m = parts.getOrNull(1)?.toIntOrNull() ?: return ym
-        return "${months[(m - 1).coerceIn(0, 11)]} ${parts[0]}"
+        return "${MonthNames[(m - 1).coerceIn(0, 11)]} ${parts[0]}"
     }
+
+    /** «25 ديسمبر 2026» */
+    fun longDate(d: LocalDate): String = "${d.dayOfMonth} ${MonthNames[d.monthValue - 1]} ${d.year}"
+
+    /** «الجمعة» */
+    fun weekday(d: LocalDate): String = DayNames[d.dayOfWeek.value % 7]
+
+    private val MonthNames = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+    private val DayNames = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
 
     /** رقم لحقل إدخال: بلا فواصل آلاف ولا أصفار زائدة (150 أو 37.5) */
     fun plain(v: Double?): String {
