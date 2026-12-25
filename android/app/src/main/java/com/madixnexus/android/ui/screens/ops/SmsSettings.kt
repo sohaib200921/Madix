@@ -355,7 +355,7 @@ fun SmsSettingsScreen() {
                         }
                         AnimatedVisibility(!on && text.text.isNotBlank()) {
                             Text(
-                                text.text, style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                text.text, style = Theme.t.caption, color = c.textFaint, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(top = 10.dp),
                             )
                         }

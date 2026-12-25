@@ -1,0 +1,7 @@
+# keys and passwords never go into this public repository
+*.jks
+*.keystore
+*.p12
+signing.properties
+local.properties
+__pycache__/

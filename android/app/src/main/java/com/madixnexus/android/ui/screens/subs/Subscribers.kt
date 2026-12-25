@@ -63,8 +63,10 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.chipSpot
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberChipTrack
 import com.madixnexus.android.ui.components.rememberExporter
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.l
@@ -235,8 +237,9 @@ private fun Pulse(value: String, label: String, color: Color, live: Boolean = fa
 @Composable
 private fun StateRail(selected: String, counts: SubscriberCounts?, onSelect: (String) -> Unit) {
     val c = Theme.c
+    val track = rememberChipTrack(selected)
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().horizontalScroll(track.scroll).padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         States.forEach { (key, label) ->
@@ -246,6 +249,7 @@ private fun StateRail(selected: String, counts: SubscriberCounts?, onSelect: (St
             val stroke by animateColorAsState(if (on) color.copy(alpha = 0.55f) else c.stroke, label = "rail-b")
             Row(
                 Modifier
+                    .chipSpot(track, key)
                     .clip(ChipShape)
                     .background(bg)
                     .border(1.dp, stroke, ChipShape)

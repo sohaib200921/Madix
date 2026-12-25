@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -358,8 +357,9 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
 @Composable
 fun FilterChips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier, counts: Map<String, Int> = emptyMap()) {
     val c = Theme.c
+    val track = rememberChipTrack(selected, options.size)
     Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+        modifier.fillMaxWidth().horizontalScroll(track.scroll).padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEach { (key, label) ->
@@ -367,6 +367,7 @@ fun FilterChips(options: List<Pair<String, String>>, selected: String, onSelect:
             val bg by animateColorAsState(if (on) c.primary else c.surfaceHigh, label = "chip")
             Row(
                 Modifier
+                    .chipSpot(track, key)
                     .clip(ChipShape)
                     .background(bg)
                     .border(1.dp, if (on) Color.Transparent else c.stroke, ChipShape)

@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -79,9 +77,11 @@ import com.madixnexus.android.ui.components.StatTile
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.TileRows
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.chipSpot
 import com.madixnexus.android.ui.components.loaded
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberChipTrack
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.OutageR
@@ -251,23 +251,22 @@ private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -
 internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected: String, onSelect: (String) -> Unit) {
     val c = Theme.c
     val shape = RoundedCornerShape(18.dp)
+    val track = rememberChipTrack(selected, tabs.size)
     Row(
         Modifier
             .fillMaxWidth()
             .clip(shape)
             .background(c.surfaceHigh)
             .border(1.dp, c.stroke, shape)
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(track.scroll)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         tabs.forEach { (key, label, icon) ->
             val on = key == selected
-            val spot = remember { BringIntoViewRequester() }
-            LaunchedEffect(on) { if (on) spot.bringIntoView() }
             Row(
                 Modifier
-                    .bringIntoViewRequester(spot)
+                    .chipSpot(track, key)
                     .clip(RoundedCornerShape(14.dp))
                     .background(if (on) c.surface else Color.Transparent)
                     .then(if (on) Modifier.border(1.dp, c.stroke, RoundedCornerShape(14.dp)) else Modifier)
