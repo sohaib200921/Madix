@@ -1,5 +1,6 @@
 package com.madixnexus.android.ui.screens.designs
 
+import com.madixnexus.android.ui.components.DayNight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -183,7 +184,7 @@ fun DesignsScreen() {
                 val on = liked
                 RoundIcon(if (on) Lucide.HeartFill else Lucide.Heart, { filter(!on) }, tint = if (on) c.danger else c.text, label = if (on) "كل التصاميم" else "المفضلة")
             }
-            DayNight(dark) { dark = it }
+            DayNight(dark, "معاينة الوضع الفاتح", "معاينة الوضع الداكن") { night, _ -> dark = night }
         },
         bottomBar = {
             ActionBar {
@@ -355,35 +356,6 @@ private fun Name(design: Design, s: Session, fresh: Boolean, trying: Boolean, on
         )
     }
 }
-
-/** مفتاح المعاينة بين الفاتح والداكن */
-@Composable
-private fun DayNight(dark: Boolean, onChange: (Boolean) -> Unit) {
-    val c = Theme.c
-    val x by animateDpAsState(if (dark) Side else 0.dp, spring(dampingRatio = 0.75f, stiffness = 500f), label = "sun")
-    Box(Modifier.width(Side * 2 + 6.dp).height(44.dp).trough().padding(3.dp)) {
-        Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(Side).fillMaxHeight().glass(CircleShape, Pane.Thumb))
-        Row(Modifier.fillMaxSize()) {
-            listOf(false to Lucide.Sun, true to Lucide.Moon).forEach { (night, icon) ->
-                Box(
-                    Modifier
-                        .width(Side)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .clickable { onChange(night) }
-                        .semantics {
-                            contentDescription = if (night) "معاينة الوضع الداكن" else "معاينة الوضع الفاتح"
-                            selected = night == dark
-                            role = Role.RadioButton
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(icon, null, tint = if (night == dark) c.primary else c.textDim, modifier = Modifier.size(18.dp)) }
-            }
-        }
-    }
-}
-
-private val Side: Dp = 38.dp
 
 /** اختيار تصميم لوضع واحد */
 @Composable

@@ -1,5 +1,7 @@
 package com.madixnexus.android.ui.theme
 
+import androidx.annotation.StyleRes
+import com.madixnexus.android.R
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -50,6 +52,14 @@ val Session.dayDesign: Design get() = Designs.of(design)
 
 /** تصميم الوضع الداكن: تصميم الفاتح نفسه ما لم يُختر له غيره */
 val Session.nightDesign: Design get() = Designs.of(designNight ?: design)
+
+/** ثيم شاشة النظام قبل الإقلاع المتحرك، بلون ما سيُعرض (صفر: الأصلي) */
+@StyleRes
+fun Session.splash(systemDark: Boolean): Int = when {
+    theme == ThemeMode.Black -> R.style.Theme_Madix_Splash_Black
+    theme.isDark(systemDark) -> nightDesign.splash
+    else -> dayDesign.splash
+}
 
 /** تصاميم لم يفتحها المستخدم في المكتبة بعد */
 fun Session.newDesigns(): Set<String> =
@@ -113,8 +123,8 @@ fun Session.shownMode(trial: Trial?): ThemeMode = if (trial == null) theme else 
 /** الوضع الذي يُعتمد مع تصميم عُرض [dark]؛ والتلقائي يبقى تلقائياً، ولا شيء إن كان هو الحالي */
 fun Session.modeWith(dark: Boolean, darkNow: Boolean): ThemeMode? = modeFor(dark).takeIf { theme != ThemeMode.System && dark != darkNow }
 
-/** داكن المستخدم: الأسود إن كان اختاره */
-fun Session.modeFor(dark: Boolean): ThemeMode = if (!dark) ThemeMode.Light else if (theme == ThemeMode.Black) ThemeMode.Black else ThemeMode.Dark
+/** داكن المستخدم: الأسود إن كان آخر ما اختاره */
+fun Session.modeFor(dark: Boolean): ThemeMode = if (!dark) ThemeMode.Light else if (theme == ThemeMode.Black || black) ThemeMode.Black else ThemeMode.Dark
 
 /** ثيم التطبيق كما اختاره المستخدم أو كما يجرّبه الآن، والانتقال بينهما */
 @Composable

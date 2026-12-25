@@ -72,8 +72,8 @@ import kotlinx.coroutines.launch
 // اختصارات النواة: يختارها المستخدم ويرتبها من كل ما تسمح به صلاحياته، كاختصارات الموقع
 // ---------------------------------------------------------------------
 
-/** أكثر ما يتسع له القوس فوق النواة */
-internal const val QuickMax = 6
+/** أكثر ما يُحمل على العجلة حول النواة */
+internal const val QuickMax = 12
 
 private val QuickDefaults = listOf("بيع", "فحص كرت", "توليد", "مشترك", "MikroTik")
 
@@ -95,16 +95,14 @@ internal fun quickCatalog(s: Session, c: Palette): List<ModuleGroup> {
     return listOf(ModuleGroup("إجراءات", actions)) + rest
 }
 
-/** الاختصارات قبل أي تخصيص. الزيارة لفني لا يبيع ولا يولّد: مكانها شاغر بين إجراءات غيره */
-internal fun quickDefaults(all: List<Module>): List<Module> {
-    val first = all.filter { it.label in QuickDefaults }
-    return first + all.filter { (it.label == "زيارة" && first.size < 5) || it.label == "بحث" }
-}
+/** الاختصارات قبل أي تخصيص: كل الإجراءات، وأكثرها استعمالاً أولها */
+internal fun quickDefaults(groups: List<ModuleGroup>): List<Module> = groups.first().items.sortedBy { it.label !in QuickDefaults }.take(QuickMax)
 
 /** ما يظهر فوق النواة: اختيار المستخدم مما بقي متاحاً له، وإلا الافتراضية */
 internal fun quickActions(s: Session, c: Palette): List<Module> {
-    val all = quickCatalog(s, c).flatMap { it.items }
-    return s.quick.mapNotNull { name -> all.firstOrNull { it.label == name } }.take(QuickMax).ifEmpty { quickDefaults(all) }
+    val groups = quickCatalog(s, c)
+    val all = groups.flatMap { it.items }
+    return s.quick.mapNotNull { name -> all.firstOrNull { it.label == name } }.take(QuickMax).ifEmpty { quickDefaults(groups) }
 }
 
 /** اختيار الاختصارات: ترتيبها بترتيب اختيارها، ورقم كل واحد عليه */
@@ -116,14 +114,16 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val groups = remember(s.user, s.features, c) { quickCatalog(s, c) }
     val all = remember(groups) { groups.flatMap { it.items } }
-    val defaults = remember(all) { quickDefaults(all).map { it.label } }
+    val defaults = remember(groups) { quickDefaults(groups).map { it.label } }
     var picked by rememberSaveable { mutableStateOf(quickActions(s, c).map { it.label }) }
 
     Sheet("تخصيص الاختصارات", onDismiss, scroll = false) {
-        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(QuickMax) { i ->
-                val m = picked.getOrNull(i)?.let { name -> all.firstOrNull { it.label == name } }
-                QuickSlot(m, Modifier.weight(1f)) { if (m != null) picked = picked - m.label }
+        repeat(QuickMax / SlotsInRow) { row ->
+            Row(Modifier.fillMaxWidth().padding(bottom = if (row == QuickMax / SlotsInRow - 1) 14.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                repeat(SlotsInRow) { i ->
+                    val m = picked.getOrNull(row * SlotsInRow + i)?.let { name -> all.firstOrNull { it.label == name } }
+                    QuickSlot(m, Modifier.weight(1f)) { if (m != null) picked = picked - m.label }
+                }
             }
         }
         Hairline()
@@ -149,7 +149,9 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
     }
 }
 
-/** مكان في القوس: اختصار يُزال بلمسه، أو فراغ */
+private const val SlotsInRow = 6
+
+/** مكان على العجلة: اختصار يُزال بلمسه، أو فراغ */
 @Composable
 private fun QuickSlot(m: Module?, modifier: Modifier, onRemove: () -> Unit) {
     val c = Theme.c

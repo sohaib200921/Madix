@@ -7,14 +7,20 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
 
+    <!-- شاشة النظام قبل أن يبدأ التطبيق: أول لحظة من شاشة الإقلاع المتحركة، اللون نفسه والنقطة نفسها في وسطه -->
     <style name="Theme.Madix.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_mark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_dot</item>
         <item name="postSplashScreenTheme">@style/Theme.Madix</item>
     </style>
 
-    <!-- شاشة الإقلاع بلون تصميم الفيروزي من مكتبة التصاميم -->
+    <!-- بلون تصميم الفيروزي من مكتبة التصاميم -->
     <style name="Theme.Madix.Splash.Teal">
         <item name="windowSplashScreenBackground">@color/splash_teal</item>
+    </style>
+
+    <!-- الوضع الأسود في أي تصميم -->
+    <style name="Theme.Madix.Splash.Black">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
     </style>
 </resources>

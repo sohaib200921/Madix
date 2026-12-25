@@ -1,5 +1,6 @@
 package com.madixnexus.android.ui.screens.auth
 
+import com.madixnexus.android.ui.theme.modeFor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -342,6 +343,7 @@ fun LoginScreen() {
     }
 
     LaunchedEffect(bioUsable) {
+        app.opening.await()
         if (bioUsable && !app.auth.manualLogout) biometric()
     }
     // زر الرجوع في الهاتف يعود إلى أول خطوة بدل إغلاق التطبيق
@@ -356,7 +358,7 @@ fun LoginScreen() {
                     TopBar(
                         copy, dark,
                         onLanguage = { scope.launch { app.session.setLoginLang(if (copy.en) "ar" else "en") }; error = null },
-                        onTheme = { scope.launch { app.session.setTheme(if (dark) ThemeMode.Light else ThemeMode.Dark) } },
+                        onTheme = { scope.launch { app.session.setTheme(app.session.current.modeFor(!dark)) } },
                     )
                 }
                 val card = @Composable {

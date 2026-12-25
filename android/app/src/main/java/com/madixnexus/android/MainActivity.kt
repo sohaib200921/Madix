@@ -1,5 +1,10 @@
 package com.madixnexus.android
 
+import android.content.Intent
+import android.os.Build
+import androidx.compose.ui.graphics.Color as Ink
+import com.madixnexus.android.ui.components.animated
+import com.madixnexus.android.ui.theme.splash
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
@@ -20,13 +25,10 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
 import com.madixnexus.android.ui.components.Ices
 import com.madixnexus.android.ui.theme.Looked
-import com.madixnexus.android.ui.theme.dayDesign
-import com.madixnexus.android.ui.theme.isDark
-import com.madixnexus.android.ui.theme.nightDesign
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-/** أطول انتظار للخلفية بعد تحميل الجلسة، بالملّي ثانية */
+/** أطول انتظار للخلفية بعد تحميل الجلسة حين لا إقلاع متحركاً، بالملّي ثانية */
 private const val SPLASH_LIMIT = 700L
 
 /** النشاط الوحيد في التطبيق: يستضيف واجهة Compose بالكامل */
@@ -46,12 +48,22 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         val app = container
+        val opening = app.opening
+        // عند فتح التطبيق من الصفر. ومن أعاده النظام إلى صفحته، أو عاد من المتصفح، أو أطفأ الحركات في هاتفه يدخل مباشرة
+        if (!app.opened && savedInstanceState == null && intent.action == Intent.ACTION_MAIN && animated(this)) opening.begin()
+        // إعدادات الهاتف التي رُسمت بها شاشة النظام: ثيم التطبيق قد يبدّلها بعد لحظات
+        val was = createConfigurationContext(Configuration(resources.configuration))
         // حتى تُحمَّل الجلسة وتُرسم الخلفية بوضعها، ولا تطول إن تأخر الرسم على هاتف ضعيف
         var loadedAt = 0L
         splash.setKeepOnScreenCondition {
             val now = SystemClock.uptimeMillis()
             if (loadedAt == 0L && app.session.current.loaded) loadedAt = now
-            loadedAt == 0L || !Ices.started && now - loadedAt < SPLASH_LIMIT
+            if (opening.playing) !opening.ready else loadedAt == 0L || !Ices.started && now - loadedAt < SPLASH_LIMIT
+        }
+        // تُرفع دون تلاشٍ: تحتها أول لحظة من الإقلاع المتحرك مطابقة لها
+        if (opening.playing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splash.setOnExitAnimationListener {
+            it.remove()
+            opening.handOver()
         }
         // الجلسة قد تكون محمّلة من مهمة خلفية سبقت فتح التطبيق، والتحديث يكتمل ولو أُعيد إنشاء النشاط
         if (!app.opened) {
@@ -68,10 +80,12 @@ class MainActivity : FragmentActivity() {
             val session by app.session.state.collectAsState()
             // شاشة الإقلاع في المرة التالية بلون الثيم المختار
             val systemDark = isSystemInDarkTheme()
-            LaunchedEffect(session.loaded, session.theme, session.design, session.designNight) {
+            val own = session.splash(systemDark)
+            LaunchedEffect(session.loaded) { if (session.loaded) opening.from(Ink(NightMode.ground(was, own))) }
+            LaunchedEffect(session.loaded, session.theme, own) {
                 if (!session.loaded) return@LaunchedEffect
                 NightMode.sync(this@MainActivity, session.theme)
-                NightMode.splash(this@MainActivity, (if (session.theme.isDark(systemDark)) session.nightDesign else session.dayDesign).splash)
+                NightMode.splash(this@MainActivity, own)
             }
             CompositionLocalProvider(LocalApp provides app) {
                 Looked(session, app.looks) { if (session.loaded) MadixRoot() }

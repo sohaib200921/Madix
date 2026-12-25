@@ -73,6 +73,10 @@ data class Session(
     val remember: Boolean = true,
     /** لغة شاشة الدخول وحدها: ar أو en */
     val loginLang: String = "ar",
+    /** داكنه الأسود: يعود إليه من الفاتح بلمسة */
+    val black: Boolean = false,
+    /** أول فتح بعد التثبيت: الصفحات التعريفية قبل تسجيل الدخول */
+    val intro: Boolean = false,
 ) {
     val signedIn: Boolean get() = token != null && user != null
     fun can(vararg perms: String): Boolean {
@@ -116,6 +120,9 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             lastUsername = p[K.lastUsername] ?: "",
             remember = p[K.remember] != "0",
             loginLang = if (p[K.loginLang] == "en") "en" else "ar",
+            // لا شيء محفوظ بعد: من حدّث التطبيق من إصدار سابق استعمله، فلا تظهر له
+            intro = p.asMap().isEmpty(),
+            black = p[K.black]?.let { it == "1" } ?: (p[K.theme] == ThemeMode.Black.name),
         )
         followZone(current.network)
     }
@@ -203,9 +210,22 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(loginLang = v) }
     }
 
+    /** ظهرت الصفحات التعريفية: لا تعود في فتح آخر ولو أُغلق التطبيق قبل آخرها */
+    suspend fun introShown() = edit { it[K.intro] = "1" }
+
+    /** انتهت أو تخطاها */
+    suspend fun introDone() {
+        introShown()
+        _state.update { it.copy(intro = false) }
+    }
+
     suspend fun setTheme(mode: ThemeMode) {
-        edit { it[K.theme] = mode.name }
-        _state.update { it.copy(theme = mode) }
+        val black = if (mode == ThemeMode.Light || mode == ThemeMode.System) current.black else mode == ThemeMode.Black
+        edit {
+            it[K.theme] = mode.name
+            it[K.black] = if (black) "1" else "0"
+        }
+        _state.update { it.copy(theme = mode, black = black) }
     }
 
     /** [night] تصميم الوضع الداكن إن اختلف عن [day] */
@@ -302,5 +322,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val lastUsername = stringPreferencesKey("last_username")
         val remember = stringPreferencesKey("remember")
         val loginLang = stringPreferencesKey("login_lang")
+        val intro = stringPreferencesKey("intro")
+        val black = stringPreferencesKey("theme_black")
     }
 }

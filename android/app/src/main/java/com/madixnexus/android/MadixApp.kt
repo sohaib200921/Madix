@@ -1,6 +1,7 @@
 package com.madixnexus.android
 
 import android.app.Application
+import com.madixnexus.android.ui.opening.Opening
 import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -74,6 +75,9 @@ class AppContainer(context: Context, vault: Vault) {
 
     /** أول فتح للتطبيق في هذا التشغيل: يحدّث أقسام الخادم وبيانات الموظف مرة واحدة */
     var opened = false
+
+    /** شاشة الإقلاع المتحركة */
+    val opening = Opening()
 
     private val booting = Mutex()
 

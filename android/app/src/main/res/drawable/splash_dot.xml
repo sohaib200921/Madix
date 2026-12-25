@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- النقطة التي تبدأ منها شاشة الإقلاع المتحركة (ui/opening): 24dp من أيقونة بمقاس 288dp، نسبةً لا مقاساً، لأن النظام يرسم الأيقونة بمقاسات مختلفة -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android" android:inset="45.8333%">
+    <shape android:shape="oval">
+        <gradient android:angle="315" android:startColor="#FF1E3A8A" android:centerColor="#FF2563EB" android:endColor="#FF06B6D4" />
+    </shape>
+</inset>

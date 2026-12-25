@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
+import androidx.annotation.ColorInt
 import androidx.annotation.StyleRes
+import com.madixnexus.android.R
 import com.madixnexus.android.core.store.ThemeMode
 
 /**
@@ -24,8 +26,16 @@ object NightMode {
         val _ = runCatching { ui.setApplicationNightMode(night) }
     }
 
-    /** شاشة الإقلاع في الفتح القادم بلون التصميم المختار؛ وصفر يعيد الأصلية */
+    /** شاشة النظام في الفتح القادم بلون التصميم المختار؛ وصفر يعيد الأصلية */
     fun splash(activity: Activity, @StyleRes theme: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) activity.splashScreen.setSplashScreenTheme(theme)
+    }
+
+    /** لون شاشة النظام التي فُتح بها التطبيق وثيمها [theme]: يبدأ منه الإقلاع المتحرك. [was] إعدادات الهاتف لحظة الفتح */
+    @ColorInt
+    fun ground(was: Context, @StyleRes theme: Int): Int {
+        val own = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && theme != 0) theme else R.style.Theme_Madix_Splash
+        val a = was.obtainStyledAttributes(own, intArrayOf(androidx.core.splashscreen.R.attr.windowSplashScreenBackground))
+        return a.getColor(0, 0).also { a.recycle() }
     }
 }

@@ -1,5 +1,10 @@
 package com.madixnexus.android.ui
 
+import androidx.compose.runtime.derivedStateOf
+import com.madixnexus.android.core.store.Session
+import com.madixnexus.android.ui.opening.IntroScreen
+import com.madixnexus.android.ui.opening.OpeningStage
+import kotlinx.coroutines.launch
 import android.app.Activity
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
@@ -283,7 +288,7 @@ import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.theme.Theme
 
-private enum class Stage { Login, Lock, Main }
+private enum class Stage { Intro, Login, Lock, Main }
 
 /** جذر الواجهة: الدخول، أو القفل، أو التطبيق */
 @Composable
@@ -292,7 +297,7 @@ fun MadixRoot() {
     val s by app.session.state.collectAsState()
     val notice = remember { NoticeState() }
     val stage = when {
-        !s.signedIn -> Stage.Login
+        !s.signedIn -> if (s.intro) Stage.Intro else Stage.Login
         app.lock.locked -> Stage.Lock
         else -> Stage.Main
     }
@@ -318,30 +323,42 @@ fun MadixRoot() {
     }
 
     CompositionLocalProvider(LocalNotice provides notice) {
-        // خلفية واحدة للتطبيق كله: الصفحات شفافة فوقها وتتبدل وهي ثابتة
-        Backdrop(above = { NoticeHost(notice) }) {
-            AnimatedContent(
-                targetState = stage,
-                transitionSpec = { (fadeIn(tween(360, delayMillis = OUT)) + scaleIn(tween(420, delayMillis = OUT, easing = Smooth), initialScale = 0.97f)) togetherWith fadeOut(tween(OUT)) },
-                label = "stage",
-            ) { st ->
-                when (st) {
-                    Stage.Login -> LoginScreen()
-                    Stage.Lock -> LockScreen()
-                    // إعادة بناء التنقل عند تبديل الشبكة أو المستخدم كي لا تبقى بيانات قديمة
-                    Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
-                }
-            }
-            // توقف الحساب كله على المنصة يغطي التطبيق، وتبقى التنبيهات فوقه
-            val blocked by app.platform.blocked.collectAsState()
-            AnimatedContent(
-                targetState = blocked,
-                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
-                contentKey = { it != null },
-                label = "blocked",
-            ) { b -> if (b != null) BlockedScreen(b) }
+        // خلفية واحدة للتطبيق كله: الصفحات شفافة فوقها وتتبدل وهي ثابتة. وما يصل من تنبيهات وقت الإقلاع يظهر بعده
+        Backdrop(above = { if (!app.opening.playing) NoticeHost(notice) }) {
+            OpeningStage(app.opening) { Stages(stage, s) }
         }
     }
+}
+
+/** الشاشة الحالية: التعريف أول مرة، ثم الدخول أو القفل أو التطبيق */
+@Composable
+private fun Stages(stage: Stage, s: Session) {
+    val app = LocalApp.current
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = { (fadeIn(tween(360, delayMillis = OUT)) + scaleIn(tween(420, delayMillis = OUT, easing = Smooth), initialScale = 0.97f)) togetherWith fadeOut(tween(OUT)) },
+        label = "stage",
+    ) { st ->
+        when (st) {
+            Stage.Intro -> {
+                val shown by remember { derivedStateOf { app.opening.revealed } }
+                LaunchedEffect(shown) { if (shown) app.session.introShown() }
+                IntroScreen(shown) { app.scope.launch { app.session.introDone() } }
+            }
+            Stage.Login -> LoginScreen()
+            Stage.Lock -> LockScreen()
+            // إعادة بناء التنقل عند تبديل الشبكة أو المستخدم كي لا تبقى بيانات قديمة
+            Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
+        }
+    }
+    // توقف الحساب كله على المنصة يغطي التطبيق، وتبقى التنبيهات فوقه
+    val blocked by app.platform.blocked.collectAsState()
+    AnimatedContent(
+        targetState = blocked,
+        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
+        contentKey = { it != null },
+        label = "blocked",
+    ) { b -> if (b != null) BlockedScreen(b) }
 }
 
 /** تختفي الصفحة القديمة في [OUT] ثم تظهر الجديدة: الصفحات شفافة فوق خلفية واحدة، فلا يُقرأ نصّان فوق بعضهما */

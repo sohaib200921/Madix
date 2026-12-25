@@ -1,5 +1,8 @@
 package com.madixnexus.android.ui.screens.home
 
+import com.madixnexus.android.ui.theme.modeFor
+import com.madixnexus.android.ui.components.DayNight
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
@@ -193,6 +196,10 @@ fun HomeScreen() {
         LaunchedEffect(banners > 0) { if (banners > 0 && list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0) list.scrollToItem(0) }
         val under by animateFloatAsState(if (scrolled) 1f else 0f, label = "under")
         val headerHeight = 66.dp
+        // في الهاتف البحث سطر تحت الرأس، فيبقى للاسم مكانه بجانب مفتاح الوضع؛ والشاشة العريضة تتسع لها في سطر واحد
+        val wide = pageWiderThan(600.dp)
+        val finder = if (wide) 0.dp else FinderHeight + 12.dp
+        val onSearch = { nav.navigate(SearchR) }
         PullToRefreshBox(
             isRefreshing = load.refreshing,
             onRefresh = {
@@ -211,6 +218,7 @@ fun HomeScreen() {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + headerHeight + 4.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (!wide) item(key = "finder") { Finder(onSearch, focus?.enabled, adapt) }
                 val busy = focus != null && focus.enabled && focus.state in setOf("incident", "busy")
                 if (busy) {
                     item(key = "focus") {
@@ -228,13 +236,13 @@ fun HomeScreen() {
                         val down = !(busy && focus.state == "incident") && d.kpi.routersTotal > d.kpi.routersOnline && d.routers.any { !it.online }
                         val go: (Any) -> Unit = { r -> nav.navigate(r) }
                         if (board != null) {
-                            val room = screen - top - clearance + OrbTuck - headerHeight - 144.dp
+                            val room = screen - top - clearance + OrbTuck - headerHeight - finder - 144.dp
                             boardHome(board, d, x, currency, down = down, chart = chartHeight(room, listOf(BentoHeight + 12.dp, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp), open = open, go = go)
                             rest(d, x, currency, s.can("reports.view"), open, go)
                             return@LazyColumn
                         }
                         val hero = 146.dp + (if ((x?.live?.size ?: 0) > 1) 46.dp else 0.dp)
-                        val room = screen - top - clearance + OrbTuck - headerHeight - hero
+                        val room = screen - top - clearance + OrbTuck - headerHeight - finder - hero
                         dashboard(
                             d, x, currency, s.can("reports.view"), quick = quick, down = down,
                             chart = chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open, go = go,
@@ -260,9 +268,14 @@ fun HomeScreen() {
             Modifier.statusBarsPadding().height(headerHeight).padding(horizontal = 18.dp),
             name = s.user?.name ?: "", network = s.network?.name ?: "",
             alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
-            onSearch = { nav.navigate(SearchR) }, onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
-            adaptive = focus?.enabled, onAdaptive = adapt,
-        )
+            onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
+            onMode = { night, from -> app.looks.mode(s.modeFor(night), night, from) },
+        ) {
+            if (wide) {
+                Adaptive(focus?.enabled, adapt)
+                RoundIcon(Lucide.Search, onSearch, label = "بحث")
+            }
+        }
     }
     val shown = pop
     val data = load.data
@@ -274,9 +287,9 @@ fun HomeScreen() {
 @Composable
 private fun Header(
     modifier: Modifier,
-    name: String, network: String, alerts: Int, showAlerts: Boolean, onSearch: () -> Unit, onAlerts: () -> Unit, onProfile: () -> Unit,
-    adaptive: Boolean? = null,
-    onAdaptive: () -> Unit = {},
+    name: String, network: String, alerts: Int, showAlerts: Boolean, onAlerts: () -> Unit, onProfile: () -> Unit,
+    onMode: (night: Boolean, from: Offset) -> Unit,
+    more: @Composable () -> Unit,
 ) {
     val c = Theme.c
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -292,16 +305,40 @@ private fun Header(
         }
         Spacer(Modifier.width(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (adaptive != null) {
-                RoundIcon(
-                    Lucide.LayoutDashboard, onAdaptive, tint = if (adaptive) c.primary else c.text,
-                    label = if (adaptive) "استعادة ترتيبي الثابت" else "ترتيب حسب حالة الشبكة",
-                )
-            }
-            RoundIcon(Lucide.Search, onSearch, label = "بحث")
+            more()
             if (showAlerts) RoundIcon(Lucide.Bell, onAlerts, badge = alerts, label = "التنبيهات")
+            DayNight(c.dark, onChange = onMode)
         }
     }
+}
+
+private val FinderHeight = 46.dp
+
+/** البحث بعرض الشاشة، وبجانبه ترتيب اللوحة */
+@Composable
+private fun Finder(onSearch: () -> Unit, adaptive: Boolean?, onAdaptive: () -> Unit) {
+    val c = Theme.c
+    Row(Modifier.fillMaxWidth().height(FinderHeight), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).fillMaxHeight().glass(ChipShape, Pane.Round).clip(ChipShape).pressable(scaleTo = 0.98f, onClick = onSearch).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.Search, null, tint = c.textDim, modifier = Modifier.size(19.dp))
+            Spacer(Modifier.width(10.dp))
+            Text("بحث", style = Theme.t.body, color = c.textDim, maxLines = 1)
+        }
+        Adaptive(adaptive, onAdaptive, FinderHeight)
+    }
+}
+
+/** ترتيب اللوحة حسب حالة الشبكة. لا شيء في خادم أقدم لا يعرفه */
+@Composable
+private fun Adaptive(on: Boolean?, onClick: () -> Unit, size: Dp = 44.dp) {
+    if (on == null) return
+    RoundIcon(
+        Lucide.LayoutDashboard, onClick, tint = if (on) Theme.c.primary else Theme.c.text, size = size,
+        label = if (on) "استعادة ترتيبي الثابت" else "ترتيب حسب حالة الشبكة",
+    )
 }
 
 private fun LazyListScope.dashboard(

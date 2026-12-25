@@ -220,3 +220,24 @@ private val TealBoard = Board(
         Rich(TealDark, listOf(Color(0xFF0E272B), Color(0xFF0E272B))),
     ),
 )
+
+// ---------------------------------------------------------------------
+// بطاقات الصفحات التعريفية بلون الجليدي
+// ---------------------------------------------------------------------
+
+private val Royal = DarkPalette.on(
+    card = Color(0xFF123F9E), text = Color.White, dim = Color(0xFFE3EEFF), shade = Color(0xFF0A2C78), shadeAlpha = 0.6f,
+    pulse = PulseInk(from = Color(0xFF9CC8FF), deep = Color.White, fill = Color(0xFFDCEBFF), core = Color(0xFF1B55C8)),
+)
+
+internal val IceNightCards = listOf(
+    Rich(Royal, listOf(Color(0xFF2560DC), Color(0xFF0B2A78)), glow = Color(0xFF3FC4F2), grain = 0.12f),
+    Rich(Royal, listOf(Color(0xFF3A6DC4), Color(0xFF234A92))),
+    Rich(Royal, listOf(Color(0xFF34548C), Color(0xFF21396A))),
+)
+
+internal val IceCards = listOf(
+    Rich(Royal, listOf(Color(0xFF2560DC), Color(0xFF0B2A78)), glow = Color(0xFF3FC4F2), grain = 0.12f),
+    Rich(LightPalette.on(Color(0xFF7FB4FA), Color(0xFF07214F), Color(0xFF0F2F66), Color(0xFF0A3278), 0.36f), listOf(Color(0xFF9CC9FF), Color(0xFF6BA3F2))),
+    Rich(LightPalette.on(Color(0xFFD3E7FF), Color(0xFF07214F), Color(0xFF23446F), Color(0xFF0A3278), 0.30f), listOf(Color(0xFFE6F2FF), Color(0xFFBBD8FB))),
+)

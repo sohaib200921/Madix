@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
@@ -74,6 +75,13 @@ class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
 
     internal fun hazeAt(at: Offset) = moved.also { it.place(hazeScale, at) }
 
+    /** الخلفية مكبّرة [zoom] حول [pivot] */
+    internal fun closer(zoom: Float, pivot: Offset): Shader = clear.also {
+        matrix.set(clearScale)
+        matrix.postScale(zoom, zoom, pivot.x, pivot.y)
+        it.setLocalMatrix(matrix)
+    }
+
     private fun Shader.place(scale: Matrix, at: Offset) {
         matrix.set(scale)
         matrix.postTranslate(-at.x, -at.y)
@@ -81,9 +89,15 @@ class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
     }
 }
 
-/** ما تختلف به خلفية عن أخرى: المقاس، والوضع، واختيار المسؤول من صفحة التصاميم */
+/**
+ * ما تختلف به خلفية عن أخرى: المقاس، والوضع، واختيار المسؤول من صفحة التصاميم.
+ * ولمشهد الإقلاع في تصميم بلا جليد: [hue] درجة لونه بدل الأزرق، و[black] أرضية سوداء.
+ */
 @Immutable
-internal data class IceKey(val width: Int, val height: Int, val dark: Boolean, val plain: Boolean, val folds: Boolean, val tint: Color)
+internal data class IceKey(
+    val width: Int, val height: Int, val dark: Boolean, val plain: Boolean, val folds: Boolean, val tint: Color,
+    val hue: Color = Color.Unspecified, val black: Boolean = false,
+)
 
 internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface): IceKey? = when {
     page.black || size.width <= 0 || size.height <= 0 -> null
@@ -211,8 +225,10 @@ private val DarkBase = listOf(Color(0xFF14315F), Color(0xFF0A1C3D), Color(0xFF05
 
 private fun ink(rgb: Long, alpha: Float) = Color(rgb or 0xFF000000).copy(alpha = alpha)
 
+private fun IceKey.tone(color: Color) = if (hue == Color.Unspecified) color.toward(tint) else color.toward(hue, 1f)
+
 private fun baseStops(key: IceKey): List<Color> =
-    (if (key.dark) DarkBase else if (key.plain) PlainBase else LightBase).map { it.toward(key.tint) }
+    if (key.black) List(3) { Color.Black } else (if (key.dark) DarkBase else if (key.plain) PlainBase else LightBase).map(key::tone)
 
 private fun iceBrush(stops: List<Color>, size: Size) = Brush.linearGradient(
     0f to stops[0], 0.45f to stops[1], 1f to stops[2],
@@ -251,15 +267,14 @@ private val DarkFolds by lazy {
     )
 }
 
-/** اللون بصبغة الهوية: إضاءته وشدته كما هما، ودرجته تميل إلى درجتها */
-private fun Color.toward(tint: Color): Color {
+/** اللون بصبغة الهوية: إضاءته وشدته كما هما، ودرجته تميل إلى درجتها بقدر [k] */
+private fun Color.toward(tint: Color, k: Float = 0.45f): Color {
     if (tint == Color.Unspecified) return this
     val own = convert(ColorSpaces.Oklab)
     val goal = tint.convert(ColorSpaces.Oklab)
     val reach = hypot(goal.green, goal.blue)
     if (reach < 0.02f) return this
     val chroma = hypot(own.green, own.blue)
-    val k = 0.45f
     return Color(
         own.red,
         own.green + (goal.green / reach * chroma - own.green) * k,
@@ -271,40 +286,98 @@ private fun Color.toward(tint: Color): Color {
 /** نصف قطر BlurMaskFilter لانتشار غاوسي معلوم */
 internal fun blurRadius(sigma: Float) = max(0.05f, (sigma - 0.5f) / 0.57735f)
 
-private fun drawIce(key: IceKey): Ice {
-    // نحو 560 نقطة للضلع الأقصر تكفي: حواف الطيّات ناعمة أصلاً، والصورة تتمدد على الشاشة
-    val k = min(1f, 560f / min(key.width, key.height))
+/** يرسم الخلفية بمقاسها في الصورة: نحو 560 نقطة للضلع الأقصر تكفي، فحواف الطيّات ناعمة أصلاً والصورة تتمدد على الشاشة */
+private class IcePainter(private val key: IceKey) {
+    private val k = min(1f, 560f / min(key.width, key.height))
     val w = max(1, (key.width * k).roundToInt())
     val h = max(1, (key.height * k).roundToInt())
-    val sharp = createBitmap(w, h)
-    val canvas = Canvas(sharp)
-    val sx = w / W
-    val sy = h / H
+    private val sx = w / W
+    private val sy = h / H
     val unit = min(sx, sy)
-    val base = baseStops(key).map { it.toArgb() }.toIntArray()
-    canvas.drawPaint(
-        Paint(Paint.DITHER_FLAG).apply { shader = LinearGradient(w * 0.9f, 0f, w * 0.1f, h.toFloat(), base, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP) },
-    )
-    val strength = if (key.plain) 0.45f else 1f
-    val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(16f * unit), BlurMaskFilter.Blur.NORMAL) }
-    (if (key.dark) DarkGlows else LightGlows).forEach { g ->
-        glow.color = g.color.toward(key.tint).let { it.copy(alpha = it.alpha * strength) }.toArgb()
-        canvas.drawOval((g.x - g.rx) * sx, (g.y - g.ry) * sy, (g.x + g.rx) * sx, (g.y + g.ry) * sy, glow)
+    private val strength = if (key.plain) 0.45f else 1f
+    val folds get() = if (!key.folds) emptyList() else if (key.dark) DarkFolds else LightFolds
+
+    private fun shade(c: Color, by: Float = strength) = key.tone(c).let { it.copy(alpha = it.alpha * by) }.toArgb()
+
+    fun ground(canvas: Canvas) {
+        val base = baseStops(key).map { it.toArgb() }.toIntArray()
+        canvas.drawPaint(
+            Paint(Paint.DITHER_FLAG).apply { shader = LinearGradient(w * 0.9f, 0f, w * 0.1f, h.toFloat(), base, floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP) },
+        )
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(16f * unit), BlurMaskFilter.Blur.NORMAL) }
+        (if (key.dark) DarkGlows else LightGlows).forEach { g ->
+            glow.color = shade(g.color, if (key.black) strength * 0.5f else strength)
+            canvas.drawOval((g.x - g.rx) * sx, (g.y - g.ry) * sy, (g.x + g.rx) * sx, (g.y + g.ry) * sy, glow)
+        }
     }
-    if (key.folds) {
+
+    fun folds(canvas: Canvas, list: List<Fold>) {
         val fold = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply { maskFilter = BlurMaskFilter(blurRadius(max(1f, 1.3f * unit)), BlurMaskFilter.Blur.NORMAL) }
         val stretch = Matrix().apply { setScale(sx, sy) }
         val box = RectF()
-        (if (key.dark) DarkFolds else LightFolds).forEach { f ->
+        list.forEach { f ->
             val path = android.graphics.Path().also { f.path.transform(stretch, it) }
             @Suppress("DEPRECATION") // المعامل مهمل منذ API 35 والدالة بلا معامل جديدة عليه
             path.computeBounds(box, true)
-            fun shade(c: Color) = c.toward(key.tint).let { it.copy(alpha = it.alpha * strength) }.toArgb()
             fold.shader = LinearGradient(box.left, box.top, box.right, box.bottom, shade(f.from), shade(f.to), Shader.TileMode.CLAMP)
             canvas.drawPath(path, fold)
         }
     }
-    return Ice(sharp, soften(sharp, 9f * unit, if (key.dark) 1.15f else 1.5f, if (key.dark) 64f else null), Size(key.width.toFloat(), key.height.toFloat()))
+}
+
+private fun drawIce(key: IceKey): Ice {
+    val painter = IcePainter(key)
+    val sharp = createBitmap(painter.w, painter.h)
+    val canvas = Canvas(sharp)
+    painter.ground(canvas)
+    if (key.folds) painter.folds(canvas, painter.folds)
+    val soft = soften(sharp, 9f * painter.unit, if (key.dark) 1.15f else 1.5f, if (key.dark) 64f else null)
+    return Ice(sharp, soft, Size(key.width.toFloat(), key.height.toFloat()))
+}
+
+/**
+ * مشهد الإقلاع: الخلفية نفسها مفكوكة، أرضيتها بأضوائها ثم طيّاتها زوجاً زوجاً. فوق بعضها في مكانها تطابق [whole] تماماً.
+ * [own] المشهد له وحده، وما بعده صفحة بلون واحد (التصميم المصمت والأسود). [still] اللون السادة الذي يبدأ منه، كشاشة النظام قبله.
+ */
+internal class Scenery(val whole: Ice, val ground: ImageBitmap, val waves: List<ImageBitmap>, val own: Boolean, val still: Color, private val key: IceKey) {
+    /** لون من ألوان المشهد بدرجة التصميم */
+    fun tone(color: Color) = key.tone(color)
+
+    companion object {
+        /** ما يزيد من كل طيّة عن جانبي الشاشة، من عرضها */
+        const val SPARE = 40f / W
+
+        /** لون شاشة النظام: مطابق لـ `splash_*` في الموارد */
+        fun still(dark: Boolean, hue: Color = Color.Unspecified, black: Boolean = false): Color = when {
+            black -> Color.Black
+            hue == Color.Unspecified -> if (dark) Color(0xFF0C2146) else Color(0xFFD5E7FC)
+            else -> still(dark).toward(hue, 1f)
+        }
+
+        /** مفتاح المشهد: خلفية التطبيق إن كان لها جليد، وإلا فمشهد بدرجة لون التصميم [hue] */
+        fun key(size: IntSize, dark: Boolean, page: PageSurface, hue: Color): IceKey? = when {
+            size.width <= 0 || size.height <= 0 -> null
+            hue == Color.Unspecified && !page.black -> iceKey(size, dark, page)
+            else -> IceKey(size.width, size.height, dark, plain = false, folds = true, tint = Color.Unspecified, hue = hue, black = page.black)
+        }
+
+        /** خارج خيط الواجهة */
+        fun draw(key: IceKey): Scenery {
+            val own = key.black || key.hue != Color.Unspecified
+            val painter = IcePainter(key)
+            val spare = (painter.w * SPARE).roundToInt()
+            val ground = createBitmap(painter.w, painter.h).also { painter.ground(Canvas(it)) }
+            val waves = painter.folds.chunked(2).map { pair ->
+                createBitmap(painter.w + spare * 2, painter.h).also { b ->
+                    painter.folds(Canvas(b).apply { translate(spare.toFloat(), 0f) }, pair)
+                }
+            }
+            return Scenery(
+                if (own) drawIce(key) else Ices.make(key), ground.asImageBitmap(), waves.map { it.asImageBitmap() },
+                own, still(key.dark, key.hue, key.black), key,
+            )
+        }
+    }
 }
 
 /**

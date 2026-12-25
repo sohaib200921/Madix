@@ -100,7 +100,10 @@ fun LockScreen() {
         }
     }
 
-    LaunchedEffect(Unit) { unlock() }
+    LaunchedEffect(Unit) {
+        app.opening.await()
+        unlock()
+    }
     BackHandler { context.findActivity()?.moveTaskToBack(true) }
 
     val t = rememberInfiniteTransition(label = "lock")
