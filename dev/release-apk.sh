@@ -23,6 +23,7 @@ case "$KEY" in "$(realpath "$REPO")"/*) stop "the key file is inside the reposit
 [ -n "${MADIX_KEYSTORE_PASSWORD:-}" ] || stop "MADIX_KEYSTORE_PASSWORD is not set in this session"
 export MADIX_KEYSTORE_PASSWORD
 export MADIX_KEY_PASSWORD="${MADIX_KEY_PASSWORD:-$MADIX_KEYSTORE_PASSWORD}"
+BRANCH="$(git -C "$REPO" symbolic-ref --short -q HEAD)" || stop "check out a branch first: README.md links to the file on it"
 [ -z "$(git -C "$REPO" status --porcelain -- android)" ] || stop "android/ has uncommitted changes; the published file must match a commit"
 
 [ -f "$REPO/android/local.properties" ] || "$REPO/dev/android-sdk.sh"
@@ -38,7 +39,7 @@ have="$(sed -n 's/^.*SHA256: *//p' <<<"$entry" | sed -n 1p | tr -d ': ' | tr '[:
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-say "building, about 6 minutes"
+say "building, a few minutes"
 BUILT="$REPO/android/app/build/outputs/apk/release/app-release.apk"
 rm -f "$BUILT"
 (cd "$REPO/android" && env -u MADIX_KEYSTORE -u MADIX_KEYSTORE_PASSWORD -u MADIX_KEY_PASSWORD \
@@ -68,7 +69,7 @@ say "publishing"
 NAME="Madix-Nexus-$VERSION.apk"
 find "$REPO/release" -maxdepth 1 -name 'Madix-Nexus-*.apk' ! -name "$NAME" -delete
 install -m 644 "$APK" "$REPO/release/$NAME"
-python3 -I - "$REPO" "$NAME" "$VERSION" "$BUILD" "$CERT" "$(git -C "$REPO" rev-parse --abbrev-ref HEAD)" <<'PY'
+python3 -I - "$REPO" "$NAME" "$VERSION" "$BUILD" "$CERT" "$BRANCH" <<'PY'
 import hashlib, pathlib, re, sys
 
 repo, name, version, build, cert, branch = sys.argv[1:]
