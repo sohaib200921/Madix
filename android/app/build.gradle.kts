@@ -26,8 +26,8 @@ android {
         applicationId = "com.madixnexus.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 301
-        versionName = "3.0.1"
+        versionCode = 310
+        versionName = "3.1.0"
         val server = (project.findProperty("madix.server") as String?) ?: "https://madix.org"
         buildConfigField("String", "SERVER_URL", "\"$server\"")
         // إنشاء الحسابات من الموقع فقط: التطبيق يفتح هذه الصفحة في المتصفح

@@ -5,7 +5,7 @@
 #   dev/local-server.sh setup   packages, unpack the installer payload, apply the mobile API patch
 #                               (skipped when the payload has it already, as from 2026.12.07-7abe4431),
 #                               config, databases with demo data, lab router on the RouterOS mock
-#   dev/local-server.sh start   start MariaDB, the PHP server and both mocks (idempotent)
+#   dev/local-server.sh start   start MariaDB, the PHP server and the four mocks (idempotent)
 #   dev/local-server.sh token   print a fresh owner token (network galaxy-net)
 #
 # Afterwards: API base  http://127.0.0.1:8090/galaxy-net/api/app/v1   (Authorization: Bearer <token>)
@@ -33,6 +33,14 @@ packages() {
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq php-cli php-mysql php-mbstring php-xml php-curl php-gd php-zip php-intl php-bcmath mariadb-server >/dev/null
 }
 
+mock() { # mock <port> <script> <name>: started once, shared by every local copy
+  if (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null; then return; fi
+  say "$3 on 127.0.0.1:$1"
+  (cd "$REPO/dev" && nohup python3 -I "$2.py" >"$STATE/$2.log" 2>&1 </dev/null &) >/dev/null 2>&1
+  for _ in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/"$1") 2>/dev/null && return; sleep 0.2; done
+  echo "$3 did not start, see $STATE/$2.log" >&2
+}
+
 start() {
   mkdir -p "$STATE"
   service mariadb start >/dev/null 2>&1 || true
@@ -49,14 +57,10 @@ require $_SERVER['DOCUMENT_ROOT'] . '/index.php';
 PHP
     (cd "$DIR" && nohup php -S "127.0.0.1:$PORT" -t public "$STATE/router.php" >"$STATE/php.log" 2>&1 </dev/null &) >/dev/null 2>&1
   fi
-  if ! (exec 3<>/dev/tcp/127.0.0.1/18728) 2>/dev/null; then
-    say "RouterOS API mock on 127.0.0.1:18728"
-    (cd "$REPO/dev" && nohup python3 -I ros_mock.py >"$STATE/ros_mock.log" 2>&1 </dev/null &) >/dev/null 2>&1
-  fi
-  if ! (exec 3<>/dev/tcp/127.0.0.1/8099) 2>/dev/null; then
-    say "assistant mock on 127.0.0.1:8099"
-    (cd "$REPO/dev" && nohup python3 -I ai_mock.py >"$STATE/ai_mock.log" 2>&1 </dev/null &) >/dev/null 2>&1
-  fi
+  mock 18728 ros_mock "RouterOS API mock"
+  mock 8099 ai_mock "assistant mock"
+  mock 8097 google_mock "Google Drive mock"
+  mock 8098 tg_mock "Telegram mock"
   for _ in $(seq 1 30); do curl -s -o /dev/null -m 2 "$URL/api/app/v1/info" && return 0; sleep 0.5; done
   echo "the PHP server did not start, see $STATE/php.log" >&2
   return 1
@@ -103,6 +107,8 @@ return [
     'db' => ['host' => 'localhost', 'port' => 3306, 'name' => '${DB}_platform', 'user' => 'mnx', 'pass' => 'mnxpass', 'charset' => 'utf8mb4'],
     'platform' => ['enabled' => true, 'tenant_db' => ['host' => 'localhost', 'port' => 3306, 'user' => 'mnx', 'pass' => 'mnxpass', 'prefix' => '${DB}_']],
     'ai' => ['api_base' => 'http://127.0.0.1:8099'],
+    'google' => ['oauth_base' => 'http://127.0.0.1:8097', 'token_base' => 'http://127.0.0.1:8097', 'api_base' => 'http://127.0.0.1:8097', 'upload_base' => 'http://127.0.0.1:8097'],
+    'telegram' => ['api_base' => 'http://127.0.0.1:8098'],
 ];
 PHP
   fi

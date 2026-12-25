@@ -309,7 +309,7 @@ foreach ($cats as $ci => $cat) {
             'first_login_at' => $first !== null ? $ts($first) : null, 'last_login_at' => $first !== null ? $ts(min($now, $first + mt_rand(600, 7200))) : null,
             'expires_at' => $first !== null ? $ts($state === 'expired' ? $now - mt_rand(600, 86400) : $now + mt_rand(3600, 5 * 86400)) : null,
             'ended_at' => $state === 'expired' ? $ts($now - mt_rand(600, 86400)) : null,
-            'used_seconds' => $first !== null ? mt_rand(300, 7200) : 0, 'used_bytes_in' => $first !== null ? mt_rand(50, 900) * 1048576 : 0, 'used_bytes_out' => $first !== null ? mt_rand(5, 90) * 1048576 : 0,
+            'used_seconds' => $first !== null ? mt_rand(300, 7200) : 0, 'used_bytes_out' => $first !== null ? mt_rand(50, 900) * 1048576 : 0, 'used_bytes_in' => $first !== null ? mt_rand(5, 90) * 1048576 : 0,
             'last_mac' => $first !== null ? sprintf('A4:%02X:%02X:%02X:%02X:%02X', mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255)) : null,
             'last_ip' => $first !== null ? '10.10.' . mt_rand(1, 20) . '.' . mt_rand(2, 250) : null, 'last_router_id' => $first !== null ? $routers[mt_rand(0, 5)] : null,
             'created_at' => $ts($now - (20 - $ci) * 86400),
@@ -381,14 +381,14 @@ foreach ($cardIds as $k => [$cid, $row]) {
     $pg->prepare('INSERT IGNORE INTO devices (mac, hostname, last_ip, router_id, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)')
         ->execute([$mac, $hosts[$k % 10], $row['last_ip'], $rid, $ts($now - 5 * 86400), $ts($now - 30)]);
     $ins($pg, 'sessions', ['router_id' => $rid, 'service' => 'hotspot', 'username' => $row['username'], 'card_id' => $cid, 'mac' => $mac, 'ip' => $row['last_ip'], 'login_by' => 'http-chap',
-        'started_at' => $ts($now - mt_rand(120, 9000)), 'updated_at' => $ts($now - 20), 'uptime' => mt_rand(120, 9000), 'bytes_in' => mt_rand(20, 700) * 1048576, 'bytes_out' => mt_rand(2, 60) * 1048576,
+        'started_at' => $ts($now - mt_rand(120, 9000)), 'updated_at' => $ts($now - 20), 'uptime' => mt_rand(120, 9000), 'bytes_out' => mt_rand(20, 700) * 1048576, 'bytes_in' => mt_rand(2, 60) * 1048576,
         'rate_down' => mt_rand(200, 9000) * 1000, 'rate_up' => mt_rand(50, 1500) * 1000]);
 }
 foreach (array_slice($subs, 0, 9) as $k => $sid) {
     $mac = sprintf('C0:%02X:%02X:%02X:%02X:%02X', mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255), mt_rand(0, 255));
     $pg->prepare('INSERT IGNORE INTO devices (mac, hostname, last_ip, router_id, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)')->execute([$mac, $hosts[($k + 3) % 10], '10.20.1.' . (10 + $k), $routers[$k % 6], $ts($now - 9 * 86400), $ts($now - 40)]);
     $ins($pg, 'sessions', ['router_id' => $routers[$k % 6], 'service' => $k % 3 === 2 ? 'ppp' : 'hotspot', 'username' => 'sub' . (1001 + $k), 'subscriber_id' => $sid, 'mac' => $mac, 'ip' => '10.20.1.' . (10 + $k),
-        'started_at' => $ts($now - mt_rand(600, 40000)), 'updated_at' => $ts($now - 15), 'uptime' => mt_rand(600, 40000), 'bytes_in' => mt_rand(100, 4000) * 1048576, 'bytes_out' => mt_rand(10, 400) * 1048576,
+        'started_at' => $ts($now - mt_rand(600, 40000)), 'updated_at' => $ts($now - 15), 'uptime' => mt_rand(600, 40000), 'bytes_out' => mt_rand(100, 4000) * 1048576, 'bytes_in' => mt_rand(10, 400) * 1048576,
         'rate_down' => mt_rand(500, 15000) * 1000, 'rate_up' => mt_rand(100, 3000) * 1000]);
 }
 $ins($pg, 'blocked_macs', ['mac' => 'DE:AD:BE:EF:00:01', 'reason' => 'محاولات دخول متكررة', 'created_by' => 1, 'created_at' => $ts($now - 3 * 86400)]);
