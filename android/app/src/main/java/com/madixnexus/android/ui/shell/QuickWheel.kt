@@ -8,8 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.components.AppIcon
 import com.madixnexus.android.ui.icons.Lucide
@@ -133,6 +132,9 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
     private val home = if (endless) 0f else ((count - 1) / 2).toFloat()
     private var job: Job? = null
 
+    /** سرعة دورانها الآن، بالعناصر في الثانية */
+    private var pace = 0f
+
     var turn by mutableFloatStateOf(home)
         private set
 
@@ -145,10 +147,11 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
         return (i - turn + half).mod(count.toFloat()) - half
     }
 
-    /** اللمس يوقفها؛ ويعيد إن كانت تدور */
+    /** اللمس يوقفها؛ ويعيد إن كانت تدور دوراناً يُرى */
     fun grab(): Boolean {
-        val moving = job?.isActive == true
+        val moving = job?.isActive == true && abs(pace) > 0.8f
         job?.cancel()
+        pace = 0f
         return moving
     }
 
@@ -177,7 +180,12 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
     }
 
     private fun run(end: Float, speed: Float, stiffness: Float) {
-        job = scope.launch { animate(turn, end, speed, spring(dampingRatio = 0.82f, stiffness = stiffness)) { v, _ -> turn = v } }
+        job = scope.launch {
+            animate(turn, end, speed, spring(dampingRatio = 0.82f, stiffness = stiffness)) { v, now ->
+                turn = v
+                pace = now
+            }
+        }
     }
 }
 
@@ -319,28 +327,33 @@ private suspend fun PointerInputScope.turns(wheel: Wheel, center: Offset, rx: Fl
         val along = (p.x * move.y - p.y * move.x) / away
         return -side * along / away.coerceIn(minOf(rx, ry) * 0.7f, maxOf(rx, ry) * 1.25f) / rad(Gap)
     }
+    // قبل ما تحت الإصبع: ما بدأ على عنصر أو على الفراغ لفّة، لا لمسة تفتح أو تغلق
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        val moving = wheel.grab()
         // اللمسة التي توقفها لا تفتح شيئاً ولا تغلقها
-        if (moving) down.consume()
+        if (wheel.grab()) down.consume()
         track.resetTracking()
         track.addPointerInputChange(down)
         var last = down.position
-        val start = awaitTouchSlopOrCancellation(down.id) { change, _ -> change.consume() }
-        if (start == null) {
-            if (moving) wheel.release()
-            return@awaitEachGesture
+        var moved = Offset.Zero
+        var turning = false
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) {
+                if (turning) change.consume()
+                break
+            }
+            val move = change.positionChange()
+            track.addPointerInputChange(change)
+            last = change.position
+            moved += move
+            if (!turning && moved.getDistance() > viewConfiguration.touchSlop) turning = true
+            if (turning) {
+                wheel.drag(items(change.position, move))
+                change.consume()
+            }
         }
-        track.addPointerInputChange(start)
-        last = start.position
-        drag(start.id) {
-            track.addPointerInputChange(it)
-            last = it.position
-            wheel.drag(items(it.position, it.positionChange()))
-            it.consume()
-        }
-        val speed = track.calculateVelocity()
+        val speed = if (turning) track.calculateVelocity() else Velocity.Zero
         wheel.release(items(last, Offset(speed.x, speed.y)))
     }
 }

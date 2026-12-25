@@ -220,7 +220,8 @@ private fun Head(skip: Boolean, onSkip: () -> Unit, modifier: Modifier = Modifie
                 append("Madix ")
                 withStyle(SpanStyle(color = c.primary)) { append("Nexus") }
             },
-            style = Theme.t.title.copy(fontSize = 20.sp, textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, modifier = Modifier.weight(1f),
+            // اسم لاتيني بجانب الشعار: محاذاته إليه لا إلى زر التخطي
+            style = Theme.t.title.copy(fontSize = 20.sp, textDirection = TextDirection.Ltr, textAlign = TextAlign.Right), color = c.text, maxLines = 1, modifier = Modifier.weight(1f),
         )
         AnimatedVisibility(skip, enter = fadeIn(tween(220)), exit = fadeOut(tween(180)), label = "skip") {
             val press = remember { MutableInteractionSource() }

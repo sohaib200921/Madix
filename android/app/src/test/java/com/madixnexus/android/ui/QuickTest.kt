@@ -45,7 +45,7 @@ private val AllFeatures = setOf(
     "whatif", "maintenance", "field", "employees", "audit", "jobs", "assistant", "telegram", "system_settings", "server", "billing", "support", "smart_import",
 )
 
-/** اختصارات النواة: الافتراضية كما كانت، والمختارة بترتيبها وضمن الصلاحيات */
+/** اختصارات النواة: الافتراضية بأكثرها استعمالاً، والمختارة بترتيبها وضمن الصلاحيات */
 class QuickTest {
 
     private val owner = Session(user = UserInfo(isOwner = true, opsTabs = listOf("incidents")), features = AllFeatures)
@@ -55,10 +55,9 @@ class QuickTest {
     private fun names(s: Session) = quickActions(s, LightPalette).map { it.label }
 
     @Test
-    fun defaultsStayAsTheyWere() {
-        assertEquals(listOf("بيع", "فحص كرت", "توليد", "مشترك", "MikroTik", "بحث"), names(owner))
+    fun defaultsStartWithTheMostUsed() {
+        assertEquals(listOf("بيع", "فحص كرت", "توليد", "مشترك", "MikroTik", "زيارة", "مهمة", "استيراد ذكي", "بحث"), names(owner))
         assertEquals(listOf("بحث"), names(worker()))
-        // الفني: مكان الزيارة شاغر بين إجراءات غيره
         assertEquals(listOf("MikroTik", "زيارة", "بحث"), names(worker("routers.view", "maintenance.work")))
     }
 
@@ -97,16 +96,19 @@ class QuickSheetTest {
         val app = AppContainer(context, PlainVault())
         runBlocking {
             app.session.signIn("http://127.0.0.1:9", "net", "t", UserInfo(isOwner = true), NetworkInfo(name = "شبكة"), "owner")
-            app.session.setQuick(emptyList())
+            app.session.updateFeatures(3, AllFeatures)
+            // العجلة ممتلئة: كل ما تتسع له، وليس بينها «التنبيهات»
+            app.session.setQuick(quickCatalog(app.session.current, LightPalette).flatMap { it.items }.map { it.label }.filter { it != "التنبيهات" }.take(QuickMax))
         }
+        val full = app.session.current.quick
+        assertEquals(QuickMax, full.size)
         var open by mutableStateOf(true)
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app) { MadixTheme { if (open) QuickSheet { open = false } } }
         }
         compose.waitForIdle()
         fun tile(name: String) = compose.onNode(hasText(name) and isSelectable())
-        // الستة الافتراضية مختارة، ولا مكان لسابع
-        compose.onNodeWithText("الافتراضي").assertIsNotEnabled()
+        // لا مكان لآخر
         tile("بيع").performScrollTo().assertIsSelected()
         tile("التنبيهات").performScrollTo().assertIsNotEnabled()
         // إزالة اختصار من مكانه في الأعلى تفسح لغيره، ويأخذ آخر مكان
@@ -114,14 +116,14 @@ class QuickSheetTest {
         tile("التنبيهات").performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithText("حفظ").performClick()
         compose.waitUntil(5_000) { !open }
-        val saved = listOf("فحص كرت", "توليد", "مشترك", "MikroTik", "بحث", "التنبيهات")
+        val saved = full - "بيع" + "التنبيهات"
         assertEquals(saved, app.session.current.quick)
         // محفوظة في الجهاز، فتبقى بعد إغلاق التطبيق
         assertEquals(saved, SessionStore(context, PlainVault()).let { runBlocking { it.load() }; it.current.quick })
 
         open = true
         compose.waitForIdle()
-        compose.onNodeWithText("الافتراضي").performClick()
+        compose.onNodeWithText("الافتراضي").performClick().assertIsNotEnabled()
         compose.onNodeWithText("حفظ").performClick()
         compose.waitUntil(5_000) { !open }
         assertEquals(emptyList<String>(), app.session.current.quick)

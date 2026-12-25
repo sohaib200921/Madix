@@ -1,5 +1,9 @@
 package com.madixnexus.android.ui.shots
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.geometry.Offset
 import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -476,6 +480,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "menu-search" to { MainShell() },
         "quick-long" to { MainShell() },
         "quick" to { MainShell() },
+        "quick-turn" to { MainShell() },
         "quick-arrange" to { MainShell() },
         "network" to { NetworkScreen() },
         "cards" to { CardsScreen(root = true) },
@@ -760,6 +765,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         val folder = mode.name.lowercase() + if (design == Designs.Ice) "" else "-${design.key}"
         val cut = StringBuilder()
         val mixed = StringBuilder()
+        val piled = StringBuilder()
         val missing = StringBuilder()
         list.forEach { screen ->
             val source = if (windows) openers.getValue(screen.first).substringBefore('>') else screen.first
@@ -793,6 +799,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             texts.mapNotNull(::brokenWord).distinct().forEach { cut.note("[كلمة مكسورة] $it") }
             hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
             texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
+            overlaps().distinct().forEach { piled.note(it) }
             if (source in Canned) moveTo(LocalServer.URL)
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
@@ -802,6 +809,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         File("build/shots/$place/$folder/truncated$tail.txt").writeText(cut.toString())
         // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
         File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
+        // نص مرسوم فوق نص في الصفحة نفسها: يجب أن يبقى فارغاً
+        File("build/shots/$place/$folder/overlap$tail.txt").writeText(piled.toString())
         if (windows) File("build/shots/$place/$folder/missing$tail.txt").writeText(missing.toString())
     }
 
@@ -865,6 +874,28 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 listOf(box.left, box.top, box.right, box.bottom, size, style.fontWeight?.weight ?: 400, r.layoutInput.text.text.replace(Regex("\\s+"), " ")).joinToString("\t")
             }
             .joinToString("\n")
+    }
+
+    /**
+     * نصّان مرسومان فوق بعضهما. ما يمر تحت شريط ثابت أو قائمة مفتوحة فوقه ليس تداخلاً: يُقارن ما في منطقة التمرير نفسها وحده،
+     * وما هو خارجها كلها (الرأس والشريط السفلي) مع بعضه.
+     */
+    private fun overlaps(): List<String> {
+        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
+        val top = nodes.lastOrNull()?.root
+        fun area(n: SemanticsNode): Int = generateSequence(n.parent) { it.parent }
+            .firstOrNull { SemanticsProperties.VerticalScrollAxisRange in it.config || SemanticsProperties.HorizontalScrollAxisRange in it.config }?.id ?: -1
+        val seen = nodes.filter { it.root === top && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
+            val out = mutableListOf<TextLayoutResult>()
+            val _ = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+            Triple(n, area(n), out.firstOrNull()?.layoutInput?.text?.text.orEmpty())
+        }.filter { it.third.isNotBlank() }
+        return seen.flatMapIndexed { i, (a, where, text) ->
+            seen.drop(i + 1).filter { (b, other, _) ->
+                val over = a.boundsInRoot.intersect(b.boundsInRoot)
+                where == other && over.width > 3f && over.height > 0.3f * minOf(a.boundsInRoot.height, b.boundsInRoot.height)
+            }.map { "$text فوق ${it.third}" }
+        }
     }
 
     private fun texts(): List<TextLayoutResult> =
@@ -943,7 +974,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
     private val taps = mapOf(
         "designs-next" to "الفيروزي", "designs-cards" to "الفيروزي>الكروت", "designs-network" to "الفيروزي>الشبكة", "designs-menu" to "الفيروزي>القائمة",
-        "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
+        "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-turn" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
@@ -981,7 +1012,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     private fun interact(name: String) {
         if (windows) return openers.getValue(name).split('>').drop(1).forEach(::tap)
-        // أسماء من كلمتين طويلتين تختبر اتساع القوس
+        // أسماء من كلمتين طويلتين تختبر اتساع العجلة
         if (name.startsWith("quick")) {
             val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
             runBlocking { app.session.setQuick(if (name == "quick-long") long else emptyList()) }
@@ -1000,6 +1031,15 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // خطوات متتابعة بينها >
         taps[name]?.split('>')?.forEach(::tap) ?: return
+        // لفّتان ونصف: عنصر يخرج وآخر يغيب والإصبع ما زال عليها
+        if (name == "quick-turn") {
+            compose.onNodeWithContentDescription("الاختصارات").performTouchInput {
+                down(Offset(width * 0.2f, height * 0.72f))
+                repeat(20) { moveBy(Offset(width * 0.018f, -height * 0.012f), 16) }
+                repeat(20) { moveBy(Offset(width * 0.012f, height * 0.010f), 16) }
+            }
+            settle()
+        }
         if (name == "menu-search") {
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")
             settle()

@@ -20,7 +20,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import java.time.ZoneOffset
 
-private val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix")
+internal val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix")
 
 enum class ThemeMode { System, Light, Dark, Black }
 
