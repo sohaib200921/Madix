@@ -1,0 +1,191 @@
+package com.madixnexus.android.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.rememberNavController
+import androidx.test.core.app.ApplicationProvider
+import com.madixnexus.android.AppContainer
+import com.madixnexus.android.core.store.PlainVault
+import com.madixnexus.android.core.store.ThemeMode
+import com.madixnexus.android.data.Category
+import com.madixnexus.android.data.NetworkInfo
+import com.madixnexus.android.data.UserInfo
+import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.screens.cards.PackTiles
+import com.madixnexus.android.ui.screens.home.HomeScreen
+import com.madixnexus.android.ui.theme.Design
+import com.madixnexus.android.ui.theme.Designs
+import com.madixnexus.android.ui.theme.MadixTheme
+import com.madixnexus.android.ui.theme.Pile
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** الرئيسية والباقات في تصاميم المكتبة: ترتيبها، وما يحدث حين تصل البيانات متأخرة، واختيار باقة */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w400dp-h860dp-xhdpi", application = android.app.Application::class)
+class HomeDesignTest {
+
+    @get:Rule val compose = createComposeRule()
+
+    private val server = MockWebServer()
+    private val dashboard = CountDownLatch(1)
+    private val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private lateinit var app: AppContainer
+
+    private fun json(body: String) = MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(body).build()
+
+    @Before
+    fun start() {
+        val day = (0..47).joinToString(",") { """{"time":"${it / 2}:00","cpu":10,"users":${40 + it % 9}}""" }
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.url.encodedPath
+                asked += path
+                return when {
+                    path.endsWith("/platform/status") -> json("""{"ok":true,"announcement":{"text":"إعلان وصل قبل الأرقام","level":"info"}}""")
+                    path.endsWith("/dashboard") -> {
+                        val _ = dashboard.await(20, TimeUnit.SECONDS)
+                        json(
+                            """{"ok":true,"kpi":{"online":180,"online_hotspot":150,"online_ppp":30,"routers_total":3,"routers_online":2,"cards_available":87},
+                                "routers":[{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}]}""",
+                        )
+                    }
+                    path.contains("/routers/") -> json("""{"ok":true,"router":{"id":1,"name":"برج"},"metrics":[$day]}""")
+                    else -> MockResponse.Builder().code(404).body("""{"ok":false}""").build()
+                }
+            }
+        }
+        server.start()
+        app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
+        runBlocking {
+            app.session.signIn(server.url("/").toString().trimEnd('/'), "net", "t", UserInfo(id = 9, name = "مدير النظام", isOwner = true), NetworkInfo(name = "شبكة"), "owner")
+            app.session.updateFeatures(3, setOf("billing"))
+        }
+    }
+
+    @After
+    fun stop() {
+        dashboard.countDown()
+        server.close()
+    }
+
+    private var design by mutableStateOf(Designs.Ruby)
+
+    private fun show(first: Design) {
+        design = first
+        compose.setContent {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+                MadixTheme(ThemeMode.Light, design = design) { HomeScreen() }
+            }
+        }
+    }
+
+    private fun await(text: String) = compose.waitUntil(15_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun top(text: String) = compose.onAllNodesWithText(text)[0].getBoundsInRoot().top
+
+    /** الإعلان يصل قبل الأرقام، على شاشة عريضة بلا سطر بحث: الصفحة تبقى من أولها */
+    @Test
+    @Config(qualifiers = "w800dp-h1000dp-xhdpi")
+    fun lateNumbersDoNotScrollTheHeaderAway() {
+        for (d in listOf(Designs.Ruby)) {
+            show(d)
+            await("إعلان وصل قبل الأرقام")
+            dashboard.countDown()
+            await("المتصلون الآن")
+            compose.waitForIdle()
+            assertTrue("${top("المتصلون الآن")}", top("المتصلون الآن") in 60.dp..140.dp)
+            // الإعلان بعد أرقام الرأس، والمتوقف بعده
+            assertTrue(top("الكروت") < top("إعلان وصل قبل الأرقام"))
+            assertTrue(top("إعلان وصل قبل الأرقام") < top("أجهزة MikroTik"))
+        }
+    }
+
+    /** الأجهزة: الأكثر متصلين أولاً، والمتوقف آخرها، ولا يُطلب يوم جهاز متوقف */
+    @Test
+    fun devicesAreOrderedAndLoadTheirDay() {
+        dashboard.countDown()
+        show(Designs.Ruby)
+        await("المتصلون الآن")
+        await("برج ب")
+        compose.waitForIdle()
+        val b = compose.onNodeWithText("برج ب", useUnmergedTree = true).getBoundsInRoot()
+        val a = compose.onNodeWithText("برج أ", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("الأكثر أولاً من اليمين", b.left > a.right)
+        compose.waitUntil(10_000) { asked.any { it.endsWith("/routers/2") } && asked.any { it.endsWith("/routers/1") } }
+        assertFalse(asked.any { it.endsWith("/routers/3") })
+    }
+
+    /** ساعة الهاتف بيضاء فوق الرأس الملوّن وحده، وتعود مع تصميم بلا رأس */
+    @Test
+    fun phoneClockFollowsTheHeader() {
+        show(Designs.Ruby)
+        compose.waitForIdle()
+        assertTrue(app.looks.deepTop)
+        design = Designs.Teal
+        compose.waitForIdle()
+        assertFalse(app.looks.deepTop)
+    }
+
+    private val packs = listOf(Category(1, "ساعة", 1.0, available = 21), Category(2, "يوم", 3.0, available = 2), Category(3, "أسبوع", 15.0, available = 1), Category(4, "شهر", 50.0, available = 0))
+
+    /** بطاقة يظهر أعلاها تأتي إلى الأمام حين تُختار، والضغط عليها ثانية يعيد الكل */
+    @Test
+    fun aPackComesForwardWhenPicked() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Ruby) { Column { PackTiles(packs, Designs.Ruby.board!!.packs(false), Pile.Wallet, picked, "₪") { picked = it } } }
+        }
+        // من الأغلى إلى الأرخص، والأمامية وحدها بعدد كروتها
+        assertTrue(top("شهر") < top("أسبوع"))
+        assertTrue(top("يوم") < top("ساعة"))
+        compose.onNodeWithText("كرتاً متاحاً", useUnmergedTree = true).assertExists()
+        fun tap(name: String) {
+            compose.onNode(hasText(name) and hasClickAction()).performTouchInput { click(Offset(centerX, 20f)) }
+            compose.waitForIdle()
+        }
+        tap("أسبوع")
+        assertEquals(3L, picked)
+        compose.onNodeWithText("كرت متاح", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("كرتاً متاحاً", useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(top("أسبوع") > top("ساعة"))
+        tap("شهر")
+        assertEquals(4L, picked)
+        compose.onNodeWithText("كروت متاحة", useUnmergedTree = true).assertExists()
+        tap("شهر")
+        assertNull(picked)
+        assertTrue(top("ساعة") > top("شهر"))
+    }
+}

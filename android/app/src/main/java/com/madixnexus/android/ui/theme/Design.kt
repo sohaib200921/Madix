@@ -28,6 +28,11 @@ class Skin(
     val orb: OrbInk,
     val pulse: PulseInk,
     val solid: Solid? = null,
+    /** لون التصميم في أعمدة الرسم وخطوطه، ولونه حين يُخفَّف أرضيةً لأيقونة أو صف مختار. بدونهما يُشتقان من لونه */
+    val trace: Color = Color.Unspecified,
+    val tint: Color = Color.Unspecified,
+    /** غامقه لما يُكتب فوق لون فاتح مصمت */
+    val night: Color = Color(0xFF071D40),
 )
 
 /** زر + الطافي: جسمه ولمعته وحافته السفلى وظلّاه، وضوؤه على القاع ([pool] ثم [spill]) */
@@ -41,20 +46,36 @@ class PulseInk(val from: Color, val deep: Color, val fill: Color, val core: Colo
 /**
  * الأسطح المصمتة: البطاقة، وما بداخلها، والقطعة البارزة، ومقبض ما ينزلق بين خيارات. [line] حد رفيع لما لا يكفيه ظله (الداكن).
  * [cover] ما يغطيه لون الخلفية مما وراء النوافذ، و[dusk] العتمة فوقه.
+ * [warm] داكنه بعيد عن الأخضر والأزرق (أحمر، بني): القليل منهما فوقه رمادي متسخ، فيُستعمل غامقهما.
  */
 @Immutable
 class Solid(
     val card: Color, val inner: Color, val lit: Color, val thumb: Color, val bar: Color, val line: Color,
-    val shade: Color, val shadeAlpha: Float, val cover: Float, val dusk: Color,
+    val shade: Color, val shadeAlpha: Float, val cover: Float, val dusk: Color, val warm: Boolean = false,
 )
 
-/** بطاقة بارزة بتدرّج [ramp] وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها */
+/** بطاقة بارزة بتدرّج [ramp] وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها، و[sheen] قوة لمعة مائلة تمرّ عليها */
 @Immutable
-class Rich(val palette: Palette, val ramp: List<Color>, val glow: Color = Color.Transparent, val spill: Color = Color.Transparent, val grain: Float = 0f)
+class Rich(
+    val palette: Palette, val ramp: List<Color>, val glow: Color = Color.Transparent, val spill: Color = Color.Transparent,
+    val grain: Float = 0f, val sheen: Float = 0f,
+)
 
-/** لوحة التصميم: بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص، في الفاتح والداكن */
+/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو أرقام في شريط واحد، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
+enum class Block { Bento, Strip, Stopped, Devices, Slides }
+
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة */
+enum class Pile { Tiles, Wallet }
+
+/**
+ * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
+ * [flood]: لون البطاقة الكبيرة يملأ أعلى الشاشة من حافتها إلى حافتها، والرأس فوقه.
+ */
 @Immutable
-class Board(val hero: Rich, private val light: List<Rich>, private val dark: List<Rich>) {
+class Board(
+    val hero: Rich, private val light: List<Rich>, private val dark: List<Rich>,
+    val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
+) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
 }
 
@@ -75,7 +96,9 @@ object Designs {
     val Ice = Design("ice", "الجليدي", LightPalette, DarkPalette, BlackPalette)
     val Teal = Design("teal", "الفيروزي", TealLight, TealDark, TealBlack, TealBoard, R.style.Theme_Madix_Splash_Teal)
 
-    val all = listOf(Ice, Teal)
+    val Ruby = Design("ruby", "الياقوتي", RubyLight, RubyDark, RubyBlack, RubyBoard, R.style.Theme_Madix_Splash_Ruby)
+
+    val all = listOf(Ice, Teal, Ruby)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice
@@ -115,7 +138,7 @@ private val TealDarkSkin = Skin(
     ground = Color(0xFF245359),
     cast = Color(0xFF010C0E),
     well = Color(0x29000000),
-    said = listOf(Color(0xFF12858B), Color(0xFF0A5E65)),
+    said = listOf(Color(0xFF118389), Color(0xFF0A5E65)),
     heat = listOf(Color(0x1FFFFFFF), Color(0xFF1F9297), Color(0xFFD6FBF7)),
     series = listOf(0xFF17A2A6, 0xFFCF9128, 0xFF4E8FF0, 0xFFB07A2C, 0xFF9A6BFF, 0xFFE8607A).map { Color(it) },
     orb = OrbInk(
@@ -185,11 +208,13 @@ private val TealBlack = TealDark.copy(
     raised = Color(0xFF0D2124),
 )
 
-/** ألوان بطاقة بارزة: لونها وظلها، وما يُكتب عليها. وما يُضغط فوقها طبقة شفافة من لون الكتابة */
-private fun Palette.on(card: Color, text: Color, dim: Color, shade: Color, shadeAlpha: Float, pulse: PulseInk = skin.pulse): Palette = copy(
+/** ألوان بطاقة بارزة: لونها وظلها، وما يُكتب عليها. وما يُضغط فوقها طبقة شفافة من لون الكتابة، و[action] ما يلمع عليها */
+internal fun Palette.on(
+    card: Color, text: Color, dim: Color, shade: Color, shadeAlpha: Float, pulse: PulseInk = skin.pulse, action: List<Color> = skin.action,
+): Palette = copy(
     text = text, textDim = dim, textFaint = dim, primary = text, stroke = text.copy(alpha = 0.14f), strokeStrong = text.copy(alpha = 0.34f), raised = card,
     skin = Skin(
-        skin.action, text, card, skin.cast, skin.well, skin.said, skin.heat, skin.series, skin.orb, pulse,
+        action, text, card, skin.cast, skin.well, skin.said, skin.heat, skin.series, skin.orb, pulse,
         Solid(
             card = card, inner = text.copy(alpha = 0.12f), lit = text.copy(alpha = 0.18f), thumb = text.copy(alpha = 0.26f), bar = card, line = Color.Transparent,
             shade = shade, shadeAlpha = shadeAlpha, cover = 0.3f, dusk = Color.Transparent,

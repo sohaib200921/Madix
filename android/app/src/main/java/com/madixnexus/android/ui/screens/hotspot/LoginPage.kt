@@ -1045,7 +1045,7 @@ private fun FileRow(f: CustomFile, busy: Boolean, enabled: Boolean, onOpen: (() 
     val page = f.role in PageRoles
     Row(
         Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (page) c.primary.copy(alpha = 0.06f) else Color.Transparent)
+            .background(if (page) c.soft(0.06f) else Color.Transparent)
             .then(if (onOpen != null) Modifier.pressable(haptic = false, onClick = onOpen) else Modifier)
             .padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

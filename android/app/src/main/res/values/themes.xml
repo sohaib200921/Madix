@@ -14,9 +14,12 @@
         <item name="postSplashScreenTheme">@style/Theme.Madix</item>
     </style>
 
-    <!-- بلون تصميم الفيروزي من مكتبة التصاميم -->
+    <!-- بلون كل تصميم من مكتبة التصاميم -->
     <style name="Theme.Madix.Splash.Teal">
         <item name="windowSplashScreenBackground">@color/splash_teal</item>
+    </style>
+    <style name="Theme.Madix.Splash.Ruby">
+        <item name="windowSplashScreenBackground">@color/splash_ruby</item>
     </style>
 
     <!-- الوضع الأسود في أي تصميم -->

@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -304,6 +305,31 @@ fun Sparkline(values: List<Double>, modifier: Modifier = Modifier, color: Color 
         val fill = Path().apply { addPath(line); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
         drawPath(fill, Brush.verticalGradient(listOf(ink.copy(alpha = 0.22f), ink.copy(alpha = 0f))))
         drawPath(line, ink, style = Stroke(strokeWidth.toPx(), cap = StrokeCap.Round))
+    }
+}
+
+/** موجة تملأ أسفل بطاقتها من حافة إلى حافة: خط يومها ولونه يخفّ تحته. تُرسم من اليسار إلى اليمين، ولا شيء بلا قراءات */
+@Composable
+fun DayWave(values: List<Double>, modifier: Modifier = Modifier, color: Color = Theme.c.skin.pulse.fill, line: Color = Theme.c.skin.pulse.deep) {
+    val shown by animateFloatAsState(if (values.size > 1) 1f else 0f, tween(500), label = "wave")
+    Canvas(modifier) {
+        if (values.size < 2) return@Canvas
+        val hi = values.max()
+        val lo = values.min()
+        val top = 4.dp.toPx()
+        // جهاز ثابت العدد خطه في الوسط، والصفر أسفل البطاقة
+        val range = (hi - lo).takeIf { it > 0 }
+        val low = size.height * 0.72f
+        val pts = values.mapIndexed { i, v -> Offset(size.width * i / (values.size - 1), if (range == null) (top + low) / 2 else (low - (v - lo) / range * (low - top)).toFloat()) }
+        val path = flowPath(pts)
+        val fill = Path().apply {
+            addPath(path)
+            lineTo(size.width, size.height)
+            lineTo(0f, size.height)
+            close()
+        }
+        drawPath(fill, Brush.verticalGradient(listOf(color.copy(alpha = 0.34f), color.copy(alpha = 0.04f)), 0f, size.height), alpha = shown)
+        drawPath(path, line, alpha = shown, style = Stroke(2.dp.toPx()))
     }
 }
 

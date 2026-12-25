@@ -73,7 +73,7 @@ internal fun CheckRow(
     val tick by animateFloatAsState(if (checked) 1f else 0f, label = "tick")
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(if (checked) c.primary.copy(alpha = 0.08f) else Color.Transparent)
+            .background(if (checked) c.soft(0.08f) else Color.Transparent)
             .pressable(enabled = enabled, onClick = onToggle)
             .padding(horizontal = 12.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,

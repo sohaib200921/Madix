@@ -5,9 +5,12 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,10 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,36 +40,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.DashDetails
 import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.data.RouterRow
+import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.DayWave
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
+import com.madixnexus.android.ui.components.LocalOnGlass
+import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RichCard
+import com.madixnexus.android.ui.components.edgeToEdge
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.iconPlate
+import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.tap
+import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardsR
 import com.madixnexus.android.ui.nav.ControlR
 import com.madixnexus.android.ui.nav.RouterR
 import com.madixnexus.android.ui.nav.RoutersR
 import com.madixnexus.android.ui.nav.SalesR
 import com.madixnexus.android.ui.nav.SessionsR
+import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.theme.Block
 import com.madixnexus.android.ui.theme.Board
+import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Theme
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -78,18 +95,31 @@ private val Gap = 11.dp
 /** ارتفاع مربعات الأرقام معاً: مربعان بينهما فاصل */
 internal val BentoHeight = 198.dp
 
+/** ارتفاع الأرقام في شريط واحد */
+internal val StripHeight = 86.dp
+
 internal fun LazyListScope.boardHome(
     board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp,
-    open: (DashPop, Any) -> Unit, go: (Any) -> Unit,
+    open: (DashPop, Any) -> Unit, go: (Any) -> Unit, between: LazyListScope.() -> Unit = {},
 ) {
     val k = d.kpi
-    item(key = "pulse") { Hero(board, d, x, chart) { open(DashPop.Online, SessionsR()) } }
-    item(key = "numbers") { Bento(d, x, currency, open, go) }
-    if (down) {
-        item(key = "down") { Stopped(d.routers.filter { !it.online }, k.routersTotal - k.routersOnline, onOne = { go(RouterR(it)) }) { open(DashPop.Routers, RoutersR()) } }
-    }
-    if (d.routers.isNotEmpty()) {
-        item(key = "routers") { Devices(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+    item(key = FloodEnd) { Hero(board, d, x, chart) { open(DashPop.Online, SessionsR()) } }
+    board.blocks.forEachIndexed { i, block ->
+        when (block) {
+            Block.Bento -> item(key = "numbers") { Bento(d, x, currency, open, go) }
+            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, open, go) }
+            Block.Stopped -> if (down) {
+                item(key = "down") { Stopped(d.routers.filter { !it.online }, k.routersTotal - k.routersOnline, onOne = { go(RouterR(it)) }) { open(DashPop.Routers, RoutersR()) } }
+            }
+            Block.Devices -> if (d.routers.isNotEmpty()) {
+                item(key = "routers") { Devices(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+            }
+            Block.Slides -> if (d.routers.isNotEmpty()) {
+                item(key = "routers") { Slides(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+            }
+        }
+        // الرأس الملوّن متصل بما تحته: ما يصل من إعلانات وتنبيهات بعد أول قسم
+        if (i == 0) between()
     }
 }
 
@@ -103,7 +133,7 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
     val views = remember(d.online24.size > 1, live.size > 1) { pulseViews(d.online24.size > 1, live.size > 1) }
     val at = view.coerceAtMost((views.size - 1).coerceAtLeast(0))
     val now = views.getOrNull(at)
-    RichCard(board.hero, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp)) {
+    HeroGround(board, onClick) {
         val c = Theme.c
         Column(Modifier.padding(start = 21.dp, end = 21.dp, top = 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,6 +171,46 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
                 height = chart, key = now, flow = true,
             ) { v -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
             Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها */
+@Composable
+private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    if (!board.flood) return RichCard(board.hero, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp), content = content)
+    CompositionLocalProvider(LocalPalette provides board.hero.palette, LocalOnGlass provides true) {
+        Column(Modifier.edgeToEdge().tap(remember { MutableInteractionSource() }, onClick = onClick), content = content)
+    }
+}
+
+/** أرقام في بطاقة واحدة بينها خطوط: السرعة والمبيعات والكروت، ومكان ما لا يُعرض منها عدد الأجهزة */
+@Composable
+private fun Strip(d: Dashboard, x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+    val c = Theme.c
+    val k = d.kpi
+    val facts = buildList {
+        if (x != null) Fmt.rate(x.rx + x.tx).let { (v, u) -> add(Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) }) }
+        if (k.financial) add(Fact("المبيعات", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) })
+        add(
+            Fact("الكروت", Fmt.int(k.cardsAvailable)) {
+                val route = CardsR(status = "new", title = "الكروت المتاحة")
+                if (x != null) open(DashPop.Cards, route) else go(route)
+            },
+        )
+        if (size < 3 && k.routersTotal > 0) {
+            add(Fact("الأجهزة", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) })
+        }
+    }
+    Glass(Modifier.fillMaxWidth(), shape = TileCorner, padding = PaddingValues(horizontal = 6.dp, vertical = 7.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            facts.forEachIndexed { i, f ->
+                if (i > 0) Box(Modifier.padding(vertical = 9.dp).width(1.dp).fillMaxHeight().background(c.stroke))
+                Column(
+                    // السرعة بوحدتها أطول من جارتيها
+                    Modifier.weight(if (f.unit.length > 3) 1.25f else 1f).clip(RoundedCornerShape(20.dp)).pressable(onClick = f.onClick).padding(horizontal = 11.dp, vertical = 6.dp),
+                ) { FactText(f, 27) }
+            }
         }
     }
 }
@@ -195,12 +265,12 @@ private fun FactTile(f: Fact, modifier: Modifier) {
 }
 
 @Composable
-private fun FactText(f: Fact) {
+private fun FactText(f: Fact, size: Int = 30) {
     val c = Theme.c
     Text(f.label, style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Spacer(Modifier.height(3.dp))
     Row(verticalAlignment = Alignment.Bottom) {
-        FitText(f.value, Theme.t.number.copy(fontSize = 30.sp, lineHeight = 37.sp), c.text, Modifier.weight(1f, fill = false).alignByBaseline())
+        FitText(f.value, Theme.t.number.copy(fontSize = size.sp, lineHeight = (size + 7).sp), c.text, Modifier.weight(1f, fill = false).alignByBaseline())
         if (f.unit.isNotBlank()) {
             Spacer(Modifier.width(6.dp))
             Text(f.unit, style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (f.alarm) c.danger else c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
@@ -291,6 +361,53 @@ private fun Devices(list: List<RouterRow>, onAll: () -> Unit, onHead: () -> Unit
         }
     }
 }
+
+private val SlideShape = RoundedCornerShape(26.dp)
+
+/** الأجهزة بطاقات تُسحب: الأكثر متصلين أولاً، ورسم آخر 24 ساعة لكل جهاز أسفل بطاقته، والمتوقف في آخرها */
+@Composable
+private fun Slides(all: List<RouterRow>, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
+    val list = remember(all) { all.sortedWith(compareBy({ !it.online }, { -(it.hotspot + it.ppp) })) }
+    val width = if (pageWiderThan(600.dp)) 178.dp else 148.dp
+    val text = with(LocalDensity.current) { (20 + 42 + 24).sp.toDp() }
+    Column {
+        Box(Modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onHead)) {
+            Head("أجهزة MikroTik", Modifier.padding(start = 5.dp, top = 2.dp, bottom = 2.dp), "عرض الكل", onAll)
+        }
+        Spacer(Modifier.height(5.dp))
+        LazyRow(Modifier.edgeToEdge(), contentPadding = PaddingValues(horizontal = PageSide), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            items(list, key = { it.id }) { Slide(it, Modifier.width(width).height(text + 82.dp)) { onClick(it.id) } }
+        }
+    }
+}
+
+@Composable
+private fun Slide(r: RouterRow, modifier: Modifier, onClick: () -> Unit) {
+    val c = Theme.c
+    val app = LocalApp.current
+    Glass(modifier, onClick = onClick, shape = SlideShape, padding = PaddingValues(0.dp)) {
+        Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 13.dp)) {
+            Text(if (r.online) "متصل" else "متوقف", style = Theme.t.label.copy(lineHeight = 20.sp), color = if (r.online) c.textDim else c.danger, maxLines = 1)
+            if (r.online) FitText(Fmt.int(r.hotspot + r.ppp), Theme.t.number.copy(fontSize = 32.sp, lineHeight = 42.sp), c.text)
+            else Box(Modifier.height(with(LocalDensity.current) { 42.sp.toDp() }), contentAlignment = Alignment.CenterStart) {
+                Icon(Lucide.CircleAlert, null, tint = c.danger, modifier = Modifier.size(28.dp))
+            }
+            Text(r.name, style = Theme.t.bodyStrong.copy(lineHeight = 24.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (!r.online) {
+            Text(
+                r.lastSeen?.let { Fmt.ago(it) } ?: "غير متصل", style = Theme.t.label, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 5.dp),
+            )
+        } else if (app.session.current.can("routers.view")) {
+            val day by rememberLoader("day-${r.id}") { app.repo.router(r.id).metrics.map { it.users }.calm() }.first
+            DayWave(day.data.orEmpty(), Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp))
+        }
+    }
+}
+
+/** يوم الجهاز بنحو 16 نقطة، كل واحدة متوسط ما حولها: بطاقة صغيرة لا تتسع لكل قراءة */
+private fun List<Double>.calm(): List<Double> = if (size <= 24) this else chunked((size + 15) / 16) { it.average() }
 
 /** مدة بأكبر وحداتها وحدها وبالكلمات: 9 أيام، 5 ساعات، 12 دقيقة */
 private fun about(seconds: Long): String = when {

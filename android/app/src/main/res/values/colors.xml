@@ -3,4 +3,5 @@
     <color name="splash_bg">#FFD5E7FC</color>
     <color name="window_bg">#FFF3F6FC</color>
     <color name="splash_teal">#FFCBECED</color>
+    <color name="splash_ruby">#FFFBDCDF</color>
 </resources>

@@ -533,7 +533,7 @@ private fun BankOption(b: BankAccount, selected: Boolean, onSelect: () -> Unit, 
     val c = Theme.c
     val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(if (selected) c.primary.copy(alpha = 0.08f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(shape).background(if (selected) c.soft(0.08f) else Color.Transparent)
             .border(if (selected) 1.6.dp else 1.dp, if (selected) c.primary else c.stroke, shape).pressable(onClick = onSelect).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

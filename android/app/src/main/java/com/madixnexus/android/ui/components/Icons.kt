@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -102,5 +103,9 @@ fun Initial(name: String, size: Dp, modifier: Modifier = Modifier) {
             .size(size)
             .gleam(CircleShape, glow = size * 0.12f),
         contentAlignment = Alignment.Center,
-    ) { Text(name.trim().take(1).uppercase(), style = Theme.t.title.copy(fontSize = letter, lineHeight = letter * 1.3f), color = Color.White) }
+    ) {
+        // على رأس ملوّن قد تكون كرته فاتحة، فحرفها بلون الرأس
+        val ink = Theme.c.run { if (skin.action.last().luminance() > 0.35f) raised else Color.White }
+        Text(name.trim().take(1).uppercase(), style = Theme.t.title.copy(fontSize = letter, lineHeight = letter * 1.3f), color = ink)
+    }
 }

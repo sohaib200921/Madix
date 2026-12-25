@@ -387,7 +387,7 @@ private fun PageRow(m: Module, badge: Int, words: List<String>, on: Boolean, ico
         Modifier
             .fillMaxWidth()
             .clip(RowShape)
-            .background(if (on) c.primary.copy(alpha = if (c.dark) 0.18f else 0.11f) else Color.Transparent)
+            .background(if (on) c.soft(if (c.dark) 0.18f else 0.11f) else Color.Transparent)
             .semantics { selected = on }
             .pressable(onClick = onClick)
             .heightIn(min = 50.dp)
@@ -431,7 +431,7 @@ private fun SectionRow(
     val c = Theme.c
     val here = g.items.any { it.route == selected }
     val turn by animateFloatAsState(if (open) -90f else 0f, tween(260), label = "chevron")
-    val ground by animateColorAsState(if (open) c.primary.copy(alpha = if (c.dark) 0.16f else 0.10f) else Color.Transparent, tween(260), label = "ground")
+    val ground by animateColorAsState(if (open) c.soft(if (c.dark) 0.16f else 0.10f) else Color.Transparent, tween(260), label = "ground")
     val branch = c.primary.copy(alpha = if (c.dark) 0.50f else 0.42f)
     val density = LocalDensity.current
     var top by remember { mutableIntStateOf(0) }
@@ -489,7 +489,7 @@ private fun SectionRow(
                             .drawBehind { leaf(branch, last = i == g.items.lastIndex) }
                             .padding(start = LeafStart - 4.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (on) c.primary.copy(alpha = if (c.dark) 0.18f else 0.11f) else Color.Transparent)
+                            .background(if (on) c.soft(if (c.dark) 0.18f else 0.11f) else Color.Transparent)
                             .semantics { this.selected = on }
                             .pressable { onOpen(m.route) }
                             .heightIn(min = 46.dp)

@@ -37,6 +37,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -84,6 +86,7 @@ import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Initial
 import com.madixnexus.android.ui.components.LocalNav
+import com.madixnexus.android.ui.components.LocalOnGlass
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RoundIcon
@@ -116,6 +119,9 @@ import com.madixnexus.android.ui.screens.platform.PlatformBanners
 import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.shell.quickActions
+import com.madixnexus.android.ui.theme.Block
+import com.madixnexus.android.ui.theme.LocalPalette
+import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.modeFor
 import kotlinx.coroutines.delay
@@ -199,6 +205,14 @@ fun HomeScreen() {
         // في الهاتف البحث سطر تحت الرأس، فيبقى للاسم مكانه بجانب مفتاح الوضع؛ والشاشة العريضة تتسع لها في سطر واحد
         val wide = pageWiderThan(600.dp)
         val finder = if (wide) 0.dp else FinderHeight + 12.dp
+        // الرأس الملوّن: ما فوقه بألوانه، وساعة الهاتف كذلك
+        val rich = board?.hero?.takeIf { board.flood }
+        val flood = rich?.let { rememberFlood(list, it) }
+        val below = 34.dp
+        if (rich != null && !still) DisposableEffect(app) {
+            app.looks.deepTop = true
+            onDispose { app.looks.deepTop = false }
+        }
         val onSearch = { nav.navigate(SearchR) }
         PullToRefreshBox(
             isRefreshing = load.refreshing,
@@ -213,31 +227,37 @@ fun HomeScreen() {
             },
         ) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                if (flood != null) Modifier.fillMaxSize().flood(flood, below) else Modifier.fillMaxSize(),
                 state = list,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + headerHeight + 4.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (!wide) item(key = "finder") { Finder(onSearch, focus?.enabled, adapt) }
+                if (!wide) item(key = "finder") { OnHead(rich) { Finder(onSearch, focus?.enabled, adapt) } }
                 val busy = focus != null && focus.enabled && focus.state in setOf("incident", "busy")
-                if (busy) {
-                    item(key = "focus") {
+                val notices: LazyListScope.() -> Unit = {
+                    if (busy) item(key = "focus") {
                         FocusNotice(
                             focus,
                             paths = s.can("map.view") && s.has("metro"),
                             tasks = s.can("maintenance.work", "maintenance.manage", "maintenance.view") && s.has("maintenance"),
                         ) { r -> nav.navigate(r) }
                     }
+                    if (banners > 0) item(key = "platform") { PlatformBanners() }
                 }
-                if (banners > 0) item(key = "platform") { PlatformBanners() }
                 val d = load.data
+                // في الرأس الملوّن تأتي بعد أرقامه، في مكان واحد قبل وصول البيانات وبعده. وفي غيره أول الصفحة
+                if (flood == null) notices()
                 when {
                     d != null -> {
                         val down = !(busy && focus.state == "incident") && d.kpi.routersTotal > d.kpi.routersOnline && d.routers.any { !it.online }
                         val go: (Any) -> Unit = { r -> nav.navigate(r) }
                         if (board != null) {
                             val room = screen - top - clearance + OrbTuck - headerHeight - finder - 144.dp
-                            boardHome(board, d, x, currency, down = down, chart = chartHeight(room, listOf(BentoHeight + 12.dp, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp), open = open, go = go)
+                            val numbers = if (Block.Bento in board.blocks) BentoHeight else StripHeight
+                            boardHome(
+                                board, d, x, currency, down = down, chart = chartHeight(room, listOf(numbers + 12.dp, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp),
+                                open = open, go = go, between = { if (flood != null) notices() },
+                            )
                             rest(d, x, currency, s.can("reports.view"), open, go)
                             return@LazyColumn
                         }
@@ -248,7 +268,16 @@ fun HomeScreen() {
                             chart = chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open, go = go,
                         )
                     }
-                    load.error != null -> item(key = "error") { ErrorState(load.error ?: "", { loader.refresh() }) }
+                    load.error != null -> {
+                        item(key = if (flood != null) FloodEnd else "error") { OnHead(rich) { ErrorState(load.error ?: "", { loader.refresh() }) } }
+                        if (flood != null) notices()
+                    }
+                    flood != null -> {
+                        item(key = FloodEnd) { OnHead(rich) { Skeleton(Modifier.padding(top = 10.dp, bottom = 24.dp), height = 250.dp, shape = HeroShape) } }
+                        item(key = "sk2") { Skeleton(height = StripHeight, shape = CardShape) }
+                        notices()
+                        item(key = "sk3") { Skeleton(height = 220.dp, shape = CardShape) }
+                    }
                     board != null -> {
                         item(key = "sk1") { Skeleton(height = 288.dp, shape = HeroShape) }
                         item(key = "sk2") { Skeleton(height = BentoHeight, shape = CardShape) }
@@ -263,8 +292,9 @@ fun HomeScreen() {
             }
         }
         // الرأس ثابت، والصفحة تذوب تحته
-        Box(Modifier.fillMaxWidth().height(top + headerHeight + 14.dp).veil(14.dp) { under })
-        Header(
+        if (flood != null) FloodBar(flood, top + headerHeight, below, screen) { under }
+        else Box(Modifier.fillMaxWidth().height(top + headerHeight + 14.dp).veil(14.dp) { under })
+        OnHead(rich) { Header(
             Modifier.statusBarsPadding().height(headerHeight).padding(horizontal = 18.dp),
             name = s.user?.name ?: "", network = s.network?.name ?: "",
             alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
@@ -275,13 +305,19 @@ fun HomeScreen() {
                 Adaptive(focus?.enabled, adapt)
                 RoundIcon(Lucide.Search, onSearch, label = "بحث")
             }
-        }
+        } }
     }
     val shown = pop
     val data = load.data
     if (shown != null && data != null) {
         DashPopSheet(shown, data, x, currency, { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
     }
+}
+
+/** بألوان الرأس الملوّن إن كان للتصميم رأس كهذا */
+@Composable
+private fun OnHead(rich: Rich?, content: @Composable () -> Unit) {
+    if (rich == null) content() else CompositionLocalProvider(LocalPalette provides rich.palette, LocalOnGlass provides true) { content() }
 }
 
 @Composable

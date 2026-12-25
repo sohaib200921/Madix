@@ -185,9 +185,12 @@ class DesignsTest {
         assertNull(s.modeWith(dark = true, darkNow = true))
         assertEquals(ThemeMode.Light, s.modeWith(dark = false, darkNow = true))
         assertNull(Session(theme = ThemeMode.System).modeWith(dark = true, darkNow = false))
-        assertEquals(setOf("teal"), Session().newDesigns())
-        assertEquals(emptySet<String>(), Session(designSeen = setOf("teal")).newDesigns())
-        assertEquals(emptySet<String>(), Session(design = "teal").newDesigns())
+        // كل ما أضيف بعد الأصلي جديد حتى يُفتح أو يُعتمد
+        val added = Designs.all.map { it.key }.toSet() - "ice"
+        assertEquals(added, Session().newDesigns())
+        assertEquals(added - "teal", Session(designSeen = setOf("teal")).newDesigns())
+        assertEquals(added - "teal", Session(design = "teal").newDesigns())
+        assertEquals(emptySet<String>(), Session(designSeen = added).newDesigns())
     }
 
     /** الانتقال في منتصفه: القديم حول الدائرة والجديد داخلها */

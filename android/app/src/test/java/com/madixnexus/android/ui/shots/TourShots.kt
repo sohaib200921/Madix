@@ -17,8 +17,10 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -468,6 +470,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "home" to { MainShell() },
+        "home-half" to { MainShell() },
+        "home-down" to { MainShell() },
         "dash-online" to { MainShell() },
         "dash-traffic" to { MainShell() },
         "dash-routers" to { MainShell() },
@@ -484,6 +488,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "quick-arrange" to { MainShell() },
         "network" to { NetworkScreen() },
         "cards" to { CardsScreen(root = true) },
+        "cards-pick" to { CardsScreen(root = true) },
         "subscribers" to { SubscribersScreen(root = true) },
         "sales" to { SalesScreen(root = true) },
         "more" to { MoreScreen(tabsFor(app.session.current)) },
@@ -982,7 +987,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-turn" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
-        "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
+        "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم|المبيعات",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة", "ops-complaint" to "تسجيل بلاغ",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
         "usage-settings" to "الكشف والتنبيه", "plans-order" to "ترتيب الباقات",
@@ -1033,6 +1038,19 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             settle()
             return
         }
+        // الرئيسية وهي تُسحب: الرأس فوق ما يمرّ تحته، أول السحب ثم بعيداً عن أولها
+        if (name == "home-half" || name == "home-down") {
+            val far = with(compose.density) { (if (name == "home-half") 190.dp else 620.dp).toPx() }
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasScrollToNodeAction())[0]
+                .performSemanticsAction(SemanticsActions.ScrollBy) { by -> val _ = by(0f, far) }
+            return settle()
+        }
+        // باقة من وسط الباقات الملوّنة
+        if (name == "cards-pick") {
+            // أعلى البطاقة: ما تحته قد تغطيه بطاقة أخرى
+            if (design().board != null) compose.onAllNodes(hasText("أسبوع") and hasClickAction())[0].performTouchInput { click(Offset(centerX, 24.dp.toPx())) }
+            return settle()
+        }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // خطوات متتابعة بينها >
         taps[name]?.split('>')?.forEach(::tap) ?: return
@@ -1051,8 +1069,9 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
     }
 
-    /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة، و! في أوله: ضغطة طويلة */
+    /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة، و! في أوله: ضغطة طويلة، و| بين اسمين: الموجود منهما */
     private fun tap(step: String) {
+        if ('|' in step) return tap(step.split('|').let { names -> names.firstOrNull { compose.onAllNodes(hasText(it)).fetchSemanticsNodes().isNotEmpty() } ?: names.first() })
         val long = step.startsWith("!")
         val tap = step.removePrefix("!")
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1

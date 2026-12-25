@@ -312,11 +312,12 @@ fun MadixRoot() {
     // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل
     val view = LocalView.current
     val dark = Theme.c.dark
+    val deep = app.looks.deepTop && !app.looks.covered && !app.opening.playing
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark
+                isAppearanceLightStatusBars = !dark && !deep
                 isAppearanceLightNavigationBars = !dark
             }
         }

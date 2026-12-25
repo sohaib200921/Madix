@@ -78,6 +78,9 @@ class Looks(private val session: SessionStore) {
     /** قائمة أو اختصارات مفتوحة فوق الصفحة: شريط التجربة يختفي حتى تُغلق */
     var covered by mutableStateOf(false)
 
+    /** أعلى الصفحة الظاهرة رأس ملوّن غامق: ساعة الهاتف وأيقوناته فوقه بيضاء ولو في الوضع الفاتح */
+    var deepTop by mutableStateOf(false)
+
     internal class Change(val from: Offset?, val apply: suspend () -> Unit)
 
     internal val changes = Channel<Change>(Channel.UNLIMITED)

@@ -9,6 +9,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Brush
@@ -91,6 +92,7 @@ data class Palette(
 
     /** لون الشريط والحلقة والنقطة: ألوان النص غامقة في الفاتح وباهتة في الداكن، وهذه أصفى. لا يُكتب بها */
     fun mark(color: Color): Color {
+        if (color == primary && skin.trace != Color.Unspecified) return skin.trace
         val (h, s, v) = hsv(color)
         if (s < 0.26f || grey(s, v)) return color
         if (dark) return Color.hsv(h, max(s, if (h < 18f || h >= 300f) 0.50f else 0.58f), v)
@@ -106,7 +108,7 @@ data class Palette(
 
     /** لون علامة الخريطة: واحد في الوضعين، تُرى فوقه أيقونة بيضاء وتُميَّز على خريطة فاتحة أو داكنة */
     fun pin(color: Color): Color {
-        val (h, s, v) = hsv(color)
+        val (h, s, v) = hsv(if (color == primary && skin.trace != Color.Unspecified) skin.trace else color)
         return when {
             s < 0.26f || grey(s, v) -> Color(0xFF64748B)
             h < 18f || h >= 300f -> Color.hsv(h, 0.80f, 0.86f)
@@ -122,6 +124,7 @@ data class Palette(
      * وفي الداكن درجة عميقة من اللون يضيء فوقها نصه، ويبقى زجاج بطاقة التحذير أزرق ويحمل حدّها اللون.
      */
     fun wash(color: Color, chip: Boolean = false): Color {
+        if (color == primary && skin.tint != Color.Unspecified) return soft(if (dark) (if (chip) 0.24f else 0.12f) else if (chip) 0.13f else 0.08f)
         val (h, s, v) = hsv(color)
         val warm = h in 18f..62f
         val cool = h in 185f..300f
@@ -132,6 +135,7 @@ data class Palette(
             grey(s, v) || s < 0.26f && dark -> (if (dark) Color.White else text).copy(alpha = if (chip) 0.09f else 0.05f)
             dark && warm -> Color.hsv(28f, 0.84f, 0.45f, if (chip) 0.74f else 0.56f)
             dark && (h < 18f || h >= 300f) -> Color.hsv(h, 0.76f, 0.48f, if (chip) 0.70f else 0.48f)
+            dark && skin.solid.warm -> Color.hsv(h, if (h < 185f) 0.78f else 0.70f, if (h < 185f) 0.34f else 0.50f, if (chip) 0.78f else 0.56f)
             dark -> mark(color).copy(alpha = if (chip) 0.24f else 0.12f)
             else -> mark(color).copy(alpha = if (chip) 0.13f else 0.08f)
         }
@@ -153,6 +157,9 @@ data class Palette(
         val alpha = 1 - (1 - milk) * (1 - a)
         return lerp(Color.White, tone, a / alpha).copy(alpha = alpha)
     }
+
+    /** لون التصميم مخفّفاً: أرضية ما هو مختار من صف أو سطر */
+    fun soft(alpha: Float): Color = (if (skin.tint == Color.Unspecified) primary else skin.tint).copy(alpha = alpha)
 
     /** لون من البيانات (فئة، موقع) كلمةً أو أيقونةً فوق الزجاج: يغمق في الفاتح ويفتح في الداكن بقدر ما يُقرأ */
     fun ink(color: Color, least: Float = 4.5f): Color {
@@ -183,8 +190,10 @@ fun contrast(a: Color, b: Color): Float {
     return if (x > y) x / y else y / x
 }
 
-/** الكتابة فوق لون مصمت: بيضاء، أو كحلية إن كان اللون فاتحاً */
-fun over(color: Color): Color = if (color.luminance() > 0.2f) Color(0xFF071D40) else Color.White
+/** الكتابة فوق لون مصمت: بيضاء، أو بغامق التصميم إن كان اللون فاتحاً */
+@Composable
+@ReadOnlyComposable
+fun over(color: Color): Color = if (color.luminance() > 0.2f) LocalPalette.current.skin.night else Color.White
 
 /** يبقى نصه الأبيض واضحاً في الوضعين */
 val ActionStops = listOf(Color(0xFF2769D6), Color(0xFF0B45B4))

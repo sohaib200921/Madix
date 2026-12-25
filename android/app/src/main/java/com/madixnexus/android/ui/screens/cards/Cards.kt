@@ -106,8 +106,8 @@ import com.madixnexus.android.ui.shell.HideDock
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.hex
-import kotlin.math.abs
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
 @Composable
@@ -269,8 +269,8 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
             item(key = "packs") {
                 val all = packs.data
                 when {
-                    all == null -> if (packs.error == null) PackTilesWait()
-                    all.isNotEmpty() -> PackTiles(all, board.packs(c.dark), f.l("category"), currency) { pager.filter("category", it) }
+                    all == null -> if (packs.error == null) PackTilesWait(board.pile)
+                    all.isNotEmpty() -> PackTiles(all, board.packs(c.dark), board.pile, f.l("category"), currency) { pager.filter("category", it) }
                 }
             }
         }

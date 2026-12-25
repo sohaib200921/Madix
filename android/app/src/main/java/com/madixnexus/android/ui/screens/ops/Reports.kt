@@ -449,7 +449,7 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         }
         if (lo < 0) drawLine(c.strokeStrong, Offset(left, y(0.0)), Offset(size.width, y(0.0)), 1.dp.toPx())
         val slot = w / n
-        selected?.let { drawRoundRect(c.primary.copy(alpha = 0.10f), Offset(left + slot * it, top), Size(slot, h), CornerRadius(8.dp.toPx())) }
+        selected?.let { drawRoundRect(c.soft(0.10f), Offset(left + slot * it, top), Size(slot, h), CornerRadius(8.dp.toPx())) }
         // الأعمدة
         if (bars.isNotEmpty()) {
             val gap = if (bars.size > 1) 2.dp.toPx() else 0f
@@ -698,7 +698,7 @@ private fun BodyCell(v: JsonElement?, col: ReportColumn, currency: String, width
     val text = cellText(v, col.kind, currency)
     val negative = numeric && (prim(v)?.doubleOrNull ?: 0.0) < 0 && col.kind == "money"
     val bg = when {
-        bold -> c.primary.copy(alpha = 0.10f)
+        bold -> c.soft(0.10f)
         row % 2 == 1 -> if (c.dark) c.surfaceHigh else c.surfaceHigh.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
