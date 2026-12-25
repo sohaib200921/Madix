@@ -287,7 +287,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 var last by remember { mutableStateOf(counts) }
                 if (counts != null) last = counts
                 val n = last
-                if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n) { pager.filter("status", if (f.s("status") == it) "" else it) }
+                if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n, bare = board?.open == true) { pager.filter("status", if (f.s("status") == it) "" else it) }
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -487,11 +487,11 @@ private fun stock(n: Int) = when {
     else -> "${Fmt.int(n)} كرت متاح"
 }
 
-/** المتاحة والنشطة والمباعة: كل رقم يعرض كروته */
+/** المتاحة والنشطة والمباعة: كل رقم يعرض كروته. [bare] على الصفحة بلا بطاقة */
 @Composable
-private fun Summary(n: CardCounts, onPick: (String) -> Unit) {
+private fun Summary(n: CardCounts, bare: Boolean, onPick: (String) -> Unit) {
     val c = Theme.c
-    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(6.dp)) {
+    Column(if (bare) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().glass(CardShape).clip(CardShape).padding(6.dp)) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             listOf(Triple("available", "متاحة", n.available ?: n.new), Triple("active", "نشطة", n.active), Triple("sold", "مباعة", n.sold)).forEachIndexed { i, (key, label, value) ->
                 if (i > 0) Box(Modifier.padding(vertical = 10.dp).width(1.dp).fillMaxHeight().background(c.stroke))

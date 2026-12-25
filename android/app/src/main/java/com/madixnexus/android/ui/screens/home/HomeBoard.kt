@@ -39,9 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +60,7 @@ import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionGrid
+import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DayWave
 import com.madixnexus.android.ui.components.FitText
@@ -66,6 +71,7 @@ import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RichCard
+import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.edgeToEdge
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.iconPlate
@@ -116,18 +122,19 @@ internal fun LazyListScope.boardHome(
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(d, x, currency, open, go) }
-            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, bare = board.sheet, open, go) }
+            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, bare = board.sheet, lines = board.open, open, go) }
             Block.Actions -> if (quick.isNotEmpty()) {
                 item(key = "quick") {
                     val tint = Theme.c.primary
                     Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = ActShape) }
                 }
             }
+            Block.Duo -> if (quick.isNotEmpty()) item(key = "quick") { Duo(quick, go) }
             Block.Stopped -> if (down) {
                 item(key = "down") { Stopped(d.routers.filter { !it.online }, k.routersTotal - k.routersOnline, onOne = { go(RouterR(it)) }) { open(DashPop.Routers, RoutersR()) } }
             }
             Block.Devices -> if (d.routers.isNotEmpty()) {
-                item(key = "routers") { Devices(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+                item(key = "routers") { Devices(d.routers, plain = board.open, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
             }
             Block.Slides -> if (d.routers.isNotEmpty()) {
                 item(key = "routers") { Slides(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
@@ -173,13 +180,14 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
                 Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(16.dp).background(c.strokeStrong))
                 Count(k.onlinePpp, "PPPoE")
             }
-        } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = 12.dp)) {
+        } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = if (board.open) 4.dp else 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = c.text, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.open) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
                 change()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 80.sp, lineHeight = 88.sp), c.text, Modifier.weight(1f))
+                val size = if (board.open) 112 else 80
+                FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = size.sp, lineHeight = (size + 8).sp), c.text, Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.End) {
                     Side("هوتسبوت", k.onlineHotspot)
@@ -212,18 +220,38 @@ private fun Count(value: Int, label: String) {
     Text(label, style = Theme.t.body.copy(fontSize = 15.sp), color = Theme.c.textDim, maxLines = 1)
 }
 
-/** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها */
+/** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها، أو الصفحة */
 @Composable
 private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    if (!board.flood) return RichCard(board.hero, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp), content = content)
-    CompositionLocalProvider(LocalPalette provides board.hero.palette, LocalOnGlass provides true) {
+    val rich = board.hero
+    if (rich != null && !board.flood) return RichCard(rich, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp), content = content)
+    CompositionLocalProvider(LocalPalette provides (rich?.palette ?: LocalPalette.current), LocalOnGlass provides (rich != null)) {
         Column(Modifier.edgeToEdge().tap(remember { MutableInteractionSource() }, onClick = onClick), content = content)
     }
 }
 
-/** أرقام في بطاقة واحدة بينها خطوط: السرعة والمبيعات والكروت، ومكان ما لا يُعرض منها عدد الأجهزة. [bare] بلا بطاقة، أول ما على الورقة */
+/** الإجراءان الأولان زران: الأول بلون التصميم والثاني بحدّه. التوليد والفحص أولاً إن كانا مما اختاره المستخدم */
 @Composable
-private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+private fun Duo(quick: List<Module>, go: (Any) -> Unit) {
+    val two = quick.sortedBy { m -> DuoFirst.indexOf(m.label).takeIf { it >= 0 } ?: DuoFirst.size }.take(2)
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        two.forEachIndexed { i, m ->
+            Button(
+                if (m.label == "توليد") "توليد كروت" else m.label, { go(m.route) }, Modifier.weight(if (i == 0) 1.25f else 1f),
+                icon = m.icon, tone = if (i == 0) Tone.Brand else Tone.Line, height = 56.dp,
+            )
+        }
+    }
+}
+
+private val DuoFirst = listOf("توليد", "فحص كرت")
+
+/**
+ * أرقام في بطاقة واحدة بينها خطوط: السرعة والمبيعات والكروت، ومكان ما لا يُعرض منها عدد الأجهزة.
+ * [bare] بلا بطاقة، أول ما على الورقة. و[lines] على الصفحة نفسها بين خطين
+ */
+@Composable
+private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean, lines: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
     val c = Theme.c
     val k = d.kpi
     val facts = buildList {
@@ -241,6 +269,7 @@ private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean
     }
     Column(
         if (bare) Modifier.fillMaxWidth().padding(top = SheetTop)
+        else if (lines) Modifier.fillMaxWidth().hairlines(c.strokeStrong).padding(vertical = 6.dp)
         else Modifier.fillMaxWidth().glass(TileCorner).clip(TileCorner).padding(horizontal = 6.dp, vertical = 7.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -253,6 +282,13 @@ private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean
             }
         }
     }
+}
+
+/** خط رفيع فوق المحتوى وآخر تحته */
+private fun Modifier.hairlines(color: Color) = drawBehind {
+    val w = 1.dp.toPx()
+    drawRect(color, Offset.Zero, Size(size.width, w))
+    drawRect(color, Offset(0f, size.height - w), Size(size.width, w))
 }
 
 private class Fact(val label: String, val value: String, val unit: String = "", val alarm: Boolean = false, val onClick: () -> Unit)
@@ -364,21 +400,24 @@ private fun Stopped(list: List<RouterRow>, count: Int, onOne: (Long) -> Unit, on
 }
 
 @Composable
-private fun Devices(list: List<RouterRow>, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
+private fun Devices(list: List<RouterRow>, plain: Boolean, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(start = 8.dp, end = 8.dp, top = 13.dp, bottom = 9.dp)) {
         Box(Modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onHead)) {
             Head("أجهزة MikroTik", Modifier.padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp), "عرض الكل", onAll)
         }
         Spacer(Modifier.height(2.dp))
-        list.forEach { r ->
+        list.forEachIndexed { i, r ->
             val hot = (r.cpu ?: 0) > 80
+            if (plain && i > 0) Box(Modifier.padding(horizontal = 10.dp).fillMaxWidth().height(1.dp).background(c.stroke))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).pressable { onClick(r.id) }.padding(horizontal = 10.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconOrb(Lucide.RadioTower, if (r.online) c.primary else c.danger, size = 46.dp)
-                Spacer(Modifier.width(13.dp))
+                if (!plain) {
+                    IconOrb(Lucide.RadioTower, if (r.online) c.primary else c.danger, size = 46.dp)
+                    Spacer(Modifier.width(13.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(

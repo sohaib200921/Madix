@@ -603,7 +603,7 @@ internal fun SmsBubble(text: String, modifier: Modifier = Modifier, label: Strin
                 .gleam(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 22.dp), glow = 6.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(text, style = Theme.t.body, color = Color.White)
+            Text(text, style = Theme.t.body, color = c.skin.ink)
         }
     }
 }

@@ -113,7 +113,6 @@ import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
 import com.madixnexus.android.core.net.Endpoint
-import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.NetworkChoice
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Backdrop
@@ -709,7 +708,7 @@ private fun Remember(label: String, checked: Boolean, onChange: (Boolean) -> Uni
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp).then(if (checked) Modifier.gleam(box, glow = 3.dp) else Modifier.well(box, c.strokeStrong)), contentAlignment = Alignment.Center) {
-            if (checked) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+            if (checked) Icon(Lucide.Check, null, tint = c.skin.ink, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(10.dp))
         Text(label, style = Theme.t.body.copy(fontSize = 14.5.sp), color = c.text, maxLines = 1)

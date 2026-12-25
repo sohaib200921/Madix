@@ -181,7 +181,7 @@ fun PickTile(name: String, value: String, foot: String, color: Color, on: Boolea
             IconOrb(icon, c.ink(color), size = 36.dp)
             Spacer(Modifier.weight(1f))
             if (on) Box(Modifier.size(24.dp).gleam(CircleShape, glow = 0.dp), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
+                Icon(Lucide.Check, null, tint = c.skin.ink, modifier = Modifier.size(14.dp))
             }
         }
         Spacer(Modifier.height(10.dp))

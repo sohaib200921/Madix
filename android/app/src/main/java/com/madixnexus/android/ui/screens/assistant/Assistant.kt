@@ -436,7 +436,7 @@ private fun Hero(info: AssistantInfo, name: String, onAsk: (String) -> Unit) {
         Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(132.dp).glass(CircleShape, Pane.Round))
             Box(Modifier.size(84.dp).gleam(CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Sparkles, null, tint = Color.White, modifier = Modifier.size(38.dp))
+                Icon(Lucide.Sparkles, null, tint = c.skin.ink, modifier = Modifier.size(38.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -494,7 +494,7 @@ private fun BotRow(tint: Color = Theme.c.primary, content: @Composable () -> Uni
         Box(
             Modifier.padding(top = 2.dp).size(30.dp).then(if (tint == Theme.c.primary) Modifier.gleam(CircleShape, glow = 3.dp) else Modifier.iconPlate(tint, CircleShape)),
             contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Color.White else tint, modifier = Modifier.size(16.dp)) }
+        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Theme.c.skin.ink else tint, modifier = Modifier.size(16.dp)) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) { content() }
     }

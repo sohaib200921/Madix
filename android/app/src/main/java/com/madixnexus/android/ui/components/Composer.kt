@@ -22,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -96,7 +95,7 @@ fun BoxScope.Composer(
                     CircularProgressIndicator(Modifier.size(20.dp), color = c.primary, strokeWidth = 2.2.dp)
                 } else {
                     Icon(
-                        Lucide.Send, "إرسال", tint = if (canSend) Color.White else c.textFaint,
+                        Lucide.Send, "إرسال", tint = if (canSend) c.skin.ink else c.textFaint,
                         modifier = Modifier.size(20.dp).graphicsLayer { if (rtl) scaleX = -1f },
                     )
                 }

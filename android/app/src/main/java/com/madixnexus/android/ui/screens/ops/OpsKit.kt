@@ -130,10 +130,10 @@ internal fun <T> Rail(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (icon != null) {
-                    Icon(icon(it), null, tint = if (on) Color.White else c.textDim, modifier = Modifier.size(if (small) 14.dp else 16.dp))
+                    Icon(icon(it), null, tint = if (on) c.skin.ink else c.textDim, modifier = Modifier.size(if (small) 14.dp else 16.dp))
                     Spacer(Modifier.width(7.dp))
                 }
-                Text(label(it), style = Theme.t.label, color = if (on) Color.White else c.text, maxLines = 1)
+                Text(label(it), style = Theme.t.label, color = if (on) c.skin.ink else c.text, maxLines = 1)
             }
         }
     }

@@ -688,5 +688,5 @@ internal fun Compass(space: MapSpace) {
 /** التبديل بين الخريطة المسطّحة وثلاثية الأبعاد */
 @Composable
 internal fun SpaceSwitch(on: Boolean, onClick: () -> Unit) = Disc(if (on) "الخريطة المسطّحة" else "الخريطة ثلاثية الأبعاد", on, onClick) {
-    Text(if (on) "2D" else "3D", style = Theme.t.label.copy(fontWeight = FontWeight.Bold), color = if (on) Color.White else Theme.c.text)
+    Text(if (on) "2D" else "3D", style = Theme.t.label.copy(fontWeight = FontWeight.Bold), color = if (on) Theme.c.skin.ink else Theme.c.text)
 }

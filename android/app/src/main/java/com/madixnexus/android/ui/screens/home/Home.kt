@@ -263,9 +263,9 @@ fun HomeScreen() {
                         val down = !(busy && focus.state == "incident") && d.kpi.routersTotal > d.kpi.routersOnline && d.routers.any { !it.online }
                         val go: (Any) -> Unit = { r -> nav.navigate(r) }
                         if (board != null) {
-                            val room = screen - top - clearance + OrbTuck - headerHeight - finder - (if (board.lead == Lead.Center) 196.dp else 144.dp)
+                            val room = screen - top - clearance + OrbTuck - headerHeight - finder - (if (board.lead == Lead.Center) 196.dp else if (board.open) 168.dp else 144.dp)
                             val numbers = if (Block.Bento in board.blocks) BentoHeight else StripHeight
-                            val acts = if (Block.Actions in board.blocks && quick.isNotEmpty()) 118.dp else 0.dp
+                            val acts = if (quick.isEmpty()) 0.dp else if (Block.Actions in board.blocks) 118.dp else if (Block.Duo in board.blocks) 72.dp else 0.dp
                             boardHome(
                                 board, d, x, currency, down = down, chart = chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp),
                                 quick = quick, open = open, go = go, between = { if (rich != null) notices() },
@@ -310,7 +310,7 @@ fun HomeScreen() {
         OnHead(rich) { Header(
             Modifier.statusBarsPadding().height(headerHeight).padding(horizontal = 18.dp),
             name = s.user?.name ?: "", network = s.network?.name ?: "",
-            dark = c.dark, alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
+            dark = c.dark, face = board?.open != true, alerts = load.data?.unread ?: 0, showAlerts = s.can("alerts.view", "dashboard.view"),
             onAlerts = { nav.navigate(AlertsR) }, onProfile = { nav.navigate(SettingsR) },
             onMode = { night, from -> app.looks.mode(s.modeFor(night), night, from) },
         ) {
@@ -333,19 +333,21 @@ private fun OnHead(rich: Rich?, content: @Composable () -> Unit) {
     if (rich == null) content() else CompositionLocalProvider(LocalPalette provides rich.palette, LocalOnGlass provides true) { content() }
 }
 
-/** [dark]: وضع الصفحة نفسها، فالرأس الملوّن داكن في الوضعين */
+/** [dark]: وضع الصفحة نفسها، فالرأس الملوّن داكن في الوضعين. و[face] كرة أول حرف من الاسم */
 @Composable
 private fun Header(
     modifier: Modifier,
-    name: String, network: String, dark: Boolean, alerts: Int, showAlerts: Boolean, onAlerts: () -> Unit, onProfile: () -> Unit,
+    name: String, network: String, dark: Boolean, face: Boolean, alerts: Int, showAlerts: Boolean, onAlerts: () -> Unit, onProfile: () -> Unit,
     onMode: (night: Boolean, from: Offset) -> Unit,
     more: @Composable () -> Unit,
 ) {
     val c = Theme.c
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Initial(name.ifBlank { "M" }, 46.dp, Modifier.clip(CircleShape).pressable(onClick = onProfile))
-        Spacer(Modifier.width(11.dp))
-        Column(Modifier.weight(1f)) {
+        if (face) {
+            Initial(name.ifBlank { "M" }, 46.dp, Modifier.clip(CircleShape).pressable(onClick = onProfile))
+            Spacer(Modifier.width(11.dp))
+        }
+        Column(if (face) Modifier.weight(1f) else Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).pressable(onClick = onProfile).padding(horizontal = 3.dp)) {
             Text(Fmt.greeting(), style = Theme.t.label, color = c.textDim, maxLines = 1)
             // يصغر الاسم في الهاتف الضيق بدل أن يُقطع
             Text(

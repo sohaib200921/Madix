@@ -281,10 +281,10 @@ internal fun RouterStrip(routers: List<CableRouter>, current: Long?, onPick: (Lo
             ) {
                 Bead(c.mark(color), on)
                 Spacer(Modifier.width(8.dp))
-                Text(r.name, style = Theme.t.bodyStrong, color = if (on) Color.White else c.textDim, maxLines = 1)
+                Text(r.name, style = Theme.t.bodyStrong, color = if (on) c.skin.ink else c.textDim, maxLines = 1)
                 if (!r.active) {
                     Spacer(Modifier.width(6.dp))
-                    Text("موقوف", style = Theme.t.caption, color = if (on) Color.White else c.textFaint)
+                    Text("موقوف", style = Theme.t.caption, color = if (on) c.skin.ink else c.textFaint)
                 }
             }
         }

@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -247,5 +248,43 @@ class HomeDesignTest {
         tap("شهر")
         assertNull(picked)
         assertTrue(top("ساعة") > top("شهر"))
+    }
+
+    /** الأشرطة: من الأغلى إلى الأرخص بعدد كروت كل واحد، والضغط يختاره والضغط ثانية يعيد الكل */
+    @Test
+    fun stripsListEveryPackAndPickOne() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Ivory) { Column { PackTiles(packs, Designs.Ivory.board!!.packs(false), Pile.Strips, picked, "₪") { picked = it } } }
+        }
+        assertTrue(top("شهر") < top("أسبوع") && top("أسبوع") < top("يوم") && top("يوم") < top("ساعة"))
+        for (count in listOf("0 كروت متاحة", "1 كرت متاح", "2 كرتان متاحان", "21 كرتاً متاحاً")) compose.onNodeWithText(count, useUnmergedTree = true).assertExists()
+        val before = top("ساعة")
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(3L, picked)
+        assertEquals("الاختيار لا يحرّك ما تحته", before, top("ساعة"))
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertNull(picked)
+    }
+
+    /** أرقام على الصفحة نفسها: الاسم بلا صورة، ثم العدد، ثم الأرقام الثلاثة، ثم زرّان فالمتوقف فالأجهزة */
+    @Test
+    fun openNumbersLeadToTwoButtons() {
+        dashboard.countDown()
+        show(Designs.Ivory)
+        await("المتصلون الآن")
+        await("برج ب")
+        compose.waitForIdle()
+        assertFalse("الساعة فوق صفحة فاتحة", app.looks.deepTop)
+        compose.onNode(hasText("مدير النظام") and hasClickAction()).assertExists()
+        val make = compose.onNodeWithText("توليد كروت", useUnmergedTree = true).getBoundsInRoot()
+        val check = compose.onNodeWithText("فحص كرت", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("الأساسي أولاً من اليمين", make.left > check.right)
+        assertTrue(top("المتصلون الآن") < top("الكروت") && top("الكروت") < make.top && make.top < top("أجهزة MikroTik"))
+        design = Designs.Ruby
+        compose.waitForIdle()
+        compose.onAllNodesWithText("توليد كروت").assertCountEquals(0)
     }
 }

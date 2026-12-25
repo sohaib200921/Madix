@@ -495,8 +495,8 @@ private fun ScanInput(value: String, onChange: (String) -> Unit, busy: Boolean, 
                     .pressable(enabled = !busy && ready, onClick = onGo),
                 contentAlignment = Alignment.Center,
             ) {
-                if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Color.White, strokeWidth = 2.4.dp)
-                else Icon(Lucide.ScanLine, "فحص", tint = Color.White, modifier = Modifier.size(24.dp))
+                if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = c.skin.ink, strokeWidth = 2.4.dp)
+                else Icon(Lucide.ScanLine, "فحص", tint = c.skin.ink, modifier = Modifier.size(24.dp))
             }
         }
     }

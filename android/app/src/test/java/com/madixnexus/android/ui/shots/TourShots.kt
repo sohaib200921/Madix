@@ -1083,7 +1083,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /** ~ في أوله: جزء من النص يكفي، و"2:" في أوله: الثاني في الشاشة، و! في أوله: ضغطة طويلة، و| بين اسمين: الموجود منهما */
     private fun tap(step: String) {
-        if ('|' in step) return tap(step.split('|').let { names -> names.firstOrNull { compose.onAllNodes(hasText(it)).fetchSemanticsNodes().isNotEmpty() } ?: names.first() })
+        if ('|' in step) {
+            val names = step.split('|')
+            names.firstOrNull { compose.onAllNodes(hasText(it)).fetchSemanticsNodes().isNotEmpty() }?.let { return tap(it) }
+            // لم يُبنَ أيّ منها بعد: يُبحث عنها بالتمرير واحداً واحداً
+            return check(names.any { runCatching { tap(it) }.isSuccess }) { "لا يوجد «$step»" }
+        }
         val long = step.startsWith("!")
         val tap = step.removePrefix("!")
         val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1

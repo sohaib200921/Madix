@@ -88,7 +88,7 @@ class DesignColorsTest {
             check("${d.name} $mode، المختار", p.primary, solid.lit.on(cards), 4.5f)
             for ((ink, color) in inks(p)) check("${d.name} $mode، وسم $ink", color, p.wash(color, chip = true).on(cards), 4.5f)
             // كلمة الزر كبيرة وعريضة، ونص الرسالة عادي
-            for (stop in p.skin.action) check("${d.name} $mode، زر", Color.White, stop, 4f)
+            for (stop in p.skin.action) check("${d.name} $mode، زر", p.skin.ink, stop, 4f)
             for (stop in p.skin.said) check("${d.name} $mode، رسالة", Color.White, stop, 4.5f)
         }
         assertTrue(faults.joinToString("\n"), faults.isEmpty())
@@ -105,11 +105,12 @@ class DesignColorsTest {
         for (d in solids) {
             val board = d.board ?: continue
             // الأرقام على الصفحة الملوّنة خلف الرأس
-            for ((mode, p) in d.modes()) board.head(p)?.let { head ->
-                check("${d.name} $mode، الرأس، نص", board.hero.palette.text, points(head, to = 0.62f), 7f)
-                check("${d.name} $mode، الرأس، ثانوي", board.hero.palette.textDim, points(head, to = 0.62f), 4.5f)
+            val hero = board.hero
+            if (hero != null) for ((mode, p) in d.modes()) board.head(p)?.let { head ->
+                check("${d.name} $mode، الرأس، نص", hero.palette.text, points(head, to = 0.62f), 7f)
+                check("${d.name} $mode، الرأس، ثانوي", hero.palette.textDim, points(head, to = 0.62f), 4.5f)
             }
-            val cards = listOf("المتصلون" to board.hero) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r }
+            val cards = listOfNotNull(board.hero?.let { "المتصلون" to it }) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r }
             for ((name, r) in cards) for ((spot, g) in spots(r)) {
                 check("${d.name}، $name، $spot، نص", r.palette.text, g, 4.5f)
                 check("${d.name}، $name، $spot، ثانوي", r.palette.textDim, g, 4.5f)

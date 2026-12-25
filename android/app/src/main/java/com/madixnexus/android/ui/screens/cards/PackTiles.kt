@@ -85,7 +85,9 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
     val shown = if (open || list.indexOfFirst { it.id == selected } >= Shown) list else list.take(Shown)
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
-        else if (pile == Pile.Deck) PackDeck(list, tones, selected, currency, onPick) else shown.withIndex().chunked(2).forEach { pair ->
+        else if (pile == Pile.Deck) PackDeck(list, tones, selected, currency, onPick)
+        else if (pile == Pile.Strips) shown.forEachIndexed { i, p -> PackStrip(p, tones[i % tones.size], p.id == selected, currency) { onPick(if (p.id == selected) null else p.id) } }
+        else shown.withIndex().chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { (i, p) ->
                     val on = p.id == selected
@@ -124,6 +126,35 @@ private fun PackTile(p: Category, tone: Rich, on: Boolean, currency: String, mod
                 Text(available(p.available), style = Theme.t.body, color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
             if (on) Chosen(tone)
+        }
+    }
+}
+
+private val StripTall = 84.dp
+
+/** باقة بعرض الصفحة: اسمها وعدد كروتها، وسعرها في الطرف */
+@Composable
+private fun PackStrip(p: Category, tone: Rich, on: Boolean, currency: String, onClick: () -> Unit) {
+    RichCard(tone, Modifier.fillMaxWidth(), onClick = onClick, corner = Corner, padding = PaddingValues(horizontal = 21.dp, vertical = 11.dp)) {
+        val c = Theme.c
+        Row(Modifier.heightIn(min = StripTall - 22.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    p.name, style = Theme.t.title.copy(fontSize = 26.sp, lineHeight = 36.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 26.sp),
+                )
+                Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.label, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(12.dp))
+            if (on) {
+                Chosen(tone)
+                Spacer(Modifier.width(14.dp))
+            }
+            Row {
+                Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 32.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Spacer(Modifier.width(6.dp))
+                Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+            }
         }
     }
 }
@@ -317,6 +348,9 @@ internal fun PackTilesWait(pile: Pile) {
         return
     }
     if (pile == Pile.Deck) return Skeleton(Modifier.padding(top = 2.dp + DeckStep * Behind, bottom = 12.dp), height = deckHeight(), shape = RoundedCornerShape(30.dp))
+    if (pile == Pile.Strips) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        repeat(Shown) { Skeleton(height = StripTall, shape = RoundedCornerShape(Corner)) }
+    }
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { repeat(2) { Skeleton(Modifier.weight(1f), height = TileHeight, shape = RoundedCornerShape(Corner)) } } }
     }

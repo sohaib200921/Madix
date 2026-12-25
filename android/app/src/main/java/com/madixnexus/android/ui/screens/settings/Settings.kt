@@ -2,6 +2,7 @@ package com.madixnexus.android.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,21 +64,20 @@ import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.AboutR
 import com.madixnexus.android.ui.nav.AccountR
+import com.madixnexus.android.ui.nav.DesignsR
 import com.madixnexus.android.ui.nav.NetworksR
 import com.madixnexus.android.ui.nav.SecurityR
 import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.shell.QuickSheet
 import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.shell.tabsFor
-import com.madixnexus.android.ui.theme.Palette
-import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.Design
+import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Rich
+import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.dayDesign
 import com.madixnexus.android.ui.theme.isDark
 import com.madixnexus.android.ui.theme.nightDesign
-import com.madixnexus.android.ui.nav.DesignsR
-import androidx.compose.foundation.isSystemInDarkTheme
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -241,7 +241,7 @@ internal fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () 
         ) {
             preview()
             if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).gleam(CircleShape, glow = 0.dp), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(12.dp))
+                Icon(Lucide.Check, null, tint = c.skin.ink, modifier = Modifier.size(12.dp))
             }
         }
         Spacer(Modifier.height(6.dp))

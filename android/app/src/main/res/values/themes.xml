@@ -24,6 +24,9 @@
     <style name="Theme.Madix.Splash.Violet">
         <item name="windowSplashScreenBackground">@color/splash_violet</item>
     </style>
+    <style name="Theme.Madix.Splash.Ivory">
+        <item name="windowSplashScreenBackground">@color/splash_ivory</item>
+    </style>
 
     <!-- الوضع الأسود في أي تصميم -->
     <style name="Theme.Madix.Splash.Black">

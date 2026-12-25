@@ -34,7 +34,7 @@ class Skin(
     /** غامقه لما يُكتب فوق لون فاتح مصمت */
     val night: Color = Color(0xFF071D40),
     /** صفحته ملوّنة بتدرّج وأضواء، وبدونها لون واحد */
-    val mist: Mist? = null,
+    val mist: Mist? = null, val ink: Color = Color.White,
 )
 
 /** صفحة ملوّنة: تدرّج [base] من أعلى الشاشة إلى [end] من ارتفاعها، وأضواء ناعمة فوقه، وحبيبات خفيفة بقوة [grain] */
@@ -57,13 +57,14 @@ class PulseInk(val from: Color, val deep: Color, val fill: Color, val core: Colo
  * الأسطح المصمتة: البطاقة، وما بداخلها، والقطعة البارزة، ومقبض ما ينزلق بين خيارات. [line] حد رفيع لما لا يكفيه ظله (الداكن).
  * [cover] ما يغطيه لون الخلفية مما وراء النوافذ، و[dusk] العتمة فوقه.
  * [warm] داكنه بعيد عن الأخضر والأزرق (أحمر، بني): القليل منهما فوقه رمادي متسخ، فيُستعمل غامقهما.
+ * [ring] أزرارها الدائرية حلقات بلون الصفحة داخل هذا الخط، بلا ظل.
  * [fade] أسفل البطاقة حين تكون بطاقتها تدرّجاً. والبطاقة الشفافة تُرى منها الصفحة الملوّنة ([Mist]) لا ما يمرّ تحتها.
  */
 @Immutable
 class Solid(
     val card: Color, val inner: Color, val lit: Color, val thumb: Color, val bar: Color, val line: Color,
     val shade: Color, val shadeAlpha: Float, val cover: Float, val dusk: Color, val warm: Boolean = false,
-    val fade: Color = Color.Unspecified,
+    val fade: Color = Color.Unspecified, val ring: Color = Color.Unspecified,
 )
 
 /** بطاقة بارزة بتدرّج [ramp] وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها، و[sheen] قوة لمعة مائلة تمرّ عليها */
@@ -73,14 +74,14 @@ class Rich(
     val grain: Float = 0f, val sheen: Float = 0f,
 )
 
-/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو أرقام في شريط واحد، والإجراءات السريعة، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
-enum class Block { Bento, Strip, Actions, Stopped, Devices, Slides }
+/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
+enum class Block { Bento, Strip, Actions, Duo, Stopped, Devices, Slides }
 
 /** عدد المتصلين: على الطرف وتوزيعه بجانبه، أو في الوسط وتوزيعه تحته */
 enum class Lead { Side, Center }
 
-/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها */
-enum class Pile { Tiles, Wallet, Deck }
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو شرائط بعرض الصفحة */
+enum class Pile { Tiles, Wallet, Deck, Strips }
 
 /**
  * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
@@ -89,11 +90,14 @@ enum class Pile { Tiles, Wallet, Deck }
  */
 @Immutable
 class Board(
-    val hero: Rich, private val light: List<Rich>, private val dark: List<Rich>,
+    val hero: Rich?, private val light: List<Rich>, private val dark: List<Rich>,
     val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
     private val head: Mist? = null, val lead: Lead = Lead.Side,
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
+
+    /** بلا بطاقة كبيرة: الأرقام على الصفحة نفسها بين خطوط رفيعة، والرأس اسم بلا صورة، والأجهزة بلا أيقونات */
+    val open get() = hero == null
 
     /** ما بعد الأرقام على ورقة */
     val sheet get() = head != null
@@ -122,7 +126,9 @@ object Designs {
 
     val Violet = Design("violet", "الأرجواني", VioletLight, VioletDark, VioletBlack, VioletBoard, R.style.Theme_Madix_Splash_Violet)
 
-    val all = listOf(Ice, Teal, Ruby, Violet)
+    val Ivory = Design("ivory", "العاجي", IvoryLight, IvoryDark, IvoryBlack, IvoryBoard, R.style.Theme_Madix_Splash_Ivory)
+
+    val all = listOf(Ice, Teal, Ruby, Violet, Ivory)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice

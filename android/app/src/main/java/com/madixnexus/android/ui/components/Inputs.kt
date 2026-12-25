@@ -311,7 +311,7 @@ fun <T> ChoiceRow(label: String?, options: List<T>, selected: T?, text: (T) -> S
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
                     color(o)?.let { Bead(it, on) }
-                    Text(text(o), style = Theme.t.label, color = if (on) Color.White else c.textDim)
+                    Text(text(o), style = Theme.t.label, color = if (on) c.skin.ink else c.textDim)
                 }
             }
         }
@@ -506,7 +506,7 @@ fun splitRate(rate: String?): Pair<String, String> {
 /** قيمة ووحدة إلى صيغة RouterOS (10M، 512k)؛ الفارغ يبقى فارغاً */
 fun joinRate(value: String, unit: String): String = if (value.isBlank()) "" else value.trim() + unit
 
-/** لون الخيار نقطةً قبل اسمه، بحلقة بيضاء حين تكون شريحته زرقاء */
+/** لون الخيار نقطةً قبل اسمه، بحلقة بيضاء حين تكون شريحته مختارة */
 @Composable
 fun Bead(color: Color, on: Boolean) {
     Box(Modifier.size(9.dp).background(if (on) Color.White else color, CircleShape).padding(1.5.dp).background(color, CircleShape))

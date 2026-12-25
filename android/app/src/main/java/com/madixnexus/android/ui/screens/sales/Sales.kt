@@ -184,7 +184,7 @@ private fun Today(total: Double, qty: Int, currency: String, onSell: (() -> Unit
             if (onSell != null) {
                 Spacer(Modifier.width(14.dp))
                 Box(Modifier.size(62.dp).gleam(CircleShape).pressable(scaleTo = 0.92f, onClick = onSell), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.ShoppingCart, "بيع", tint = Color.White, modifier = Modifier.size(24.dp))
+                    Icon(Lucide.ShoppingCart, "بيع", tint = c.skin.ink, modifier = Modifier.size(24.dp))
                 }
             }
         }

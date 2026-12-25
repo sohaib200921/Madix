@@ -50,12 +50,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -106,7 +106,8 @@ internal fun Modifier.tap(press: MutableInteractionSource, enabled: Boolean = tr
     }
 }
 
-enum class Tone { Brand, Neutral, Danger, Success }
+/** [Line]: حدّ بلون التصميم بلا لون داخله، بجانب زر أساسي */
+enum class Tone { Brand, Neutral, Line, Danger, Success }
 
 val ButtonShape = RoundedCornerShape(20.dp)
 
@@ -144,7 +145,7 @@ fun Button(
     val live = enabled && !loading
     val fg = when {
         !enabled -> c.textFaint
-        tone == Tone.Brand -> Color.White
+        tone == Tone.Brand -> c.skin.ink
         tone == Tone.Danger -> c.danger
         tone == Tone.Success -> c.success
         else -> c.text
@@ -159,6 +160,7 @@ fun Button(
                     !enabled -> Modifier.glass(ButtonShape, Pane.Round, shade = false)
                     tone == Tone.Brand -> Modifier.gleam(ButtonShape, 10.dp)
                     tone == Tone.Neutral -> Modifier.glass(ButtonShape, Pane.Lit)
+                    tone == Tone.Line -> Modifier.border(1.4.dp, c.primary.copy(alpha = 0.55f), ButtonShape)
                     else -> Modifier.glass(ButtonShape, Pane.Lit, tint = fg)
                 },
             )
@@ -453,9 +455,9 @@ fun FilterChips(options: List<Pair<String, String>>, selected: String, onSelect:
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(label, style = Theme.t.label, color = if (on) Color.White else c.textDim)
+                Text(label, style = Theme.t.label, color = if (on) c.skin.ink else c.textDim)
                 counts[key]?.let {
-                    Text(it.toString(), style = Theme.t.caption, color = if (on) Color.White else c.textFaint)
+                    Text(it.toString(), style = Theme.t.caption, color = if (on) c.skin.ink else c.textFaint)
                 }
             }
         }

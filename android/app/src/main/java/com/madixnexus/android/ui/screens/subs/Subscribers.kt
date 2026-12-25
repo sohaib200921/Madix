@@ -255,8 +255,8 @@ private fun StateRail(selected: String, counts: SubscriberCounts?, onSelect: (St
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 if (key.isNotEmpty()) Bead(c.mark(color), on)
-                Text(label, style = Theme.t.label, color = if (on) Color.White else c.textDim, maxLines = 1)
-                counts?.let { Text(Fmt.int(it.of(key)), style = Theme.t.caption, color = if (on) Color.White else c.textFaint) }
+                Text(label, style = Theme.t.label, color = if (on) c.skin.ink else c.textDim, maxLines = 1)
+                counts?.let { Text(Fmt.int(it.of(key)), style = Theme.t.caption, color = if (on) c.skin.ink else c.textFaint) }
             }
         }
     }

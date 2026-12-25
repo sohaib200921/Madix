@@ -312,11 +312,13 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     /** السطح المصمت: ظله، ثم لونه حسب مكانه ونوعه، ثم مسحة لون حالته */
     private fun plain(canvas: android.graphics.Canvas, f: Cut, solid: Solid, palette: Palette, page: Shader?, onCard: Boolean, tint: Color, shade: Boolean, dp: Float) {
         val sheer = solid.card.alpha < 1f
-        if (shade && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = sheer)
+        val ring = ringed(solid, tint)
+        if (shade && !ring && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = sheer)
         // البطاقة الشفافة تُرى منها الصفحة، لا ما يمرّ تحتها
         if (sheer && !onCard && page != null) f.fill(canvas, paint { shader = page })
         val body = when {
             pane == Pane.Thumb -> solid.thumb
+            ring -> if (onCard) solid.inner else palette.bg
             !onCard || tint != Color.Unspecified -> solid.card
             pane == Pane.Lit -> solid.lit
             else -> solid.inner
@@ -324,6 +326,8 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         if (body == solid.card && solid.fade != Color.Unspecified) f.fill(canvas, paint { shader = ramp(f.size, solid) }) else f.fill(canvas, paint { color = body.toArgb() })
         if (tint != Color.Unspecified) f.fill(canvas, paint { color = palette.wash(tint, chip = pane.bright).toArgb() })
     }
+
+    private fun ringed(solid: Solid, tint: Color) = solid.ring != Color.Unspecified && pane == Pane.Round && tint == Color.Unspecified
 
     private fun ramp(size: Size, solid: Solid): Shader = ramp?.takeIf { rampFor == size to solid } ?: slope(size.width, size.height, 165.0, intArrayOf(solid.card.toArgb(), solid.fade.toArgb()), RampStops).also {
         ramp = it
@@ -336,7 +340,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         val canvas = scope.drawContext.canvas.nativeCanvas
         palette.skin.solid?.let { solid ->
             // المختار بلون التصميم يحمل حداً منه، وما عداه حدّه خفيف في الداكن وحده
-            val edge = if (tint != Color.Unspecified && pane.bright) palette.mark(tint).copy(alpha = 0.55f) else solid.line
+            val edge = if (tint != Color.Unspecified && pane.bright) palette.mark(tint).copy(alpha = 0.55f) else if (ringed(solid, tint)) solid.ring else solid.line
             if (edge.alpha > 0f) f.edge(canvas, 1.1f * dp, paint { color = edge.toArgb() })
             return
         }
