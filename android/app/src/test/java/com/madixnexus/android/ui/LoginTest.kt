@@ -5,14 +5,19 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.core.AppJson
@@ -102,12 +107,38 @@ class LoginTest {
 
     private fun await(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun type(field: Int, text: String) = compose.onAllNodes(hasSetTextAction())[field].performTextInput(text)
+    /** بدل ما فيه لا بعده: اسم المستخدم يأتي مكتوباً من آخر دخول، ولو كان في اختبار آخر من العملية نفسها */
+    private fun type(field: Int, text: String) = compose.onAllNodes(hasSetTextAction())[field].performTextReplacement(text)
 
     private fun signIn(password: String) {
         type(1, password)
-        compose.onNodeWithText("تسجيل الدخول").performClick()
+        compose.onNodeWithText("تسجيل الدخول").performScrollTo().performClick()
     }
+
+    /** النموذج أطول من الشاشة: الصفحة تتمرّر إليه كاملاً، ولا ينضغط زره ولا حقوله على ما بقي منها */
+    private fun formKeepsItsSize() {
+        val _ = show()
+        type(0, "admin")
+        signIn("خطأ")
+        await("اسم المستخدم أو كلمة المرور غير صحيحة.")
+        listOf("تسجيل الدخول", "تذكّرني", "أنشئ حسابًا جديدًا").forEach { compose.onNodeWithText(it, substring = true).performScrollTo().assertIsDisplayed() }
+        val button = compose.onNodeWithText("تسجيل الدخول").getUnclippedBoundsInRoot()
+        assertTrue("زر الدخول ${button.height}", button.height >= 48.dp)
+        val fields = compose.onAllNodes(hasSetTextAction())
+        repeat(2) { fields[it].performScrollTo().assertIsDisplayed() }
+    }
+
+    @Test
+    @Config(qualifiers = "w840dp-h360dp-land-xhdpi")
+    fun signsInWithThePhoneSideways() = formKeepsItsSize()
+
+    @Test
+    @Config(qualifiers = "w640dp-h340dp-land-xhdpi")
+    fun signsInWithASmallPhoneSideways() = formKeepsItsSize()
+
+    @Test
+    @Config(qualifiers = "w320dp-h500dp-xhdpi")
+    fun signsInOnASmallPhone() = formKeepsItsSize()
 
     @Test
     fun wrongPasswordThenNetworkThenCode() {

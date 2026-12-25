@@ -131,7 +131,10 @@ class LoginPageFlowTest {
             </form></body></html>
         """.trimIndent()
         val css = "body{color:#123456}"
+        // صفحة موجودة قبل الاختبار تعود بعده كما كانت: بملفاتها وحقولها
+        val mine = app.repo.loginPage().custom.takeIf { it.has }?.let { it to app.repo.customZip("orig") }
         try {
+            if (mine != null) app.repo.customDelete()
             app.repo.customUpload(
                 listOf(Upload("files[0]", "login.html", "text/html", login.toByteArray()), Upload("files[1]", "site.css", "text/css", css.toByteArray())),
                 paths = mapOf(0 to "login.html", 1 to "css/site.css"),
@@ -158,10 +161,16 @@ class LoginPageFlowTest {
 
             app.repo.customFileDelete(sheet.id)
             assertFalse(app.repo.loginPage().custom.files.any { it.path == "css/site.css" })
+            app.repo.customDelete()
+            assertFalse(app.repo.loginPage().custom.has)
         } finally {
             val _ = runCatching { app.repo.customDelete() }
+            mine?.let { (page, zip) ->
+                app.repo.customUpload(listOf(Upload("files[0]", page.name.takeIf { it.endsWith(".zip") } ?: "page.zip", "application/zip", zip.bytes)))
+                app.repo.customSelectors(CustomPageModel().apply { fill(page) }.body())
+            }
         }
-        assertFalse(app.repo.loginPage().custom.has)
+        assertEquals(mine?.first?.files?.map { it.path }?.toSet().orEmpty(), app.repo.loginPage().custom.files.map { it.path }.toSet())
     }
 
     @Test

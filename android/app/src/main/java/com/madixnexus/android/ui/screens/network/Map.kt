@@ -207,7 +207,9 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     var here by remember { mutableStateOf<MapHere?>(null) }
     val locator = rememberLocator { at ->
         here = MapHere(at.latitude, at.longitude, at.accuracy)
-        stage.move { glide(mercX(at.longitude), mercY(at.latitude), maxOf(cam.zoom, 16f)) }
+        val z = maxOf(cam.zoom, 16f)
+        val (x, y) = stage.around(mercX(at.longitude), mercY(at.latitude), z, stage.middle)
+        stage.move { glide(x, y, z) }
     }
 
     fun layer(l: MapLayer, on: Boolean) {
@@ -376,6 +378,16 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
         selected != null -> MapPanel.Item(selected)
         heatOn -> MapPanel.Heat
         else -> MapPanel.None
+    }
+    // بطاقة تبقى فوق الخريطة: تخرج الشبكة من تحتها. وبطاقة عنصر فوقها لا تحرّك شيئاً
+    LaunchedEffect(stage, stage.area, stage.top, panel::class) {
+        if (stage.area == IntSize.Zero || stage.top == 0) return@LaunchedEffect
+        when (panel) {
+            MapPanel.Heat, MapPanel.Replay -> stage.cover(true)
+            is MapPanel.Item -> Unit
+            is MapPanel.Aim -> stage.cover(false, still = moved != null)
+            MapPanel.None -> stage.cover(false)
+        }
     }
 
     Backdrop {
@@ -585,7 +597,9 @@ private fun LayerChips(data: MapData, hidden: Set<MapLayer>, subscribers: Boolea
         @Composable
         fun chip(l: MapLayer, text: String, icon: ImageVector, tint: Color) {
             val on = l !in hidden
-            ActionChip(text, icon, { onLayer(l, !on) }, Modifier.semantics { stateDescription = if (on) "ظاهر" else "مخفي" }, if (on) tint else c.textFaint)
+            // أرضية مصمتة: العلامات تمرّ تحت الشريط
+            val base = Modifier.clip(CircleShape).background(c.surface).semantics { stateDescription = if (on) "ظاهر" else "مخفي" }
+            ActionChip(text, icon, { onLayer(l, !on) }, base, if (on) tint else c.textFaint)
         }
         if (data.sites.isNotEmpty()) chip(MapLayer.Sites, "${Fmt.int(data.sites.size)} موقع", Lucide.RadioTower, c.primary)
         if (data.routers.isNotEmpty()) chip(MapLayer.Routers, "${data.routers.count { it.status == "online" }}/${data.routers.size} جهاز", Lucide.Router, c.success)

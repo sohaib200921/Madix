@@ -40,6 +40,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -57,9 +58,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -164,7 +167,8 @@ fun Screen(
         Box(
             Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.96f * barAlpha), c.bg.copy(alpha = 0.80f * barAlpha))))
+                // مصمت: نص الصفحة لا يبين خلف العنوان وهي تمرّ تحته
+                .background(c.bg.copy(alpha = barAlpha))
                 .statusBarsPadding()
                 .height(62.dp)
                 .padding(horizontal = 14.dp),
@@ -204,8 +208,29 @@ fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
             .padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    ) {
+        val row = this
+        CompositionLocalProvider(LocalAfloat provides true) { row.content() }
+    }
+}
+
+/**
+ * صفحة بلا قائمة: رأس ووسط وتذييل تملأ معاً [min] على الأقل، والوسط يأخذ ما بقي منها.
+ * إن كان المحتوى أطول (هاتف بالعرض، خط كبير، رسالة خطأ) طالت الصفحة لتتمرّر؛ أما `weight` في عمود يتمرّر فيضغط الوسط على ما بقي.
+ */
+@Composable
+fun Stretched(min: Dp, modifier: Modifier = Modifier, top: @Composable () -> Unit = {}, bottom: @Composable () -> Unit = {}, middle: @Composable () -> Unit) {
+    Layout(listOf(top, middle, bottom), modifier) { (tops, middles, bottoms), constraints ->
+        val free = Constraints.fixedWidth(constraints.maxWidth)
+        val head = tops.map { it.measure(free) }
+        val foot = bottoms.map { it.measure(free) }
+        val rest = (min.roundToPx() - (head + foot).sumOf { it.height }).coerceAtLeast(0)
+        val all = head + middles.map { it.measure(free.copy(minHeight = rest)) } + foot
+        layout(constraints.maxWidth, all.sumOf { it.height }) {
+            var y = 0
+            all.forEach { it.place(0, y); y += it.height }
+        }
+    }
 }
 
 /** محتوى قابل للتحميل: هيكل أثناء التحميل، خطأ مع إعادة، أو البيانات */

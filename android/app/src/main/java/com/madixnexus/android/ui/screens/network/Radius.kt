@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +75,7 @@ class RadiusModel : ViewModel() {
     var serverId by mutableStateOf<Long?>(null)
     var address by mutableStateOf("")
     var secret by mutableStateOf("")
-    var interim by mutableStateOf(5)
+    var interim by mutableIntStateOf(5)
     var fallback by mutableStateOf("local")
     var fallbackAfter by mutableStateOf("3")
     val linked = mutableStateMapOf<Long, Boolean>()

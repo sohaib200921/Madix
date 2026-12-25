@@ -162,6 +162,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.Stretched
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.findActivity
 import com.madixnexus.android.ui.components.motionAllowed
@@ -663,15 +664,10 @@ private fun WideLayout(
 ) {
     Row(Modifier.fillMaxSize()) {
         Column(Modifier.weight(m.formShare).fillMaxHeight().keyboardPadding().verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().heightIn(min = m.viewport)) {
-                Box(Modifier.padding(top = m.topPad, start = m.gutter, end = m.gutter)) { topBar(false) }
-                Box(
-                    Modifier.weight(1f).fillMaxWidth().padding(horizontal = m.gutter, vertical = m.mainTop),
-                    contentAlignment = Alignment.Center,
-                ) {
+            Stretched(m.viewport, top = { Box(Modifier.padding(top = m.topPad, start = m.gutter, end = m.gutter)) { topBar(false) } }, bottom = footer) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = m.gutter, vertical = m.mainTop), contentAlignment = Alignment.Center) {
                     Box(Modifier.widthIn(max = m.authWidth).fillMaxWidth()) { form() }
                 }
-                footer()
             }
         }
         Box(
@@ -697,7 +693,7 @@ private fun NarrowLayout(m: Metrics, ink: Ink, topBar: @Composable (Boolean) -> 
         else -> Look.Phone
     }
     Column(Modifier.fillMaxSize().keyboardPadding().verticalScroll(rememberScrollState())) {
-        Column(Modifier.fillMaxWidth().heightIn(min = m.viewport)) {
+        val header = @Composable {
             Box(Modifier.fillMaxWidth().height(m.headerH)) {
                 // اللوحة تمتد تحت حافة النموذج المستديرة
                 Box(Modifier.fillMaxWidth().overhang(m.headerH + 28.dp).background(Night)) {
@@ -705,9 +701,10 @@ private fun NarrowLayout(m: Metrics, ink: Ink, topBar: @Composable (Boolean) -> 
                 }
                 Box(Modifier.padding(top = m.topPad, start = m.gutter, end = m.gutter - 8.dp)) { topBar(true) }
             }
+        }
+        Stretched(m.viewport, top = header, bottom = footer) {
             Box(
                 Modifier
-                    .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                     .background(ink.surface)
@@ -716,7 +713,6 @@ private fun NarrowLayout(m: Metrics, ink: Ink, topBar: @Composable (Boolean) -> 
             ) {
                 Box(Modifier.widthIn(max = m.authWidth).fillMaxWidth()) { form() }
             }
-            footer()
         }
     }
 }

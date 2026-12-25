@@ -26,10 +26,7 @@ class MainActivity : FragmentActivity() {
     private val container: AppContainer get() = (application as MadixApp).container
 
     override fun attachBaseContext(base: Context) {
-        // الواجهة عربية دائماً مع أرقام لاتينية
-        val locale = Locale.forLanguageTag("ar")
-        val config = Configuration(base.resources.configuration).apply { setLocale(locale) }
-        super.attachBaseContext(base.createConfigurationContext(config))
+        super.attachBaseContext(base.createConfigurationContext(arabic()))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,3 +63,9 @@ class MainActivity : FragmentActivity() {
         }
     }
 }
+
+/**
+ * الواجهة عربية دائماً مع أرقام لاتينية. لا يُفرض إلا اللغة واتجاهها: نسخة كاملة من إعدادات الهاتف كانت تثبّت معها
+ * الوضع الليلي ومقاس الشاشة عند الفتح، فلا يصل تغيّرهما إلى الواجهة والنشاط يبقى كما هو.
+ */
+internal fun arabic() = Configuration().apply { setLocale(Locale.forLanguageTag("ar")) }

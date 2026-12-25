@@ -308,7 +308,7 @@ fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (
             Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = p.coerceIn(0f, 1f) }
-                .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.7f), c.bg.copy(alpha = 0.96f))))
+                .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.8f), c.bg.copy(alpha = 0.97f))))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         // كل عنصر يُقاس بحجمه الكامل ويوضع مركز دائرته على نقطته من القوس

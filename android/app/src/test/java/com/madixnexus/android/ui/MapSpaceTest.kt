@@ -11,6 +11,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.AppContainer
 import com.madixnexus.android.core.map.MAP_BEARING
@@ -119,6 +120,37 @@ class MapSpaceTest {
     private fun assertSame(a: Pair<Double, Double>, b: Pair<Double, Double>, slack: Double = 1e-6) {
         assertEquals(a.first, b.first, slack)
         assertEquals(a.second, b.second, slack)
+    }
+
+    /** بطاقة تبقى فوق المسطّحة: ما كان وسط الشاشة يصير وسط ما يظهر، ولو تغيّر مقاسها أو كُبّرت، ويعود بإغلاقها */
+    @Test
+    fun mapSlidesOutFromUnderACardThatStays() {
+        open(solid = false)
+        fun assertStands(at: Offset) = stage.at(site).let {
+            assertEquals(at.x, it.x, 1f)
+            assertEquals(at.y, it.y, 1f)
+        }
+        val center = Offset(stage.w / 2, stage.h / 2)
+        assertStands(center)
+        compose.runOnIdle { stage.cover(true) }
+        rest()
+        assertTrue("${stage.middle}", stage.middle.y < center.y - 40)
+        assertStands(stage.middle)
+        compose.runOnIdle { stage.step(1) }
+        rest()
+        assertEquals(15f, stage.cam.zoom, 1e-3f)
+        assertStands(stage.middle)
+        // دار الهاتف والبطاقة مفتوحة
+        compose.runOnIdle {
+            stage.area = IntSize(stage.area.width, stage.area.height / 2)
+            stage.cover(true)
+        }
+        rest()
+        assertStands(stage.middle)
+        compose.runOnIdle { stage.cover(false) }
+        rest()
+        assertStands(Offset(stage.w / 2, stage.h / 2))
+        assertEquals(Offset.Zero, stage.cam.lean)
     }
 
     @Test

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -579,7 +580,7 @@ class LineFormModel : ViewModel() {
     var failover by mutableStateOf(false)
     var gateway by mutableStateOf("")
     var checkIp by mutableStateOf("")
-    var priority by mutableStateOf(1)
+    var priority by mutableIntStateOf(1)
     var found by mutableStateOf<List<LineInterface>?>(null)
 
     fun fill(l: LineRow) {

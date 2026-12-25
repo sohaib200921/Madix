@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -45,6 +47,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -309,7 +312,7 @@ fun PageFileScreen(path: String) {
                 val doc = remember(d, c.dark) { fileDocument(d, css(c.text), css(c.surface), css(c.surfaceHigh)) }
                 if (doc != null) PageWeb(doc, Modifier.fillMaxSize(), paper = c.surface) else Unshown(Modifier.fillMaxSize())
             }
-            load.error != null && !load.loading -> ErrorState(load.error.orEmpty(), { loader.refresh() }, Modifier.align(Alignment.Center))
+            load.error != null && !load.loading -> ErrorState(load.error.orEmpty(), { loader.refresh() }, Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()))
             else -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = c.primary, strokeWidth = 2.6.dp)
         }
     }
@@ -323,10 +326,10 @@ fun PagePickScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
     val c = Theme.c
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val (state, loader) = rememberLoader("page-pick") { app.repo.customSource() }
     val load by state
-    val script = remember { context.resources.openRawResource(R.raw.page_pick).bufferedReader().use { it.readText() } }
+    val script = remember { resources.openRawResource(R.raw.page_pick).bufferedReader().use { it.readText() } }
     var attempt by remember { mutableIntStateOf(0) }
     var picks by remember { mutableStateOf(emptyList<FieldPick>()) }
     val haptic = LocalHapticFeedback.current
@@ -358,7 +361,7 @@ fun PagePickScreen() {
                     picks = picks.filterNot { it.step == p.step } + p
                 })
             }
-            load.error != null && !load.loading -> ErrorState(load.error.orEmpty(), { loader.refresh() }, Modifier.align(Alignment.Center))
+            load.error != null && !load.loading -> ErrorState(load.error.orEmpty(), { loader.refresh() }, Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()))
             else -> CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = c.primary, strokeWidth = 2.6.dp)
         }
     }

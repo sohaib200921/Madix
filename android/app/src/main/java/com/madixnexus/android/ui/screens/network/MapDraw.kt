@@ -260,13 +260,16 @@ internal class Scene(d: MapData) {
 
 /** موضع الخريطة: مركزها من مربع العالم وتكبيرها. يبقى عند العودة للصفحة */
 @Stable
-internal class MapCamera(x: Double = 0.5, y: Double = 0.5, zoom: Float = MAP_MIN_ZOOM, placed: Boolean = false) {
+internal class MapCamera(x: Double = 0.5, y: Double = 0.5, zoom: Float = MAP_MIN_ZOOM, placed: Boolean = false, lean: Offset = Offset.Zero) {
     var x by mutableDoubleStateOf(x)
     var y by mutableDoubleStateOf(y)
     var zoom by mutableFloatStateOf(zoom)
 
     /** وُضعت على النقاط أول مرة، فلا يُعاد ذلك بعد التحديث */
     var placed by mutableStateOf(placed)
+
+    /** بُعد وسط ما يظهر من الخريطة عن وسط الشاشة، كما وقفت الكاميرا عليه آخر مرة ([MapStage.cover]) */
+    var lean by mutableStateOf(lean)
 
     fun pan(dx: Float, dy: Float, tile: Float) {
         val world = worldPx(zoom, tile)
@@ -301,8 +304,8 @@ internal class MapCamera(x: Double = 0.5, y: Double = 0.5, zoom: Float = MAP_MIN
 
     companion object {
         val Saver = listSaver<MapCamera, Double>(
-            save = { listOf(it.x, it.y, it.zoom.toDouble(), if (it.placed) 1.0 else 0.0) },
-            restore = { MapCamera(it[0], it[1], it[2].toFloat(), it[3] == 1.0) },
+            save = { listOf(it.x, it.y, it.zoom.toDouble(), if (it.placed) 1.0 else 0.0, it.lean.x.toDouble(), it.lean.y.toDouble()) },
+            restore = { MapCamera(it[0], it[1], it[2].toFloat(), it[3] == 1.0, Offset(it[4].toFloat(), it[5].toFloat())) },
         )
     }
 }
@@ -320,6 +323,10 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
 
     /** الإصبع يحرّك الخريطة الآن */
     var touched by mutableStateOf(false)
+
+    /** بطاقة الاستهلاك أو إعادة اليوم مفتوحة، وتبقى فوق الخريطة وهي تتحرك تحتها */
+    var covered by mutableStateOf(false)
+        private set
     val tile = 256 * dp
     val pad = 40 * dp
     private var motion: Job? = null
@@ -334,13 +341,32 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
     val clear: Rect get() = if (low) Rect(pad, top + pad, w - side - pad, h - pad) else Rect(pad, top + pad, w - pad, h * 0.55f)
     val stand: Offset get() = if (low) Offset((w - side) / 2, (top + h) / 2) else Offset(w / 2, h * 0.42f)
 
-    /** ما لا يغطيه الشريط العلوي ولا الأزرار: فيه تُعرض الشبكة كلها */
+    /** ما لا يغطيه الشريط العلوي ولا الأزرار ولا البطاقة الباقية: فيه تُعرض الشبكة كلها */
     val frame: Rect
         get() {
             val left = if (low) pad else 76 * dp
             val up = top + pad
-            return Rect(left, up, maxOf(left + 1, w - pad), maxOf(up + 1, h - if (low) 96 * dp else pad))
+            val right = if (low && covered) w - side - pad else w - pad
+            val down = if (low) h - 96 * dp else if (covered) h * 0.55f else h - pad
+            return Rect(left, up, maxOf(left + 1, right), maxOf(up + 1, down))
         }
+
+    /** وسط ما يظهر من الخريطة */
+    val middle: Offset get() = if (!covered) Offset(w / 2, h / 2) else if (low) frame.center else Offset(w / 2, frame.center.y)
+
+    /**
+     * بطاقة تبقى فُتحت أو أُغلقت، أو دار الهاتف وهي مفتوحة: ما كان وسط الظاهر من الخريطة يبقى وسطه.
+     * [still] الكاميرا ذاهبة إلى مكان آخر أصلاً.
+     */
+    fun cover(on: Boolean, still: Boolean = false) {
+        covered = on
+        val next = middle - Offset(w / 2, h / 2)
+        val by = cam.lean - next
+        cam.lean = next
+        if (still || by == Offset.Zero) return
+        val world = worldPx(cam.zoom, tile)
+        move { glide(cam.x + by.x / world, cam.y + by.y / world, cam.zoom) }
+    }
 
     fun at(m: Mark): Offset = at(m.x, m.y)
 
@@ -365,8 +391,8 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
         }
     }
 
-    /** مستوى تكبير كامل للأمام أو للخلف حول وسط الشاشة */
-    fun step(by: Int) = move { zoomTo(cam.zoom.roundToInt() + by.toFloat(), Offset(w / 2, h / 2)) }
+    /** مستوى تكبير كامل للأمام أو للخلف حول وسط ما يظهر من الخريطة */
+    fun step(by: Int) = move { zoomTo(cam.zoom.roundToInt() + by.toFloat(), middle) }
 
     suspend fun fling(v: Velocity) {
         var prev = Offset.Zero
@@ -395,9 +421,9 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
         move { glide(all.x, all.y, all.zoom) }
     }
 
-    /** المركز الذي يقف معه مكان من العالم في [stand] */
-    fun around(x: Double, y: Double, zoom: Float): Pair<Double, Double> = worldPx(zoom, tile).let { world ->
-        x + (w / 2 - stand.x) / world to (y + (h / 2 - stand.y) / world).coerceIn(0.0, 1.0)
+    /** المركز الذي يقف معه مكان من العالم في [at] من الشاشة */
+    fun around(x: Double, y: Double, zoom: Float, at: Offset = stand): Pair<Double, Double> = worldPx(zoom, tile).let { world ->
+        x + (w / 2 - at.x) / world to (y + (h / 2 - at.y) / world).coerceIn(0.0, 1.0)
     }
 
     /** يُظهر العنصر بعيداً عن بطاقته: لا تتحرك الخريطة إن كان ظاهراً بتكبير لا يقل عن [zoom] */

@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -89,6 +90,9 @@ fun Modifier.pressable(enabled: Boolean = true, haptic: Boolean = true, scaleTo:
 
 enum class Tone { Brand, Neutral, Danger, Success }
 
+/** الأزرار هنا تطفو فوق محتوى يتمرّر (شريط الأزرار أسفل الصفحة)، فلها أرضية مصمتة لا يبين ما خلفها من الزر الباهت أو الملوّن */
+internal val LocalAfloat = staticCompositionLocalOf { false }
+
 @Composable
 fun Button(
     text: String,
@@ -117,6 +121,7 @@ fun Button(
     Box(
         modifier
             .heightIn(min = height)
+            .then(if (LocalAfloat.current) Modifier.clip(shape).background(c.bg) else Modifier)
             // المعطّل يبهت كله بخلفيته، لا نصه وحده
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
             .clip(shape)

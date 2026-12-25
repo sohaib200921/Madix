@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -399,15 +400,15 @@ private fun BillSheet(
     var name by remember { mutableStateOf(b.name) }
     var category by remember { mutableStateOf(b.category.ifBlank { "rent" }) }
     var amount by remember { mutableStateOf(if (b.amount > 0) Fmt.plain(b.amount) else "") }
-    var day by remember { mutableStateOf(b.dueDay.coerceIn(1, 31)) }
+    var day by remember { mutableIntStateOf(b.dueDay.coerceIn(1, 31)) }
     var starts by remember { mutableStateOf(b.startsOn ?: Fmt.today().toString()) }
-    var remind by remember { mutableStateOf(b.remindDays) }
+    var remind by remember { mutableIntStateOf(b.remindDays) }
     var site by remember { mutableStateOf(b.siteId) }
     var auto by remember { mutableStateOf(b.autoAdd) }
     var party by remember { mutableStateOf(b.party.orEmpty()) }
     var phone by remember { mutableStateOf(b.phone.orEmpty()) }
     var ends by remember { mutableStateOf(b.endsOn.orEmpty()) }
-    var expiry by remember { mutableStateOf(b.expiryDays) }
+    var expiry by remember { mutableIntStateOf(b.expiryDays) }
     var notes by remember { mutableStateOf(b.notes.orEmpty()) }
     val remindOptions = d.remind.ifEmpty { listOf(0, 1, 2, 3, 5, 7) }
     val expiryOptions = d.expiry.ifEmpty { listOf(7, 15, 30, 60, 90) }

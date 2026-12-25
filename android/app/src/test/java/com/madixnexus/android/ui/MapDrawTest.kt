@@ -1,7 +1,9 @@
 package com.madixnexus.android.ui
 
+import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntSize
 import com.madixnexus.android.core.map.worldPx
 import com.madixnexus.android.data.MapData
 import com.madixnexus.android.data.MapEnd
@@ -13,12 +15,15 @@ import com.madixnexus.android.data.MapSub
 import com.madixnexus.android.ui.screens.network.MapCamera
 import com.madixnexus.android.ui.screens.network.MapLayer
 import com.madixnexus.android.ui.screens.network.MapPaint
+import com.madixnexus.android.ui.screens.network.MapStage
 import com.madixnexus.android.ui.screens.network.Mark
 import com.madixnexus.android.ui.screens.network.Scene
 import com.madixnexus.android.ui.screens.network.distanceText
 import com.madixnexus.android.ui.screens.network.linkBps
 import com.madixnexus.android.ui.screens.network.linkFlow
 import com.madixnexus.android.ui.screens.network.toSegment
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -69,6 +74,27 @@ class MapDrawTest {
         assertFalse(MapPaint(setOf(MapLayer.Routers), labels = true, selected = under).shows(under))
         // العنصر الذي يُنقل يُخفى من مكانه القديم
         assertFalse(MapPaint(emptySet(), labels = true, ghost = "site:1").shows(s.find("site:1")!!))
+    }
+
+    /** «كل الشبكة» والبطاقة باقية: عن يمين الخريطة والهاتف بالعرض، وأسفلها وهو بالطول */
+    @Test
+    fun wholeNetworkStaysClearOfAnOpenCard() {
+        val marks = Scene(data).marks
+        fun fitted(low: Boolean, size: IntSize): MapStage = MapStage(MapCamera(), CoroutineScope(Dispatchers.Unconfined), exponentialDecay(), 1f, low).apply {
+            area = size
+            top = 60
+            cover(true, still = true)
+            cam.fit(marks, frame, w, h, tile)
+        }
+        val side = fitted(low = true, IntSize(860, 400))
+        val below = fitted(low = false, IntSize(400, 860))
+        for (m in marks) {
+            assertTrue("${m.key} بالعرض ${side.at(m)}", side.at(m).x in 0f..side.w - side.side && side.at(m).y in 60f..304f)
+            assertTrue("${m.key} بالطول ${below.at(m)}", below.at(m).x in 76f..400f && below.at(m).y in 60f..860 * 0.55f)
+        }
+        // بلا بطاقة تأخذ الشبكة عرض الشاشة كله
+        side.cover(false, still = true)
+        assertEquals(side.w - side.pad, side.frame.right, 0.01f)
     }
 
     @Test
