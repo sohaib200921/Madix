@@ -22,10 +22,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -179,7 +181,8 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     var live by remember(load.data?.map) { mutableStateOf<Map<Long, MapLive>>(emptyMap()) }
     val data = remember(load.data?.map, live) { load.data?.map?.with(live) }
     val scene = remember(data) { data?.let(::Scene) }
-    val stage = rememberMapStage()
+    val stage = rememberMapStage(embedded)
+    val space = rememberMapSpace(stage)
     val cam = stage.cam
     val base = if (session.mapSatellite) MapBase.Satellite else MapBase.Street
     val hidden = remember(session.mapHidden, embedded) { if (embedded) setOf(MapLayer.Subs) else MapLayer.entries.filter { it.key in session.mapHidden }.toSet() }
@@ -197,6 +200,10 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     var replayOn by rememberSaveable { mutableStateOf(false) }
     val heat = if (heatOn) rememberHeat() else null
     val replay = if (replayOn) rememberReplay() else null
+    // وضع النقطة والاستهلاك وإعادة اليوم على المسطّحة وحدها
+    val flat = aiming || heatOn || replayOn
+    val solid = space.on && !flat
+    LaunchedEffect(flat) { if (flat) space.drop() }
     var here by remember { mutableStateOf<MapHere?>(null) }
     val locator = rememberLocator { at ->
         here = MapHere(at.latitude, at.longitude, at.accuracy)
@@ -210,7 +217,7 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     fun pick(m: Mark, zoom: Float = 0f) {
         if (m.layer in hidden) layer(m.layer, true)
         selectedKey = m.key
-        stage.reveal(m, zoom)
+        if (solid) space.reveal(m, zoom) else stage.reveal(m, zoom)
     }
 
     /** البيانات كما صارت على الخادم بعد تعديل، قبل أن تُغلق نافذته */
@@ -300,6 +307,7 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
             selected != null -> selectedKey = null
             replayOn -> replayOn = false
             heatOn -> heatOn = false
+            space.open -> space.leave()
             else -> nav.popBackStack()
         }
     }
@@ -312,8 +320,10 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
             focused = true
             s.find(focus)?.let { m ->
                 cam.zoom = maxOf(cam.zoom, 17f)
-                cam.x = m.x
-                cam.y = (m.y + stage.h * 0.08f / worldPx(cam.zoom, stage.tile)).coerceIn(0.0, 1.0)
+                stage.around(m.x, m.y, cam.zoom).let { (x, y) ->
+                    cam.x = x
+                    cam.y = y
+                }
                 cam.placed = true
                 if (m.layer in hidden) layer(m.layer, true)
                 selectedKey = m.key
@@ -325,7 +335,7 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
                 cam.x = mercX(view.lng)
                 cam.y = mercY(view.lat)
                 cam.zoom = view.zoom.toFloat().coerceIn(MAP_MIN_ZOOM, MAP_MAX_ZOOM.toFloat())
-            } else cam.fit(s.marks, stage.w, stage.h, stage.top.toFloat(), stage.pad, stage.tile)
+            } else cam.fit(s.marks, stage.frame, stage.w, stage.h, stage.tile)
             cam.placed = true
         }
     }
@@ -334,8 +344,9 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
 
     // البلاطات الظاهرة، الأقرب للوسط أولاً
     val drawn = scene != null && (scene.marks.isNotEmpty() || can?.manage == true)
-    LaunchedEffect(tiles, base, stage.area, drawn) {
+    LaunchedEffect(tiles, base, stage.area, drawn, solid) {
         if (stage.area == IntSize.Zero || !drawn) return@LaunchedEffect
+        if (solid) snapshotFlow { space.cells() }.collect { cells -> tiles.want(cells.flatMap { base.layers(it.z, it.x, it.y) }) }
         snapshotFlow { Triple(cam.x, cam.y, cam.zoom) }.collect { (x, y, z) ->
             val r = tileRange(x, y, z, stage.w, stage.h, stage.tile)
             val n = 1 shl r.z
@@ -349,7 +360,7 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     RefreshOnReturn { loader.refresh(silent = true) }
     Every(30_000, enabled = extra && data != null) { orNull { app.repo.mapLive() }?.let { list -> live = list.associateBy { it.id } } }
     Every(if (extra) 600_000 else 30_000, enabled = embedded) { loader.refresh(silent = true) }
-    BackHandler(enabled = aiming || selected != null || replayOn || heatOn) { back() }
+    BackHandler(enabled = aiming || selected != null || replayOn || heatOn || space.open) { back() }
 
     val panel = when {
         moved != null -> MapPanel.Aim(moved.name, "حفظ المكان")
@@ -369,6 +380,9 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
 
     Backdrop {
         when {
+            scene != null && solid && drawn -> MapSpaceCanvas(space, stage, scene, MapPaint(hidden = hidden, labels = session.mapLabels, selected = selected, here = here), base, tiles) { m ->
+                if (m != null) pick(m) else selectedKey = null
+            }
             scene != null && drawn -> MapCanvas(
                 stage, scene,
                 MapPaint(
@@ -400,7 +414,9 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
             AimPin(icon, tint, stage.touched)
         }
 
-        // الشريط العلوي، بتدرّج يفصله عن الخريطة
+        val low = stage.low
+        // الشريط العلوي، بتدرّج يفصله عن الخريطة. وعلى هاتف بالعرض تقف الطبقات في سطر العنوان
+        val chips = data?.takeIf { !aiming && !replayOn }
         if (!embedded) Column(
             Modifier
                 .fillMaxWidth()
@@ -411,44 +427,51 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 RoundIcon(Lucide.ChevronRight, { if (aiming || replayOn) back() else nav.popBackStack() }, label = "رجوع")
-                Text("الخريطة", style = Theme.t.title, color = c.text, modifier = Modifier.weight(1f).padding(start = 2.dp))
+                Text("الخريطة", style = Theme.t.title, color = c.text, modifier = (if (low && chips != null) Modifier else Modifier.weight(1f)).padding(start = 2.dp))
+                if (low && chips != null) Box(Modifier.weight(1f).padding(horizontal = 6.dp)) { LayerChips(chips, hidden, session.can("subscribers.view"), ::layer) }
                 if (drawn && !aiming && !replayOn && scene.marks.isNotEmpty()) RoundIcon(Lucide.Search, { dialog = MapDialog.Find }, label = "بحث في الخريطة")
                 if (drawn) RoundIcon(Lucide.Layers, { dialog = MapDialog.Layers }, tint = if (session.mapSatellite || hidden.isNotEmpty()) c.primary else c.text, label = "الطبقات")
                 if (!aiming) RoundIcon(Lucide.RefreshCw, { loader.refresh() }, label = "تحديث")
             }
-            if (data != null && !aiming && !replayOn) {
+            if (!low && chips != null) {
                 Spacer(Modifier.height(10.dp))
-                LayerChips(data, hidden, session.can("subscribers.view"), ::layer)
+                LayerChips(chips, hidden, session.can("subscribers.view"), ::layer)
             }
         }
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (drawn) {
+        val buttons = @Composable {
+            if (solid) Compass(space)
+            if (!embedded && !flat && scene?.marks.orEmpty().isNotEmpty()) SpaceSwitch(space.open) { if (space.open) space.leave() else space.enter() }
+            if (scene != null && scene.marks.isNotEmpty() && !aiming) MapButton(Lucide.Maximize2, "كل الشبكة") {
+                // تُغلق البطاقة فلا تغطي أطراف الشبكة
+                selectedKey = null
+                if (solid) space.fit(scene) else stage.fit(scene.marks)
+            }
+            if (!embedded) Box(contentAlignment = Alignment.Center) {
+                MapButton(Lucide.LocateFixed, "موقعي الحالي", if (locator.busy) c.textFaint else if (here != null) c.primary else c.text, locator.find)
+                if (locator.busy) CircularProgressIndicator(Modifier.size(36.dp), color = c.primary, strokeWidth = 2.dp)
+            }
+            MapButton(Lucide.Plus, "تكبير") { stage.step(1) }
+            MapButton(Lucide.Minus, "تصغير") { stage.step(-1) }
+        }
+        val tools = @Composable {
+            if (drawn) Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), verticalAlignment = Alignment.Bottom) {
                     if (can?.manage == true && panel == MapPanel.None) AppIcon(Lucide.Plus, c.primary, 56.dp, CircleShape, label = "إضافة إلى الخريطة") { dialog = MapDialog.Add }
                     Spacer(Modifier.weight(1f))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (scene.marks.isNotEmpty() && !aiming) MapButton(Lucide.Maximize2, "كل الشبكة") {
-                            // تُغلق البطاقة فلا تغطي أطراف الشبكة
-                            selectedKey = null
-                            stage.fit(scene.marks)
-                        }
-                        if (!embedded) Box(contentAlignment = Alignment.Center) {
-                            MapButton(Lucide.LocateFixed, "موقعي الحالي", if (locator.busy) c.textFaint else if (here != null) c.primary else c.text, locator.find)
-                            if (locator.busy) CircularProgressIndicator(Modifier.size(36.dp), color = c.primary, strokeWidth = 2.dp)
-                        }
-                        MapButton(Lucide.Plus, "تكبير") { stage.step(1) }
-                        MapButton(Lucide.Minus, "تصغير") { stage.step(-1) }
-                    }
+                    if (low) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+                    else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
                 }
                 Attribution(base, Modifier.align(Alignment.End))
             }
+        }
+        val card = @Composable { modifier: Modifier ->
             AnimatedContent(
                 panel, contentKey = { it::class }, contentAlignment = Alignment.BottomCenter, label = "panel",
                 transitionSpec = { (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { it } + fadeOut()) using SizeTransform(clip = false) },
             ) { p ->
-                if (p == MapPanel.None || scene == null) Spacer(Modifier.fillMaxWidth())
-                else Glass(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                if (p == MapPanel.None || scene == null) Spacer(if (low) Modifier else Modifier.fillMaxWidth())
+                else Glass(modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
                     when (p) {
                         is MapPanel.Item -> MarkCard(p.mark, scene, can, session.has("sites"), { pick(it) }, { act(p.mark, it) }, { selectedKey = null })
                         is MapPanel.Aim -> AimCard(p.title, latOf(cam.y), lngOf(cam.x), p.action, run.isBusy("move"), ::back, ::aimed)
@@ -458,6 +481,16 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
                     }
                 }
             }
+        }
+        val bottom = Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()
+        if (low) Row(bottom, verticalAlignment = Alignment.Bottom) {
+            // الدبوس وسط الشاشة، فبطاقته أضيق حتى لا تغطيه
+            val side = if (panel is MapPanel.Aim) minOf(stage.side, stage.w / 2 - 30 * stage.dp) else stage.side
+            card(Modifier.width((side / stage.dp).dp).verticalScroll(rememberScrollState()))
+            Box(Modifier.weight(1f)) { tools() }
+        } else Column(bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+            tools()
+            card(Modifier.widthIn(max = 620.dp).fillMaxWidth())
         }
     }
 

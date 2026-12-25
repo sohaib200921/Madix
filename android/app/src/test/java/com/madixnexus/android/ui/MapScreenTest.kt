@@ -1,6 +1,8 @@
 package com.madixnexus.android.ui
 
 import android.content.Context
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
@@ -53,6 +55,7 @@ class MapScreenTest {
     @get:Rule val compose = createComposeRule()
 
     private lateinit var app: AppContainer
+    private lateinit var presses: OnBackPressedDispatcher
     private val tiles by lazy { TileStore(OkHttpClient.Builder().addInterceptor(FakeTiles).build()) }
 
     @Before
@@ -85,6 +88,7 @@ class MapScreenTest {
 
     private fun open(focus: String? = null, embedded: Boolean = false) {
         compose.setContent {
+            presses = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
                 MadixTheme { MapScreen(focus, embedded) }
             }
@@ -94,6 +98,11 @@ class MapScreenTest {
 
     private fun press(text: String) {
         compose.onNode(hasText(text) or hasContentDescription(text)).performClick()
+        settle()
+    }
+
+    private fun back() {
+        compose.runOnUiThread { presses.onBackPressed() }
         settle()
     }
 
@@ -118,6 +127,36 @@ class MapScreenTest {
         gone("تفاصيل الموقع")
         tap(0.5f, 0.42f)
         compose.onNodeWithText("تفاصيل الموقع").assertExists()
+    }
+
+    /** ثلاثية الأبعاد من الزر: البطاقة نفسها بالضغط على عمود الموقع، والرجوع يغلق البطاقة ثم يعيد المسطّحة */
+    @Test
+    fun solidMapOpensOverTheSamePlace() {
+        open("site:1")
+        press("إغلاق")
+        gone("تفاصيل الموقع")
+        press("3D")
+        compose.onNodeWithText("2D").assertExists()
+        // الموقع كان فوق وسط الشاشة بقليل، فمال يميناً مع دوران الخريطة، والضغط هنا على وسط عموده
+        tap(0.556f, 0.4f)
+        compose.onNodeWithText("تفاصيل الموقع").assertExists()
+        press("الشمال إلى أعلى")
+        compose.onNodeWithText("تفاصيل الموقع").assertExists()
+        back()
+        gone("تفاصيل الموقع")
+        compose.onNodeWithText("2D").assertExists()
+        back()
+        compose.onNodeWithText("3D").assertExists()
+        compose.onAllNodesWithContentDescription("الشمال إلى أعلى").assertCountEquals(0)
+
+        // التحريك والاستهلاك على المسطّحة وحدها
+        press("3D")
+        press("الطبقات")
+        press("الاستهلاك")
+        gone("2D")
+        gone("3D")
+        press("إغلاق")
+        compose.onNodeWithText("3D").assertExists()
     }
 
     @Test

@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +110,7 @@ import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.motionAllowed
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.screens.subs.tint
+import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -246,6 +248,9 @@ internal class Scene(d: MapData) {
     }
     val links: List<Mark.Link> = d.links.filter { known(it.a.lat, it.a.lng) && known(it.b.lat, it.b.lng) }.map { Mark.Link(it, linkBps(it, d.routers)) }
 
+    /** المتصلون الآن على أجهزة كل موقع */
+    val clientsAt: Map<Long, Int> = d.routers.filter { it.siteId != null }.groupingBy { it.siteId ?: 0 }.fold(0) { sum, r -> sum + r.clients }
+
     /** أجهزة كل موقع، لبطاقته: المتراكبة في مكانه لا يصل إليها الضغط إلا منها */
     val routersAt: Map<Long?, List<Mark.Router>> = marks.filterIsInstance<Mark.Router>().filter { it.r.siteId != null }.groupBy { it.r.siteId }
     private val byKey = (marks + links).associateBy { it.key }
@@ -281,19 +286,17 @@ internal class MapCamera(x: Double = 0.5, y: Double = 0.5, zoom: Float = MAP_MIN
         y = (py - (ay - h / 2) / after).coerceIn(0.0, 1.0)
     }
 
-    /** كل النقاط في المساحة الظاهرة بين الشريط العلوي [top] وأسفل الشاشة، بحواف [pad] */
-    fun fit(marks: List<Mark>, w: Float, h: Float, top: Float, pad: Float, tile: Float) {
+    /** كل النقاط داخل [frame] من شاشة w × h */
+    fun fit(marks: List<Mark>, frame: Rect, w: Float, h: Float, tile: Float) {
         if (marks.isEmpty()) return
         val left = marks.minOf { it.x }
         val right = marks.maxOf { it.x }
         val up = marks.minOf { it.y }
         val down = marks.maxOf { it.y }
-        val aw = (w - 2 * pad).coerceAtLeast(1f)
-        val ah = (h - top - 2 * pad).coerceAtLeast(1f)
-        zoom = fitZoom(right - left, down - up, aw, ah, tile)
+        zoom = fitZoom(right - left, down - up, frame.width, frame.height, tile)
         val world = worldPx(zoom, tile)
-        x = (left + right) / 2
-        y = ((up + down) / 2 - (top + pad + ah / 2 - h / 2) / world).coerceIn(0.0, 1.0)
+        x = ((left + right) / 2 - (frame.center.x - w / 2) / world).coerceIn(0.0, 1.0)
+        y = ((up + down) / 2 - (frame.center.y - h / 2) / world).coerceIn(0.0, 1.0)
     }
 
     companion object {
@@ -304,9 +307,12 @@ internal class MapCamera(x: Double = 0.5, y: Double = 0.5, zoom: Float = MAP_MIN
     }
 }
 
-/** مساحة عرض الخريطة وحركة الكاميرا فيها. [dp] بكسلات وحدة العرض */
+/**
+ * مساحة عرض الخريطة وحركة الكاميرا فيها. [dp] بكسلات وحدة العرض.
+ * [low] هاتف بالعرض: أزرار الخريطة صف أسفلها لا عمود عند يسارها، والبطاقة عند يمينها لا أسفلها.
+ */
 @Stable
-internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, private val decay: DecayAnimationSpec<Offset>, dp: Float) {
+internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, private val decay: DecayAnimationSpec<Offset>, val dp: Float, val low: Boolean) {
     var area by mutableStateOf(IntSize.Zero)
 
     /** ارتفاع الشريط العلوي فوق الخريطة */
@@ -320,6 +326,21 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
 
     val w: Float get() = area.width.toFloat()
     val h: Float get() = area.height.toFloat()
+
+    /** عرض البطاقة عند يمين الخريطة */
+    val side: Float get() = (w * 0.46f).coerceIn(300 * dp, 400 * dp)
+
+    /** ما يبقى ظاهراً من الخريطة والبطاقة مفتوحة، ومكان العنصر المختار فيه */
+    val clear: Rect get() = if (low) Rect(pad, top + pad, w - side - pad, h - pad) else Rect(pad, top + pad, w - pad, h * 0.55f)
+    val stand: Offset get() = if (low) Offset((w - side) / 2, (top + h) / 2) else Offset(w / 2, h * 0.42f)
+
+    /** ما لا يغطيه الشريط العلوي ولا الأزرار: فيه تُعرض الشبكة كلها */
+    val frame: Rect
+        get() {
+            val left = if (low) pad else 76 * dp
+            val up = top + pad
+            return Rect(left, up, maxOf(left + 1, w - pad), maxOf(up + 1, h - if (low) 96 * dp else pad))
+        }
 
     fun at(m: Mark): Offset = at(m.x, m.y)
 
@@ -370,26 +391,33 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
 
     fun fit(marks: List<Mark>) {
         if (marks.isEmpty()) return
-        val all = MapCamera().apply { fit(marks, w, h, top.toFloat(), pad, tile) }
+        val all = MapCamera().apply { fit(marks, frame, w, h, tile) }
         move { glide(all.x, all.y, all.zoom) }
     }
 
-    /** يُظهر العنصر أعلى بطاقته: لا تتحرك الخريطة إن كان ظاهراً بتكبير لا يقل عن [zoom] */
+    /** المركز الذي يقف معه مكان من العالم في [stand] */
+    fun around(x: Double, y: Double, zoom: Float): Pair<Double, Double> = worldPx(zoom, tile).let { world ->
+        x + (w / 2 - stand.x) / world to (y + (h / 2 - stand.y) / world).coerceIn(0.0, 1.0)
+    }
+
+    /** يُظهر العنصر بعيداً عن بطاقته: لا تتحرك الخريطة إن كان ظاهراً بتكبير لا يقل عن [zoom] */
     fun reveal(m: Mark, zoom: Float = 0f) {
-        val o = at(m)
         val z = maxOf(cam.zoom, zoom)
-        if (z == cam.zoom && o.x in pad..(w - pad) && o.y in (top + pad)..(h * 0.55f)) return
-        move { glide(m.x, m.y + h * 0.08 / worldPx(z, tile), z) }
+        if (z == cam.zoom && at(m) in clear) return
+        val (x, y) = around(m.x, m.y, z)
+        move { glide(x, y, z) }
     }
 }
 
+/** [embedded] خريطة داخل صفحة أخرى: مساحتها قصيرة دائماً وأزرارها قليلة */
 @Composable
-internal fun rememberMapStage(): MapStage {
+internal fun rememberMapStage(embedded: Boolean): MapStage {
     val cam = rememberSaveable(saver = MapCamera.Saver) { MapCamera() }
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Offset>()
     val density = LocalDensity.current
-    return remember(cam, scope, density) { MapStage(cam, scope, decay, density.density) }
+    val low = !embedded && LocalWindowInfo.current.containerSize.height < 560 * density.density
+    return remember(cam, scope, density, low) { MapStage(cam, scope, decay, density.density, low) }
 }
 
 /** لحظة من إعادة تشغيل اليوم: المواقع وحدها بحالتها وعدد متصليها وقتها */
@@ -418,11 +446,11 @@ internal class MapHere(val lat: Double, val lng: Double, val accuracy: Float)
 
 private val SiteTop = Color(0xFF2453D6)
 private val SiteBottom = Color(0xFF1E3A8A)
-private val Picked = Color(0xFFF59E0B)
+internal val Picked = Color(0xFFF59E0B)
 private val Up = Color(0xFF16A34A)
 private val Down = Color(0xFFDC2626)
 private val Idle = Color(0xFF64748B)
-private val HereBlue = Color(0xFF1A73E8)
+internal val HereBlue = Color(0xFF1A73E8)
 internal val NodeColor = Color(0xFF0D9488)
 
 /** ألوان الروابط كما في الموقع */
@@ -433,7 +461,7 @@ internal fun linkColor(type: String): Color = when (type) {
     else -> Color(0xFFA855F7)
 }
 
-private class MarkIcons(
+internal class MarkIcons(
     val tower: VectorPainter, val dish: VectorPainter, val office: VectorPainter,
     val box: VectorPainter, val pin: VectorPainter, val router: VectorPainter, val wifi: VectorPainter,
 ) {
@@ -446,8 +474,23 @@ private class MarkIcons(
     }
 }
 
+@Composable
+internal fun rememberMarkIcons() = MarkIcons(
+    rememberVectorPainter(Lucide.RadioTower), rememberVectorPainter(Lucide.SatelliteDish), rememberVectorPainter(Lucide.Building2),
+    rememberVectorPainter(Lucide.Archive), rememberVectorPainter(Lucide.MapPin), rememberVectorPainter(Lucide.Router), rememberVectorPainter(Lucide.Wifi),
+)
+
+/** الوضع الداكن يقلب ألوان الخريطة كما في الموقع، والقمر الصناعي يبقى كما هو */
+internal fun mapFilter(c: Palette, base: MapBase): ColorFilter? = if (c.dark && base == MapBase.Street) darkTiles(black = c.bg == Color.Black) else null
+
+/** ما خلف البلاطات قبل أن تصل */
+internal fun mapBack(c: Palette): Color = if (c.bg == Color.Black) Color.Black else if (c.dark) Color(0xFF0B1020) else Color(0xFFE9EEF6)
+
+/** لون اسم العلامة في كبسولته */
+internal fun labelInk(m: Mark, dark: Boolean): Color = if (m is Mark.Site) Color.White else if (dark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+
 /** نصف قطر العلامة كما في الموقع: الموقع 32، جهاز MikroTik 26، الراوتر 24، والمشترك نقطة */
-private fun radius(m: Mark) = when (m) {
+internal fun radius(m: Mark) = when (m) {
     is Mark.Site -> 16.dp
     is Mark.Router -> 13.dp
     is Mark.Point -> 12.dp
@@ -487,17 +530,9 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
     val tap by rememberUpdatedState(onTap)
     val shown by rememberUpdatedState(paint)
 
-    // الوضع الداكن يقلب ألوان الخريطة كما في الموقع، والقمر الصناعي يبقى كما هو
-    val filter = remember(c.dark, c.bg, base) { if (c.dark && base == MapBase.Street) darkTiles(black = c.bg == Color.Black) else null }
-    val mapBg = when {
-        c.bg == Color.Black -> Color.Black
-        c.dark -> Color(0xFF0B1020)
-        else -> Color(0xFFE9EEF6)
-    }
-    val icons = MarkIcons(
-        rememberVectorPainter(Lucide.RadioTower), rememberVectorPainter(Lucide.SatelliteDish), rememberVectorPainter(Lucide.Building2),
-        rememberVectorPainter(Lucide.Archive), rememberVectorPainter(Lucide.MapPin), rememberVectorPainter(Lucide.Router), rememberVectorPainter(Lucide.Wifi),
-    )
+    val filter = remember(c.dark, c.bg, base) { mapFilter(c, base) }
+    val mapBg = mapBack(c)
+    val icons = rememberMarkIcons()
     val caption = Theme.t.caption
     // بترتيب أولويتها عند التزاحم: المواقع ثم أجهزة MikroTik ثم الراوترات
     val labels: List<Pair<Mark, TextLayoutResult>> = remember(scene, paint.labels, paint.hidden, paint.replay, paint.ghost, c, density, caption) {
@@ -510,8 +545,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
             named.sortedBy(::rank).map { m ->
                 // في إعادة اليوم يحمل الاسم عدد المتصلين وقتها، كالموقع
                 val users = if (m is Mark.Site) paint.replay?.cell(m)?.clients else null
-                val ink = if (m is Mark.Site) Color.White else if (c.dark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
-                m to measurer.measure(if (users != null) dots(m.name, Fmt.int(users)) else m.name, style.copy(color = ink), overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = max)
+                m to measurer.measure(if (users != null) dots(m.name, Fmt.int(users)) else m.name, style.copy(color = labelInk(m, c.dark)), overflow = TextOverflow.Ellipsis, maxLines = 1, constraints = max)
             }
         }
     }
@@ -624,7 +658,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
             if (maxOf(a.x, b.x) < 0 || minOf(a.x, b.x) > w || maxOf(a.y, b.y) < 0 || minOf(a.y, b.y) > h) return@forEach
             if (m.key == paint.selected?.key) drawLine(Picked.copy(alpha = 0.55f), a, b, 10.dp.toPx(), StrokeCap.Round)
             drawLink(m.l.type, a, b, p)
-            if (flowing) drawFlow(m, a, b, clock)
+            if (flowing) drawFlow(m, (b - a).getDistance(), clock) { a + (b - a) * it }
         }
         fun badge(m: Mark.Site, o: Offset) {
             if (paint.replay != null || MapLayer.Routers in paint.hidden) return
@@ -750,32 +784,36 @@ private fun DrawScope.drawHere(here: MapHere, stage: MapStage) {
         drawCircle(HereBlue.copy(alpha = 0.13f), halo, o)
         drawCircle(HereBlue.copy(alpha = 0.35f), halo, o, style = Stroke(1.dp.toPx()))
     }
+    drawHereDot(o)
+}
+
+internal fun DrawScope.drawHereDot(o: Offset) {
     shade(o, 9.dp.toPx())
     drawCircle(Color.White, 9.dp.toPx(), o)
     drawCircle(HereBlue, 6.5.dp.toPx(), o)
 }
 
-/** الروابط بألوان الموقع: ألياف، لاسلكي متقطع يجري، كابل، وأخرى منقّطة */
-private fun DrawScope.drawLink(type: String, a: Offset, b: Offset, p: Float) {
+/** الروابط بألوان الموقع: ألياف، لاسلكي متقطع يجري، كابل، وأخرى منقّطة. [wide] أعرض على الأرض المائلة */
+internal fun DrawScope.drawLink(type: String, a: Offset, b: Offset, p: Float, wide: Float = 1f) {
     val dash = 8.dp.toPx()
     val gap = 7.dp.toPx()
     val color = linkColor(type).copy(alpha = 0.9f)
     when (type) {
-        "fiber" -> drawLine(color, a, b, 4.dp.toPx(), StrokeCap.Round)
-        "wireless" -> drawLine(color, a, b, 3.dp.toPx(), StrokeCap.Butt, PathEffect.dashPathEffect(floatArrayOf(dash, gap), phase = -p * (dash + gap) * 2))
-        "cable" -> drawLine(color, a, b, 3.dp.toPx(), StrokeCap.Round)
-        else -> drawLine(color, a, b, 2.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), gap)))
+        "fiber" -> drawLine(color, a, b, 4.dp.toPx() * wide, StrokeCap.Round)
+        "wireless" -> drawLine(color, a, b, 3.dp.toPx() * wide, StrokeCap.Butt, PathEffect.dashPathEffect(floatArrayOf(dash, gap), phase = -p * (dash + gap) * 2))
+        "cable" -> drawLine(color, a, b, 3.dp.toPx() * wide, StrokeCap.Round)
+        else -> drawLine(color, a, b, 2.dp.toPx() * wide, StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), gap)))
     }
 }
 
-/** نقاط مضيئة تعبر الرابط من طرفه الأول، وتظهر وتختفي بنعومة عند طرفيه */
-private fun DrawScope.drawFlow(m: Mark.Link, a: Offset, b: Offset, now: Long) {
-    val flow = linkFlow(m.bps, (b - a).getDistance() / 1.dp.toPx()) ?: return
+/** نقاط مضيئة تعبر الرابط ([length] طوله، و[at] المكان بعد جزء منه) من طرفه الأول، وتظهر وتختفي بنعومة عند طرفيه */
+internal fun DrawScope.drawFlow(m: Mark.Link, length: Float, now: Long, at: (Float) -> Offset) {
+    val flow = linkFlow(m.bps, length / 1.dp.toPx()) ?: return
     val glow = lerp(linkColor(m.l.type), Color.White, 0.25f)
     repeat(flow.dots) { i ->
         val t = (now % flow.ms / flow.ms.toFloat() + i / flow.dots.toFloat()) % 1f
         val alpha = (minOf(t, 1 - t) / 0.12f).coerceAtMost(1f)
-        val o = a + (b - a) * t
+        val o = at(t)
         drawCircle(glow.copy(alpha = 0.45f * alpha), 5.dp.toPx(), o)
         drawCircle(Color.White.copy(alpha = alpha), 2.2.dp.toPx(), o)
     }
@@ -818,7 +856,7 @@ private fun DrawScope.drawBadge(t: TextLayoutResult, o: Offset, half: Float, fil
 }
 
 /** جهاز MikroTik أو راوتر: دائرة بلون الحالة وإطار أبيض، والمنقطع ينبض */
-private fun DrawScope.drawRouterMark(o: Offset, r: Float, fill: Color, router: VectorPainter, pulse: Float?) {
+internal fun DrawScope.drawRouterMark(o: Offset, r: Float, fill: Color, router: VectorPainter, pulse: Float?) {
     if (pulse != null) drawCircle(Down.copy(alpha = 0.55f * (1f - pulse)), r * (1f + 0.75f * pulse), o)
     shade(o, r)
     drawCircle(fill, r, o)
@@ -827,25 +865,29 @@ private fun DrawScope.drawRouterMark(o: Offset, r: Float, fill: Color, router: V
 }
 
 /** المشترك: نقطة بلون حالته بإطار أبيض، والمتصل الآن بحلقة خضراء */
-private fun DrawScope.drawSub(s: MapSub, o: Offset, fill: Color) {
-    val r = (if (s.online) 7.dp else 6.dp).toPx()
+internal fun DrawScope.drawSub(s: MapSub, o: Offset, fill: Color, scale: Float = 1f) {
+    val r = (if (s.online) 7.dp else 6.dp).toPx() * scale
     drawCircle(fill, r, o)
     if (s.online) drawCircle(Color(0x7316A34A), r, o, style = Stroke(3.dp.toPx()))
     else drawCircle(Color.White, r, o, style = Stroke(2.dp.toPx()))
 }
 
-private fun DrawScope.labelRect(t: TextLayoutResult, o: Offset, r: Float, dot: Boolean, above: Boolean): Rect {
+/** مكان اسم العلامة تحتها أو فوقها. وعند طرف الشاشة ينزاح إلى الداخل ما دام فوق علامته، فيُقرأ كاملاً */
+internal fun DrawScope.labelRect(t: TextLayoutResult, o: Offset, r: Float, dot: Boolean, above: Boolean): Rect {
     val padH = 8.dp.toPx()
     val padV = 2.dp.toPx()
     val dotW = if (dot) 12.dp.toPx() else 0f
     val pw = t.size.width + padH * 2 + dotW
     val ph = t.size.height + padV * 2
     val top = if (above) o.y - r - 4.dp.toPx() - ph else o.y + r + 4.dp.toPx()
-    return Rect(o.x - pw / 2, top, o.x + pw / 2, top + ph)
+    val edge = 6.dp.toPx()
+    val hold = minOf(r, pw / 2)
+    val left = (o.x - pw / 2).coerceIn(edge, maxOf(edge, size.width - edge - pw)).coerceIn(o.x - pw + hold, o.x - hold)
+    return Rect(left, top, left + pw, top + ph)
 }
 
 /** اسم العلامة في كبسولة تحتها: الموقع بالأزرق، والباقي بلون السطح، وجهاز MikroTik بنقطة حالته */
-private fun DrawScope.drawLabel(t: TextLayoutResult, rect: Rect, m: Mark, dark: Boolean, dot: Color?) {
+internal fun DrawScope.drawLabel(t: TextLayoutResult, rect: Rect, m: Mark, dark: Boolean, dot: Color?) {
     val corner = CornerRadius(rect.height / 2)
     val (fill, edge) = when {
         m is Mark.Site -> SiteBottom to Color.White.copy(alpha = 0.35f)

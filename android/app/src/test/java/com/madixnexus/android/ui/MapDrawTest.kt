@@ -1,6 +1,7 @@
 package com.madixnexus.android.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.madixnexus.android.core.map.worldPx
 import com.madixnexus.android.data.MapData
 import com.madixnexus.android.data.MapEnd
@@ -106,17 +107,18 @@ class MapDrawTest {
     }
 
     @Test
-    fun cameraFitsEverythingBelowTheHeader() {
+    fun cameraFitsEverythingInItsFrame() {
         val s = Scene(data)
         val w = 1080f
         val h = 2300f
         val tile = 768f
-        val cam = MapCamera().apply { fit(s.marks, w, h, 300f, 120f, tile) }
+        val frame = Rect(230f, 420f, 960f, 2180f)
+        val cam = MapCamera().apply { fit(s.marks, frame, w, h, tile) }
         val world = worldPx(cam.zoom, tile)
         s.marks.forEach { m ->
             val x = (m.x - cam.x) * world + w / 2
             val y = (m.y - cam.y) * world + h / 2
-            assertTrue("${m.key} $x,$y", x in 119.0..961.0 && y in 419.0..2181.0)
+            assertTrue("${m.key} $x,$y", x in 229.0..961.0 && y in 419.0..2181.0)
         }
         // تكبير حول نقطة يُبقيها مكانها
         val before = cam.x + (200 - w / 2) / worldPx(cam.zoom, tile)
