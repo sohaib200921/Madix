@@ -216,8 +216,7 @@ class Repo(private val api: ApiClient) {
     suspend fun adsInterval(seconds: Int) = act("hotspot/ads/settings", mapOf("interval" to seconds))
     suspend fun loginPage(): LoginPageData = get("hotspot/page")
     suspend fun readySave(body: Map<String, Any?>, files: List<Upload>) = send("hotspot/page/ready", body, files)
-    /** رفع ملفات «صفحتي» على دفعات: الدفعة الأخيرة تعيد رسالة النتيجة */
-    /** دفعة من ملفات «صفحتي»: paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
+    /** دفعة من ملفات «صفحتي» (الأخيرة تعيد رسالة النتيجة): paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
     suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1, paths: Map<Int, String> = emptyMap()) =
         send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches, "paths" to paths), files)
     suspend fun customRead(routerId: Long) = act("hotspot/page/custom/read", mapOf("router" to routerId))
@@ -227,6 +226,8 @@ class Repo(private val api: ApiClient) {
     suspend fun customZip(which: String) = download("hotspot/page/custom/zip/$which")
     suspend fun customLogin(which: String) = download("hotspot/page/custom/download/$which")
     suspend fun customFile(id: Long) = download("hotspot/page/custom/file/$id")
+    suspend fun customView(path: String): PageFileView = get("hotspot/page/custom/preview", mapOf("path" to path))
+    suspend fun customSource(): PageSource = get("hotspot/page/custom/source")
     suspend fun pageDeploy(mode: String, routers: List<Long>) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to routers))
     suspend fun pageRestore(routers: List<Long>) = act("hotspot/page/restore", mapOf("routers" to routers))
 

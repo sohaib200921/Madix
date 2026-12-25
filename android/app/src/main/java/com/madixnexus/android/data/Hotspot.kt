@@ -226,6 +226,23 @@ data class CustomPage(
     @SerialName("max_files") val maxFiles: Int = 150,
 )
 
+/** معاينة ملف من «صفحتي»: page صفحة كاملة، وimage وfont وmedia بمحتواها (data:)، وtext بنصّه (cut: أوله فقط) */
+@Serializable
+data class PageFileView(
+    val path: String = "",
+    val kind: String = "",
+    val size: Long = 0,
+    val html: String = "",
+    val mime: String = "",
+    val data: String = "",
+    val text: String = "",
+    val cut: Boolean = false,
+)
+
+/** نص صفحة الدخول لتحديد حقولها بالنقر */
+@Serializable
+data class PageSource(val html: String = "")
+
 /** آخر نشر لصفحة الدخول على جهاز MikroTik */
 @Serializable
 data class PageRouter(

@@ -52,6 +52,8 @@ data class Session(
     val menu: MenuStyle = MenuStyle.Drawer,
     /** مجموعات القائمة الجانبية المطوية */
     val menuClosed: Set<String> = emptySet(),
+    /** اختصارات النواة بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
+    val quick: List<String> = emptyList(),
     /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
     val mapSatellite: Boolean = false,
     val mapLabels: Boolean = true,
@@ -95,6 +97,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
             menuClosed = p[K.menuClosed]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
+            quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
             mapSatellite = p[K.mapBase] == "satellite",
             mapLabels = p[K.mapLabels] != "0",
             mapHidden = p[K.mapHidden].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
@@ -205,6 +208,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(menuClosed = groups) }
     }
 
+    suspend fun setQuick(names: List<String>) {
+        edit { it[K.quick] = names.joinToString("\n") }
+        _state.update { it.copy(quick = names) }
+    }
+
     suspend fun setMapSatellite(on: Boolean) {
         edit { it[K.mapBase] = if (on) "satellite" else "street" }
         _state.update { it.copy(mapSatellite = on) }
@@ -248,6 +256,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val theme = stringPreferencesKey("theme")
         val menu = stringPreferencesKey("menu")
         val menuClosed = stringPreferencesKey("menu_closed")
+        val quick = stringPreferencesKey("quick")
         val mapBase = stringPreferencesKey("map_base")
         val mapLabels = stringPreferencesKey("map_labels")
         val mapHidden = stringPreferencesKey("map_hidden")

@@ -35,23 +35,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.Session
+import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.LocalMenu
 import com.madixnexus.android.ui.components.LocalNav
-import com.madixnexus.android.ui.icons.Lucide
-import com.madixnexus.android.ui.nav.FieldR
-import com.madixnexus.android.ui.nav.GenerateR
-import com.madixnexus.android.ui.nav.LookupR
-import com.madixnexus.android.ui.nav.NewSaleR
-import com.madixnexus.android.ui.nav.RoutersR
-import com.madixnexus.android.ui.nav.SearchR
 import com.madixnexus.android.ui.nav.SettingsR
-import com.madixnexus.android.ui.nav.SubscriberFormR
 import com.madixnexus.android.ui.screens.cards.CardsScreen
 import com.madixnexus.android.ui.screens.home.HomeScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
 import com.madixnexus.android.ui.screens.network.NetworkScreen
-import com.madixnexus.android.ui.screens.ops.canField
 import com.madixnexus.android.ui.screens.sales.SalesScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.theme.Theme
@@ -96,18 +88,8 @@ fun MainShell() {
     BackHandler(enabled = tab != tabs.first() && !orb) { tabName = tabs.first().name }
     BackHandler(enabled = menuShown) { scope.launch { drawer.close() } }
 
-    val actions = remember(s.user, s.features) {
-        buildList {
-            if (s.can("sales.create")) add(QuickAction("بيع", Lucide.ShoppingCart, c.success) { nav.navigate(NewSaleR()) })
-            if (s.can("check.use", "cards.view")) add(QuickAction("فحص كرت", Lucide.ScanLine, c.accent) { nav.navigate(LookupR()) })
-            if (s.can("cards.generate")) add(QuickAction("توليد", Lucide.WandSparkles, c.violet) { nav.navigate(GenerateR()) })
-            if (s.can("subscribers.manage")) add(QuickAction("مشترك", Lucide.UserPlus, c.primary) { nav.navigate(SubscriberFormR()) })
-            if (s.can("routers.view")) add(QuickAction("MikroTik", Lucide.Router, c.warning) { nav.navigate(RoutersR()) })
-            // للفني الذي لا يبيع ولا يولّد: مكانه شاغر بين إجراءات غيره
-            if (size < 5 && canField(s)) add(QuickAction("زيارة", Lucide.MapPinCheck, c.accent) { nav.navigate(FieldR) })
-            add(QuickAction("بحث", Lucide.Search, c.info) { nav.navigate(SearchR) })
-        }
-    }
+    val actions = remember(s.user, s.features, s.quick, c) { quickActions(s, c) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
 
     // فتح قسم من القائمة: الصفحة تدخل والقائمة تنغلق تحتها
     fun open(route: Any) {
@@ -143,7 +125,13 @@ fun MainShell() {
                     }
                 }
             }
-            QuickActions(orb && !dock.hidden, actions, dock.height) { orb = false }
+            QuickActions(
+                orb && !dock.hidden, actions, dock.height, onOpen = { nav.navigate(it.route) },
+                onArrange = {
+                    orb = false
+                    arranging = true
+                },
+            ) { orb = false }
             AnimatedVisibility(
                 !dock.hidden, Modifier.align(Alignment.BottomCenter),
                 enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { it } + fadeIn(),
@@ -161,4 +149,5 @@ fun MainShell() {
             }
         }
     }
+    if (arranging) QuickSheet { arranging = false }
 }

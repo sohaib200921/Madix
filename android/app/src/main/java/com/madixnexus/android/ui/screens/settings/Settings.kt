@@ -25,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.dots
 import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.ui.LocalApp
@@ -60,6 +62,8 @@ import com.madixnexus.android.ui.nav.AboutR
 import com.madixnexus.android.ui.nav.AccountR
 import com.madixnexus.android.ui.nav.NetworksR
 import com.madixnexus.android.ui.nav.SecurityR
+import com.madixnexus.android.ui.shell.QuickSheet
+import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.shell.tabsFor
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
@@ -76,6 +80,7 @@ fun SettingsScreen() {
     val s by app.session.state.collectAsState()
     val c = Theme.c
     var enroll by remember { mutableStateOf(false) }
+    var arranging by rememberSaveable { mutableStateOf(false) }
     var disable by remember { mutableStateOf(false) }
     var logout by remember { mutableStateOf(false) }
     val bioAvailable = remember { Biometric.available(context) }
@@ -105,15 +110,22 @@ fun SettingsScreen() {
                 }
             }
         }
-        if (tabsFor(s).size > 1) item(key = "menu") {
+        item(key = "menu") {
             Section("القائمة") {
-                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(MenuStyle.Drawer to "قائمة جانبية", MenuStyle.Grid to "عناصر").forEach { (style, label) ->
-                        Swatch(label, s.menu == style, Modifier.weight(1f), { scope.launch { app.session.setMenu(style) } }) {
-                            MenuMock(drawer = style == MenuStyle.Drawer)
+                if (tabsFor(s).size > 1) {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(MenuStyle.Drawer to "قائمة جانبية", MenuStyle.Grid to "عناصر").forEach { (style, label) ->
+                            Swatch(label, s.menu == style, Modifier.weight(1f), { scope.launch { app.session.setMenu(style) } }) {
+                                MenuMock(drawer = style == MenuStyle.Drawer)
+                            }
                         }
                     }
+                    Hairline(Modifier.padding(horizontal = 14.dp))
                 }
+                SettingRow(
+                    Lucide.Zap, "تخصيص الاختصارات", subtitle = quickActions(s, c).map { it.label }.dots(), tint = c.warning, inset = 14.dp,
+                    onClick = { arranging = true },
+                )
             }
         }
         item(key = "security") {
@@ -156,6 +168,7 @@ fun SettingsScreen() {
                 .onFailure { done(it.friendly()) }
         }
     }
+    if (arranging) QuickSheet { arranging = false }
     if (disable) Confirm("إيقاف الدخول بالبصمة؟", confirm = "إيقاف", danger = true, onDismiss = { disable = false }) {
         disable = false
         scope.launch { app.auth.disableBiometric(); notice.show("تم إيقاف الدخول بالبصمة.") }

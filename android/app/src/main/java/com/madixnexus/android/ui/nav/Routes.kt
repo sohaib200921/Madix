@@ -58,6 +58,8 @@ import java.net.URLEncoder
 @Serializable data object HotspotAdsR
 @Serializable data class AdFormR(val id: Long? = null)
 @Serializable data object LoginPageR
+@Serializable data class PageFileR(val path: String)
+@Serializable data object PagePickR
 
 // المشتركون
 @Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)

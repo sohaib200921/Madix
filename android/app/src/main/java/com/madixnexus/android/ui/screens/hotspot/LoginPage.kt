@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Picked
 import com.madixnexus.android.core.Share
@@ -109,6 +110,8 @@ import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberRunner
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.JobR
+import com.madixnexus.android.ui.nav.PageFileR
+import com.madixnexus.android.ui.nav.PagePickR
 import com.madixnexus.android.ui.nav.SystemSettingsR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.Panel
@@ -159,7 +162,9 @@ private fun roleIcon(role: String): ImageVector = when (role) {
     else -> Lucide.FileText
 }
 
-private fun kb(bytes: Long): String = "${Fmt.one(bytes / 1024.0)}KB"
+internal fun roleLabel(role: String): String = RoleLabels[role] ?: "ملف"
+
+internal fun kb(bytes: Long): String = "${Fmt.one(bytes / 1024.0)}KB"
 
 // النماذج ----------------------------------------------------------------
 
@@ -295,6 +300,17 @@ class CustomPageModel : ViewModel() {
         showAds = p.showAds
     }
 
+    /** ما حدّده المستخدم بالنقر: الحقل مع نموذجه، والزر مع حقل كلمة المرور؛ وما لم يحدده يبقى كما هو */
+    internal fun take(picks: List<FieldPick>) = picks.forEach { p ->
+        if (p.step == "code") {
+            code = p.selector
+            form = p.form
+        } else {
+            submit = p.selector
+            password = p.password
+        }
+    }
+
     fun body(): Map<String, Any?> = mapOf(
         "code" to code.trim(), "password" to password.trim(), "submit" to submit.trim(), "form" to form.trim(),
         "adsAfter" to adsAfter.trim(), "show_ads" to showAds,
@@ -366,6 +382,7 @@ fun LoginPageScreen(tab: String? = null) {
     val (state, loader) = rememberLoader("login-page") { app.repo.loginPage() }
     val load by state
     val session by app.session.state.collectAsState()
+    val views = session.has("page_preview")
     var current by rememberSaveable { mutableStateOf(tab?.takeIf { it == "ready" || it == "custom" }) }
     var page by rememberSaveable { mutableStateOf("login") }
     var preview by rememberSaveable { mutableStateOf(false) }
@@ -405,6 +422,13 @@ fun LoginPageScreen(tab: String? = null) {
 
     fun custom(key: String, block: suspend () -> ActionResult) = run.run(key = key) {
         block().also { reload()?.let { fresh -> mine.fill(fresh.custom) } }
+    }
+
+    // عائد من «تحديد بالنقر»: ما حدّده يُحفظ مباشرة
+    LaunchedEffect(Unit) {
+        val picked = nav.currentBackStackEntry?.savedStateHandle?.remove<String>(PAGE_PICK) ?: return@LaunchedEffect
+        mine.take(AppJson.decodeFromString<List<FieldPick>>(picked))
+        custom("fields") { app.repo.customSelectors(mine.body()) }
     }
 
     fun share(key: String, block: suspend () -> Download) = run.fetch(key = key, block = block) { f -> Share.file(context, f.name, f.bytes, f.mime) }
@@ -459,7 +483,11 @@ fun LoginPageScreen(tab: String? = null) {
     Screen(
         "صفحة الدخول",
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        bottomBar = if (shownTab == "ready" && data != null) ({
+        bottomBar = if (shownTab == "custom" && views && data?.custom?.has == true) ({
+            ActionBar {
+                Button("معاينة", { nav.navigate(PageFileR("login.html")) }, Modifier.weight(1f), icon = Lucide.Eye, tone = Tone.Neutral)
+            }
+        }) else if (shownTab == "ready" && data != null) ({
             ActionBar {
                 Button("معاينة", { preview = true }, Modifier.weight(1f), icon = Lucide.Eye, tone = Tone.Neutral)
                 Button(
@@ -614,6 +642,7 @@ fun LoginPageScreen(tab: String? = null) {
                 if (cp.files.isNotEmpty()) item(key = "files") {
                     FilesPanel(
                         cp, mine.dropped, run,
+                        onOpen = if (views) ({ f -> nav.navigate(PageFileR(f.path)) }) else null,
                         onFile = { f -> share("file:${f.id}") { if (f.id == 0L) app.repo.customLogin("orig") else app.repo.customFile(f.id) } },
                         onZip = { which -> share("zip:$which") { app.repo.customZip(which) } },
                         onDelete = { dropFile = it },
@@ -621,7 +650,7 @@ fun LoginPageScreen(tab: String? = null) {
                     )
                 }
                 if (cp.has) item(key = "fields") {
-                    FieldsPanel(mine, run) { custom("fields") { app.repo.customSelectors(mine.body()) } }
+                    FieldsPanel(mine, run, onPick = if (views) ({ nav.navigate(PagePickR) }) else null) { custom("fields") { app.repo.customSelectors(mine.body()) } }
                 }
             }
             item(key = "routers") { PageRoutersPanel(d, shownTab, run.busy != null, onDeploy = { sheet = "deploy" }, onRestore = { sheet = "restore" }) }
@@ -981,6 +1010,7 @@ private fun FilesPanel(
     p: CustomPage,
     dropped: List<SkippedFile>,
     run: Runner,
+    onOpen: ((CustomFile) -> Unit)?,
     onFile: (CustomFile) -> Unit,
     onZip: (String) -> Unit,
     onDelete: (CustomFile) -> Unit,
@@ -999,7 +1029,10 @@ private fun FilesPanel(
         Spacer(Modifier.height(10.dp))
         p.files.forEach { f ->
             key(f.id, f.path) {
-                FileRow(f, run.isBusy("file:${f.id}"), run.busy == null, { onFile(f) }, if (f.id > 0) ({ onDelete(f) }) else null)
+                FileRow(
+                    f, run.isBusy("file:${f.id}"), run.busy == null, onOpen?.let { open -> { open(f) } }, { onFile(f) },
+                    if (f.id > 0) ({ onDelete(f) }) else null,
+                )
             }
         }
         Notes(p, dropped)
@@ -1007,12 +1040,13 @@ private fun FilesPanel(
 }
 
 @Composable
-private fun FileRow(f: CustomFile, busy: Boolean, enabled: Boolean, onDownload: () -> Unit, onDelete: (() -> Unit)?) {
+private fun FileRow(f: CustomFile, busy: Boolean, enabled: Boolean, onOpen: (() -> Unit)?, onDownload: () -> Unit, onDelete: (() -> Unit)?) {
     val c = Theme.c
     val page = f.role in PageRoles
     Row(
         Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp))
             .background(if (page) c.primary.copy(alpha = 0.06f) else Color.Transparent)
+            .then(if (onOpen != null) Modifier.pressable(haptic = false, onClick = onOpen) else Modifier)
             .padding(start = 10.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1099,8 +1133,12 @@ private fun SkippedNote(list: List<SkippedFile>) {
 
 /** محدِّدات CSS لحقول الصفحة (فارغ: تلقائي) وظهور الإعلانات */
 @Composable
-private fun FieldsPanel(m: CustomPageModel, run: Runner, onSave: () -> Unit) {
+private fun FieldsPanel(m: CustomPageModel, run: Runner, onPick: (() -> Unit)?, onSave: () -> Unit) {
     Panel(Lucide.MousePointer2, "الحقول") {
+        if (onPick != null) {
+            Button("تحديد بالنقر", onPick, Modifier.fillMaxWidth(), icon = Lucide.MousePointer2, tone = Tone.Neutral, enabled = run.busy == null)
+            Spacer(Modifier.height(14.dp))
+        }
         Selector(m.code, { m.code = it }, "حقل الكود", run.err("code"))
         Selector(m.password, { m.password = it }, "كلمة المرور", run.err("password"))
         Selector(m.submit, { m.submit = it }, "زر الدخول", run.err("submit"))

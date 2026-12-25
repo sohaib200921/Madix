@@ -172,7 +172,7 @@ index 0d28424..f5c5bef 100644
      {
          $emp = Auth::user();
 diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
-index b084e28..ec694f5 100644
+index b084e28..6719dde 100644
 --- a/app/Controllers/MobileController.php
 +++ b/app/Controllers/MobileController.php
 @@ -28,7 +28,8 @@ final class MobileController extends Controller
@@ -181,7 +181,7 @@ index b084e28..ec694f5 100644
          'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
 -        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings',
 +        'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings', 'gdrive',
-+        'smart_import', 'map_tools',
++        'smart_import', 'map_tools', 'page_preview',
      ];
  
      /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة، وصفحة الخادم) */
@@ -868,7 +868,7 @@ index 0000000..c4a1fb2
 +  <div class="flex gap-2 mt-2"><a class="btn btn-primary" href="intent://back#Intent;scheme=madixnexus;package=com.madixnexus.android;end"><?= icon('smartphone') ?>العودة إلى التطبيق</a></div>
 +</div>
 diff --git a/app/routes.php b/app/routes.php
-index 9305d5a..b7902ef 100644
+index 9305d5a..054f754 100644
 --- a/app/routes.php
 +++ b/app/routes.php
 @@ -223,6 +223,9 @@ return static function (Router $r): void {
@@ -934,7 +934,16 @@ index 9305d5a..b7902ef 100644
      $r->get($v . '/sms/recipients', [SmsController::class, 'recipients'], $app('sms.send'));
      $r->get($v . '/sms/settings', [$mx, 'smsSettings'], $app('sms.manage'));
      $r->post($v . '/sms/settings', [SmsController::class, 'settingsSave'], $app('sms.manage'));
-@@ -372,8 +396,12 @@ return static function (Router $r): void {
+@@ -360,6 +384,8 @@ return static function (Router $r): void {
+     $r->get($v . '/hotspot/page/custom/zip/{which:orig|linked}', [$hp, 'zip'], $app('hotspot.manage'));
+     $r->get($v . '/hotspot/page/custom/download/{which:orig|linked}', [$hp, 'download'], $app('hotspot.manage'));
+     $r->get($v . '/hotspot/page/custom/file/{id}', [$hp, 'fileDownload'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/page/custom/source', [$hp, 'source'], $app('hotspot.manage'));
++    $r->get($v . '/hotspot/page/custom/preview', [$hp, 'filePreview'], $app('hotspot.manage'));
+ 
+     // الإصدار 6 — بوت تيليجرام، إعدادات الانقطاعات، إعدادات النظام والنسخ الاحتياطي، وصفحة الخادم
+     $ms = \App\Controllers\MobileSystemController::class;
+@@ -372,8 +398,12 @@ return static function (Router $r): void {
      $r->post($v . '/telegram/report', [TelegramController::class, 'report'], $app('telegram.manage'));
      $r->get($v . '/telegram/links', [$ms, 'telegramLinks'], $app('telegram.manage'));
      $r->post($v . '/telegram/links/{id}/delete', [TelegramController::class, 'unlink'], $app('telegram.manage'));
@@ -947,7 +956,7 @@ index 9305d5a..b7902ef 100644
      $r->get($v . '/settings/system', [$ms, 'settings'], $app('settings.manage'));
      $r->post($v . '/settings', [SettingsController::class, 'update'], $app('settings.manage'));
      $r->get($v . '/settings/backups', [$ms, 'backups'], $app('backup.manage'));
-@@ -381,6 +409,15 @@ return static function (Router $r): void {
+@@ -381,6 +411,15 @@ return static function (Router $r): void {
      $r->get($v . '/settings/backup/download', [SettingsController::class, 'backupDownload'], $app('backup.manage'));
      $r->post($v . '/settings/backup/delete', [SettingsController::class, 'backupDelete'], $app('backup.manage'));
      $r->post($v . '/settings/backup/restore', [SettingsController::class, 'backupRestore'], $app('backup.manage'));

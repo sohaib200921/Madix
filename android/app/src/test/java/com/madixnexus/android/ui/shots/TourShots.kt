@@ -85,6 +85,8 @@ import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginLogScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
+import com.madixnexus.android.ui.screens.hotspot.PageFileScreen
+import com.madixnexus.android.ui.screens.hotspot.PagePickScreen
 import com.madixnexus.android.ui.screens.more.MoreScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
 import com.madixnexus.android.ui.screens.network.ControlScreen
@@ -288,7 +290,9 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "dash-money" to { MainShell() },
         "menu" to { MainShell() },
         "menu-search" to { MainShell() },
+        "quick-long" to { MainShell() },
         "quick" to { MainShell() },
+        "quick-arrange" to { MainShell() },
         "network" to { NetworkScreen() },
         "cards" to { CardsScreen(root = true) },
         "subscribers" to { SubscribersScreen(root = true) },
@@ -357,6 +361,9 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "ad-new" to { AdFormScreen(null) },
         "login-page" to { LoginPageScreen() },
         "login-page-custom" to { LoginPageScreen(tab = "custom") },
+        "page-file" to { PageFileScreen("login.html") },
+        "page-file-css" to { PageFileScreen("css/style.css") },
+        "page-pick" to { PagePickScreen() },
         "hotspot-settings" to { ModuleSettingsScreen("hotspot") },
         "telegram" to { TelegramScreen() },
         "telegram-links" to { TelegramLinksScreen() },
@@ -508,7 +515,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /** ما يُضغط في الشاشة قبل تصويرها: القائمة والإجراءات السريعة، ونوافذ التفاصيل والإعدادات */
     private val taps = mapOf(
-        "menu" to "القائمة", "menu-search" to "القائمة", "quick" to "إجراءات سريعة",
+        "menu" to "القائمة", "menu-search" to "القائمة", "quick" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
+        "quick-arrange" to "إجراءات سريعة>تخصيص",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة",
@@ -531,6 +539,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     }
 
     private fun interact(name: String) {
+        // أسماء من كلمتين طويلتين تختبر اتساع القوس
+        if (name.startsWith("quick")) {
+            val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
+            runBlocking { app.session.setQuick(if (name == "quick-long") long else emptyList()) }
+            compose.waitForIdle()
+        }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // خطوات متتابعة بينها >
         taps[name]?.split('>')?.forEach(::tap) ?: return

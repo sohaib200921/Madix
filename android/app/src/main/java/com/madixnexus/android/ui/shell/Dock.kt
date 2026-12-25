@@ -1,5 +1,6 @@
 package com.madixnexus.android.ui.shell
 
+import android.net.Network
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -17,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -32,7 +34,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -63,11 +64,13 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
@@ -76,12 +79,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Launch
+import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.components.AppIcon
+import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.LocalNotice
 import com.madixnexus.android.ui.components.NoticeKind
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.softShadow
 import com.madixnexus.android.ui.icons.Lucide
+import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.theme.Brand
 import com.madixnexus.android.ui.theme.Theme
 import kotlin.math.pow
@@ -96,8 +102,6 @@ enum class Tab(val label: String, val icon: ImageVector) {
     Sales("المبيعات", Lucide.ShoppingCart),
     More("المزيد", Lucide.LayoutGrid),
 }
-
-data class QuickAction(val label: String, val icon: ImageVector, val tint: Color, val onClick: () -> Unit)
 
 private val FooterGap = 4.dp
 
@@ -284,9 +288,9 @@ private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
     }
 }
 
-/** الإجراءات السريعة تنتشر في قوس فوق النواة؛ [dockHeight] ارتفاع الشريط بتذييله من أسفل الشاشة */
+/** الاختصارات تنتشر في قوس فوق النواة، وفوقه زر تخصيصها؛ [dockHeight] ارتفاع الشريط بتذييله من أسفل الشاشة */
 @Composable
-fun QuickActions(open: Boolean, actions: List<QuickAction>, dockHeight: Dp, onDismiss: () -> Unit) {
+fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (Module) -> Unit, onArrange: () -> Unit, onDismiss: () -> Unit) {
     val c = Theme.c
     val p by animateFloatAsState(if (open) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 260f), label = "radial")
     if (p <= 0.001f && !open) return
@@ -296,7 +300,10 @@ fun QuickActions(open: Boolean, actions: List<QuickAction>, dockHeight: Dp, onDi
     fun local(i: Int) = if (p >= 1f) p else ((p - i * 0.05f) / (1f - (n - 1) * 0.05f).coerceAtLeast(0.2f)).coerceIn(0f, 1f)
     // قبل قياس الشريط (لا يحدث عملياً): تقدير بلا تكبير الخط
     val dock = if (dockHeight > 0.dp) dockHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // صف منحنٍ فوق النواة: تباعد أفقي ثابت تتسع له الأسماء، وارتفاع على قوس ناقص يعلو وسطه
+        val step = if (n > 1) minOf(QuickStep, minOf(QuickReach, maxWidth / 2 - 31.dp) * 2 / (n - 1)) else 120.dp
+        val room = maxOf(step - 4.dp, QuickCircle)
         Box(
             Modifier
                 .fillMaxSize()
@@ -308,49 +315,75 @@ fun QuickActions(open: Boolean, actions: List<QuickAction>, dockHeight: Dp, onDi
         Layout(
             content = {
                 actions.forEachIndexed { i, a ->
-                    QuickItem(a, Modifier.graphicsLayer { val t = local(i).coerceIn(0f, 1f); alpha = t; scaleX = 0.4f + 0.6f * t; scaleY = scaleX }) {
+                    QuickItem(a, room, Modifier.graphicsLayer { val t = local(i).coerceIn(0f, 1f); alpha = t; scaleX = 0.4f + 0.6f * t; scaleY = scaleX }) {
                         onDismiss()
-                        a.onClick()
+                        onOpen(a)
                     }
                 }
+                ArrangeChip(Modifier.graphicsLayer { alpha = p.coerceIn(0f, 1f) }, onArrange)
             },
             modifier = Modifier.fillMaxSize(),
         ) { measurables, constraints ->
-            val items = measurables.map { it.measure(Constraints()) }
-            // صف منحنٍ فوق النواة: تباعد أفقي ثابت يكفي الأسماء، وارتفاع على قوس ناقص يعلو وسطه،
-            // وأخفض العناصر يبقى باسمه فوق الشريط
+            val chip = measurables.last().measure(Constraints())
+            val items = measurables.dropLast(1).map { it.measure(Constraints(maxWidth = room.roundToPx())) }
             val half = constraints.maxWidth / 2f
-            val reach = 150.dp.toPx()
-            val step = if (n > 1) minOf(60.dp.toPx(), 2 * minOf(reach, half - 31.dp.toPx()) / (n - 1)) else 0f
-            val low = 80.dp.toPx()
+            val reach = QuickReach.toPx()
+            val circle = (QuickCircle / 2).toPx()
+            // أخفض العناصر، في الطرفين، يبقى باسمه فوق الشريط ولو كان اسمه سطرين
+            val edge = listOfNotNull(items.firstOrNull(), items.lastOrNull()).maxOfOrNull { it.height } ?: 0
+            val low = maxOf(80.dp.toPx(), edge - circle + OrbCenter.toPx() + 4.dp.toPx())
             val rise = 80.dp.toPx()
             val cy = constraints.maxHeight - dock.toPx() + OrbCenter.toPx()
-            val circle = (QuickCircle / 2).toPx()
             layout(constraints.maxWidth, constraints.maxHeight) {
+                var top = cy
                 items.forEachIndexed { i, item ->
-                    val x = (i - (n - 1) / 2f) * step
+                    val x = if (n > 1) (i - (n - 1) / 2f) * step.toPx() else 0f
                     val y = -(low + rise * sqrt((1f - (x / reach).pow(2)).coerceAtLeast(0f)))
+                    top = minOf(top, cy + y - circle)
                     // العناصر تنطلق من النواة إلى أماكنها
                     val t = local(i)
                     item.placeRelative((half + x * t - item.width / 2f).roundToInt(), (cy + y * t - circle).roundToInt())
                 }
+                chip.place(((constraints.maxWidth - chip.width) / 2f).roundToInt(), (top - 22.dp.toPx() - chip.height).roundToInt().coerceAtLeast(0))
             }
         }
     }
 }
 
 private val QuickCircle = 54.dp
+private val QuickStep = 60.dp
 
+/** أبعد عنصر عن منتصف القوس */
+private val QuickReach = 150.dp
+
+/** اختصار: دائرته واسمه في سطرين على الأكثر ضمن [room]؛ والكلمة الطويلة يصغر خطها بدل أن تنكسر */
 @Composable
-private fun QuickItem(a: QuickAction, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickItem(m: Module, room: Dp, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Column(modifier.widthIn(min = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        AppIcon(a.icon, a.tint, QuickCircle, CircleShape, a.label, onClick)
+    val style = Theme.t.caption
+    val measurer = rememberTextMeasurer()
+    val inside = with(LocalDensity.current) { (room - 6.dp).toPx() }
+    val fit = remember(m.label, style, inside) { (inside / m.label.split(' ').maxOf { measurer.measure(it, style).size.width }).coerceIn(0.75f, 1f) }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        AppIcon(m.icon, m.tint, QuickCircle, CircleShape, m.label, onClick)
         Spacer(Modifier.height(5.dp))
         Text(
-            a.label, style = Theme.t.caption, color = c.text, maxLines = 1, textAlign = TextAlign.Center,
-            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.surface.copy(alpha = 0.9f)).padding(horizontal = 6.dp, vertical = 1.dp),
+            m.label, style = if (fit < 1f) style.copy(fontSize = style.fontSize * fit) else style, color = c.text, maxLines = 2, textAlign = TextAlign.Center,
+            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(c.surface.copy(alpha = 0.9f)).padding(horizontal = 3.dp, vertical = 1.dp),
         )
+    }
+}
+
+@Composable
+private fun ArrangeChip(modifier: Modifier, onClick: () -> Unit) {
+    val c = Theme.c
+    Row(
+        modifier.clip(ChipShape).background(c.surface).border(1.dp, c.stroke, ChipShape).pressable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lucide.SlidersHorizontal, null, tint = c.primary, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(7.dp))
+        Text("تخصيص", style = Theme.t.label, color = c.text)
     }
 }
 

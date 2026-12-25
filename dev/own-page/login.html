@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شبكة تجريبية</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><img src="img/logo.svg" alt="" width="72" height="72"><h1>شبكة تجريبية</h1><p>إنترنت سريع لكل البيت</p></header>
+<main>
+<form name="login" id="enter" action="$(link-login-only)" method="post">
+<input type="hidden" name="dst" value="$(link-orig)">
+<label for="user">رقم الكرت</label>
+<input id="user" class="big code" name="username" type="text" inputmode="numeric" autocomplete="off">
+<input name="password" type="password" value="" hidden>
+<button class="go" type="submit" id="enter-btn"><span>دخول</span></button>
+</form>
+$(if error)<p class="err">$(error)</p>$(endif)
+<nav><a class="tile" href="$(link-status)">حالة الاتصال</a><a class="tile" href="prices.html">الأسعار</a></nav>
+</main>
+<footer>للدعم: <a href="tel:0500000000" dir="ltr">0500000000</a></footer>
+<script src="js/app.js"></script>
+</body>
+</html>

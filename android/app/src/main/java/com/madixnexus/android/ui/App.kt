@@ -110,6 +110,8 @@ import com.madixnexus.android.ui.nav.OutageFormR
 import com.madixnexus.android.ui.nav.OutageR
 import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.nav.OutagesR
+import com.madixnexus.android.ui.nav.PageFileR
+import com.madixnexus.android.ui.nav.PagePickR
 import com.madixnexus.android.ui.nav.PlanFormR
 import com.madixnexus.android.ui.nav.PlansR
 import com.madixnexus.android.ui.nav.PowerDetailR
@@ -187,6 +189,8 @@ import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginLogScreen
 import com.madixnexus.android.ui.screens.hotspot.LoginPageScreen
+import com.madixnexus.android.ui.screens.hotspot.PageFileScreen
+import com.madixnexus.android.ui.screens.hotspot.PagePickScreen
 import com.madixnexus.android.ui.screens.network.CableCheckScreen
 import com.madixnexus.android.ui.screens.network.CableTestScreen
 import com.madixnexus.android.ui.screens.network.CablesScreen
@@ -443,6 +447,8 @@ private fun MainNav() {
             composable<HotspotAdsR> { HotspotAdsScreen() }
             composable<AdFormR> { AdFormScreen(it.toRoute<AdFormR>().id) }
             composable<LoginPageR> { LoginPageScreen() }
+            composable<PageFileR> { PageFileScreen(it.toRoute<PageFileR>().path) }
+            composable<PagePickR> { PagePickScreen() }
 
             composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
             composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
