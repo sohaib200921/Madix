@@ -1,10 +1,5 @@
 package com.madixnexus.android.ui
 
-import androidx.compose.runtime.derivedStateOf
-import com.madixnexus.android.core.store.Session
-import com.madixnexus.android.ui.opening.IntroScreen
-import com.madixnexus.android.ui.opening.OpeningStage
-import kotlinx.coroutines.launch
 import android.app.Activity
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.AnimatedContent
@@ -18,27 +13,29 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavBackStackEntry
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
@@ -69,6 +66,7 @@ import com.madixnexus.android.ui.nav.CategoryFormR
 import com.madixnexus.android.ui.nav.ChatR
 import com.madixnexus.android.ui.nav.CommissionsR
 import com.madixnexus.android.ui.nav.ControlR
+import com.madixnexus.android.ui.nav.DesignsR
 import com.madixnexus.android.ui.nav.DeviceLoginsR
 import com.madixnexus.android.ui.nav.DistributorFormR
 import com.madixnexus.android.ui.nav.DistributorR
@@ -136,9 +134,6 @@ import com.madixnexus.android.ui.nav.SecurityR
 import com.madixnexus.android.ui.nav.ServerR
 import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.nav.SettingsR
-import com.madixnexus.android.ui.nav.DesignsR
-import com.madixnexus.android.ui.screens.designs.DesignsScreen
-import com.madixnexus.android.ui.screens.designs.TrialPill
 import com.madixnexus.android.ui.nav.ShortenerR
 import com.madixnexus.android.ui.nav.SiteFormR
 import com.madixnexus.android.ui.nav.SiteR
@@ -165,6 +160,8 @@ import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.UsageR
 import com.madixnexus.android.ui.nav.WhatIfR
 import com.madixnexus.android.ui.nav.YearReviewR
+import com.madixnexus.android.ui.opening.IntroScreen
+import com.madixnexus.android.ui.opening.OpeningStage
 import com.madixnexus.android.ui.screens.admin.AuditScreen
 import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
@@ -192,6 +189,8 @@ import com.madixnexus.android.ui.screens.cards.MonitorScreen
 import com.madixnexus.android.ui.screens.cards.PrintScreen
 import com.madixnexus.android.ui.screens.cards.ShortenerScreen
 import com.madixnexus.android.ui.screens.cards.TemplateScreen
+import com.madixnexus.android.ui.screens.designs.DesignsScreen
+import com.madixnexus.android.ui.screens.designs.TrialPill
 import com.madixnexus.android.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.android.ui.screens.hotspot.HotspotScreen
@@ -287,6 +286,7 @@ import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.theme.Theme
+import kotlinx.coroutines.launch
 
 private enum class Stage { Intro, Login, Lock, Main }
 

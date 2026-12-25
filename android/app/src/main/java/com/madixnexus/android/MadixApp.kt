@@ -1,7 +1,6 @@
 package com.madixnexus.android
 
 import android.app.Application
-import com.madixnexus.android.ui.opening.Opening
 import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -24,6 +23,7 @@ import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.core.store.Vault
 import com.madixnexus.android.data.Repo
+import com.madixnexus.android.ui.opening.Opening
 import com.madixnexus.android.ui.theme.Looks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

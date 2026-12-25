@@ -1,12 +1,11 @@
 package com.madixnexus.android.ui.theme
 
-import androidx.annotation.StyleRes
-import com.madixnexus.android.R
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.Window
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.StyleRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.core.graphics.createBitmap
+import com.madixnexus.android.R
 import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.core.store.ThemeMode

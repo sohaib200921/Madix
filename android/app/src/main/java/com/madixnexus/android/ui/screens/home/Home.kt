@@ -1,8 +1,5 @@
 package com.madixnexus.android.ui.screens.home
 
-import com.madixnexus.android.ui.theme.modeFor
-import com.madixnexus.android.ui.components.DayNight
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
@@ -52,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -77,6 +75,7 @@ import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.BarChart
 import com.madixnexus.android.ui.components.CardShape
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.DayNight
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
@@ -118,6 +117,7 @@ import com.madixnexus.android.ui.screens.platform.platformBannerCount
 import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.modeFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import java.time.format.DateTimeFormatter

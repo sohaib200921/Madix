@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.auth
 
-import com.madixnexus.android.ui.theme.modeFor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -142,6 +141,7 @@ import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.modeFor
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Year

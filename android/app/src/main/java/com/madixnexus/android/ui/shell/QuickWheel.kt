@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.components.AppIcon
+import com.madixnexus.android.ui.components.LiveBlur
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.theme.Theme
@@ -255,7 +256,7 @@ fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (
                     }
                 }
                 .pointerInput(wheel, center, rx, ry, side) { turns(wheel, center, rx, ry, side) }
-                .drawBehind { dome(wheel.turn, out.value, center, rx, ry, (size.circle / 2 + Rim).toPx(), side, c.dark, c.primary) },
+                .drawBehind { dome(wheel.turn, out.value, center, rx, ry, (size.circle / 2 + Rim).toPx(), side, c.dark, c.primary, c.raised.takeIf { !LiveBlur }) },
         ) {
             // الصفحة خلفها مموّهة (في MainShell)، ولمسها يغلقها
             Box(
@@ -359,7 +360,7 @@ private suspend fun PointerInputScope.turns(wheel: Wheel, center: Offset, rx: Fl
 }
 
 /** جسم العجلة: زجاج يكبر من الزر ويذوب طرفاه عند الشريط، وعلاماتها تدور معها، وفي أعلاها مؤشر ثابت */
-private fun DrawScope.dome(turn: Float, out: Float, center: Offset, rx: Float, ry: Float, edge: Float, side: Float, dark: Boolean, accent: Color) {
+private fun DrawScope.dome(turn: Float, out: Float, center: Offset, rx: Float, ry: Float, edge: Float, side: Float, dark: Boolean, accent: Color, ground: Color?) {
     val grown = 0.4f + 0.6f * out
     val seen = out.coerceIn(0f, 1f)
     val wide = (rx + edge) * grown
@@ -367,6 +368,8 @@ private fun DrawScope.dome(turn: Float, out: Float, center: Offset, rx: Float, r
     val box = Offset(center.x - wide, center.y - tall)
     val oval = Size(wide * 2, tall * 2)
     fun fade(top: Color) = Brush.verticalGradient(0f to top, 0.45f to top.copy(alpha = top.alpha * 0.55f), 1f to top.copy(alpha = 0f), startY = center.y - tall, endY = center.y)
+    // قبل أندرويد 12 الصفحة خلفها غير مموّهة: جسم مصمت كي لا يختلط كلامها بأسماء العناصر
+    if (ground != null) drawArc(ground, 180f, 180f, true, box, oval, alpha = seen * 0.94f)
     drawArc(fade(Color.White.copy(alpha = if (dark) 0.07f else 0.34f)), 180f, 180f, true, box, oval, alpha = seen)
     drawArc(fade(Color.White.copy(alpha = if (dark) 0.30f else 0.95f)), 180f, 180f, false, box, oval, alpha = seen, style = Stroke(1.3.dp.toPx()))
     val notch = Notch.toPx()

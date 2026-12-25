@@ -1,6 +1,5 @@
 package com.madixnexus.android.ui.screens.designs
 
-import com.madixnexus.android.ui.components.DayNight
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -77,6 +76,7 @@ import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.DayNight
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.LocalNav

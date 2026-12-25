@@ -1,9 +1,5 @@
 package com.madixnexus.android.ui.shots
 
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.semantics.SemanticsNode
-import androidx.compose.ui.geometry.Offset
 import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -15,7 +11,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,6 +27,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -36,6 +35,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.intl.LocaleList
@@ -791,6 +791,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 settle()
             }
             compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
+            if (screen.first == "quick-turn") compose.onNodeWithContentDescription("الاختصارات").performTouchInput { cancel() }
             if (System.getenv("TOUR_TEXTS") != null) File("build/shots/$place/$folder/${screen.first}.tsv").writeText(places())
             val texts = texts()
             // سطر واحد لكل ملاحظة: كتل الأوامر طويلة
@@ -799,7 +800,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             texts.mapNotNull(::brokenWord).distinct().forEach { cut.note("[كلمة مكسورة] $it") }
             hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
             texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
-            overlaps().distinct().forEach { piled.note(it) }
+            // هاتف المعاينة المصغّر مرسوم فيه القائمة فوق الصفحة، بلا طبقة تفصلهما
+            if (screen.first != "designs-menu") overlaps().distinct().forEach { piled.note(it) }
             if (source in Canned) moveTo(LocalServer.URL)
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
@@ -878,14 +880,17 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     /**
      * نصّان مرسومان فوق بعضهما. ما يمر تحت شريط ثابت أو قائمة مفتوحة فوقه ليس تداخلاً: يُقارن ما في منطقة التمرير نفسها وحده،
-     * وما هو خارجها كلها (الرأس والشريط السفلي) مع بعضه.
+     * وما هو خارجها كلها (الرأس والشريط السفلي) مع بعضه. والحقل نفسه عقدة تشمل عنوانه، فلا يُحسب.
      */
     private fun overlaps(): List<String> {
         val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
         val top = nodes.lastOrNull()?.root
-        fun area(n: SemanticsNode): Int = generateSequence(n.parent) { it.parent }
-            .firstOrNull { SemanticsProperties.VerticalScrollAxisRange in it.config || SemanticsProperties.HorizontalScrollAxisRange in it.config }?.id ?: -1
-        val seen = nodes.filter { it.root === top && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
+        fun area(n: SemanticsNode): Int = generateSequence(n.parent) { it.parent }.firstOrNull {
+            SemanticsProperties.VerticalScrollAxisRange in it.config || SemanticsProperties.HorizontalScrollAxisRange in it.config || SemanticsProperties.PaneTitle in it.config
+        }?.id ?: -1
+        // القائمة الجانبية المغلقة خارج الشاشة، ونصوصها تتجمع عند حافتها
+        val wide = 0f..<(top?.let { r -> compose.onAllNodes(isRoot()).fetchSemanticsNodes().firstOrNull { it.root === r } }?.size?.width?.toFloat() ?: 0f)
+        val seen = nodes.filter { it.root === top && SemanticsProperties.EditableText !in it.config && it.positionInRoot.x in wide && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
             val out = mutableListOf<TextLayoutResult>()
             val _ = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
             Triple(n, area(n), out.firstOrNull()?.layoutInput?.text?.text.orEmpty())

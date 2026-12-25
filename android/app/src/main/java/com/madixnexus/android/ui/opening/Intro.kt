@@ -128,7 +128,7 @@ private class Pace(private val pager: PagerState, private val page: Int, private
     }
 
     /** قطعة أقرب من الصفحة بقدر [depth]: تسبقها وقت السحب، وتدخل بترتيبها [order] صاعدة [from] */
-    fun piece(order: Int, depth: Dp = 0.dp, from: Dp = 44.dp) = Modifier.graphicsLayer {
+    fun Modifier.piece(order: Int, depth: Dp = 0.dp, from: Dp = 44.dp) = graphicsLayer {
         val at = 0.08f + order * 0.09f
         val k = part(clock.value, at, 0.85f)
         alpha = part(clock.value, at, 0.36f, LinearEasing)
@@ -139,7 +139,7 @@ private class Pace(private val pager: PagerState, private val page: Int, private
     }
 
     /** ما يبقى ظاهراً وهو يُسحب، ويبهت كلما ابتعد */
-    fun drift(depth: Dp, fade: Float) = Modifier.graphicsLayer {
+    fun Modifier.drift(depth: Dp, fade: Float) = graphicsLayer {
         val far = away()
         alpha = (1 - far.absoluteValue * fade).coerceIn(0f, 1f)
         translationX = way * far * depth.toPx()
@@ -259,7 +259,7 @@ private fun Caption(page: Int, pace: Pace, low: Boolean, align: TextAlign, modif
         val room = Constraints(maxWidth = constraints.maxWidth)
         val titles = remember(room, title) { Topics.maxOf { measurer.measure(it.title, title, constraints = room).lineCount } }
         val lines = remember(room, line) { Topics.maxOf { measurer.measure(it.line, line, constraints = room).lineCount } }
-        Column(Modifier.fillMaxWidth().then(pace.drift(54.dp, 1.7f))) {
+        Column(Modifier.fillMaxWidth().then(with(pace) { Modifier.drift(54.dp, 1.7f) })) {
             Text(Topics[page].title, style = title, color = c.text, minLines = titles, modifier = Modifier.fillMaxWidth().semantics { heading() })
             Spacer(Modifier.height(if (low) 2.dp else 4.dp))
             Text(Topics[page].line, style = line, color = c.textDim, minLines = lines, modifier = Modifier.fillMaxWidth())
@@ -322,7 +322,7 @@ private fun BoxScope.NetworkScene(pace: Pace, shown: Boolean) {
         PulseChart(Day, Hours, Modifier.fillMaxWidth(), 214.dp, key = shown) { it.toInt().toString() }
         Spacer(Modifier.height(38.dp))
     }
-    Floating(Modifier.align(Alignment.TopEnd).offset(x = (-14).dp, y = 34.dp).then(pace.piece(1, 26.dp)), RoundedCornerShape(22.dp)) {
+    Floating(Modifier.align(Alignment.TopEnd).offset(x = (-14).dp, y = 34.dp).then(with(pace) { Modifier.piece(1, 26.dp) }), RoundedCornerShape(22.dp)) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
             Text("السرعة", style = Theme.t.caption, color = c.textDim)
             Row(verticalAlignment = Alignment.Bottom) {
@@ -332,7 +332,7 @@ private fun BoxScope.NetworkScene(pace: Pace, shown: Boolean) {
             }
         }
     }
-    Floating(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).fillMaxWidth().then(pace.piece(3, 40.dp))) {
+    Floating(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).fillMaxWidth().then(with(pace) { Modifier.piece(3, 40.dp) })) {
         Entry(Lucide.Router, c.success, "برج الشمال", "يعمل منذ 12 يوماً") {
             Column(horizontalAlignment = Alignment.End) {
                 Text("105", style = Theme.t.number.copy(fontSize = 23.sp), color = c.text)
@@ -354,7 +354,7 @@ private fun BoxScope.CardsScene(pace: Pace) {
     Packs.indices.reversed().forEach { i ->
         val front = i == 0
         // الخلفيتان تخرجان من خلف الأمامية إلى مكانيهما
-        val place = if (front) pace.drift(0.dp, 0f) else pace.piece(i, (-10 * i).dp, from = (62 * i).dp)
+        val place = with(pace) { if (front) Modifier.drift(0.dp, 0f) else Modifier.piece(i, (-10 * i).dp, from = (62 * i).dp) }
         RichCard(
             rich[i],
             Modifier.align(Alignment.TopCenter).padding(horizontal = (i * 17).dp).offset(y = ((2 - i) * 62).dp).fillMaxWidth().height(if (front) 316.dp else 206.dp).then(place),
@@ -381,7 +381,7 @@ private fun BoxScope.CardsScene(pace: Pace) {
         }
     }
     val c = Theme.c
-    Floating(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).fillMaxWidth().then(pace.piece(3, 40.dp))) {
+    Floating(Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp).fillMaxWidth().then(with(pace) { Modifier.piece(3, 40.dp) })) {
         Entry(Lucide.UserCheck, c.primary, "تجديد اشتراك", "منزلي 20 ميجا · 30 يوماً") { Tag("مدفوع", c.success) }
     }
 }
@@ -397,7 +397,7 @@ private fun AlertsScene(pace: Pace) {
             Event(Lucide.Wifi, c.success, "عاد برج الشمال", "بعد انقطاع 4 دقائق", "منذ 9 د"),
             Event(Lucide.CalendarClock, c.warning, "فاتورة تستحق غداً", "اشتراك الخط الرئيسي", "منذ ساعة"),
         ).forEachIndexed { i, e ->
-            Glass(Modifier.fillMaxWidth().then(pace.piece(i, (34 - i * 10).dp, from = (-26).dp)), shape = RoundedCornerShape(25.dp), padding = PaddingValues(0.dp), tint = c.wash(e.tint)) {
+            Glass(Modifier.fillMaxWidth().then(with(pace) { Modifier.piece(i, (34 - i * 10).dp, from = (-26).dp) }), shape = RoundedCornerShape(25.dp), padding = PaddingValues(0.dp), tint = c.wash(e.tint)) {
                 Entry(e.icon, e.tint, e.title, e.note) { Text(e.time, style = Theme.t.caption, color = c.textDim) }
             }
         }

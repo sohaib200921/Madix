@@ -53,6 +53,10 @@ class OpeningShots {
     @Test @Config(qualifiers = "w800dp-h1180dp-hdpi")
     fun momentsTablet() = moments("tablet", listOf(1.6f, 2.9f))
 
+    /** أندرويد 11: بلا تمويه ولا انكسار */
+    @Test @Config(sdk = [30])
+    fun momentsOld() = moments("old", listOf(0.9f, 2.4f, 2.7f, 2.9f, 3.1f, 3.7f))
+
     private fun moments(size: String, times: List<Float>) {
         val opening = Opening().apply { begin() }
         var look by mutableStateOf(Looks.first())

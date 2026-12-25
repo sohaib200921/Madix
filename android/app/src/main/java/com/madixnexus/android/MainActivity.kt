@@ -1,13 +1,10 @@
 package com.madixnexus.android
 
-import android.content.Intent
-import android.os.Build
-import androidx.compose.ui.graphics.Color as Ink
-import com.madixnexus.android.ui.components.animated
-import com.madixnexus.android.ui.theme.splash
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.SystemBarStyle
@@ -18,13 +15,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color as Ink
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import com.madixnexus.android.core.NightMode
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
 import com.madixnexus.android.ui.components.Ices
+import com.madixnexus.android.ui.components.animated
 import com.madixnexus.android.ui.theme.Looked
+import com.madixnexus.android.ui.theme.splash
 import kotlinx.coroutines.launch
 import java.util.Locale
 
