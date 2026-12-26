@@ -1,4 +1,4 @@
-From be24925a890ffcc4aaa6416b63ef9d28735b6ea9 Mon Sep 17 00:00:00 2001
+From 0d9fb0dd0ae78fff08e3376272c09959d499e2b4 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Sat, 26 Dec 2026 15:06:33 +0000
 Subject: [PATCH] App download page: who downloads, a verification code, then
@@ -20,14 +20,14 @@ Claude-Session: https://claude.ai/code/session_014Gj9Mv7mvZ4aYbCw5yFdZE
  app/Controllers/PlatformController.php        |   1 +
  app/Core/Kernel.php                           |  14 +-
  app/Core/Platform.php                         |   6 +-
- app/Lang/en.php                               |  45 ++++
+ app/Lang/en.php                               |  48 ++++
  app/Platform/AppDownload.php                  | 224 ++++++++++++++++++
  app/Platform/Legal.php                        |   4 +-
  app/Platform/PlatformMail.php                 |   4 +-
  app/Platform/PlatformSms.php                  |  10 +-
  app/Platform/VerifyCode.php                   |   3 +-
  app/Support/IpCountry.php                     |  10 +
- app/Views/admin/app-downloads.php             |  67 ++++++
+ app/Views/admin/app-downloads.php             |  68 ++++++
  app/Views/layouts/admin.php                   |   1 +
  app/Views/layouts/glass.php                   |  64 +++++
  app/Views/partials/code-card.php              |   4 +-
@@ -51,7 +51,7 @@ Claude-Session: https://claude.ai/code/session_014Gj9Mv7mvZ4aYbCw5yFdZE
  public/assets/js/get-app.js                   | 113 +++++++++
  public/assets/js/i18n/en/get-app.js           | 113 +++++++++
  public/uploads/.htaccess                      |  11 +
- 36 files changed, 1234 insertions(+), 12 deletions(-)
+ 36 files changed, 1238 insertions(+), 12 deletions(-)
  create mode 100644 app/Controllers/AdminAppDownloadController.php
  create mode 100644 app/Controllers/AppDownloadController.php
  create mode 100644 app/Platform/AppDownload.php
@@ -354,10 +354,10 @@ index 32fc450..bffb872 100644
      /** أعمدة تُضاف إلى الجداول القائمة عند الترقية */
      private const COLUMNS = [
 diff --git a/app/Lang/en.php b/app/Lang/en.php
-index 3fd89e7..567e90e 100644
+index 3fd89e7..e6f87ed 100644
 --- a/app/Lang/en.php
 +++ b/app/Lang/en.php
-@@ -6865,4 +6865,49 @@ return [
+@@ -6865,4 +6865,52 @@ return [
      'اشتراكات تنتهي' => 'subscriptions end',
      'اشتراكاً ينتهي' => 'subscriptions end',
      'اشتراكات تنتهي خلال {0} أيام' => 'subscriptions end within {0} days',
@@ -394,6 +394,9 @@ index 3fd89e7..567e90e 100644
 +    'الشخص' => 'Person',
 +    'الهاتف أو البريد' => 'Phone or email',
 +    'نزّل' => 'Downloaded',
++    'نزّل مرتين' => 'Downloaded twice',
++    'نزّل {0} مرات' => 'Downloaded {0} times',
++    'نزّل {0} مرة' => 'Downloaded {0} times',
 +    'لم ينزّل' => 'Not downloaded',
 +    'صفحة التنزيل' => 'Download page',
 +    'تنزيل التطبيق من الموقع' => 'App download from the website',
@@ -795,10 +798,10 @@ index a99e13a..38c0e97 100644
          $ip = trim($ip);
 diff --git a/app/Views/admin/app-downloads.php b/app/Views/admin/app-downloads.php
 new file mode 100644
-index 0000000..ec3bae8
+index 0000000..ebb2290
 --- /dev/null
 +++ b/app/Views/admin/app-downloads.php
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,68 @@
 +<?php
 +/**
 + * تنزيلات التطبيق: من نزّل تطبيق أندرويد من الموقع بعد رمز التحقق.
@@ -810,6 +813,7 @@ index 0000000..ec3bae8
 +
 +$v->style('css/pages/admin.css');
 +$v->title = 'تنزيلات التطبيق';
++$times = static fn (int $n): string => $n === 1 ? 'نزّل' : ($n === 2 ? 'نزّل مرتين' : 'نزّل ' . num($n) . ($n % 100 >= 3 && $n % 100 <= 10 ? ' مرات' : ' مرة'));
 +$deviceLabel = ['mobile' => 'جوال', 'tablet' => 'لوحي', 'desktop' => 'حاسوب'];
 +?>
 +<div class="stack">
@@ -855,7 +859,7 @@ index 0000000..ec3bae8
 +            <td class="nowrap"><a href="<?= e(url('/admin/tenants/' . (int) $r['tenant_id'])) ?>" translate="no"><?= e($r['tenant_name']) ?></a><div class="cell-sub"><bdi class="mono" dir="ltr">/<?= e($r['slug']) ?></bdi></div></td>
 +            <td class="nowrap"><bdi dir="ltr" translate="no"><?= e(AppDownload::shown($r['contact'])) ?></bdi></td>
 +            <td class="nowrap"><?= icon($r['device'] === 'desktop' ? 'monitor' : 'smartphone', 'icon-sm') ?> <?= e($deviceLabel[$r['device']] ?? '—') ?><?= $r['country'] ? ' · ' . e(IpCountry::label($r['country'])) : '' ?><div class="cell-sub"><bdi dir="ltr"><?= e(trim(($r['browser'] ?? '') . ' · ' . ($r['os'] ?? ''), ' ·')) ?></bdi></div></td>
-+            <td class="nowrap"><?php if ((int) $r['downloads'] === 0): ?><span class="badge badge-outline">لم ينزّل</span><?php else: ?><span class="badge badge-success"><?= (int) $r['downloads'] === 1 ? 'نزّل' : 'نزّل ' . num((int) $r['downloads']) . ' مرات' ?></span><?php endif; ?><div class="cell-sub"><bdi dir="ltr"><?= e($r['version']) ?></bdi></div></td>
++            <td class="nowrap"><?php if ((int) $r['downloads'] === 0): ?><span class="badge badge-outline">لم ينزّل</span><?php else: ?><span class="badge badge-success"><?= e($times((int) $r['downloads'])) ?></span><?php endif; ?><div class="cell-sub"><bdi dir="ltr"><?= e($r['version']) ?></bdi></div></td>
 +            <td class="nowrap text-sm"><?= e(fmt_dt($r['verified_at'])) ?></td>
 +          </tr>
 +        <?php endforeach; ?>

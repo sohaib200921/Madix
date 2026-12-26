@@ -225,7 +225,7 @@ try:
     check('admin only', '/admin/login' in a.raw('/admin/app-downloads')[3])
     a.page('/admin/login'); a.page('/admin/login', {'username': admin, 'password': 'Verify12345'})
     page = a.page('/admin/app-downloads')[1]
-    check('admin: the people', '0599111222' in page and 'owner.one@example.com' in page and 'نزّل 2 مرات' in page and '/galaxy-net' in page and '9.10.0' in page)
+    check('admin: the people', '0599111222' in page and 'owner.one@example.com' in page and 'نزّل مرتين' in page and '/galaxy-net' in page and '9.10.0' in page)
     check('admin: search by phone', '0599111222' in a.page('/admin/app-downloads?q=0599111222')[1].split('<tbody>')[1])
     check('admin: nothing found', 'لا نتائج' in a.page('/admin/app-downloads?q=zzz')[1])
     check('admin: switch off', 'صفحة التنزيل موقوفة' in a.page('/admin/app-downloads', {})[1] and Browser().page()[0] == 'closed')
