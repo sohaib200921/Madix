@@ -33,6 +33,15 @@
     <style name="Theme.Madix.Splash.Lavender">
         <item name="windowSplashScreenBackground">@color/splash_lavender</item>
     </style>
+    <style name="Theme.Madix.Splash.Mint">
+        <item name="windowSplashScreenBackground">@color/splash_mint</item>
+    </style>
+    <style name="Theme.Madix.Splash.Crystal">
+        <item name="windowSplashScreenBackground">@color/splash_crystal</item>
+    </style>
+    <style name="Theme.Madix.Splash.Frost">
+        <item name="windowSplashScreenBackground">@color/splash_frost</item>
+    </style>
 
     <!-- الوضع الأسود في أي تصميم -->
     <style name="Theme.Madix.Splash.Black">

@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -84,6 +87,7 @@ import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private val TileHeight = 140.dp
 private val Corner = 28.dp
@@ -99,7 +103,8 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
     val shown = if (open || list.indexOfFirst { it.id == selected } >= Shown) list else list.take(Shown)
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
-        else if (pile.turns) PackDeck(list, tones, pile == Pile.Fan, selected, currency, onPick)
+        else if (pile.turns) PackDeck(list, tones, pile, selected, currency, onPick)
+        else if (pile == Pile.First) PackFirst(shown, tones, selected, currency, onPick)
         else if (pile == Pile.Rings) PackRings(shown, list.sumOf { it.available }, selected, currency, onPick)
         else if (pile == Pile.Strips) shown.forEachIndexed { i, p -> PackStrip(p, tones[i % tones.size], p.id == selected, currency) { onPick(if (p.id == selected) null else p.id) } }
         else shown.withIndex().chunked(2).forEach { pair ->
@@ -307,9 +312,9 @@ private val DeckGap = 32.dp
 private const val Behind = 2
 
 /** باقات تُسحب واحدة بعد أخرى */
-private val Pile.turns get() = this == Pile.Deck || this == Pile.Fan
+private val Pile.turns get() = this == Pile.Deck || this == Pile.Fan || this == Pile.Slide
 
-/** المروحة: عرض الأمامية، وما فوقها وتحتها لزوايا ما خلفها، وميل الأولى خلفها ثم الثانية */
+/** المروحة: عرض الأمامية (والصف مثلها)، وما فوقها وتحتها لزوايا ما خلفها، وميل الأولى خلفها ثم الثانية */
 private val FanWidth = 318.dp
 private val FanTop = 38.dp
 private val FanBottom = 14.dp
@@ -322,11 +327,15 @@ private fun deckHeight() = 152.dp + (DeckHeight - 152.dp) * LocalDensity.current
 /**
  * الباقات رزمة: الأمامية كلها، وخلفها حافتا ما بعدها. تُسحب الأمامية جانباً فتأتي التالية، وتدور بلا نهاية.
  * الضغط على الأمامية يعرض كروتها وحدها، وبعده تتبع القائمة ما يُسحب إلى الأمام.
- * [fan]: أضيق من الصفحة، وما خلفها مائل يميناً ويساراً فتظهر أطرافه حولها.
+ * المروحة أضيق من الصفحة، وما خلفها مائل يميناً ويساراً فتظهر أطرافه حولها.
+ * و[Pile.Slide] صف: الأمامية في الوسط وطرفا جارتيها أصغر على جانبيها، وتحتها نقطة لكل باقة.
  */
 @Composable
-private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
-    val turns = if (list.size > 1) DeckTurns else 1
+private fun PackDeck(list: List<Category>, tones: List<Rich>, pile: Pile, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+    val fan = pile == Pile.Fan
+    val row = pile == Pile.Slide
+    // الصف يُظهر جارتيها معاً: باقتان وحدهما لا تتكرران على الجانبين
+    val turns = if (list.size > (if (row) 2 else 1)) DeckTurns else 1
     val first = list.indexOfFirst { it.id == selected }.coerceAtLeast(0)
     val pager = rememberPagerState(initialPage = list.size * (turns / 2) + first) { list.size * turns }
     val scope = rememberCoroutineScope()
@@ -342,12 +351,12 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, sele
     }
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     val tall = deckHeight()
-    val lift = if (fan) FanTop else DeckStep * minOf(Behind, list.size - 1)
+    val lift = if (fan) FanTop else if (row) 0.dp else DeckStep * minOf(Behind, list.size - 1)
     val foot = if (fan) FanBottom else 0.dp
     BoxWithConstraints(Modifier.edgeToEdge()) {
-        val edge = if (fan) ((maxWidth - FanWidth) / 2).coerceAtLeast(PageSide + 12.dp) else PageSide
+        val edge = if (fan || row) ((maxWidth - FanWidth) / 2).coerceAtLeast(PageSide + 12.dp) else PageSide
         // ما سُحب يخرج كله من الشاشة، وزاوية المائل معه
-        val gap = if (fan) edge + 24.dp else DeckGap
+        val gap = if (fan) edge + 24.dp else if (row) 14.dp else DeckGap
         HorizontalPager(
             pager, Modifier.fillMaxWidth().height(lift + tall + foot), contentPadding = PaddingValues(horizontal = edge), pageSpacing = gap, beyondViewportPageCount = Behind,
         ) { page ->
@@ -359,7 +368,13 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, sele
             Box(
                 Modifier.zIndex(-(page - pager.currentPage).toFloat()).padding(top = lift, bottom = foot).fillMaxWidth().height(tall).graphicsLayer {
                     val a = away()
-                    if (a > 0f && fan) {
+                    if (row) {
+                        val k = 1f - 0.12f * abs(a).coerceAtMost(1f)
+                        scaleX = k
+                        scaleY = k
+                        // تصغر نحو الأمامية فيبقى الفاصل بينهما كما هو
+                        transformOrigin = TransformOrigin(if (a * side > 0f) 1f else 0f, 0.5f)
+                    } else if (a > 0f && fan) {
                         // تميل الأولى إلى جهة والثانية إلى الأخرى، وما بينهما ينتقل بالسحب
                         val near = a.coerceAtMost(Behind.toFloat())
                         val far = (near - 1f).coerceAtLeast(0f)
@@ -387,31 +402,92 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, sele
                     onClick = { if (front) onPick(if (on) null else p.id) else scope.launch { pager.animateScrollToPage(page) } },
                     corner = 30.dp, padding = PaddingValues(start = 23.dp, end = 23.dp, top = 18.dp, bottom = 16.dp),
                 ) {
-                    val c = Theme.c
-                    Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1)
-                        if (on) {
-                            Spacer(Modifier.width(10.dp))
-                            Chosen(tones[at % tones.size])
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Image(painterResource(R.drawable.brand_mark), null, Modifier.size(34.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        p.name, style = Theme.t.title.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 36.sp),
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                        Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
-                        Spacer(Modifier.width(12.dp))
-                        Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
-                        Spacer(Modifier.width(6.dp))
-                        Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
-                    }
+                    // ما ليس في الأمام لونه فقط، ويظهر ما عليه وهو يأتي إليه
+                    PackFace(p, tones[at % tones.size], on, currency, Modifier.fillMaxSize().then(if (fan) Modifier.graphicsLayer { alpha = 1f - away().coerceIn(0f, 1f) } else if (row) Modifier.graphicsLayer { alpha = 1f - abs(away()).coerceAtMost(1f) } else Modifier))
                 }
             }
+        }
+    }
+    if (row && list.size in 2..MaxDots) Dots(list.size, pager.currentPage % list.size, Modifier.padding(top = 2.dp))
+}
+
+/** نقطة لكل باقة، والأمامية أطول وبلون التصميم */
+@Composable
+private fun Dots(count: Int, at: Int, modifier: Modifier) {
+    val c = Theme.c
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        repeat(count) { i ->
+            val wide by animateDpAsState(if (i == at) 22.dp else 7.dp, label = "dot")
+            Box(Modifier.size(wide, 7.dp).background(if (i == at) c.primary else c.textDim.copy(alpha = 0.38f), CircleShape))
+        }
+    }
+}
+
+/** ما فوقها من الباقات لا تتسع نقاطه لسطر واحد */
+private const val MaxDots = 12
+
+/** ما على الباقة الكبيرة: الشعار فوق، واسمها في الوسط، وتحته ما بقي من كروتها وسعرها */
+@Composable
+private fun PackFace(p: Category, tone: Rich, on: Boolean, currency: String, modifier: Modifier) {
+    val c = Theme.c
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1)
+            if (on) {
+                Spacer(Modifier.width(10.dp))
+                Chosen(tone)
+            }
+            Spacer(Modifier.weight(1f))
+            Image(painterResource(R.drawable.brand_mark), null, Modifier.size(34.dp))
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            p.name, style = Theme.t.title.copy(fontSize = 36.sp, lineHeight = 48.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = 36.sp),
+        )
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
+            Spacer(Modifier.width(12.dp))
+            Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Spacer(Modifier.width(6.dp))
+            Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+        }
+    }
+}
+
+private val SmallTall = 112.dp
+
+/** الأغلى كبيرة، وتحتها الباقي ثلاثاً في كل صف: اسم الباقة وسعرها وما بقي من كروتها */
+@Composable
+private fun PackFirst(list: List<Category>, tones: List<Rich>, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+    val ring = Theme.c.primaryDeep
+    val first = list.firstOrNull() ?: return
+    fun Modifier.mark(on: Boolean, corner: Dp) = if (on) border(2.5.dp, ring, RoundedCornerShape(corner + 4.dp)).padding(4.dp) else this
+    val pick = { p: Category -> onPick(if (p.id == selected) null else p.id) }
+    RichCard(
+        tones[0], Modifier.fillMaxWidth().height(deckHeight()), onClick = { pick(first) },
+        corner = 30.dp, padding = PaddingValues(start = 23.dp, end = 23.dp, top = 18.dp, bottom = 16.dp),
+    ) { PackFace(first, tones[0], first.id == selected, currency, Modifier.fillMaxSize()) }
+    list.drop(1).withIndex().chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            row.forEach { (i, p) ->
+                val on = p.id == selected
+                RichCard(
+                    tones[(1 + i % (tones.size - 1).coerceAtLeast(1)).coerceAtMost(tones.lastIndex)], Modifier.weight(1f).fillMaxHeight().mark(on, 24.dp),
+                    onClick = { pick(p) }, corner = 24.dp, padding = PaddingValues(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 11.dp),
+                ) {
+                    val c = Theme.c
+                    Text(
+                        p.name, style = Theme.t.title.copy(fontSize = 21.sp, lineHeight = 30.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 21.sp),
+                    )
+                    FitText("${Fmt.amount(p.price)} $currency", Theme.t.title.copy(fontSize = 18.sp, lineHeight = 26.sp), c.text)
+                    Spacer(Modifier.heightIn(min = SmallTall - 20.dp - 56.dp - 22.dp).weight(1f))
+                    FitText("${Fmt.int(p.available)} ${available(p.available)}", Theme.t.body.copy(fontSize = 14.sp), c.textDim)
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -447,7 +523,14 @@ internal fun PackTilesWait(pile: Pile) {
     if (pile == Pile.Fan) return Box(Modifier.fillMaxWidth().padding(top = 2.dp + FanTop, bottom = 12.dp + FanBottom), contentAlignment = Alignment.Center) {
         Skeleton(Modifier.widthIn(max = FanWidth), height = deckHeight(), shape = RoundedCornerShape(30.dp))
     }
+    if (pile == Pile.Slide) return Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp + 21.dp), contentAlignment = Alignment.Center) {
+        Skeleton(Modifier.widthIn(max = FanWidth), height = deckHeight(), shape = RoundedCornerShape(30.dp))
+    }
     if (pile == Pile.Deck) return Skeleton(Modifier.padding(top = 2.dp + DeckStep * Behind, bottom = 12.dp), height = deckHeight(), shape = RoundedCornerShape(30.dp))
+    if (pile == Pile.First) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Skeleton(height = deckHeight(), shape = RoundedCornerShape(30.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { repeat(3) { Skeleton(Modifier.weight(1f), height = SmallTall, shape = RoundedCornerShape(24.dp)) } }
+    }
     if (pile == Pile.Rings) return Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = 182.dp, shape = RoundedCornerShape(Corner + 4.dp))
     if (pile == Pile.Strips) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(Shown) { Skeleton(height = StripTall, shape = RoundedCornerShape(Corner)) }

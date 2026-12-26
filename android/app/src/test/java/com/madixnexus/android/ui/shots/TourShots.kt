@@ -1038,7 +1038,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             compose.waitForIdle()
         }
         if (name == "design-trial") {
-            app.looks.start(Designs.all.first { it != design() }, dark = app.session.current.theme == ThemeMode.Dark)
+            app.looks.start(Designs.all.first { it != design() }, dark = app.session.current.theme != ThemeMode.Light)
             settle()
             return
         }

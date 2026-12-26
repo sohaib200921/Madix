@@ -40,6 +40,8 @@ class Skin(
     val glass: Glass? = null,
     /** ما قُرئ من التنبيهات أخفّ من غيره، ويبقى واضحاً */
     val past: Float = 0.88f,
+    /** حصص الأجهزة من المتصلين، من أكبرها إلى أصغرها */
+    val shares: List<Color> = emptyList(),
 ) {
     /** صفحته من عنده، لا جليد التصميم الأصلي */
     val own get() = solid != null || mist != null
@@ -64,9 +66,11 @@ class Glow(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: 
 @Immutable
 class OrbInk(val top: Color, val bottom: Color, val shine: Color, val rim: Color, val far: Color, val near: Color, val pool: Color, val spill: Color, val plus: Color = Color.White)
 
-/** خط رسم الرئيسية: بدايته ونهايته، وما يملأ تحته، وقلب نقاطه */
+/** خط رسم الرئيسية: بدايته ونهايته وما بينهما ([mid])، وما يملأ تحته، وقلب نقاطه */
 @Immutable
-class PulseInk(val from: Color, val deep: Color, val fill: Color, val core: Color)
+class PulseInk(val from: Color, val deep: Color, val fill: Color, val core: Color, val mid: List<Color> = emptyList()) {
+    val line = listOf(from) + mid + deep
+}
 
 /**
  * الأسطح المصمتة: البطاقة، وما بداخلها، والقطعة البارزة، ومقبض ما ينزلق بين خيارات. [line] حد رفيع لما لا يكفيه ظله (الداكن).
@@ -91,18 +95,19 @@ class Rich(
 
 /**
  * ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام وأطولها للمبيعات ([Bento]) أو للكروت بعمود لكل باقة ([Stock])،
- * أو مربعان متجاوران برسميهما، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب
+ * أو مربعات متساوية بلا رسم ([Tiles])، أو مربعان متجاوران برسميهما، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب.
+ * و[Chart] رسم المتصلين في بطاقة وحده حين تكون في البطاقة الكبيرة حصص الأجهزة
  */
-enum class Block { Bento, Stock, Twin, Strip, Actions, Duo, Stopped, Devices, Slides }
+enum class Block { Bento, Stock, Tiles, Twin, Strip, Actions, Duo, Stopped, Devices, Slides, Chart }
 
 /** عدد المتصلين: على الطرف وتوزيعه بجانبه، أو في الوسط وتوزيعه تحته */
 enum class Lead { Side, Center }
 
-/** رسم المتصلين: خط ينساب، أو أعمدة آخرها «الآن» */
-enum class Trace { Line, Bars }
+/** رسم المتصلين: خط ينساب، أو أعمدة آخرها «الآن»، أو شريط بحصة كل جهاز منهم */
+enum class Trace { Line, Bars, Shares }
 
-/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة، أو حلقات في بطاقة واحدة */
-enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings }
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة، أو حلقات في بطاقة واحدة، أو الأغلى كبيرة والباقي صغير تحتها، أو واحدة في الوسط وأطراف جارتيها وتحتها نقاط */
+enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings, First, Slide }
 
 /**
  * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
@@ -110,12 +115,14 @@ enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings }
  * ومعه [head]: صفحة ملوّنة ثابتة خلف الرأس، وما بعد الأرقام على ورقة تصعد فوقها. وفي الداكن صفحة التصميم نفسها إن كانت ملوّنة.
  * [glass]: بطاقة المتصلين كبقية البطاقات بلا لون خاص بها.
  * [pills]: هوتسبوت وPPPoE كبسولتان تحت العدد في الوسط، وبدونها كلمتان بينهما خط.
+ * [round]: الإجراءات السريعة دوائر كبقية أزرار التصميم، وبدونها مربعات بلونه.
+ * [tabs]: رسوم المتصلين (يوم، وساعة، والسرعة) خيارات ظاهرة كلها فوق الرسم، وبدونها زر صغير يبدّلها.
  */
 @Immutable
 class Board(
     val hero: Rich?, private val light: List<Rich>, private val dark: List<Rich>,
     val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
-    private val head: Mist? = null, val lead: Lead = Lead.Side, val pills: Boolean = false, val trace: Trace = Trace.Line, val glass: Boolean = false,
+    private val head: Mist? = null, val lead: Lead = Lead.Side, val pills: Boolean = false, val trace: Trace = Trace.Line, val glass: Boolean = false, val tabs: Boolean = false, val round: Boolean = false,
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
 
@@ -155,7 +162,11 @@ object Designs {
 
     val Lavender = Design("lavender", "اللافندر", LavenderLight, LavenderDark, LavenderBlack, LavenderBoard, R.style.Theme_Madix_Splash_Lavender)
 
-    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral, Lavender)
+    val Mint = Design("mint", "النعناعي", MintLight, MintDark, MintBlack, MintBoard, R.style.Theme_Madix_Splash_Mint)
+    val Crystal = Design("crystal", "الكريستالي", CrystalLight, CrystalDark, CrystalBlack, CrystalBoard, R.style.Theme_Madix_Splash_Crystal)
+    val Frost = Design("frost", "الجليدي العادي", FrostLight, FrostDark, FrostBlack, FrostBoard, R.style.Theme_Madix_Splash_Frost)
+
+    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral, Lavender, Mint, Crystal, Frost)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice

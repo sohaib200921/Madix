@@ -185,7 +185,6 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
     LaunchedEffect(key) { anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     var touch by remember { mutableStateOf<Int?>(null) }
     val ink = c.skin.pulse
-    val from = ink.from
     val deep = ink.deep
     Canvas(
         modifier
@@ -225,7 +224,7 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
                 drawPath(line, tint.copy(alpha = 0.08f), style = Stroke(11.dp.toPx(), cap = StrokeCap.Round))
                 drawPath(line, tint.copy(alpha = 0.10f), style = Stroke(6.dp.toPx(), cap = StrokeCap.Round))
             }
-            drawPath(line, Brush.horizontalGradient(listOf(from, deep), 0f, right), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            drawPath(line, Brush.horizontalGradient(ink.line, 0f, right), style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
         }
         fun note(text: String, x: Float, y: Float, style: TextStyle, edge: Float = 12.dp.toPx()): Float {
             val l = measurer.measure(text, style, maxLines = 1)

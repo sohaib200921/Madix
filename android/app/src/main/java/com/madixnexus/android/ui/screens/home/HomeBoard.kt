@@ -77,6 +77,7 @@ import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseBars
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RichCard
+import com.madixnexus.android.ui.components.Segmented
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.edgeToEdge
 import com.madixnexus.android.ui.components.glass
@@ -127,17 +128,19 @@ internal fun LazyListScope.boardHome(
 ) {
     val k = d.kpi
     val facts = Facts(d, x, currency, open, go)
-    item(key = FloodEnd) { Hero(board, d, x, chart) { open(DashPop.Online, SessionsR()) } }
+    val shares = if (board.trace == Trace.Shares) shares(d.routers) else emptyList()
+    item(key = FloodEnd) { Hero(board, d, x, shares, chart) { open(DashPop.Online, SessionsR()) } }
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(facts) }
             Block.Stock -> item(key = "numbers") { Stock(facts) }
+            Block.Tiles -> item(key = "numbers") { Tiles(facts.all()) }
             Block.Twin -> item(key = "numbers") { Twin(facts) }
             Block.Strip -> item(key = "numbers") { Strip(facts, bare = board.sheet, lines = board.open) }
             Block.Actions -> if (quick.isNotEmpty()) {
                 item(key = "quick") {
                     val tint = Theme.c.primary
-                    Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = ActShape) }
+                    Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = if (board.round) null else ActShape) }
                 }
             }
             Block.Duo -> if (quick.isNotEmpty()) item(key = "quick") { Duo(quick, go) }
@@ -146,6 +149,9 @@ internal fun LazyListScope.boardHome(
             }
             Block.Devices -> if (d.routers.isNotEmpty()) {
                 item(key = "routers") { Devices(d.routers, plain = board.open, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+            }
+            Block.Chart -> if (shares.isNotEmpty() && (d.online24.size > 1 || x?.live.orEmpty().size > 1)) {
+                item(key = "chart") { OnlineCard(d, x, chart) { open(DashPop.Online, SessionsR()) } }
             }
             Block.Slides -> if (d.routers.isNotEmpty()) {
                 item(key = "routers") { Slides(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
@@ -156,34 +162,84 @@ internal fun LazyListScope.boardHome(
     }
 }
 
-/** المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها. الزر الصغير يبدّل بين يوم وساعة والسرعة */
+/** ارتفاع خيارات الرسم مع ما فوقها */
+internal val TabsHeight = 54.dp
+
+/** رسوم المتصلين المتاحة وما يُعرض منها */
+private class Views(val all: List<PulseView>, val at: Int, val pick: (Int) -> Unit) {
+    val now = all.getOrNull(at)
+}
+
 @Composable
-private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit) {
+private fun rememberViews(d: Dashboard, x: DashDetails?): Views {
+    var view by rememberSaveable { mutableIntStateOf(0) }
+    val day = d.online24.size > 1
+    val live = x?.live.orEmpty().size > 1
+    val all = remember(day, live) { pulseViews(day, live) }
+    val at = view.coerceAtMost((all.size - 1).coerceAtLeast(0))
+    return Views(all, at) { view = it }
+}
+
+/** زر صغير يبدّل الرسم بين يوم وساعة والسرعة. ولا يظهر حين لا يوجد غيره */
+@Composable
+private fun Turn(views: Views) {
+    val c = Theme.c
+    val now = views.now ?: return
+    if (views.all.size < 2) return
+    Row(
+        Modifier.height(32.dp).glass(ChipShape, Pane.Round).clip(ChipShape).pressable(onClick = { views.pick((views.at + 1) % views.all.size) }).padding(start = 12.dp, end = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(now.label, style = Theme.t.label, color = c.text, maxLines = 1)
+        Spacer(Modifier.width(4.dp))
+        Icon(Lucide.ChevronsUpDown, "تبديل الرسم", tint = c.textDim, modifier = Modifier.size(14.dp))
+    }
+}
+
+@Composable
+private fun OnlineChart(d: Dashboard, x: DashDetails?, now: PulseView, height: Dp, bars: Boolean = false) {
+    val live = x?.live.orEmpty()
+    val clock = Fmt.now().toLocalTime()
+    val hm = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
+    val values = when (now) {
+        PulseView.Day -> d.online24.map { it.value }
+        PulseView.Hour -> live.map { it.online.toDouble() }
+        PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
+    }
+    val labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) }
+    val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
+    if (bars) PulseBars(values, labels, height = height, key = now, format = say) else PulseChart(values, labels, height = height, key = now, flow = true, format = say)
+}
+
+/** المتصلون عبر اليوم في بطاقة وحدهم */
+@Composable
+private fun OnlineCard(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit) {
+    val views = rememberViews(d, x)
+    val now = views.now ?: return
+    Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(0.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 15.dp, top = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (now == PulseView.Speed) "الإنترنت" else "المتصلون", style = Theme.t.heading, color = Theme.c.text, maxLines = 1, modifier = Modifier.weight(1f))
+            Turn(views)
+        }
+        OnlineChart(d, x, now, chart)
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+/** المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها، أو حصة كل جهاز منه ([shares]) */
+@Composable
+private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Portion>, chart: Dp, onClick: () -> Unit) {
     val k = d.kpi
     val online by animateIntAsState(k.online, tween(1100), label = "online")
-    var view by rememberSaveable { mutableIntStateOf(0) }
-    val live = x?.live.orEmpty()
-    val views = remember(d.online24.size > 1, live.size > 1) { pulseViews(d.online24.size > 1, live.size > 1) }
-    val at = view.coerceAtMost((views.size - 1).coerceAtLeast(0))
-    val now = views.getOrNull(at)
+    val views = rememberViews(d, x)
+    val now = views.now
+    val turn = shares.isEmpty() && !board.tabs
     HeroGround(board, onClick) {
         val c = Theme.c
-        val change: @Composable () -> Unit = {
-            if (now != null && views.size > 1) {
-                Row(
-                    Modifier.height(32.dp).glass(ChipShape, Pane.Round).clip(ChipShape).pressable { view = (at + 1) % views.size }.padding(start = 12.dp, end = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(now.label, style = Theme.t.label, color = c.text, maxLines = 1)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Lucide.ChevronsUpDown, "تبديل الرسم", tint = c.textDim, modifier = Modifier.size(14.dp))
-                }
-            }
-        }
         if (board.lead == Lead.Center) Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 21.dp, top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
                 Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 16.sp), color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.Center))
-                Box(Modifier.align(Alignment.CenterEnd)) { change() }
+                if (turn) Box(Modifier.align(Alignment.CenterEnd)) { Turn(views) }
             }
             FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 104.sp, lineHeight = 112.sp), c.text)
             if (board.pills) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -197,7 +253,7 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
         } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = if (board.open) 4.dp else 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.hero == null) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
-                change()
+                if (turn) Turn(views)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val size = if (board.open) 112 else 80
@@ -209,21 +265,68 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
                 }
             }
         }
-        if (now == null) Spacer(Modifier.height(20.dp)) else {
-            val clock = Fmt.now().toLocalTime()
-            val hm = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
-            val values = when (now) {
-                PulseView.Day -> d.online24.map { it.value }
-                PulseView.Hour -> live.map { it.online.toDouble() }
-                PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
-            }
-            val labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) }
-            val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
-            when (board.trace) {
-                Trace.Line -> PulseChart(values, labels, height = chart, key = now, flow = true, format = say)
-                Trace.Bars -> PulseBars(values, labels, height = chart, key = now, format = say)
-            }
+        if (shares.isNotEmpty()) Shares(shares, Modifier.padding(start = 19.dp, end = 19.dp, top = 16.dp, bottom = 19.dp))
+        else if (now == null) Spacer(Modifier.height(20.dp)) else {
+            if (board.tabs && views.all.size > 1) Segmented(views.all.map { it.label }, views.at, views.pick, Modifier.padding(start = 17.dp, end = 17.dp, top = TabsHeight - 40.dp), height = 40.dp)
+            OnlineChart(d, x, now, chart, bars = board.trace == Trace.Bars)
             Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+/** ما على جهاز من المتصلين */
+private class Portion(val name: String, val value: Int)
+
+private const val MaxShares = 6
+
+/** حصص الأجهزة من الأكثر متصلين. وما زاد على ستة تجمعه الحصة الأخيرة */
+private fun shares(routers: List<RouterRow>): List<Portion> {
+    val all = routers.map { Portion(it.name, it.hotspot + it.ppp) }.filter { it.value > 0 }.sortedByDescending { it.value }
+    if (all.size <= MaxShares) return all
+    return all.take(MaxShares - 1) + Portion("أجهزة أخرى", all.drop(MaxShares - 1).sumOf { it.value })
+}
+
+/** شريط واحد مقسوم بين الأجهزة بقدر المتصلين عليها، وتحته اسم كل جهاز وعدده بلونه */
+@Composable
+private fun Shares(list: List<Portion>, modifier: Modifier) {
+    val c = Theme.c
+    val inks = c.skin.shares
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+    Column(modifier) {
+        Canvas(Modifier.fillMaxWidth().height(20.dp)) {
+            val gap = 3.dp.toPx()
+            val least = 9.dp.toPx()
+            val sum = list.sumOf { it.value }.toFloat()
+            // جهاز بمتصل أو اثنين يبقى ظاهراً، ويُؤخذ عرضه من الباقين
+            val room = size.width - gap * (list.size - 1) - least * list.size
+            val end = CornerRadius(size.height / 2)
+            val mid = CornerRadius(3.dp.toPx())
+            var from = 0f
+            list.forEachIndexed { i, p ->
+                val w = (least + room * p.value / sum) * rise.value
+                val first = if (i == 0) end else mid
+                val last = if (i == list.lastIndex) end else mid
+                // من اليمين: الأكثر أولاً
+                val right = size.width - from
+                drawPath(Path().apply { addRoundRect(RoundRect(Rect(right - w, 0f, right, size.height), topLeft = last, topRight = first, bottomRight = first, bottomLeft = last)) }, inks[i % inks.size])
+                from += w + gap
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        list.chunked(2).forEachIndexed { row, pair ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                pair.forEachIndexed { i, p ->
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(11.dp).clip(RoundedCornerShape(4.dp)).background(inks[(row * 2 + i) % inks.size]))
+                        Spacer(Modifier.width(9.dp))
+                        Text(p.name, style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(6.dp))
+                        Text(Fmt.int(p.value), style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.Bold), color = c.text, maxLines = 1)
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -325,6 +428,8 @@ private class Facts(d: Dashboard, val x: DashDetails?, currency: String, open: (
     }
     val devices = if (k.routersTotal > 0) Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) } else null
 
+    fun all() = listOfNotNull(sales, speed, cards, devices)
+
     /** مبيعات الأيام الأخيرة */
     val days = if (k.financial) (x?.money?.days?.map { it.value } ?: d.sales7.map { it.value }).takeLast(12) else emptyList()
 }
@@ -332,18 +437,20 @@ private class Facts(d: Dashboard, val x: DashDetails?, currency: String, open: (
 /** مربعات الأرقام: المبيعات طويلة بأعمدة أيامها، وبجانبها رقمان */
 @Composable
 private fun Bento(f: Facts) {
-    if (f.sales == null || f.days.size < 2) {
-        val all = listOfNotNull(f.sales, f.speed, f.cards, f.devices)
-        Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
-            all.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                    pair.forEach { FactTile(it, Modifier.weight(1f).fillMaxHeight()) }
-                }
+    if (f.sales == null || f.days.size < 2) return Tiles(f.all())
+    Tall(f.sales, listOfNotNull(f.speed, f.cards, f.devices).take(2)) { DayBars(f.days, Modifier.weight(1f).fillMaxWidth().heightIn(min = 78.dp)) }
+}
+
+/** كل رقمين في صف، والأخير وحده بعرض الصفحة */
+@Composable
+private fun Tiles(all: List<Fact>) {
+    Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
+        all.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                pair.forEach { FactTile(it, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
-        return
     }
-    Tall(f.sales, listOfNotNull(f.speed, f.cards, f.devices).take(2)) { DayBars(f.days, Modifier.weight(1f).fillMaxWidth().heightIn(min = 78.dp)) }
 }
 
 /** الكروت المتاحة طويلة بعمود لكل باقة، وبجانبها رقمان. وبلا مخزون الباقات مربعات الأرقام */

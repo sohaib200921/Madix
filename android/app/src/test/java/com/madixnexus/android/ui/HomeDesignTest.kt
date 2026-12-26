@@ -16,6 +16,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -90,7 +91,7 @@ class HomeDesignTest {
                         val _ = dashboard.await(20, TimeUnit.SECONDS)
                         json(
                             """{"ok":true,"kpi":{"online":180,"online_hotspot":150,"online_ppp":30,"routers_total":3,"routers_online":2,"cards_available":87},
-                                "routers":[{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}]}""",
+                                "routers":[$routers],"online24":[$online24]}""",
                         )
                     }
                     path.contains("/routers/") -> json("""{"ok":true,"router":{"id":1,"name":"برج"},"metrics":[$day]}""")
@@ -115,6 +116,8 @@ class HomeDesignTest {
     private var design by mutableStateOf(Designs.Ruby)
 
     private var details = """{"ok":true}"""
+    private var routers = """{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}"""
+    private var online24 = ""
 
     /** الخادم يرسل تفاصيل الرئيسية وفيها هذه الباقات */
     private fun stocked(vararg packs: Pair<String, Int>) {
@@ -340,6 +343,117 @@ class HomeDesignTest {
         compose.onNodeWithText("كروت متاحة", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("أجهزة تعمل", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("السرعة").assertCountEquals(0)
+    }
+
+    private fun day(points: Int) = (0 until points).joinToString(",") { """{"hour":"$it","value":${100 + it}}""" }
+
+    /** النعناعي: حصة كل جهاز من الأكثر متصلين وبعد الخامس معاً، والرسم في بطاقة وحده تحت الإجراءات */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun devicesShareTheOnline() {
+        routers = listOf("أ" to 3, "ب" to 90, "ج" to 25, "د" to 0, "هـ" to 47, "و" to 11, "ز" to 6, "ح" to 5).withIndex()
+            .joinToString(",") { (i, r) -> """{"id":${i + 1},"name":"${r.first}","status":"${if (r.second > 0) "online" else "offline"}","hotspot":${r.second - r.second / 3},"ppp":${r.second / 3}}""" }
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Mint)
+        await("المتصلون الآن")
+        await("أجهزة أخرى")
+        compose.waitForIdle()
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        assertTrue("الأكثر من اليمين، والثالث تحته", at("ب").left > at("هـ").right && at("ج").top > at("ب").bottom)
+        assertTrue("الباقون معاً في الآخر", at("أجهزة أخرى").top > at("ج").bottom && at("8").top < at("أجهزة أخرى").bottom)
+        for (count in listOf("90", "47", "25", "11", "6", "8")) compose.onAllNodesWithText(count, useUnmergedTree = true)[0].assertExists()
+        assertTrue("الرسم وحده تحت الحصص", at("المتصلون").top > at("أجهزة أخرى").bottom)
+        assertTrue(at("المتصلون").top < at("أجهزة MikroTik").top)
+    }
+
+    /** النعناعي بلا أجهزة عليها متصلون: الرسم في البطاقة الكبيرة نفسها، بلا بطاقة ثانية */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun withoutDevicesTheChartStaysInTheHero() {
+        routers = """{"id":3,"name":"برج ج","status":"offline"}"""
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Mint)
+        await("المتصلون الآن")
+        await("برج ج")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("المتصلون").assertCountEquals(0)
+        assertTrue(compose.onNode(hasText("المتصلون الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }.value > 300f)
+    }
+
+    /** الكريستالي: يوم وساعة والسرعة خيارات ظاهرة فوق الرسم، والضغط يبدّله بلا أن يفتح صفحة المتصلين */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun chartsStandAsTabs() {
+        details = """{"ok":true,"rx":438000000,"tx":65000000,"live":[{"ago":2,"online":170,"rx":1,"tx":1},{"ago":1,"online":175,"rx":2,"tx":1},{"ago":0,"online":180,"rx":3,"tx":1}]}"""
+        runBlocking { app.session.updateFeatures(3, setOf("billing", "dash_details")) }
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Crystal)
+        await("آخر ساعة")
+        compose.waitForIdle()
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        assertTrue("في صف واحد ومن اليمين", at("24 ساعة").left > at("آخر ساعة").right && at("24 ساعة").top == at("السرعة").top)
+        assertTrue("تحت العدد وتوزيعه", at("24 ساعة").top > at("هوتسبوت").bottom && at("هوتسبوت").top > at("المتصلون الآن").bottom)
+        compose.onAllNodesWithContentDescription("تبديل الرسم").assertCountEquals(0)
+        compose.onAllNodesWithText("آخر ساعة", useUnmergedTree = true)[0].performClick()
+        compose.waitForIdle()
+        assertTrue("ما زالت في الرئيسية", at("المتصلون الآن").top < at("آخر ساعة").top)
+    }
+
+    /** الكريستالي: الأغلى كبيرة، وتحتها ثلاث صغيرة في صف، والضغط يختار بلا أن يتغيّر مكان شيء والضغط ثانية يعيد الكل */
+    @Test
+    fun firstPackIsLargeAndTheRestSmall() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Crystal) { Column { PackTiles(packs, Designs.Crystal.board!!.packs(false), Pile.First, picked, "₪") { picked = it } } }
+        }
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        assertTrue(at("أسبوع").top > at("شهر").bottom && at("أسبوع").top == at("يوم").top && at("يوم").top == at("ساعة").top)
+        assertTrue(at("أسبوع").left > at("يوم").right && at("يوم").left > at("ساعة").right)
+        val before = at("ساعة")
+        compose.onNode(hasText("ساعة") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(packs.first { it.name == "ساعة" }.id, picked)
+        assertTrue((at("ساعة").top - before.top).value.absoluteValue < 6f)
+        compose.onNode(hasText("شهر") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(packs.first { it.name == "شهر" }.id, picked)
+        compose.onNode(hasText("شهر") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(null, picked)
+    }
+
+    /** الجليدي العادي: الأرقام أربعة مربعات متساوية بعد المتوقف */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun numbersAreFourEqualTiles() {
+        stocked("ساعة" to 21, "يوم" to 22)
+        dashboard.countDown()
+        show(Designs.Frost)
+        await("المتصلون الآن")
+        await("السرعة")
+        compose.waitForIdle()
+        fun tile(text: String) = compose.onNode(hasText(text) and hasClickAction()).getBoundsInRoot()
+        val (speed, cards, devices) = listOf("السرعة", "كروت متاحة", "أجهزة تعمل").map(::tile)
+        assertTrue(speed.top == cards.top && speed.left > cards.right && devices.top > cards.bottom)
+        assertTrue((speed.right - speed.left - (cards.right - cards.left)).value.absoluteValue < 1f)
+        assertTrue(speed.top > top("جهاز برج ج متوقف") && devices.bottom < top("أجهزة MikroTik"))
+    }
+
+    /** الصف: الأمامية في الوسط، والسحب يأتي بالتالية ونقطتها، وباقتان لا تتكرران */
+    @Test
+    fun slidingTheRowBringsTheNext() {
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Frost) { Column { PackTiles(packs, Designs.Frost.board!!.packs(false), Pile.Slide, null, "₪") {} } }
+        }
+        compose.onNode(hasText("شهر") and hasClickAction()).assertExists()
+        val mid = compose.onNode(hasText("شهر") and hasClickAction()).getBoundsInRoot().let { (it.left + it.right) / 2 }
+        compose.onNode(hasText("شهر") and hasClickAction()).performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        val next = compose.onNode(hasText("أسبوع") and hasClickAction()).getBoundsInRoot().let { (it.left + it.right) / 2 }
+        assertTrue("$mid $next", (mid - next).value.absoluteValue < 1f)
     }
 
     /** الحلقات: الباقات كلها في صف واحد من الأغلى إلى الأرخص، والضغط يختار بلا أن يتحرك شيء والضغط ثانية يعيد الكل */

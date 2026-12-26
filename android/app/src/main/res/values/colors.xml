@@ -8,4 +8,7 @@
     <color name="splash_ivory">#FFF6E1CD</color>
     <color name="splash_coral">#FFFBDDD9</color>
     <color name="splash_lavender">#FFE0E3FC</color>
+    <color name="splash_mint">#FFD1EDDF</color>
+    <color name="splash_crystal">#FFE7E1FA</color>
+    <color name="splash_frost">#FFD5E7FC</color>
 </resources>
