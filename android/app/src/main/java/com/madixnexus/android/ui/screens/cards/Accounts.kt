@@ -135,7 +135,7 @@ fun AccountsScreen() {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(AccountFormR()) }, tint = c.primary, label = "إضافة حساب") },
     ) {
-        item(key = "overview") {
+        if (counts != null || st.error == null) item(key = "overview") {
             if (counts != null) AccountsOverview(counts, f.s("state")) { pager.filter("state", if (f.s("state") == it) "" else it) }
             else Skeleton(height = 118.dp)
         }

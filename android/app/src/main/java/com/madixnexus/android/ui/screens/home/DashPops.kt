@@ -32,6 +32,7 @@ import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.ui.components.BarChart
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.EmptyState
+import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Hairline
 import com.madixnexus.android.ui.components.Sheet
@@ -81,12 +82,15 @@ internal fun DashPopSheet(
     pop: DashPop,
     d: Dashboard,
     x: DashDetails?,
+    error: String?,
+    onRetry: () -> Unit,
     currency: String,
     can: (String) -> Boolean,
     onGo: (Any) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = Theme.c
+    val loading: @Composable () -> Unit = { if (error == null) Loading() else ErrorState(error, onRetry) }
     fun go(route: Any) {
         onDismiss()
         onGo(route)
@@ -109,7 +113,7 @@ internal fun DashPopSheet(
             }
             DashPop.Traffic -> {
                 if (x == null) {
-                    Loading()
+                    loading()
                     return@Sheet
                 }
                 val now = Fmt.now().toLocalTime()
@@ -139,7 +143,7 @@ internal fun DashPopSheet(
             }
             DashPop.Routers -> {
                 if (x == null) {
-                    Loading()
+                    loading()
                     return@Sheet
                 }
                 val online = x.routers.count { it.status == "online" }
@@ -184,7 +188,7 @@ internal fun DashPopSheet(
                 )
                 Section("اشتراكات تنتهي قريباً") {
                     when {
-                        x == null -> Loading()
+                        x == null -> loading()
                         x.expiring.isEmpty() -> EmptyState(Lucide.CalendarClock, "لا توجد بيانات")
                         else -> x.expiring.forEachIndexed { i, s ->
                             if (i > 0) Hairline()
@@ -212,7 +216,7 @@ internal fun DashPopSheet(
                 )
                 val stock = x?.stock.orEmpty()
                 if (x == null) {
-                    Section("مخزون الباقات") { Loading() }
+                    Section("مخزون الباقات") { loading() }
                 } else if (stock.isNotEmpty()) {
                     Section("مخزون الباقات") {
                         stock.forEachIndexed { i, s ->
@@ -251,7 +255,7 @@ internal fun DashPopSheet(
                 )
                 Section("مبيعات آخر أسبوعين") {
                     when {
-                        x == null -> Loading()
+                        x == null -> loading()
                         m == null -> EmptyState(Lucide.ChartColumn, "لا توجد بيانات")
                         else -> Bars(m.days.map { it.value }, m.days.map { Fmt.dayMonth(it.date) }) { Fmt.money(it, currency) }
                     }

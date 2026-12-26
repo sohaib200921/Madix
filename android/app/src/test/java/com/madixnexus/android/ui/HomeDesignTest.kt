@@ -15,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -99,7 +100,7 @@ class HomeDesignTest {
                 asked += path
                 return when {
                     path.endsWith("/platform/status") -> json(if (announced) """{"ok":true,"announcement":{"text":"إعلان وصل قبل الأرقام","level":"info"}}""" else """{"ok":true}""")
-                    path.endsWith("/dashboard/details") -> json(details)
+                    path.endsWith("/dashboard/details") -> details?.let { json(it) } ?: MockResponse.Builder().code(500).body("{}").build()
                     path.endsWith("/categories") -> json("""{"ok":true,"items":[${packs.joinToString(",") { """{"id":${it.id},"name":"${it.name}","price":${it.price},"available":${it.available}}""" }}]}""")
                     path.endsWith("/cards") -> json("""{"ok":true,"page":1,"total":2,"items":[{"id":11,"username":"40701680","status":"new"},{"id":12,"username":"40701673","status":"sold"}],"counts":{"new":24,"sold":65,"active":14}}""")
                     path.endsWith("/reports/run") -> heat?.let { json("""{"ok":true,"report":{"heatmap":{"rows":[$it]}}}""") } ?: MockResponse.Builder().code(500).body("{}").build()
@@ -131,7 +132,8 @@ class HomeDesignTest {
 
     private var design by mutableStateOf(Designs.Ruby)
 
-    private var details = """{"ok":true}"""
+    /** null: الخادم يفشل في تفاصيل الرئيسية */
+    @Volatile private var details: String? = """{"ok":true}"""
     private var routers = """{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}"""
     private var online24 = ""
     private var heat: String? = null
@@ -190,6 +192,26 @@ class HomeDesignTest {
         assertTrue("الأكثر أولاً من اليمين", b.left > a.right)
         compose.waitUntil(10_000) { asked.any { it.endsWith("/routers/2") } && asked.any { it.endsWith("/routers/1") } }
         assertFalse(asked.any { it.endsWith("/routers/3") })
+    }
+
+    /** نافذة بطاقة لم تصل تفاصيلها: الخطأ وزر الإعادة لا انتظار بلا نهاية، والإعادة تجلبها */
+    @Test
+    @Config(qualifiers = "w400dp-h2400dp-xhdpi")
+    fun aCardWindowOffersARetryWhenItsDetailsFail() {
+        stocked("شهر" to 22)
+        val late = details
+        details = null
+        dashboard.countDown()
+        show(Designs.Ice)
+        await("المتصلون الآن")
+        await("أجهزة تعمل")
+        compose.onNode(hasText("أجهزة تعمل") and hasClickAction()).performClick()
+        await("إعادة المحاولة")
+        details = late
+        compose.onNodeWithText("إعادة المحاولة").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("إعادة المحاولة").fetchSemanticsNodes().isEmpty() }
+        // النافذة نفسها امتلأت، لا أُغلقت
+        assertTrue(compose.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1)
     }
 
     /** ساعة الهاتف بيضاء فوق الرأس الملوّن وحده، وتعود مع تصميم بلا رأس */

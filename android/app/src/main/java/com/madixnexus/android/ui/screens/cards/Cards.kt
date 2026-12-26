@@ -300,8 +300,11 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 val n = last
                 // تحت مقبض الورقة
                 if (crown != null) Spacer(Modifier.height(SheetTop + 14.dp))
-                if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n, bare = board?.open == true) { pager.filter("status", if (f.s("status") == it) "" else it) }
-                Spacer(Modifier.height(12.dp))
+                // إن فشل التحميل فلا مكان محجوز لأرقام لن تصل، والخطأ في القائمة تحتها
+                if (n != null || st.error == null) {
+                    if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n, bare = board?.open == true) { pager.filter("status", if (f.s("status") == it) "" else it) }
+                    Spacer(Modifier.height(12.dp))
+                }
             }
         }
         if (links.isNotEmpty() && !selecting && board == null) item(key = "links") {

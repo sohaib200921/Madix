@@ -150,7 +150,7 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
                 links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }, tint = m.tint) }
             }
         }
-        item(key = "overview") {
+        if (counts != null || st.error == null) item(key = "overview") {
             if (counts != null) Overview(counts, f.s("state")) { pager.filter("state", if (f.s("state") == it) "" else it) }
             else Skeleton(height = 132.dp)
         }

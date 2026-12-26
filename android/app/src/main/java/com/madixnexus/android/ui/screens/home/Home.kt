@@ -331,7 +331,7 @@ fun HomeScreen() {
     val shown = pop
     val data = load.data
     if (shown != null && data != null) {
-        DashPopSheet(shown, data, x, currency, { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
+        DashPopSheet(shown, data, x, xState.value.error, { xLoader.refresh() }, currency, { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
     }
 }
 

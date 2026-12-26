@@ -294,7 +294,7 @@ class LandShots : Tour("land") {
     @Test fun dark() = tour(ThemeMode.Dark, asked = true)
 }
 
-/** الفني الميداني بلا اتصال: مهام محفوظة وزيارات تنتظر. تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/offline/ */
+/** الشاشات بلا اتصال، والفني الميداني بمهام محفوظة وزيارات تنتظر. تعمل مع TOUR_ONLY فقط، والصور في app/build/shots/offline/ */
 @Config(sdk = [35], qualifiers = "w360dp-h2600dp-hdpi", application = android.app.Application::class)
 class OfflineShots : Tour("offline", offline = true) {
     @Test fun light() = tour(ThemeMode.Light, asked = true)
@@ -794,6 +794,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             settle()
             // نافذة لم تُفتح لا توقف الجولة: تُسجَّل وتُصوَّر الشاشة كما بقيت
             if (windows) runCatching { interact(screen.first) }.onFailure { missing.appendLine("${screen.first}: ${it.message.orEmpty().lineSequence().first().take(160)}") }
+            // بلا اتصال: ما يُضغط عليه قد لا يصل، فتُصوَّر الشاشة كما بقيت
+            else if (offline) { val _ = runCatching { interact(screen.first) } }
             else interact(screen.first)
             if (windows && compose.onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.appendLine("${screen.first}: بلا نافذة")
             // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة

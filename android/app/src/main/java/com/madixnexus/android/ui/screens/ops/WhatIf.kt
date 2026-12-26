@@ -150,7 +150,8 @@ fun WhatIfScreen() {
                 }
             }
             if (data.q != want) {
-                item(key = "wait") { Skeleton(Modifier.fillMaxWidth(), height = 260.dp) }
+                // عند الفشل يكفي الشريط فوقها، وفيه زر الإعادة
+                if (load.error == null) item(key = "wait") { Skeleton(Modifier.fillMaxWidth(), height = 260.dp) }
                 return@loaded
             }
             item(key = "form") {
