@@ -119,6 +119,7 @@ import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.well
+import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.AlertsR
 import com.madixnexus.android.ui.nav.MapR
@@ -248,6 +249,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
                 if (silent) follow = false
                 fail(
                     if (e is ApiException && e.status == 422) "وقت غير صالح أو في المستقبل"
+                    else if (data == null) e.friendly()
                     else "تعذّر تحديث القراءات. الوقت المعروض لآخر قراءة محمّلة.",
                 ) { load(at) }
             } finally {

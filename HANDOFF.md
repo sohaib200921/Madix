@@ -440,7 +440,7 @@ cd android
 #     truncated.txt كل نص مقطوع بنقاط، و[كلمة مكسورة] على سطرين، و[حقل] قيمته أطول منه. وorder.txt كلمات رُسمت بغير ترتيبها. لشاشات بعينها: TOUR_ONLY=home,cards
 #     المتوقع فيهما: كود hotspot (كتلة أوامر)، ونص login-page المتحرك، وعنوان job الطويل في الشريط العلوي (كامل داخل الصفحة)، ورابط الخادم حين يلتف
 #     مع TOUR_ONLY فقط: TallShots (الصفحة كاملة)، WideShots (لوحي)، LandShots (هاتف بالعرض)، OfflineShots، BlackShots (الوضع الأسود). ودونه: LoginShots، BackdropShots
-#     TallShots أوفاها: تُظهر ما تحت حافة الشاشة أيضاً، فابدأ بها بعد أي تعديل. وOfflineShots لشاشات الفني وحدها: TOUR_ONLY=field,field-task
+#     TallShots أوفاها: تُظهر ما تحت حافة الشاشة أيضاً، فابدأ بها بعد أي تعديل. وOfflineShots بلا اتصال: TOUR_ONLY=field,field-task لشاشات الفني، وأي أسماء أخرى لرسالة الخطأ في كل شاشة. وOpeningShots يقبل TOUR_DESIGN بأسماء تصاميم مفصولة بفاصلة
 #     تنبيه: الصور لا تُكتب إلا بمهمة recordRoborazziDebug؛ testDebugUnitTest يشغّل الجولة دون حفظ صور (اختصرها بـ TOUR_ONLY=home)
 #     -Pforks=3 يوزّع الأصناف على ثلاث عمليات. لا تشغّل بناءين معاً
 ./gradlew :app:recordRoborazziDebug --tests "com.madixnexus.android.ui.shots.TourShots" -Pforks=2 --max-workers=2 --no-configuration-cache -q

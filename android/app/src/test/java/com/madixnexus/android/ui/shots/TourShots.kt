@@ -789,7 +789,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             if (source.startsWith("design")) runBlocking {
                 app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
             }
-            if (source in Canned) moveTo(managed.value.url("/").toString().trimEnd('/'))
+            if (source in Canned && !offline) moveTo(managed.value.url("/").toString().trimEnd('/'))
             current = screen
             settle()
             // نافذة لم تُفتح لا توقف الجولة: تُسجَّل وتُصوَّر الشاشة كما بقيت
@@ -815,7 +815,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
             // هاتف المعاينة المصغّر مرسوم فيه القائمة فوق الصفحة، بلا طبقة تفصلهما
             if (screen.first != "designs-menu") overlaps().distinct().forEach { piled.note(it) }
-            if (source in Canned) moveTo(LocalServer.URL)
+            if (source in Canned && !offline) moveTo(LocalServer.URL)
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
         // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
@@ -1006,10 +1006,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "map-3d" to "الخريطة ثلاثية الأبعاد>كل الشبكة", "map-3d-site" to "الخريطة ثلاثية الأبعاد",
     )
 
-    private fun node(): Long = runBlocking { app.repo.map() }.nodes.first().id
+    private fun node(): Long = if (offline) 1 else runBlocking { app.repo.map() }.nodes.first().id
 
     /** بيانات التجربة بلا حسابات خاصة: يُنشأ واحد في أول جولة */
-    private fun account(): Long = runBlocking {
+    private fun account(): Long = if (offline) 1 else runBlocking {
         suspend fun last() = app.repo.accounts(1, emptyMap()).items.lastOrNull()?.id
         last() ?: run {
             app.repo.accountSave(

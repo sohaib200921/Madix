@@ -39,6 +39,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateTimeField
+import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Figures
 import com.madixnexus.android.ui.components.FilterChips
@@ -52,6 +53,7 @@ import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SectionTitle
+import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.loaded
@@ -263,7 +265,7 @@ fun OutageFormScreen(id: Long?) {
     val run = rememberRunner()
     val (meta, metaLoader) = rememberLoader("outage-meta") { app.repo.outages(1) }
     val m by meta
-    val (detail, _) = rememberLoader("outage-form:$id") { id?.let { app.repo.outage(it) } }
+    val (detail, detailLoader) = rememberLoader("outage-form:$id") { id?.let { app.repo.outage(it) } }
     val d by detail
     val fmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US) }
 
@@ -306,11 +308,20 @@ fun OutageFormScreen(id: Long?) {
                             ),
                         )
                     }
-                }, Modifier.weight(1f), icon = Lucide.Save, loading = run.busy != null)
+                }, Modifier.weight(1f), icon = Lucide.Save, loading = run.busy != null, enabled = filled && m.data != null)
             }
         },
     ) {
-        if (m.data == null && m.error != null) item(key = "err") { com.madixnexus.android.ui.components.ErrorState(m.error ?: "", { metaLoader.refresh() }) }
+        // لا نموذج فارغ قبل وصول بيانات الانقطاع: حفظه يمسحها
+        val ready = filled && m.data != null
+        if (!ready) {
+            when {
+                m.data == null && m.error != null -> item(key = "err") { ErrorState(m.error.orEmpty(), { metaLoader.refresh() }) }
+                !filled && d.error != null -> item(key = "err") { ErrorState(d.error.orEmpty(), { detailLoader.refresh() }) }
+                else -> item(key = "wait") { Skeleton(height = 420.dp) }
+            }
+            return@Screen
+        }
         item(key = "form") {
             Glass(Modifier.fillMaxWidth()) {
                 Field(title, { title = it }, "العنوان", icon = Lucide.Type, error = run.err("title"))

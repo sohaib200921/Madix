@@ -124,7 +124,7 @@ fun ControlScreen() {
     val clock = { zone?.let { LocalDateTime.now(it) } ?: Fmt.now() }
     var now by remember { mutableStateOf(clock()) }
     var full by rememberFullScreen()
-    val stale = load.error != null && load.data != null
+    val stale = load.error != null
 
     LaunchedEffect(Unit) {
         while (true) {
