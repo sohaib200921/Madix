@@ -9,8 +9,8 @@
 set -euo pipefail
 
 HOST="${1:-app.madix.org}"
-APK=Madix-Nexus-3.2.0.apk
-SHA=027df3fe61b652a03a1ed779928efe98a548ae9939755732b8df6a251b3d5328
+APK=Madix-Nexus-3.3.0.apk
+SHA=fe0500e3f1140ce9f4659d3c985b05011e484187ec878d225547472098b915c3
 FROM=https://github.com/sohaib200921/Madix/raw/refs/heads/sohaib/amazing-clarke-9zgc6w/release
 NEED=2.11.0
 SITE=zz-madix-app # Apache reads sites by name: the madix site stays first, so it keeps answering for the bare address
