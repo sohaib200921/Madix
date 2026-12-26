@@ -251,7 +251,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 RoundIcon(Lucide.Search, {
                     searching = !searching
                     if (searching) scope.launch { list.scrollToItem(0) } else if (f.s("q").isNotEmpty()) pager.filter("q", "")
-                }, tint = if (searching) c.primary else c.text, label = "بحث")
+                }, tint = if (searching) Theme.c.primary else Theme.c.text, label = "بحث") // ألوان الرأس، لا ألوان الصفحة
                 RoundIcon(Lucide.SlidersHorizontal, { showFilters = true }, badge = activeFilters, label = "تصفية")
                 RoundIcon(Lucide.Ellipsis, { more = true }, label = "المزيد")
             } else {

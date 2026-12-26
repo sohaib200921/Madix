@@ -7,10 +7,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -686,6 +689,12 @@ class HomeDesignTest {
         assertTrue(app.looks.deepTop)
         fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
         assertTrue(at("شهر").bottom < at("متاحة").top && at("متاحة").bottom < at(card).top)
+        // أيقونات الرأس كلها بلونه الأبيض، لا بلون كتابة الصفحة الغامق
+        listOf("بحث", "تصفية", "المزيد").forEach { label ->
+            val shot = compose.onAllNodesWithContentDescription(label)[0].captureToImage().toPixelMap()
+            val middle = (shot.width / 4 until shot.width * 3 / 4).flatMap { x -> (shot.height / 4 until shot.height * 3 / 4).map { y -> shot[x, y].luminance() } }
+            assertTrue("$label: ${middle.min()}", middle.min() > 0.06f && middle.max() > 0.9f)
+        }
         design = Designs.Coral
         compose.waitForIdle()
         assertFalse("تصميم بلا رأس في الكروت", app.looks.deepTop)
