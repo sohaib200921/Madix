@@ -1,5 +1,6 @@
 package com.madixnexus.android.core
 
+import com.madixnexus.android.ui.screens.subs.dayCount
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -213,6 +214,17 @@ class FormatTest {
         assertEquals("2026/01/31  00:00", Fmt.device("Jan/31/2026 00:00:59"))
         assertEquals("22:10:01", Fmt.device("22:10:01"))
         assertEquals("foo/05/2026 22:10:01", Fmt.device("foo/05/2026 22:10:01"))
+    }
+
+    /** «يومان» وحدها، و«من يومين» بعد حرف الجر، بلا «2 يومان» */
+    @Test
+    fun twoIsWordedByItsPlace() {
+        assertEquals("يومان", Fmt.span(2 * 86400))
+        assertEquals("يومين", Fmt.span(2 * 86400, of = true))
+        assertEquals("ساعتان", Fmt.span(2 * 3600))
+        assertEquals("ساعتين", Fmt.span(2 * 3600, of = true))
+        assertEquals("3 أيام", Fmt.span(3 * 86400, of = true))
+        assertEquals(listOf("يوم", "يومان", "7 أيام", "30 يوماً"), listOf(1, 2, 7, 30).map(::dayCount))
     }
 
     @Test

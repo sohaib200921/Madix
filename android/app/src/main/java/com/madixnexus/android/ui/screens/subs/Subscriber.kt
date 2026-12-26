@@ -463,7 +463,7 @@ private fun RenewSheet(d: SubscriberDetail, currency: String, busy: Boolean, err
         if (d.plans.size > 1) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 d.plans.forEach { p ->
-                    OptionRow(p.name, "${Fmt.money(p.price, currency)} · ${Fmt.int(p.days)} ${daysWord(p.days)}", c.primary, p.id == planId) { planId = p.id }
+                    OptionRow(p.name, "${Fmt.money(p.price, currency)} · ${dayCount(p.days)}", c.primary, p.id == planId) { planId = p.id }
                 }
             }
             Spacer(Modifier.height(14.dp))

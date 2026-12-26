@@ -207,7 +207,7 @@ fun SubscriberFormScreen(id: Long?) {
                         d.options.plans.forEach { p ->
                             val ppp = p.service == "ppp" || p.service == "pppoe"
                             PickTile(
-                                p.name, Fmt.money(p.price, currency), "${Fmt.int(p.days)} ${daysWord(p.days)}", if (ppp) c.violet else c.primary,
+                                p.name, Fmt.money(p.price, currency), dayCount(p.days), if (ppp) c.violet else c.primary,
                                 p.id == vm.planId, icon = if (ppp) Lucide.Cable else Lucide.Wifi,
                             ) { vm.planId = p.id }
                         }

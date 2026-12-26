@@ -106,6 +106,9 @@ internal fun daysWord(n: Int): String = when {
     else -> "يوماً"
 }
 
+/** المدة كاملة بلفظها: يوم، يومان، 7 أيام، 30 يوماً */
+internal fun dayCount(n: Int): String = if (n in 1..2) daysWord(n) else "${Fmt.int(n)} ${daysWord(n)}"
+
 /** قائمة المشتركين: نظرة عامة على الحالات، بحث، وتصفية حسب الباقة والمنطقة والجهاز */
 @Composable
 fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = null, title: String? = null, root: Boolean = false) {

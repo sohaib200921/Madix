@@ -254,7 +254,7 @@ private fun UsagePanel(card: CardRow) {
             Gauge(
                 "الوقت", time?.let { (card.usedSeconds.toFloat() / it).coerceIn(0f, 1f) },
                 if (time == null) "∞" else Fmt.duration(card.timeLeft ?: (time - card.usedSeconds).coerceAtLeast(0)),
-                if (time == null) "بلا حد" else "من ${Fmt.span(time)}", c.primary, Modifier.weight(1f),
+                if (time == null) "بلا حد" else "من ${Fmt.span(time, of = true)}", c.primary, Modifier.weight(1f),
             )
             val data = card.dataLimit
             Gauge(

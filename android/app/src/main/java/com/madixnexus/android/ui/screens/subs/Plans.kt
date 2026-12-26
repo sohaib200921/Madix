@@ -151,7 +151,7 @@ private fun PlanCard(p: Plan, currency: String, onSubscribers: () -> Unit, onEdi
         Row(verticalAlignment = Alignment.Bottom) {
             FitText(Fmt.money(p.price, currency), Theme.t.number, c.text)
             Spacer(Modifier.width(6.dp))
-            Text("/ ${Fmt.int(p.days)} ${daysWord(p.days)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
+            Text("/ ${dayCount(p.days)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
             Spacer(Modifier.weight(1f))
             Tag("${Fmt.int(p.subscribers)} مشترك", c.info, icon = Lucide.Users)
         }
@@ -332,7 +332,7 @@ fun PlanFormScreen(id: Long?) {
                     Spacer(Modifier.height(12.dp))
                     Stepper(vm.days, { vm.days = it }, "مدة الاشتراك بالأيام", min = 1, max = 3650)
                     Spacer(Modifier.height(10.dp))
-                    ChoiceRow(null, listOf(7, 30, 90, 180, 365), vm.days, { "${Fmt.int(it)} ${daysWord(it)}" }, { vm.days = it })
+                    ChoiceRow(null, listOf(7, 30, 90, 180, 365), vm.days, ::dayCount, { vm.days = it })
                     run.err("duration_days")?.let { ErrLine(it) }
                 }
             }

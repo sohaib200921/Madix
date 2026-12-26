@@ -251,7 +251,7 @@ private fun AccountItem(a: SpecialAccount, busy: Boolean, onClick: () -> Unit, o
         if (!a.unlimited && (time != null || data != null)) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (time != null) Usage(Lucide.Clock, if (a.usedSeconds > 0) "${Fmt.duration(a.usedSeconds)} من ${Fmt.span(time)}" else Fmt.span(time), a.usedSeconds.toFloat() / time.coerceAtLeast(1), tint, Modifier.weight(1f))
+                if (time != null) Usage(Lucide.Clock, if (a.usedSeconds > 0) "${Fmt.duration(a.usedSeconds)} من ${Fmt.span(time, of = true)}" else Fmt.span(time), a.usedSeconds.toFloat() / time.coerceAtLeast(1), tint, Modifier.weight(1f))
                 if (data != null) Usage(Lucide.Database, if (a.usedBytes > 0) "${Fmt.bytes(a.usedBytes)} من ${Fmt.bytes(data)}" else Fmt.bytes(data), a.usedBytes.toFloat() / data.coerceAtLeast(1), tint, Modifier.weight(1f))
             }
         }

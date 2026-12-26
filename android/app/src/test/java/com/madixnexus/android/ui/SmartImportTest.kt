@@ -35,6 +35,7 @@ class SmartImportTest {
     fun countsReadNaturally() {
         assertEquals("مشترك واحد", subscriberCount(1))
         assertEquals("مشتركان", subscriberCount(2))
+        assertEquals("مشتركين", subscriberCount(2, of = true))
         assertEquals("3 مشتركين", subscriberCount(3))
         assertEquals("10 مشتركين", subscriberCount(10))
         assertEquals("11 مشتركاً", subscriberCount(11))

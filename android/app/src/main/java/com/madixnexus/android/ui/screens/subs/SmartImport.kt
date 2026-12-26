@@ -108,10 +108,10 @@ private const val MAX_TEXT = 30_000
 private const val PHOTO_EDGE = 1800
 private const val PHOTO_BYTES = 5 * 1024 * 1024
 
-/** عدد المشتركين بلفظه: مشترك واحد، مشتركان، 3 مشتركين، 11 مشتركاً، 100 مشترك */
-internal fun subscriberCount(n: Int): String = when {
+/** عدد المشتركين بلفظه: مشترك واحد، مشتركان، 3 مشتركين، 11 مشتركاً، 100 مشترك. [of] لما يأتي بعد فعل أو مضاف: حفظ مشتركين */
+internal fun subscriberCount(n: Int, of: Boolean = false): String = when {
     n == 1 -> "مشترك واحد"
-    n == 2 -> "مشتركان"
+    n == 2 -> if (of) "مشتركين" else "مشتركان"
     n % 100 in 3..10 -> "${Fmt.int(n)} مشتركين"
     n % 100 in 11..99 -> "${Fmt.int(n)} مشتركاً"
     else -> "${Fmt.int(n)} مشترك"
@@ -293,7 +293,7 @@ fun SmartImportScreen() {
             vm.review -> ({
                 ActionBar {
                     Button(
-                        "حفظ ${subscriberCount(vm.lines.size)}", { save() }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"),
+                        "حفظ ${subscriberCount(vm.lines.size, of = true)}", { save() }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"),
                         enabled = vm.lines.isNotEmpty() && (vm.router != null || !info.routerRequired),
                     )
                 }

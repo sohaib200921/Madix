@@ -219,29 +219,29 @@ object Fmt {
         }
     }
 
-    /** مدة بالكلمات للحدود: ساعة، 3 أيام، 30 يوماً */
-    fun span(seconds: Long?): String {
+    /** مدة بالكلمات للحدود: ساعة، 3 أيام، 30 يوماً. [of] لما يأتي بعد «من»: يومين لا يومان */
+    fun span(seconds: Long?, of: Boolean = false): String {
         if (seconds == null || seconds <= 0) return "بلا حد"
         val days = seconds / 86400.0
         val hours = seconds / 3600.0
         return when {
-            seconds % 86400 == 0L -> days(days.roundToLong())
-            seconds % 3600 == 0L -> hours(hours.roundToLong())
+            seconds % 86400 == 0L -> days(days.roundToLong(), of)
+            seconds % 3600 == 0L -> hours(hours.roundToLong(), of)
             seconds >= 3600 -> "${num1.format(hours)} ساعة"
             else -> "${seconds / 60} دقيقة"
         }
     }
 
-    private fun days(n: Long) = when {
+    private fun days(n: Long, of: Boolean) = when {
         n == 1L -> "يوم"
-        n == 2L -> "يومان"
+        n == 2L -> if (of) "يومين" else "يومان"
         n in 3..10 -> "$n أيام"
         else -> "$n يوماً"
     }
 
-    private fun hours(n: Long) = when {
+    private fun hours(n: Long, of: Boolean) = when {
         n == 1L -> "ساعة"
-        n == 2L -> "ساعتان"
+        n == 2L -> if (of) "ساعتين" else "ساعتان"
         n in 3..10 -> "$n ساعات"
         else -> "$n ساعة"
     }
