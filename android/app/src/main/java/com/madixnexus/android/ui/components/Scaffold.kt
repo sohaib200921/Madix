@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,6 +82,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 val LocalNav = compositionLocalOf<NavHostController> { error("NavController غير متوفر") }
+
+/** يفتح القائمة الجانبية من رأس الصفحات الرئيسية، حين يختار المستخدم زرها أعلى الشاشة. لا شيء: الزر مخفي */
+val LocalMenuButton = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** زر القائمة أول الرأس، قبل العنوان أو الاسم */
+@Composable
+fun MenuButton() {
+    val open = LocalMenuButton.current ?: return
+    RoundIcon(Lucide.Menu, open, label = "فتح القائمة")
+    Spacer(Modifier.width(8.dp))
+}
 
 /** ما يذوب من المحتوى تحت الشريط العلوي قبل أن يختفي خلفه */
 private val BarFade = 16.dp
@@ -194,6 +206,7 @@ internal fun Screen(
             val c = Theme.c
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 if (main) {
+                    MenuButton()
                     Column(Modifier.weight(1f).padding(start = 6.dp, end = 10.dp)) {
                         Text(
                             title, style = Theme.t.display.copy(lineHeight = 40.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,

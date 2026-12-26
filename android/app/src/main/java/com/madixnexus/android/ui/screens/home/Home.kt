@@ -87,9 +87,11 @@ import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Initial
+import com.madixnexus.android.ui.components.LocalMenuButton
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalPageSurface
 import com.madixnexus.android.ui.components.LocalScene
+import com.madixnexus.android.ui.components.MenuButton
 import com.madixnexus.android.ui.components.OnHead
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
@@ -344,12 +346,15 @@ private fun Header(
     more: @Composable () -> Unit,
 ) {
     val c = Theme.c
+    // زر القائمة يأخذ مكان الكرة في الهاتف، فيبقى للاسم متسعه. والاسم نفسه يفتح الإعدادات مثلها
+    val ball = face && (LocalMenuButton.current == null || pageWiderThan(440.dp))
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (face) {
+        MenuButton()
+        if (ball) {
             Initial(name.ifBlank { "M" }, 46.dp, Modifier.clip(CircleShape).pressable(onClick = onProfile))
             Spacer(Modifier.width(11.dp))
         }
-        Column(if (face) Modifier.weight(1f) else Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).pressable(onClick = onProfile).padding(horizontal = 3.dp)) {
+        Column(if (ball) Modifier.weight(1f) else Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).pressable(onClick = onProfile).padding(horizontal = 3.dp)) {
             Text(Fmt.greeting(), style = Theme.t.label, color = c.textDim, maxLines = 1)
             // يصغر الاسم في الهاتف الضيق بدل أن يُقطع
             Text(

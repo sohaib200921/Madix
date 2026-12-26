@@ -41,7 +41,9 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.Params
 import com.madixnexus.android.ui.RefreshOnReturn
+import com.madixnexus.android.ui.components.Act
 import com.madixnexus.android.ui.components.ActionChip
+import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.Bead
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
@@ -51,6 +53,7 @@ import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
+import com.madixnexus.android.ui.components.LocalMenuButton
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
@@ -64,6 +67,7 @@ import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.chip
 import com.madixnexus.android.ui.components.chipSpot
+import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.paged
 import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.components.rememberChipTrack
@@ -130,6 +134,11 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
     val links = remember(s.user, s.features, c, root) {
         if (!root) emptyList() else modulesFor(s, c).firstOrNull { it.title == "المشتركون" }?.items.orEmpty().filter { it.route !is SubscribersR }
     }
+    val exports = st.total > 0
+    val imports = s.can("subscribers.manage") && s.has("smart_import")
+    // مع زر القائمة أعلى الشاشة يضيق الرأس على العنوان وأربعة أزرار: يُجمع اثنان منها في نافذة
+    val fold = root && LocalMenuButton.current != null && exports && imports && !pageWiderThan(440.dp)
+    var more by rememberSaveable { mutableStateOf(false) }
     RefreshOnReturn { pager.refresh(silent = true) }
 
     Screen(
@@ -140,12 +149,13 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         bottomPadding = if (root) dockClearance() else 120.dp,
         actions = {
             // تصدير المشتركين بالفلاتر الحالية، كقائمة «تصدير» في الموقع
-            if (st.total > 0) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (exports && !fold) RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
             RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = ExtraFilters.count { f.s(it).isNotBlank() }, label = "تصفية")
             if (s.can("subscribers.manage")) {
-                if (s.has("smart_import")) RoundIcon(Lucide.ClipboardPaste, { nav.navigate(SmartImportR) }, label = "استيراد ذكي")
+                if (imports && !fold) RoundIcon(Lucide.ClipboardPaste, { nav.navigate(SmartImportR) }, label = "استيراد ذكي")
                 RoundIcon(Lucide.UserPlus, { nav.navigate(SubscriberFormR()) }, tint = c.primary, label = "مشترك جديد")
             }
+            if (fold) RoundIcon(Lucide.Ellipsis, { more = true }, label = "المزيد")
         },
     ) {
         if (links.isNotEmpty()) item(key = "links") {
@@ -162,6 +172,15 @@ fun SubscribersScreen(state: String? = null, plan: Long? = null, area: Long? = n
         paged(st, pager::more, pager::retry, Lucide.Users, "لا يوجد مشتركون", key = { it.id }, skeletonHeight = 84.dp) { row ->
             SubscriberItem(row, currency) { nav.navigate(SubscriberR(row.id)) }
         }
+    }
+
+    if (more) Sheet("المشتركون", { more = false }) {
+        ActionGrid(
+            listOf(
+                Act("تصدير", Lucide.Download, c.primary, enabled = !exporter.busy) { more = false; exporting = true },
+                Act("استيراد ذكي", Lucide.ClipboardPaste, c.primary) { more = false; nav.navigate(SmartImportR) },
+            ),
+        )
     }
 
     if (exporting) ExportSheet("تصدير ${Fmt.int(st.total)} مشترك", { exporting = false }) { csv ->

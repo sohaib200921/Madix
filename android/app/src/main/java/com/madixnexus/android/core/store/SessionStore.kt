@@ -56,6 +56,8 @@ data class Session(
     /** تصاميم رآها المستخدم في المكتبة: ما عداها يُعلَّم جديداً */
     val designSeen: Set<String> = emptySet(),
     val menu: MenuStyle = MenuStyle.Drawer,
+    /** زر القائمة الجانبية أعلى الصفحات الرئيسية أيضاً، لا في الشريط السفلي وحده */
+    val menuButton: Boolean = false,
     /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
     val menuOpen: Set<String> = emptySet(),
     /** اختصارات النواة بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
@@ -110,6 +112,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             designFav = p[K.designFav].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
+            menuButton = p[K.menuButton] == "1",
             menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
             mapSatellite = p[K.mapBase] == "satellite",
@@ -256,6 +259,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(menu = style) }
     }
 
+    suspend fun setMenuButton(on: Boolean) {
+        edit { it[K.menuButton] = if (on) "1" else "0" }
+        _state.update { it.copy(menuButton = on) }
+    }
+
     suspend fun setMenuOpen(groups: Set<String>) {
         edit { it[K.menuOpen] = groups.joinToString("\n") }
         _state.update { it.copy(menuOpen = groups) }
@@ -312,6 +320,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val designFav = stringPreferencesKey("design_fav")
         val designSeen = stringPreferencesKey("design_seen")
         val menu = stringPreferencesKey("menu")
+        val menuButton = stringPreferencesKey("menu_button")
         val menuOpen = stringPreferencesKey("menu_open")
         val quick = stringPreferencesKey("quick")
         val mapBase = stringPreferencesKey("map_base")

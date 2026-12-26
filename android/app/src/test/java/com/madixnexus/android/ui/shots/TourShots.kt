@@ -78,6 +78,7 @@ import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.AccountBlocked
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Backdrop
+import com.madixnexus.android.ui.components.LocalMenuButton
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalScene
 import com.madixnexus.android.ui.nav.CardFilters
@@ -475,11 +476,20 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         return ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
     }
 
+    @Composable
+    private fun Topped(page: @Composable () -> Unit) = CompositionLocalProvider(LocalMenuButton provides {}, content = page)
+
     private fun screens(): List<Pair<String, @Composable () -> Unit>> = listOf(
         "home" to { MainShell() },
         "home-half" to { MainShell() },
         "home-down" to { MainShell() },
         "home-speed" to { MainShell() },
+        // زر القائمة أعلى الشاشة، حين يُظهره المستخدم
+        "home-top" to { MainShell() },
+        "network-top" to { Topped { NetworkScreen() } },
+        "cards-top" to { Topped { CardsScreen(root = true) } },
+        "subscribers-top" to { Topped { SubscribersScreen(root = true) } },
+        "sales-top" to { Topped { SalesScreen(root = true) } },
         "dash-online" to { MainShell() },
         "dash-traffic" to { MainShell() },
         "dash-routers" to { MainShell() },
@@ -709,7 +719,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     private val openers = mapOf(
         "design-night" to "designs>الوضع الداكن",
         "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
-        "subs-filter" to "subscribers>تصفية", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
+        "subs-filter" to "subscribers>تصفية", "subs-more" to "subscribers-top>المزيد", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
         "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",
         "sales-filter" to "sales>تصفية", "sale-cancel" to "sale>إلغاء العملية", "sale-export" to "sale>تصدير",
         "commission-settings" to "commissions>العمولة والهدف",
@@ -1034,6 +1044,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
 
     private fun interact(name: String) {
         if (windows) return openers.getValue(name).split('>').drop(1).forEach(::tap)
+        if (app.session.current.menuButton != (name == "home-top")) {
+            runBlocking { app.session.setMenuButton(name == "home-top") }
+            settle()
+        }
         // أسماء من كلمتين طويلتين تختبر اتساع العجلة
         if (name.startsWith("quick")) {
             val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")

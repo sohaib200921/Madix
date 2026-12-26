@@ -133,6 +133,13 @@ fun SettingsScreen() {
                         }
                     }
                     Hairline(Modifier.padding(horizontal = 14.dp))
+                    if (s.menu == MenuStyle.Drawer) {
+                        SettingRow(
+                            Lucide.Menu, "زر القائمة أعلى الشاشة", tint = c.primary, inset = 14.dp,
+                            trailing = { Switch(s.menuButton, { on -> scope.launch { app.session.setMenuButton(on) } }) },
+                        )
+                        Hairline(Modifier.padding(horizontal = 14.dp))
+                    }
                 }
                 SettingRow(
                     Lucide.Zap, "تخصيص الاختصارات", subtitle = quickActions(s, c).map { it.label }.dots(), tint = c.warning, inset = 14.dp,

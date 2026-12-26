@@ -20,8 +20,8 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,6 +42,7 @@ import com.madixnexus.android.core.store.Session
 import com.madixnexus.android.data.with
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.LocalStill
+import com.madixnexus.android.ui.components.LocalMenuButton
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.hazy
 import com.madixnexus.android.ui.components.rememberBehind
@@ -86,7 +87,8 @@ fun ShellStill(tab: Tab, tabs: List<Tab>, menu: Boolean) {
     val dock = remember { DockControl() }
     val behind = rememberBehind()
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalStill provides true) {
+    val s by LocalApp.current.session.state.collectAsState()
+    CompositionLocalProvider(LocalStill provides true, LocalMenuButton provides {}.takeIf { menu && s.menuButton }) {
         Box(Modifier.fillMaxSize().hazy(bare = true) { if (open) 1f else 0f }) {
             CompositionLocalProvider(LocalDock provides dock) {
                 Box(Modifier.fillMaxSize().seenThrough(behind)) { key(page) { TabPage(page, tabs) } }
@@ -125,7 +127,7 @@ fun MainShell() {
     var menuWidth by remember { mutableIntStateOf(0) }
     val menuOut = { drawer.currentOffset.let { if (menuWidth == 0 || it.isNaN()) 0f else (1f + it / menuWidth).coerceIn(0f, 1f) } }
     val quickOut = animateFloatAsState(if (orb && !dock.hidden) 1f else 0f, tween(320), label = "quick")
-    // زر القائمة في شاشات التبويبات
+    // من الشريط السفلي، ومن أعلى الشاشة إن أظهر المستخدم زرها هناك
     val openMenu: () -> Unit = remember {
         {
             orb = false
@@ -160,7 +162,7 @@ fun MainShell() {
         scrimColor = Color.Transparent,
     ) {
         Box(Modifier.fillMaxSize().hazy(bare = true, depth = menuOut)) {
-            CompositionLocalProvider(LocalDock provides dock) {
+            CompositionLocalProvider(LocalDock provides dock, LocalMenuButton provides openMenu.takeIf { menu && s.menuButton }) {
                 AnimatedContent(
                     targetState = tab,
                     modifier = Modifier.hazy(bare = true, cover = 0.62f) { quickOut.value }.seenThrough(behind),
