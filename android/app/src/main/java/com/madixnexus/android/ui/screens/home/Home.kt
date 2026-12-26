@@ -264,7 +264,7 @@ fun HomeScreen() {
                         val go: (Any) -> Unit = { r -> nav.navigate(r) }
                         if (board != null) {
                             val room = screen - top - clearance + OrbTuck - headerHeight - finder - (if (board.lead == Lead.Center) 196.dp else if (board.open) 168.dp else 144.dp)
-                            val numbers = if (Block.Bento in board.blocks) BentoHeight else StripHeight
+                            val numbers = if (Block.Bento in board.blocks || Block.Stock in board.blocks) BentoHeight else StripHeight
                             val acts = if (quick.isEmpty()) 0.dp else if (Block.Actions in board.blocks) 118.dp else if (Block.Duo in board.blocks) 72.dp else 0.dp
                             boardHome(
                                 board, d, x, currency, down = down, chart = chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp),

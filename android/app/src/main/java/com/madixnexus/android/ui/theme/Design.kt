@@ -8,7 +8,7 @@ import com.madixnexus.android.R
 
 /**
  * ما يميّز تصميماً عن غيره فوق ألوان نصوصه: لون ما يُضغط، وزر +، ورسم الرئيسية، ونوع أسطحه.
- * [solid] أسطح مصمتة بظل ناعم؛ وبدونه زجاج فوق جليد.
+ * [solid] أسطح مصمتة بظل ناعم؛ وبدونه زجاج: فوق الجليد، أو فوق صفحته الملوّنة [mist] بصبغة [glass].
  */
 @Immutable
 class Skin(
@@ -37,11 +37,24 @@ class Skin(
     val mist: Mist? = null,
     /** ما يُكتب فوق لون الأزرار [action] */
     val ink: Color = Color.White,
-)
+    val glass: Glass? = null,
+    /** ما قُرئ من التنبيهات أخفّ من غيره، ويبقى واضحاً */
+    val past: Float = 0.88f,
+) {
+    /** صفحته من عنده، لا جليد التصميم الأصلي */
+    val own get() = solid != null || mist != null
+}
 
-/** صفحة ملوّنة: تدرّج [base] من أعلى الشاشة إلى [end] من ارتفاعها، وأضواء ناعمة فوقه، وحبيبات خفيفة بقوة [grain] */
+/**
+ * صبغة الزجاج فوق صفحة غير الجليد: بياض البطاقة [milk] من أعلاها إلى أسفلها، ولون ظلها [shade].
+ * و[night] ما يغمق به زجاج النوافذ في الداكن: أعلاه ثم وسطه ثم أسفله.
+ */
 @Immutable
-class Mist(val base: List<Color>, val glows: List<Glow>, val end: Float = 1f, val grain: Float = 0f)
+class Glass(val milk: List<Float>, val shade: Color, val night: List<Color> = emptyList())
+
+/** صفحة ملوّنة: تدرّج [base] من أعلى الشاشة إلى [end] من ارتفاعها، وفوقه [silk] إن كان، وأضواء ناعمة، وحبيبات خفيفة بقوة [grain] */
+@Immutable
+class Mist(val base: List<Color>, val glows: List<Glow> = emptyList(), val end: Float = 1f, val grain: Float = 0f, val silk: Silk? = null)
 
 /** ضوء بيضوي مركزه [x] و[y] ونصفا قطره [rx] و[ry]، كلها من عرض الشاشة وارتفاعها */
 @Immutable
@@ -76,8 +89,11 @@ class Rich(
     val grain: Float = 0f, val sheen: Float = 0f, val silk: Silk? = null,
 )
 
-/** ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام، أو مربعان متجاوران برسميهما، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب */
-enum class Block { Bento, Twin, Strip, Actions, Duo, Stopped, Devices, Slides }
+/**
+ * ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام وأطولها للمبيعات ([Bento]) أو للكروت بعمود لكل باقة ([Stock])،
+ * أو مربعان متجاوران برسميهما، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب
+ */
+enum class Block { Bento, Stock, Twin, Strip, Actions, Duo, Stopped, Devices, Slides }
 
 /** عدد المتصلين: على الطرف وتوزيعه بجانبه، أو في الوسط وتوزيعه تحته */
 enum class Lead { Side, Center }
@@ -85,25 +101,26 @@ enum class Lead { Side, Center }
 /** رسم المتصلين: خط ينساب، أو أعمدة آخرها «الآن» */
 enum class Trace { Line, Bars }
 
-/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة */
-enum class Pile { Tiles, Wallet, Deck, Fan, Strips }
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة، أو حلقات في بطاقة واحدة */
+enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings }
 
 /**
  * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
  * [flood]: لون البطاقة الكبيرة يملأ أعلى الشاشة من حافتها إلى حافتها، والرأس فوقه.
  * ومعه [head]: صفحة ملوّنة ثابتة خلف الرأس، وما بعد الأرقام على ورقة تصعد فوقها. وفي الداكن صفحة التصميم نفسها إن كانت ملوّنة.
+ * [glass]: بطاقة المتصلين كبقية البطاقات بلا لون خاص بها.
  * [pills]: هوتسبوت وPPPoE كبسولتان تحت العدد في الوسط، وبدونها كلمتان بينهما خط.
  */
 @Immutable
 class Board(
     val hero: Rich?, private val light: List<Rich>, private val dark: List<Rich>,
     val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
-    private val head: Mist? = null, val lead: Lead = Lead.Side, val pills: Boolean = false, val trace: Trace = Trace.Line,
+    private val head: Mist? = null, val lead: Lead = Lead.Side, val pills: Boolean = false, val trace: Trace = Trace.Line, val glass: Boolean = false,
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
 
     /** بلا بطاقة كبيرة: الأرقام على الصفحة نفسها بين خطوط رفيعة، والرأس اسم بلا صورة، والأجهزة بلا أيقونات */
-    val open get() = hero == null
+    val open get() = hero == null && !glass
 
     /** ما بعد الأرقام على ورقة */
     val sheet get() = head != null
@@ -136,7 +153,9 @@ object Designs {
 
     val Coral = Design("coral", "المرجاني", CoralLight, CoralDark, CoralBlack, CoralBoard, R.style.Theme_Madix_Splash_Coral)
 
-    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral)
+    val Lavender = Design("lavender", "اللافندر", LavenderLight, LavenderDark, LavenderBlack, LavenderBoard, R.style.Theme_Madix_Splash_Lavender)
+
+    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral, Lavender)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice
@@ -151,6 +170,7 @@ val LocalDesign = staticCompositionLocalOf { Designs.Ice }
 private val TealInk = Color(0xFF053238)
 
 private val TealLightSkin = Skin(
+    past = 0.8f,
     action = listOf(Color(0xFF0C7D85), Color(0xFF07595F)),
     deep = Color(0xFF0A666D),
     ground = Color(0xFFDDEEEE),
@@ -171,6 +191,7 @@ private val TealLightSkin = Skin(
 )
 
 private val TealDarkSkin = Skin(
+    past = 0.8f,
     action = listOf(Color(0xFF12858B), Color(0xFF0A5E65)),
     deep = Color(0xFF7ADEDA),
     ground = Color(0xFF245359),

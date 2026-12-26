@@ -255,7 +255,7 @@ private class BarNode(var behind: Behind?, var show: () -> Float) :
             // الظل تحته، ولا يُرى داخله
             canvas.save()
             canvas.translate(0f, 15 * dp)
-            canvas.drawPath(shape, brush().apply { color = (if (solid != null) solid.shade.copy(alpha = solid.shadeAlpha * 0.9f) else if (dark) Color.Black.copy(alpha = 0.6f) else Color(0xFF062869).copy(alpha = 0.40f)).toArgb(); maskFilter = BlurMaskFilter(blurRadius(11 * dp), BlurMaskFilter.Blur.NORMAL) })
+            canvas.drawPath(shape, brush().apply { color = (if (solid != null) solid.shade.copy(alpha = solid.shadeAlpha * 0.9f) else if (dark) Color.Black.copy(alpha = 0.6f) else (palette.skin.glass?.shade ?: Color(0xFF062869)).copy(alpha = 0.40f)).toArgb(); maskFilter = BlurMaskFilter(blurRadius(11 * dp), BlurMaskFilter.Blur.NORMAL) })
             canvas.restore()
             canvas.drawPath(shape, brush().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
             canvas.save()

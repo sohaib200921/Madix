@@ -197,7 +197,7 @@ private fun rememberScenery(): Scenery? {
     val c = Theme.c
     val size = LocalWindowInfo.current.containerSize
     val page = LocalPageSurface.current
-    val hue = if (c.skin.solid != null) c.glow else Color.Unspecified
+    val hue = if (c.skin.own) c.glow else Color.Unspecified
     val key = remember(size, c.dark, page, hue) { Scenery.key(size, c.dark, page, hue) }
     val made by produceState<Scenery?>(null, key) { if (key != null) value = withContext(Dispatchers.Default) { Scenery.draw(key) } }
     return made

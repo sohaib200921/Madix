@@ -46,16 +46,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.DashDetails
+import com.madixnexus.android.data.DashStock
 import com.madixnexus.android.data.Dashboard
 import com.madixnexus.android.data.RouterRow
 import com.madixnexus.android.ui.LocalApp
@@ -116,18 +119,21 @@ internal val StripHeight = 86.dp
 internal val SheetTop = 10.dp
 
 private val ActShape = RoundedCornerShape(20.dp)
+private val HeroShape = RoundedCornerShape(32.dp)
 
 internal fun LazyListScope.boardHome(
     board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp, quick: List<Module>,
     open: (DashPop, Any) -> Unit, go: (Any) -> Unit, between: LazyListScope.() -> Unit = {},
 ) {
     val k = d.kpi
+    val facts = Facts(d, x, currency, open, go)
     item(key = FloodEnd) { Hero(board, d, x, chart) { open(DashPop.Online, SessionsR()) } }
     board.blocks.forEachIndexed { i, block ->
         when (block) {
-            Block.Bento -> item(key = "numbers") { Bento(d, x, currency, open, go) }
-            Block.Twin -> item(key = "numbers") { Twin(d, x, currency, open, go) }
-            Block.Strip -> item(key = "numbers") { Strip(d, x, currency, bare = board.sheet, lines = board.open, open, go) }
+            Block.Bento -> item(key = "numbers") { Bento(facts) }
+            Block.Stock -> item(key = "numbers") { Stock(facts) }
+            Block.Twin -> item(key = "numbers") { Twin(facts) }
+            Block.Strip -> item(key = "numbers") { Strip(facts, bare = board.sheet, lines = board.open) }
             Block.Actions -> if (quick.isNotEmpty()) {
                 item(key = "quick") {
                     val tint = Theme.c.primary
@@ -190,7 +196,7 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, chart: Dp, onClick
             }
         } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = if (board.open) 4.dp else 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.open) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.hero == null) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
                 change()
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -244,10 +250,11 @@ private fun Pill(label: String, value: Int) {
     }
 }
 
-/** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها، أو الصفحة */
+/** ما تُكتب عليه بطاقة المتصلين: بطاقة بلونها، أو كبقية البطاقات، أو الرأس الملوّن نفسه من حافة الشاشة إلى حافتها، أو الصفحة */
 @Composable
 private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val rich = board.hero
+    if (board.glass) return Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = HeroShape, padding = PaddingValues(0.dp), content = content)
     if (rich != null && !board.flood) return RichCard(rich, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp), content = content)
     CompositionLocalProvider(LocalPalette provides (rich?.palette ?: LocalPalette.current), LocalOnGlass provides (rich != null)) {
         Column(Modifier.edgeToEdge().tap(remember { MutableInteractionSource() }, onClick = onClick), content = content)
@@ -275,22 +282,9 @@ private val DuoFirst = listOf("توليد", "فحص كرت")
  * [bare] بلا بطاقة، أول ما على الورقة. و[lines] على الصفحة نفسها بين خطين
  */
 @Composable
-private fun Strip(d: Dashboard, x: DashDetails?, currency: String, bare: Boolean, lines: Boolean, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+private fun Strip(all: Facts, bare: Boolean, lines: Boolean) {
     val c = Theme.c
-    val k = d.kpi
-    val facts = buildList {
-        if (x != null) Fmt.rate(x.rx + x.tx).let { (v, u) -> add(Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) }) }
-        if (k.financial) add(Fact("المبيعات", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) })
-        add(
-            Fact("الكروت", Fmt.int(k.cardsAvailable)) {
-                val route = CardsR(status = "new", title = "الكروت المتاحة")
-                if (x != null) open(DashPop.Cards, route) else go(route)
-            },
-        )
-        if (size < 3 && k.routersTotal > 0) {
-            add(Fact("الأجهزة", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) })
-        }
-    }
+    val facts = listOfNotNull(all.speed, all.sales?.named("المبيعات"), all.cards.named("الكروت"), all.devices?.named("الأجهزة")).take(3)
     Column(
         if (bare) Modifier.fillMaxWidth().padding(top = SheetTop)
         else if (lines) Modifier.fillMaxWidth().hairlines(c.strokeStrong).padding(vertical = 6.dp)
@@ -315,29 +309,31 @@ private fun Modifier.hairlines(color: Color) = drawBehind {
     drawRect(color, Offset(0f, size.height - w), Size(size.width, w))
 }
 
-private class Fact(val label: String, val value: String, val unit: String = "", val alarm: Boolean = false, val onClick: () -> Unit)
+private class Fact(val label: String, val value: String, val unit: String = "", val alarm: Boolean = false, val onClick: () -> Unit) {
+    fun named(label: String) = Fact(label, value, unit, alarm, onClick)
+}
 
-/** مربعات الأرقام: المبيعات طويلة بأعمدة أيامها، وبجانبها رقمان */
-@Composable
-private fun Bento(d: Dashboard, x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
-    val k = d.kpi
+/** أرقام الرئيسية وما تفتحه. ما لا يُعرض منها لهذا المستخدم أو على خادم أقدم: لا شيء */
+private class Facts(d: Dashboard, val x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
+    private val k = d.kpi
+
+    val speed = x?.let { Fmt.rate(it.rx + it.tx) }?.let { (v, u) -> Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) } }
+    val sales = if (k.financial) Fact("مبيعات اليوم", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) } else null
     val cards = Fact("كروت متاحة", Fmt.int(k.cardsAvailable)) {
         val route = CardsR(status = "new", title = "الكروت المتاحة")
         if (x != null) open(DashPop.Cards, route) else go(route)
     }
-    val devices = Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) }
-    val side = buildList {
-        if (x != null) Fmt.rate(x.rx + x.tx).let { (v, u) -> add(Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) }) }
-        add(cards)
-        if (size < 2 && k.routersTotal > 0) add(devices)
-    }
+    val devices = if (k.routersTotal > 0) Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) } else null
+
+    /** مبيعات الأيام الأخيرة */
     val days = if (k.financial) (x?.money?.days?.map { it.value } ?: d.sales7.map { it.value }).takeLast(12) else emptyList()
-    if (days.size < 2) {
-        val all = buildList {
-            if (k.financial) add(Fact("مبيعات اليوم", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) })
-            addAll(side)
-            if (devices.label !in map { it.label } && k.routersTotal > 0) add(devices)
-        }
+}
+
+/** مربعات الأرقام: المبيعات طويلة بأعمدة أيامها، وبجانبها رقمان */
+@Composable
+private fun Bento(f: Facts) {
+    if (f.sales == null || f.days.size < 2) {
+        val all = listOfNotNull(f.sales, f.speed, f.cards, f.devices)
         Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
             all.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
@@ -347,14 +343,59 @@ private fun Bento(d: Dashboard, x: DashDetails?, currency: String, open: (DashPo
         }
         return
     }
+    Tall(f.sales, listOfNotNull(f.speed, f.cards, f.devices).take(2)) { DayBars(f.days, Modifier.weight(1f).fillMaxWidth().heightIn(min = 78.dp)) }
+}
+
+/** الكروت المتاحة طويلة بعمود لكل باقة، وبجانبها رقمان. وبلا مخزون الباقات مربعات الأرقام */
+@Composable
+private fun Stock(f: Facts) {
+    val stock = f.x?.stock.orEmpty()
+    if (stock.size < 2) return Bento(f)
+    Tall(f.cards, listOfNotNull(f.speed, f.sales, f.devices).take(2)) { Levels(stock.take(4), Modifier.weight(1f).fillMaxWidth()) }
+}
+
+/** مربع طويل برقم ورسمه تحته، وبجانبه رقمان فوق بعضهما */
+@Composable
+private fun Tall(main: Fact, side: List<Fact>, chart: @Composable ColumnScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-        Glass(Modifier.weight(1f).fillMaxHeight(), onClick = { open(DashPop.Money, SalesR()) }, shape = TileCorner, padding = PaddingValues(start = 17.dp, end = 17.dp, top = 13.dp, bottom = 17.dp)) {
-            FactText(Fact("مبيعات اليوم", Fmt.amount(k.salesToday), currency) {})
+        Glass(Modifier.weight(1f).fillMaxHeight(), onClick = main.onClick, shape = TileCorner, padding = PaddingValues(start = 17.dp, end = 17.dp, top = 13.dp, bottom = 17.dp)) {
+            FactText(main)
             Spacer(Modifier.height(12.dp))
-            DayBars(days, Modifier.weight(1f).fillMaxWidth().heightIn(min = 78.dp))
+            chart()
         }
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Gap)) {
             side.forEach { FactTile(it, Modifier.weight(1f).fillMaxWidth().heightIn(min = (BentoHeight - Gap) / 2)) }
+        }
+    }
+}
+
+/** عمود لكل باقة يمتلئ بقدر كروتها المتاحة، وعددها فوقه واسمها تحته. وما وصل حدّ التنبيه بالأحمر */
+@Composable
+private fun Levels(stock: List<DashStock>, modifier: Modifier) {
+    val c = Theme.c
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { rise.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
+    val most = stock.maxOf { it.available }.coerceAtLeast(1) * 1.2f
+    val lines = if (stock.any { it.name.length > 6 }) 2 else 1
+    val full = Brush.verticalGradient(listOf(c.skin.orb.top, c.skin.orb.bottom))
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        stock.forEach { s ->
+            val low = s.lowStock > 0 && s.available <= s.lowStock
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                FitText(Fmt.int(s.available), Theme.t.label.copy(fontWeight = FontWeight.Bold), if (low) c.danger else c.text)
+                Spacer(Modifier.height(4.dp))
+                Canvas(Modifier.weight(1f).width(21.dp).heightIn(min = 52.dp)) {
+                    val round = CornerRadius(size.width / 2)
+                    drawRoundRect(c.track, cornerRadius = round)
+                    val h = (s.available / most * size.height).coerceAtLeast(size.width) * rise.value
+                    if (s.available > 0 && h > 0f) {
+                        val at = Offset(0f, size.height - h)
+                        if (low) drawRoundRect(c.danger, at, Size(size.width, h), round) else drawRoundRect(full, at, Size(size.width, h), round)
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(s.name, style = Theme.t.caption, color = c.textDim, textAlign = TextAlign.Center, minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -364,30 +405,19 @@ private fun Bento(d: Dashboard, x: DashDetails?, currency: String, open: (DashPo
  * ومكان ما لا يُعرض منهما الكروت المتاحة ثم الأجهزة، وتحت كل رقم نسبته.
  */
 @Composable
-private fun Twin(d: Dashboard, x: DashDetails?, currency: String, open: (DashPop, Any) -> Unit, go: (Any) -> Unit) {
-    val k = d.kpi
-    val days = (x?.money?.days?.map { it.value } ?: d.sales7.map { it.value }).takeLast(12)
+private fun Twin(all: Facts) {
+    val x = all.x
     val tiles = buildList<Pair<Fact, @Composable ColumnScope.() -> Unit>> {
-        if (k.financial) add(Fact("مبيعات اليوم", Fmt.amount(k.salesToday), currency) { open(DashPop.Money, SalesR()) } to { if (days.size > 1) DayBars(days, Modifier.fillMaxWidth().height(42.dp)) })
-        if (x != null) {
-            val (v, u) = Fmt.rate(x.rx + x.tx)
-            add(
-                Fact("السرعة", v, u) { open(DashPop.Traffic, ControlR) } to {
-                    val (up, unit) = Fmt.rate(x.tx)
-                    Share("رفع ${Fmt.ltr("$up $unit")}", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
-                },
-            )
-        }
-        if (size < 2) add(
-            Fact("كروت متاحة", Fmt.int(k.cardsAvailable)) {
-                val route = CardsR(status = "new", title = "الكروت المتاحة")
-                if (x != null) open(DashPop.Cards, route) else go(route)
-            } to {},
+        if (all.sales != null) add(all.sales to { if (all.days.size > 1) DayBars(all.days, Modifier.fillMaxWidth().height(42.dp)) })
+        if (all.speed != null && x != null) add(
+            all.speed to {
+                val (up, unit) = Fmt.rate(x.tx)
+                Share("رفع ${Fmt.ltr("$up $unit")}", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
+            },
         )
-        if (size < 2 && k.routersTotal > 0) add(
-            Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) } to {},
-        )
-    }
+        add(all.cards to {})
+        if (all.devices != null) add(all.devices to {})
+    }.take(2)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
         tiles.forEach { (f, under) ->
             Glass(Modifier.weight(1f).fillMaxHeight(), onClick = f.onClick, shape = TileCorner, padding = PaddingValues(start = 17.dp, end = 17.dp, top = 13.dp, bottom = 16.dp)) {

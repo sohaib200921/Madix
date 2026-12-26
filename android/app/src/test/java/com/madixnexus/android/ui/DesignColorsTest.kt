@@ -3,16 +3,24 @@ package com.madixnexus.android.ui
 import android.content.Context
 import android.view.ContextThemeWrapper
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
+import com.madixnexus.android.ui.components.Ices
+import com.madixnexus.android.ui.components.PageSurface
 import com.madixnexus.android.ui.components.Scenery
+import com.madixnexus.android.ui.components.iceKey
+import com.madixnexus.android.ui.components.lookOf
 import com.madixnexus.android.ui.theme.Design
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.Mist
 import com.madixnexus.android.ui.theme.Palette
+import com.madixnexus.android.ui.theme.Pile
 import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Solid
 import com.madixnexus.android.ui.theme.contrast
@@ -23,14 +31,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.math.hypot
 
-/** كل تصميم مصمت في مكتبة التصاميم: كل كتابة فيه واضحة على كل سطح، في الفاتح والداكن والأسود، وشاشة النظام بلون إقلاعه */
+/** كل تصميم في مكتبة التصاميم عدا الأصلي: كل كتابة فيه واضحة على كل سطح، في الفاتح والداكن والأسود، وشاشة النظام بلون إقلاعه */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = android.app.Application::class)
 class DesignColorsTest {
 
-    private val solids = Designs.all.filter { it.light.skin.solid != null }
+    private val designs = Designs.all.filter { it.light.skin.own }
     private val faults = ArrayList<String>()
 
     private fun check(where: String, ink: Color, ground: Color, least: Float) = check(where, ink, listOf(ground), least)
@@ -57,7 +67,43 @@ class DesignColorsTest {
     }
 
     /** ما تُكتب عليه صفحات التصميم: لون واحد، أو كل نقاط صفحته الملوّنة. والأسود بلا صفحة ملوّنة */
-    private fun Design.pages(p: Palette, from: Float = 0.055f): List<Color> = p.skin.mist?.takeIf { p !== black }?.let { points(it, from) + p.bg } ?: listOf(p.bg)
+    private fun Design.pages(p: Palette, from: Float = 0.055f): List<Color> {
+        val mist = p.skin.mist?.takeIf { p !== black } ?: return listOf(p.bg)
+        return if (mist.silk != null) ice(p, mist).image.dots() else points(mist, from) + p.bg
+    }
+
+    /** الصفحة كما تُرسم في التطبيق، ومعها ما يراه الزجاج منها */
+    private fun ice(p: Palette, mist: Mist) = Ices.make(iceKey(IntSize(1080, 2400), p.dark, PageSurface(), mist)!!)
+
+    /** ألوان الصورة، نقطة من كل عشر في كل اتجاه */
+    private fun ImageBitmap.dots(): List<Color> {
+        val map = toPixelMap()
+        val step = (width / 60).coerceAtLeast(1)
+        return (0 until height step step).flatMap { y -> (0 until width step step).map { x -> map[x, y] } }.distinct()
+    }
+
+    /** أسطح التصميم التي يُكتب عليها، باسم كل واحد */
+    private fun Design.surfaces(p: Palette): List<Pair<String, List<Color>>> {
+        val pages = pages(p)
+        p.skin.solid?.let { solid ->
+            // أول بطاقة في أي صفحة تحت رأسها
+            val cards = solid.over(pages(p, from = 0.085f))
+            return listOf(
+                "الصفحة" to pages, "البطاقة" to cards, "ما بداخلها" to solid.inner.on(cards), "النافذة" to listOf(p.raised), "بطاقة في نافذة" to solid.over(listOf(p.raised)), "الشريط" to listOf(solid.bar),
+                "المختار" to solid.lit.on(cards),
+            )
+        }
+        // الزجاج فوق ما يراه من الصفحة مموّهاً، وفي الأسود فوق السواد
+        val look = lookOf(p)
+        val behind = p.skin.mist?.takeIf { p !== black }?.let { ice(p, it).soft.dots() } ?: listOf(p.bg)
+        fun over(stops: IntArray, ground: List<Color> = behind) = stops.flatMap { Color(it).on(ground) }.distinct()
+        val cards = over(look.fill)
+        val windows = over(look.pane)
+        return listOf(
+            "الصفحة" to pages, "البطاقة" to cards, "ما بداخلها" to p.surfaceHigh.on(cards), "النافذة" to windows, "بطاقة في نافذة" to over(look.fill, windows), "نافذة بلا تمويه" to over(look.frost),
+            "المختار" to over(look.lit, cards),
+        )
+    }
 
     /** بطاقة شفافة فوق كل نقاط الصفحة، من أعلاها إلى أسفلها */
     private fun Solid.over(pages: List<Color>): List<Color> {
@@ -71,22 +117,19 @@ class DesignColorsTest {
 
     @Test
     fun textIsReadableOnEverySurface() {
-        for (d in solids) for ((mode, p) in d.modes()) {
-            val solid = p.skin.solid!!
-            val pages = d.pages(p)
-            // أول بطاقة في أي صفحة تحت رأسها
-            val cards = solid.over(d.pages(p, from = 0.085f))
-            val sheet = solid.over(listOf(p.raised))
-            val grounds = listOf(
-                "الصفحة" to pages, "البطاقة" to cards, "ما بداخلها" to solid.inner.on(cards), "النافذة" to listOf(p.raised), "بطاقة في نافذة" to sheet, "الشريط" to listOf(solid.bar),
-            )
-            for ((name, g) in grounds) {
+        for (d in designs) for ((mode, p) in d.modes()) {
+            val surfaces = d.surfaces(p)
+            val cards = surfaces.first { it.first == "البطاقة" }.second
+            val chosen = surfaces.last().second
+            for ((name, g) in surfaces.dropLast(1)) {
                 val at = "${d.name} $mode، $name"
                 check("$at، نص", p.text, g, 7f)
                 for ((ink, color) in inks(p)) check("$at، $ink", color, g, 4.5f)
             }
+            // التنبيه المقروء أخفّ من غيره. والفيروزي كما اعتُمد
+            if (d != Designs.Teal) check("${d.name} $mode، مقروء", p.textDim.copy(alpha = p.skin.past), cards, 4.5f)
             // المختار في شريط أو قائمة، والوسم بلونه
-            check("${d.name} $mode، المختار", p.primary, solid.lit.on(cards), 4.5f)
+            check("${d.name} $mode، المختار", p.primary, chosen, 4.5f)
             for ((ink, color) in inks(p)) check("${d.name} $mode، وسم $ink", color, p.wash(color, chip = true).on(cards), 4.5f)
             // كلمة الزر كبيرة وعريضة، ونص الرسالة عادي
             for (stop in p.skin.action) check("${d.name} $mode، زر", p.skin.ink, stop, 4f)
@@ -103,7 +146,7 @@ class DesignColorsTest {
     /** بطاقة المتصلين والباقات: كتابتها على كل تدرّجها، وتحت لمعتها */
     @Test
     fun textIsReadableOnColouredCards() {
-        for (d in solids) {
+        for (d in designs) {
             val board = d.board ?: continue
             // الأرقام على الصفحة الملوّنة خلف الرأس
             val hero = board.hero
@@ -115,6 +158,10 @@ class DesignColorsTest {
             for ((name, r) in cards) for ((spot, g) in spots(r)) {
                 check("${d.name}، $name، $spot، نص", r.palette.text, g, 4.5f)
                 check("${d.name}، $name، $spot، ثانوي", r.palette.textDim, g, 4.5f)
+            }
+            // كلمة «باقة» على الأمامية قريبة من ضوء زاويتها
+            if (board.pile in listOf(Pile.Deck, Pile.Fan)) for (r in board.packs(false) + board.packs(true)) if (r.silk == null) {
+                check("${d.name}، «باقة» عند الضوء", r.palette.text, r.glow.copy(alpha = r.glow.alpha * 0.48f).compositeOver(r.ramp.first()), 4.5f)
             }
         }
         assertTrue(faults.joinToString("\n"), faults.isEmpty())
@@ -138,7 +185,7 @@ class DesignColorsTest {
         val app = ApplicationProvider.getApplicationContext<Context>()
         for (night in listOf(false, true)) {
             RuntimeEnvironment.setQualifiers(if (night) "+night" else "+notnight")
-            for (d in solids) {
+            for (d in designs) {
                 val themed = ContextThemeWrapper(app, d.splash)
                 val a = themed.obtainStyledAttributes(intArrayOf(androidx.core.splashscreen.R.attr.windowSplashScreenBackground))
                 val system = Color(a.getColor(0, 0))
@@ -156,7 +203,7 @@ class DesignColorsTest {
     fun everyDesignIsComplete() {
         assertEquals(Designs.all.size, Designs.all.map { it.key }.toSet().size)
         assertEquals(Designs.all.size, Designs.all.map { it.name }.toSet().size)
-        for (d in solids) {
+        for (d in designs) {
             assertEquals(d, Designs.of(d.key))
             for (night in listOf(false, true)) assertEquals(d.name, 4, d.board!!.packs(night).size)
             for ((mode, p) in d.modes()) assertEquals("${d.name} $mode", 6, p.skin.series.toSet().size)

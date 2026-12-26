@@ -59,6 +59,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.absoluteValue
 
 /** الرئيسية والباقات في تصاميم المكتبة: ترتيبها، وما يحدث حين تصل البيانات متأخرة، واختيار باقة */
 @RunWith(RobolectricTestRunner::class)
@@ -84,6 +85,7 @@ class HomeDesignTest {
                 asked += path
                 return when {
                     path.endsWith("/platform/status") -> json("""{"ok":true,"announcement":{"text":"إعلان وصل قبل الأرقام","level":"info"}}""")
+                    path.endsWith("/dashboard/details") -> json(details)
                     path.endsWith("/dashboard") -> {
                         val _ = dashboard.await(20, TimeUnit.SECONDS)
                         json(
@@ -111,6 +113,14 @@ class HomeDesignTest {
     }
 
     private var design by mutableStateOf(Designs.Ruby)
+
+    private var details = """{"ok":true}"""
+
+    /** الخادم يرسل تفاصيل الرئيسية وفيها هذه الباقات */
+    private fun stocked(vararg packs: Pair<String, Int>) {
+        details = """{"ok":true,"rx":438000000,"tx":65000000,"stock":[${packs.withIndex().joinToString(",") { (i, p) -> """{"id":${i + 1},"name":"${p.first}","available":${p.second},"low_stock":10}""" }}]}"""
+        runBlocking { app.session.updateFeatures(3, setOf("billing", "dash_details")) }
+    }
 
     private fun show(first: Design) {
         design = first
@@ -296,6 +306,61 @@ class HomeDesignTest {
         val devices = bounds("أجهزة تعمل")
         assertEquals("في صف واحد", cards.top, devices.top)
         assertTrue(cards.left > devices.right && top("توليد") < cards.top && cards.top < top("أجهزة MikroTik"))
+    }
+
+    /** اللافندر: الأرقام على الزجاج، والكروت المتاحة مربع طويل بعمود لكل باقة وبجانبه السرعة والأجهزة، ثم المتوقف والأجهزة */
+    @Test
+    fun cardsStandAsColumnsPerPack() {
+        stocked("ساعة" to 21, "يوم" to 22, "أسبوع" to 4, "شهر" to 0, "سنة" to 5)
+        dashboard.countDown()
+        show(Designs.Lavender)
+        await("المتصلون الآن")
+        await("أسبوع")
+        compose.waitForIdle()
+        fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+        val cards = bounds("كروت متاحة")
+        val speed = bounds("السرعة")
+        val devices = bounds("أجهزة تعمل")
+        assertTrue("الطويل من اليمين", cards.left > speed.right && cards.left > devices.right)
+        assertTrue("${cards.top} ${speed.top} ${devices.top}", (cards.top - speed.top).value.absoluteValue < 1f && speed.top < devices.top)
+        assertTrue("الأسماء في صف واحد ومن اليمين", bounds("ساعة").left > bounds("يوم").right && bounds("ساعة").top == bounds("شهر").top)
+        assertTrue("الأعداد في صف واحد فوق أعمدتها", bounds("21").top == bounds("22").top && bounds("21").bottom < bounds("ساعة").top)
+        compose.onAllNodesWithText("سنة").assertCountEquals(0)
+        assertTrue(top("المتصلون الآن") < cards.top && cards.top < top("أجهزة MikroTik"))
+    }
+
+    /** اللافندر على خادم أقدم لا يرسل الباقات: مربعات الأرقام بلا أعمدة ولا فراغ */
+    @Test
+    fun cardsWithoutPacksStayTiles() {
+        dashboard.countDown()
+        show(Designs.Lavender)
+        await("المتصلون الآن")
+        await("برج ب")
+        compose.waitForIdle()
+        compose.onNodeWithText("كروت متاحة", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("أجهزة تعمل", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("السرعة").assertCountEquals(0)
+    }
+
+    /** الحلقات: الباقات كلها في صف واحد من الأغلى إلى الأرخص، والضغط يختار بلا أن يتحرك شيء والضغط ثانية يعيد الكل */
+    @Test
+    fun ringsShareOneCardAndPickOne() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Lavender) { Column { PackTiles(packs, Designs.Lavender.board!!.packs(false), Pile.Rings, picked, "₪") { picked = it } } }
+        }
+        fun left(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot().left
+        assertTrue(top("ساعة") == top("شهر"))
+        assertTrue(listOf("شهر", "أسبوع", "يوم", "ساعة").map(::left).zipWithNext().all { (a, b) -> a > b })
+        for (count in listOf("0 كروت متاحة", "1 كرت متاح", "2 كرتان متاحان", "21 كرتاً متاحاً")) compose.onNodeWithContentDescription(count, useUnmergedTree = true).assertExists()
+        val before = left("ساعة")
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(3L, picked)
+        assertEquals("الاختيار لا يحرّك ما حوله", before, left("ساعة"))
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertNull(picked)
     }
 
     /** أعمدة الرسم: قراءات اليوم كما هي، والأكثر منها متوسطات، وآخرها دائماً القراءة الأخيرة وحدها */

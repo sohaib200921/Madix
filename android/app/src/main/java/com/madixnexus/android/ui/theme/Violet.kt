@@ -134,17 +134,17 @@ internal val VioletBlack = VioletDark.copy(
 
 /** ما فوق البنفسجي: أبيض، وخط الرسم من بنفسجي مضيء إلى أبيض، وكرة الاسم لؤلؤية */
 private val OnViolet = VioletDark.on(
-    card = Color(0xFF41207A), text = Color.White, dim = Color(0xFFE6DAF7), shade = Color(0xFF1B0B38), shadeAlpha = 0.6f,
+    card = Color(0xFF41207A), text = Color.White, dim = Color(0xFFEEE4FB), shade = Color(0xFF1B0B38), shadeAlpha = 0.6f,
     pulse = PulseInk(from = Color(0xFFB98FF2), deep = Color.White, fill = Color(0xFFE3CCFF), core = Color(0xFF4A2878)),
     action = listOf(Color(0xFFEFE2FF), Color(0xFFB08AE4)),
 )
-private val OnDusk = VioletDark.on(card = Color(0xFF41207A), text = Color.White, dim = Color(0xFFE6DAF7), shade = Color(0xFF07030D), shadeAlpha = 0.6f)
+private val OnDusk = VioletDark.on(card = Color(0xFF41207A), text = Color.White, dim = Color(0xFFEEE4FB), shade = Color(0xFF07030D), shadeAlpha = 0.6f)
 private val OnLilac = VioletLight.on(Color(0xFFC3A5EE), Plum, Color(0xFF3B2160), Color(0xFF341563), 0.36f)
 
 internal val VioletBoard = Board(
     hero = Rich(OnViolet, listOf(Color(0xFF5A2B9E), Color(0xFF24104A)), glow = Color(0xFF9A58E4), spill = Color(0xFF93388F), grain = 0.14f),
     light = listOf(
-        Rich(OnViolet, listOf(Color(0xFF6A35AC), Color(0xFF2E1454)), glow = Color(0xFFC79CF6), spill = Color(0xFF8A3F98), grain = 0.14f),
+        Rich(OnViolet, listOf(Color(0xFF6A35AC), Color(0xFF2E1454)), glow = Color(0xD1C79CF6), spill = Color(0xFF8A3F98), grain = 0.14f),
         Rich(OnViolet, listOf(Color(0xFF8D3892), Color(0xFF431750)), glow = Color(0xFFBE62B8), spill = Color(0xFF5B3BA8), grain = 0.14f),
         Rich(OnViolet, listOf(Color(0xFF4B43AE), Color(0xFF211A5A)), glow = Color(0xFF7C78E0), spill = Color(0xFF6B3BA8), grain = 0.14f),
         Rich(OnLilac, listOf(Color(0xFFD9C3F8), Color(0xFFAD8BE0)), sheen = 0.34f),

@@ -1,7 +1,11 @@
 package com.madixnexus.android.ui.screens.cards
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,12 +46,18 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -61,11 +71,13 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.data.Category
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.FitText
+import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.RichCard
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.edgeToEdge
+import com.madixnexus.android.ui.components.pressable
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Pile
 import com.madixnexus.android.ui.theme.Rich
@@ -88,6 +100,7 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
     Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
         else if (pile.turns) PackDeck(list, tones, pile == Pile.Fan, selected, currency, onPick)
+        else if (pile == Pile.Rings) PackRings(shown, list.sumOf { it.available }, selected, currency, onPick)
         else if (pile == Pile.Strips) shown.forEachIndexed { i, p -> PackStrip(p, tones[i % tones.size], p.id == selected, currency) { onPick(if (p.id == selected) null else p.id) } }
         else shown.withIndex().chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -158,6 +171,62 @@ private fun PackStrip(p: Category, tone: Rich, on: Boolean, currency: String, on
                 Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
         }
+    }
+}
+
+private val CellShape = RoundedCornerShape(22.dp)
+
+/** الباقات حلقات في بطاقة واحدة، أربع في كل صف: عدد كروت الباقة، وحلقتها حصتها من الكروت المتاحة كلها [total] */
+@Composable
+private fun PackRings(list: List<Category>, total: Int, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), shape = RoundedCornerShape(Corner + 4.dp), padding = PaddingValues(horizontal = 9.dp, vertical = 10.dp)) {
+        val each = Shown.coerceAtMost(list.size)
+        list.chunked(each).forEachIndexed { i, row ->
+            if (i > 0) Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { p ->
+                    val on = p.id == selected
+                    Column(
+                        Modifier.weight(1f).clip(CellShape).then(if (on) Modifier.background(c.soft(if (c.dark) 0.24f else 0.13f)).border(1.5.dp, c.primary, CellShape) else Modifier)
+                            .pressable { onPick(if (on) null else p.id) }.padding(horizontal = 3.dp, vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        PackRing(p.available, p.available.toFloat() / total.coerceAtLeast(1))
+                        Spacer(Modifier.height(9.dp))
+                        Text(
+                            p.name, style = Theme.t.title.copy(fontSize = 19.sp, lineHeight = 28.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 19.sp),
+                        )
+                        Text("${Fmt.amount(p.price)} $currency", style = Theme.t.label, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(each - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+private val RingSize = 70.dp
+
+/** حلقة كاملة تبدأ من أعلاها مع عقارب الساعة */
+@Composable
+private fun PackRing(count: Int, share: Float) {
+    val c = Theme.c
+    val part by animateFloatAsState(share.coerceIn(0f, 1f), tween(900, easing = FastOutSlowInEasing), label = "share")
+    val line = if (c.skin.trace == Color.Unspecified) c.primary else c.skin.trace
+    Box(
+        Modifier.size(RingSize * LocalDensity.current.fontScale.coerceIn(1f, 1.15f)).clearAndSetSemantics { contentDescription = "${Fmt.int(count)} ${availableCards(count)}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 7.dp.toPx()
+            val at = Offset(w / 2, w / 2)
+            val box = Size(size.width - w, size.height - w)
+            drawArc(c.track, 0f, 360f, false, at, box, style = Stroke(w))
+            if (part > 0f) drawArc(line, -90f, 360f * part, false, at, box, style = Stroke(w, cap = StrokeCap.Round))
+        }
+        FitText(Fmt.int(count), Theme.t.number.copy(fontSize = 22.sp, lineHeight = 30.sp), c.text, Modifier.padding(horizontal = 11.dp))
     }
 }
 
@@ -320,7 +389,7 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, fan: Boolean, sele
                 ) {
                     val c = Theme.c
                     Row(Modifier.fillMaxWidth().height(34.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.textDim, maxLines = 1)
+                        Text("باقة", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1)
                         if (on) {
                             Spacer(Modifier.width(10.dp))
                             Chosen(tones[at % tones.size])
@@ -379,6 +448,7 @@ internal fun PackTilesWait(pile: Pile) {
         Skeleton(Modifier.widthIn(max = FanWidth), height = deckHeight(), shape = RoundedCornerShape(30.dp))
     }
     if (pile == Pile.Deck) return Skeleton(Modifier.padding(top = 2.dp + DeckStep * Behind, bottom = 12.dp), height = deckHeight(), shape = RoundedCornerShape(30.dp))
+    if (pile == Pile.Rings) return Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = 182.dp, shape = RoundedCornerShape(Corner + 4.dp))
     if (pile == Pile.Strips) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(Shown) { Skeleton(height = StripTall, shape = RoundedCornerShape(Corner)) }
     }

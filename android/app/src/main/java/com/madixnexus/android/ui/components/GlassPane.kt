@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -42,9 +43,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withSave
+import com.madixnexus.android.ui.theme.Glass
 import com.madixnexus.android.ui.theme.LocalPalette
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Solid
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -143,7 +146,23 @@ internal val BlackLook = Look(
 
 internal val Palette.black get() = dark && bg == Color.Black
 
-internal fun lookOf(p: Palette) = if (p.black) BlackLook else if (p.dark) DarkLook else LightLook
+internal fun lookOf(p: Palette): Look {
+    val glass = p.skin.glass ?: return if (p.black) BlackLook else if (p.dark) DarkLook else LightLook
+    return if (p.black) OwnBlack.getOrPut(glass) { BlackLook.toned(glass, dark = true) } else OwnLooks.getOrPut(glass) { (if (p.dark) DarkLook else LightLook).toned(glass, p.dark) }
+}
+
+private val OwnLooks = ConcurrentHashMap<Glass, Look>()
+private val OwnBlack = ConcurrentHashMap<Glass, Look>()
+
+/** الزجاج نفسه بصبغة تصميمه: بياضه وظله في الفاتح، ولون نوافذه في الداكن. وفي الأسود يغمق فوق السواد */
+private fun Look.toned(g: Glass, dark: Boolean): Look {
+    if (!dark) return Look(g.milk.map(::white).toIntArray(), lit, rim, gloss, pool, g.shade, shadeAlpha, frost, solid, pane, cover, bareCover, g.shade.copy(alpha = 0.10f))
+    fun night(like: IntArray, black: Float) = IntArray(like.size) { i -> lerp(g.night[i], Color.Black, black).copy(alpha = Color(like[i]).alpha).toArgb() }
+    val deep = if (solid == null) 0f else 0.45f
+    // المختار أهدأ قليلاً: صفحته ملوّنة، وفوقه كلمة بلون التصميم
+    val chosen = if (solid == null) IntArray(lit.size) { i -> Color(lit[i]).let { it.copy(alpha = it.alpha * 0.8f) }.toArgb() } else lit
+    return Look(fill, chosen, rim, gloss, pool, shade, shadeAlpha, night(frost, deep), solid, night(pane, deep), cover, bareCover, dusk)
+}
 
 private val FillStops = floatArrayOf(0f, 0.6f, 1f)
 private val RampStops = floatArrayOf(0f, 1f)

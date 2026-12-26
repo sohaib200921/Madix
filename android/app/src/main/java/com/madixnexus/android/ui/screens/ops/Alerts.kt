@@ -178,7 +178,7 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
     val c = Theme.c
     val tint = Status.level(c, a.level)
     Glass(
-        Modifier.fillMaxWidth().alpha(if (a.read) 0.8f else 1f),
+        Modifier.fillMaxWidth().alpha(if (a.read) Theme.c.skin.past else 1f),
         onClick = onOpen,
         shape = RoundedCornerShape(20.dp),
         padding = PaddingValues(14.dp),

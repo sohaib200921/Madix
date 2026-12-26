@@ -210,11 +210,13 @@ private fun iceOrb(far: Color) = OrbInk(
 )
 
 private val LightSkin = Skin(
+    past = 0.8f,
     action = ActionStops, deep = Color(0xFF0A49AD), ground = Color(0xFFB6D4FA), cast = Color(0xFF083EAA), well = Color(0xFF144696).copy(alpha = 0.07f),
     said = Said, heat = LightHeat, series = LightSeries, orb = iceOrb(Color(0xFF083EAA)),
     pulse = PulseInk(from = Color(0xFF4C95F5), deep = Color(0xFF0A49AD), fill = Color(0xFF1C6FE6), core = Color.White),
 )
 private val DarkSkin = Skin(
+    past = 0.8f,
     action = ActionStops, deep = Color(0xFF9CC5FF), ground = Color(0xFF2A4168), cast = Color(0xFF020A1E), well = Color.Black.copy(alpha = 0.16f),
     said = Said, heat = DarkHeat, series = DarkSeries, orb = iceOrb(Color(0xFF020817)),
     pulse = PulseInk(from = Color(0xFF3F86F0), deep = Color(0xFFA9D0FF), fill = Color(0xFF4C95F5), core = Color(0xFF0B1A38)),
@@ -344,12 +346,12 @@ fun paletteFor(mode: ThemeMode, systemDark: Boolean, design: Design = Designs.Ic
 
 /**
  * خلفية التطبيق من صفحة التصاميم: لونها وملمسها، ولونا الهوية اللذان يُرسم بهما الملمس في الوضع الحالي.
- * بلا إعداد من الخادم (خادم أقدم): جليد أزرق بطيّاته. والتصميم المصمت خلفيته منه، ويُرسم الملمس فوقها بلونيه.
+ * بلا إعداد من الخادم (خادم أقدم): جليد أزرق بطيّاته. وتصاميم المكتبة خلفيتها منها، ويُرسم الملمس فوقها بلونيه.
  */
 fun pageSurface(network: NetworkInfo?, palette: Palette, black: Boolean): PageSurface {
     val b = network?.backdrop
     val app = b?.android ?: AppBackdrop()
-    if (palette.skin.solid != null) return PageSurface(app.background, app.texture, palette.primary, palette.accent, black)
+    if (palette.skin.own) return PageSurface(app.background, app.texture, palette.primary, palette.accent, black)
     val primary = if (palette.dark) hex(network?.accent, palette.primary) else hex(network?.primary, palette.primary)
     val accent2 = if (palette.dark) hex(b?.accent2Dark, palette.violet) else hex(b?.accent2, palette.violet)
     return PageSurface(app.background, app.texture, primary, accent2, black)

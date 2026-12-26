@@ -291,9 +291,9 @@ data class StatusStyle(val label: String, val color: Color)
 
 object Status {
     fun card(p: Palette, status: String, disabled: Boolean = false): StatusStyle = if (disabled) StatusStyle("معطّل", p.textFaint) else when (status) {
-        "new" -> StatusStyle("جديد", if (p.skin.solid != null) p.success else p.info)
+        "new" -> StatusStyle("جديد", if (p.skin.own) p.success else p.info)
         "sold" -> StatusStyle("مباع", p.violet)
-        "active" -> StatusStyle("نشط", if (p.skin.solid != null) p.primary else p.success)
+        "active" -> StatusStyle("نشط", if (p.skin.own) p.primary else p.success)
         "expired" -> StatusStyle("منتهي", p.danger)
         "depleted" -> StatusStyle("مستنفد", p.warning)
         else -> StatusStyle(status, p.textDim)

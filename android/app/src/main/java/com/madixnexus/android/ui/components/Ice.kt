@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import androidx.core.graphics.withTranslation
 import com.madixnexus.android.ui.theme.Mist
 import com.madixnexus.android.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
@@ -94,7 +95,7 @@ class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
 /**
  * ما تختلف به خلفية عن أخرى: المقاس، والوضع، واختيار المسؤول من صفحة التصاميم.
  * ولمشهد الإقلاع في تصميم بلا جليد: [hue] درجة لونه بدل الأزرق، و[black] أرضية سوداء.
- * و[mist] صفحة ملوّنة لتصميم مصمت بدل الجليد كله.
+ * و[mist] صفحة التصميم الملوّنة بدل الجليد كله.
  */
 @Immutable
 internal data class IceKey(
@@ -345,16 +346,21 @@ private class IcePainter(private val key: IceKey) {
     fun mist(canvas: Canvas, mist: Mist) {
         val base = mist.base.map { it.toArgb() }.toIntArray()
         canvas.drawPaint(Paint(Paint.DITHER_FLAG).apply { shader = LinearGradient(0f, 0f, 0f, h * mist.end, base, null, Shader.TileMode.CLAMP) })
+        // الحرير بكثافة طياته على الهاتف مهما كان المقاس: لا يتمدد على الشاشات العريضة
+        mist.silk?.let { silk ->
+            val short = min(w, h) / W
+            val sheet = silk.weave(w / short, h / short, 3f).bitmap()
+            canvas.drawBitmap(sheet, null, RectF(0f, 0f, w.toFloat(), h.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply { alpha = (strength * 255).roundToInt() })
+        }
         val glow = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
         mist.glows.forEach { g ->
             val from = g.color.copy(alpha = g.color.alpha * strength)
             // كما في التصميم: يخفّ بانتظام حتى يذوب
             glow.shader = RadialGradient(0f, 0f, 1f, intArrayOf(from.toArgb(), from.copy(alpha = from.alpha * 0.44f).toArgb(), from.copy(alpha = 0f).toArgb()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            canvas.save()
-            canvas.translate(g.x * w, g.y * h)
-            canvas.scale(g.rx * w, g.ry * h)
-            canvas.drawCircle(0f, 0f, 1f, glow)
-            canvas.restore()
+            canvas.withTranslation(g.x * w, g.y * h) {
+                scale(g.rx * w, g.ry * h)
+                drawCircle(0f, 0f, 1f, glow)
+            }
         }
         if (mist.grain > 0f) canvas.drawPaint(Paint().apply { shader = BitmapShader(GrainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT); alpha = (mist.grain * 255).roundToInt() })
     }
@@ -379,7 +385,7 @@ private fun drawIce(key: IceKey): Ice {
     val canvas = Canvas(sharp)
     if (key.mist != null) painter.mist(canvas, key.mist) else painter.ground(canvas)
     if (key.folds) painter.folds(canvas, painter.folds)
-    val soft = soften(sharp, 9f * painter.unit, if (key.dark) 1.15f else 1.5f, if (key.dark) 64f else null)
+    val soft = soften(sharp, 9f * painter.unit, if (key.dark || key.mist?.silk != null) 1.15f else 1.5f, if (key.dark) 64f else null)
     return Ice(sharp, soft, Size(key.width.toFloat(), key.height.toFloat()))
 }
 
