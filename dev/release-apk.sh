@@ -101,7 +101,11 @@ text, n = re.subn(r'<!-- apk:start -->.*?<!-- apk:end -->', lambda _: block, tex
 if n != 1:
     sys.exit('README.md has no apk:start/apk:end block')
 readme.write_text(text, encoding='utf-8')
+# the script behind https://app.madix.org carries the same file name and checksum
+link = pathlib.Path(repo) / 'dev' / 'app-link.sh'
+text = re.sub(r'^APK=.*$', f'APK={name}', link.read_text(encoding='utf-8'), flags=re.M)
+link.write_text(re.sub(r'^SHA=.*$', f'SHA={hashlib.sha256(data).hexdigest()}', text, flags=re.M), encoding='utf-8')
 PY
 
 say "ready: release/$NAME, $(stat -c %s "$REPO/release/$NAME") bytes, SHA-256 $(sha256sum "$REPO/release/$NAME" | cut -d' ' -f1)"
-say "next: commit release/ and README.md with a row in HANDOFF.md, push, then download the README link and compare its SHA-256"
+say "next: commit release/, README.md and dev/app-link.sh with a row in HANDOFF.md, push, then download the README link and compare its SHA-256"
