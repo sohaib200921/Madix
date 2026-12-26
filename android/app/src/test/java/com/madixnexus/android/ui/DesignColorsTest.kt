@@ -156,7 +156,8 @@ class DesignColorsTest {
                 check("${d.name} $mode، الرأس، نص", hero.palette.text, ground, if (head.silk != null) 4.5f else 7f)
                 check("${d.name} $mode، الرأس، ثانوي", hero.palette.textDim, ground, 4.5f)
             }
-            val cards = listOfNotNull(board.hero?.let { "المتصلون" to it }) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r }
+            val cards = listOfNotNull(board.hero?.let { "المتصلون" to it }) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r } +
+                board.cards(false).mapIndexed { i, r -> "الصفحات التعريفية ${i + 1}" to r }
             for ((name, r) in cards) for ((spot, g) in spots(r)) {
                 check("${d.name}، $name، $spot، نص", r.palette.text, g, 4.5f)
                 check("${d.name}، $name، $spot، ثانوي", r.palette.textDim, g, 4.5f)

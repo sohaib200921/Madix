@@ -135,6 +135,8 @@ class OpeningShots {
 
     private companion object {
         val Moments = listOf(0f, 0.4f, 0.9f, 1.6f, 2.4f, 2.7f, 2.9f, 3.1f, 3.7f)
-        val Looks = Designs.all.flatMap { d -> listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.Black).map { d to it } }
+        /** TOUR_DESIGN بأسماء مفصولة بفاصلة يحصرها فيها */
+        val Looks = Designs.all.filter { d -> System.getenv("TOUR_DESIGN")?.split(",")?.contains(d.key) ?: true }
+            .flatMap { d -> listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.Black).map { d to it } }
     }
 }

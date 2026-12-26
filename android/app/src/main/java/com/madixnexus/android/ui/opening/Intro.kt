@@ -350,7 +350,7 @@ private val Packs = listOf(Pack("شهر", "50"), Pack("أسبوع", "15"), Pack(
 @Composable
 private fun BoxScope.CardsScene(pace: Pace) {
     val dark = Theme.c.dark
-    val rich = Theme.design.board?.packs(dark) ?: if (dark) IceNightCards else IceCards
+    val rich = Theme.design.board?.cards(dark) ?: if (dark) IceNightCards else IceCards
     Packs.indices.reversed().forEach { i ->
         val front = i == 0
         // الخلفيتان تخرجان من خلف الأمامية إلى مكانيهما

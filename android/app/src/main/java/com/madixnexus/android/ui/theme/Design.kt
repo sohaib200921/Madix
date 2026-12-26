@@ -135,6 +135,9 @@ class Board(
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
 
+    /** بطاقات الباقات على الصفحة العادية. ما بطاقاته فاتحة لأنها على صفحته الملوّنة ([crown]) تأخذ هنا لون البطاقة الكبيرة */
+    fun cards(dark: Boolean) = if (crown && hero != null) listOf(hero, Rich(hero.palette, hero.ramp), Rich(hero.palette, hero.ramp.reversed())) else packs(dark)
+
     /** بلا بطاقة كبيرة: الأرقام على الصفحة نفسها بين خطوط رفيعة، والرأس اسم بلا صورة، والأجهزة بلا أيقونات */
     val open get() = hero == null && !glass
 
