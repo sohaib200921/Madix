@@ -48,10 +48,16 @@ class Repo(private val api: ApiClient) {
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("login/biometric", body, override = endpoint))
     suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "android"))
     suspend fun biometricRevoke(deviceId: Long) = act("biometric/revoke", mapOf("device_id" to deviceId))
+    /** استعادة كلمة المرور بلا جلسة: null تبدأ، ثم resend وverify وpassword */
+    suspend fun forgot(endpoint: Endpoint, body: Map<String, Any?>, step: String? = null): CodeStep =
+        AppJson.decodeFromJsonElement(CodeStep.serializer(), api.post(if (step == null) "forgot" else "forgot/$step", body, root = true, override = endpoint))
     suspend fun logout() = runCatching { api.post("logout") }
     suspend fun me(): Me = get("me")
     suspend fun account(): Account = get("account")
     suspend fun accountUpdate(body: Map<String, Any?>) = act("account", body)
+    /** تغيير رقم الهاتف أو البريد برموز التحقق: null تبدأ، ثم verify وresend */
+    suspend fun contact(body: Map<String, Any?>, step: String? = null): CodeStep =
+        AppJson.decodeFromJsonElement(CodeStep.serializer(), api.post(if (step == null) "account/contact" else "account/contact/$step", body))
     suspend fun revokeSession(id: Long) = act("account/sessions/$id/revoke")
     suspend fun revokeTrusted(id: Long) = act("account/trusted/$id/revoke")
     /** رمز ربط الحساب ببوت تيليجرام: code وseconds */

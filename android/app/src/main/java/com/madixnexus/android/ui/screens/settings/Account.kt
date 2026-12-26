@@ -108,6 +108,7 @@ fun AccountScreen() {
     var code by rememberSaveable { mutableStateOf<String?>(null) }
     var codeUntil by rememberSaveable { mutableLongStateOf(0L) }
     var unlink by remember { mutableStateOf(false) }
+    var contact by remember { mutableStateOf<Contact?>(null) }
 
     LaunchedEffect(load.data) {
         val a = load.data?.account ?: return@LaunchedEffect
@@ -145,7 +146,8 @@ fun AccountScreen() {
                         app.scope.launch { app.auth.refreshIdentity() }
                     }) {
                         app.repo.accountUpdate(
-                            mapOf("name" to name, "phone" to phone, "email" to email) +
+                            // الرقم والبريد يتغيّران برموز التحقق لا مع الحفظ، إلا في خادم أقدم
+                            (if (load.data?.account?.verifyContact == true) mapOf("name" to name) else mapOf("name" to name, "phone" to phone, "email" to email)) +
                                 if (newPass.isNotBlank()) mapOf("current_password" to current, "new_password" to newPass, "new_password_confirmation" to confirm) else emptyMap(),
                         )
                     }
@@ -169,9 +171,15 @@ fun AccountScreen() {
                 Glass(Modifier.fillMaxWidth()) {
                     Field(name, { name = it }, "الاسم", icon = Lucide.User, error = run.err("name"))
                     Spacer(Modifier.height(12.dp))
-                    Field(phone, { phone = it }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
-                    Spacer(Modifier.height(12.dp))
-                    Field(email, { email = it }, "البريد الإلكتروني", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    if (a.verifyContact) {
+                        ContactBox(Contact.Phone, a.phone) { contact = Contact.Phone }
+                        Spacer(Modifier.height(12.dp))
+                        ContactBox(Contact.Email, a.email) { contact = Contact.Email }
+                    } else {
+                        Field(phone, { phone = it }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
+                        Spacer(Modifier.height(12.dp))
+                        Field(email, { email = it }, "البريد الإلكتروني", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    }
                 }
             }
             item(key = "pass-title") { SectionTitle("كلمة المرور") }
@@ -190,6 +198,9 @@ fun AccountScreen() {
         }
     }
 
+    contact?.let { kind ->
+        ContactDialog(kind, onDismiss = { contact = null }) { loader.refresh(silent = true) }
+    }
     code?.let { value ->
         TelegramCodeSheet(value, codeUntil, load.data?.telegram?.bot.orEmpty(), run.isBusy("tg-code"), onNew = ::newCode, onDismiss = { code = null })
     }

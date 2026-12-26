@@ -64,7 +64,29 @@ data class Info(
     val network: NetworkInfo? = null,
     /** استعادة كلمة المرور متاحة من الموقع (خادم 2.8.0 فأحدث) */
     val forgot: Boolean = false,
+    /** ما تصل به رموز الاستعادة داخل التطبيق: phone وemail؛ null: خادم أقدم، والاستعادة من صفحة الموقع */
+    val recovery: List<String>? = null,
 )
+
+/**
+ * خطوة في تحقق برمز (خادم 2.10.0): استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد.
+ * [flow] رمز الخطوة المختوم يُعاد مع التالية، و[to] وجهة الرمز مخفي وسطها، و[wait] ثوانٍ قبل إعادة الإرسال، و[other] الوجهة المسجّلة الأخرى.
+ */
+@Serializable
+data class CodeStep(
+    val step: String = "",
+    val flow: String = "",
+    val channel: String? = null,
+    val to: String = "",
+    val wait: Int = 60,
+    val sent: Boolean = true,
+    val other: CodeRoute? = null,
+    val username: String = "",
+    val value: String = "",
+    val message: String = "",
+)
+
+@Serializable data class CodeRoute(val channel: String = "", val to: String = "")
 
 @Serializable
 data class LoginResult(
@@ -1080,6 +1102,8 @@ data class AccountInfo(
     @SerialName("last_login_at") val lastLoginAt: String? = null,
     @SerialName("last_login_ip") val lastLoginIp: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    /** الرقم والبريد يتغيّران برموز التحقق لا مع الحفظ (خادم 2.10.0) */
+    @SerialName("verify_contact") val verifyContact: Boolean = false,
 )
 
 @Serializable
@@ -1595,6 +1619,8 @@ data class Employee(
     val permissions: List<String> = emptyList(),
     val routers: List<Long> = emptyList(),
     val self: Boolean = false,
+    /** حساب المستخدم نفسه: رقمه وبريده يتغيّران برموز التحقق (خادم 2.10.0) */
+    @SerialName("contact_locked") val contactLocked: Boolean = false,
 )
 
 @Serializable data class EmployeesList(val items: List<Employee> = emptyList())

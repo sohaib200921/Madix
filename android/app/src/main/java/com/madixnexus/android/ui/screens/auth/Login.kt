@@ -1,10 +1,8 @@
 package com.madixnexus.android.ui.screens.auth
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOutCubic
@@ -15,7 +13,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -112,46 +109,57 @@ import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Endpoint
+import com.madixnexus.android.data.CodeStep
+import com.madixnexus.android.data.Info
 import com.madixnexus.android.data.NetworkChoice
 import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ButtonShape
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.CodeFace
 import com.madixnexus.android.ui.components.CodeField
+import com.madixnexus.android.ui.components.Faces
 import com.madixnexus.android.ui.components.Faded
 import com.madixnexus.android.ui.components.Field
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Pane
+import com.madixnexus.android.ui.components.PassedFace
+import com.madixnexus.android.ui.components.PassedRow
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Sheet
 import com.madixnexus.android.ui.components.Stretched
 import com.madixnexus.android.ui.components.Tag
 import com.madixnexus.android.ui.components.Tone
+import com.madixnexus.android.ui.components.codeAnswer
 import com.madixnexus.android.ui.components.findActivity
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.gleam
 import com.madixnexus.android.ui.components.motionAllowed
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.target
 import com.madixnexus.android.ui.components.well
 import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.modeFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import java.time.Year
 
 /*
  * شاشة الدخول: الشعار واسم المنتج فوق الجليد، وتحتهما بطاقة زجاجية واحدة تتبدّل خطواتها بداخلها
- * (الدخول، ثم اختيار الشبكة، ثم رمز التحقق). حين يزيد عرض الشاشة عن ارتفاعها: الشعار في جهة والبطاقة في الأخرى.
+ * (الدخول، ثم اختيار الشبكة، ثم رمز التحقق، أو استعادة كلمة المرور). حين يزيد عرض الشاشة عن ارتفاعها: الشعار في جهة والبطاقة في الأخرى.
  * لغة هذه الشاشة وحدها تتبدّل بين العربية والإنجليزية، ورسائل الخادم تصل بنفس اللغة.
  */
 
-private enum class Step { Credentials, Choose, Code }
+/** بعد Code خطوات الاستعادة: الحساب، ثم رمزه، ثم وجه النجاح، ثم كلمة المرور، ثم وجه انتهائها */
+private enum class Step { Credentials, Choose, Code, Find, Reset, Proven, Renew, Renewed }
 
 /** قائمة الشبكات تبقى بعد تدوير الشاشة، كالخطوة نفسها */
 private val NetworksSaver = Saver<List<NetworkChoice>, String>(
@@ -163,7 +171,7 @@ private val NetworksSaver = Saver<List<NetworkChoice>, String>(
 // النصوص بالعربية والإنجليزية
 // ---------------------------------------------------------------------
 
-private class Copy(
+internal class Copy(
     val en: Boolean,
     val title: String, val intro: String, val signIn: String, val noAccount: String, val signup: String,
     val username: String, val usernameHint: String, val password: String, val passwordHint: String,
@@ -233,7 +241,7 @@ private val English = Copy(
 // ---------------------------------------------------------------------
 
 /** مقاسات تتبع الشاشة: هاتف، وهاتف قصير، وعرض أكبر من الارتفاع، ولوحي */
-private class Sizes(width: Dp, height: Dp) {
+internal class Sizes(width: Dp, height: Dp) {
     /** الشعار بجانب البطاقة لا فوقها */
     val side = width >= 600.dp && width > height
     val low = height < 740.dp
@@ -257,6 +265,7 @@ fun LoginScreen() {
     val focus = LocalFocusManager.current
     val haptic = LocalHapticFeedback.current
     val copy = if (s.loginLang == "en") English else Arabic
+    val more = if (copy.en) RecoveryCopy.English else RecoveryCopy.Arabic
     val dark = Theme.c.dark
 
     var username by rememberSaveable { mutableStateOf(s.lastUsername) }
@@ -271,14 +280,18 @@ fun LoginScreen() {
     var userMissing by remember { mutableStateOf(false) }
     var passMissing by remember { mutableStateOf(false) }
     var serverSheet by remember { mutableStateOf(false) }
+    // بعد كلمة المرور الجديدة: الاسم مكتوب، والكتابة في كلمة المرور
+    var enter by remember { mutableStateOf(false) }
     val userFocus = remember { FocusRequester() }
     val passFocus = remember { FocusRequester() }
     val bio = s.bio
     val bioUsable = bio != null && Biometric.available(context)
-    // رابط «نسيت كلمة المرور؟» يظهر فقط حين تكون الاستعادة متاحة على الخادم
-    val forgot by produceState(false, s.server) {
-        value = runCatching { app.repo.info(Endpoint(s.server, null, null), root = true).forgot }.getOrDefault(false)
+    val recovery = rememberSaveable(saver = Recovery.Saver) { Recovery() }
+    // رابط «نسيت كلمة المرور؟» يظهر فقط حين تكون الاستعادة متاحة على الخادم. وخادم أقدم من 2.10.0 استعادته من صفحة الموقع
+    val info by produceState<Info?>(null, s.server) {
+        value = runCatching { app.repo.info(Endpoint(s.server, null, null), root = true) }.getOrNull()
     }
+    val channels = info?.recovery ?: listOf("phone", "email")
 
     fun fail(message: String, fallback: String? = null) {
         error = copy.say(message, fallback)
@@ -339,14 +352,74 @@ fun LoginScreen() {
 
     fun backToCredentials() {
         step = Step.Credentials; tenant = null; code = ""; error = null
+        recovery.clearPasswords()
+    }
+
+    /** من خطوة الرمز إلى التي قبلها: هاتف أو بريد آخر */
+    fun back() = if (step == Step.Reset) { step = Step.Find; error = null } else backToCredentials()
+
+    fun forgotten() {
+        if (info?.recovery == null) {
+            if (!Launch.web(context, s.server.trimEnd('/') + "/auth/forgot")) fail("تعذّر فتح المتصفح.")
+            return
+        }
+        focus.clearFocus()
+        step = Step.Find; error = null; userMissing = false; passMissing = false; recovery.contactMissing = false
+    }
+
+    fun over(message: String) {
+        step = Step.Find
+        fail(message)
+    }
+
+    /** طلب من طلبات الاستعادة: null يرسل الرمز أول مرة. ما انتهت مهلته يعود إلى أوله */
+    fun recover(path: String?, body: Map<String, Any?>, onError: (String) -> Unit = ::fail, onDone: (CodeStep) -> Unit) {
+        if (busy) return
+        busy = true; error = null
+        scope.launch {
+            try {
+                onDone(app.repo.forgot(Endpoint(s.server, null, null, s.loginLang), body, path))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (e is ApiException && e.restart) over(e.friendly()) else onError(e.friendly())
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun findAccount() {
+        userMissing = username.isBlank()
+        recovery.contactMissing = recovery.contact.isBlank()
+        if (userMissing || recovery.contactMissing) return
+        focus.clearFocus()
+        recover(null, mapOf("username" to username.trim(), "contact" to recovery.contact.trim())) { recovery.note = null; recovery.sent(it); step = Step.Reset }
+    }
+
+    fun savePassword() {
+        recovery.passwordMissing = recovery.password.isBlank()
+        recovery.confirmMissing = !recovery.passwordMissing && recovery.confirm.isBlank()
+        if (recovery.passwordMissing || recovery.confirmMissing) return
+        focus.clearFocus()
+        recover("password", mapOf("flow" to recovery.proven.flow, "password" to recovery.password, "password_confirmation" to recovery.confirm)) {
+            username = it.username; password = ""; step = Step.Renewed
+            recovery.clearPasswords()
+        }
     }
 
     LaunchedEffect(bioUsable) {
         app.opening.await()
         if (bioUsable && !app.auth.manualLogout) biometric()
     }
+    LaunchedEffect(enter, step) {
+        if (enter && step == Step.Credentials) {
+            enter = false
+            val _ = runCatching { passFocus.requestFocus() }
+        }
+    }
     // زر الرجوع في الهاتف يعود إلى أول خطوة بدل إغلاق التطبيق
-    BackHandler(step != Step.Credentials) { if (!busy) backToCredentials() }
+    BackHandler(step != Step.Credentials) { if (!busy) back() }
 
     Backdrop {
         CompositionLocalProvider(LocalLayoutDirection provides if (copy.en) LayoutDirection.Ltr else LayoutDirection.Rtl) {
@@ -362,24 +435,33 @@ fun LoginScreen() {
                 }
                 val card = @Composable {
                     Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(z.pad)) {
-                        AnimatedContent(
-                            targetState = step,
-                            transitionSpec = { fadeIn(tween(320, delayMillis = 90)) togetherWith fadeOut(tween(160)) using SizeTransform(clip = false) },
-                            label = "step",
-                        ) { st ->
-                            Column(Modifier.fillMaxWidth()) {
-                                when (st) {
-                                    Step.Credentials -> Credentials(
-                                        z, copy,
-                                        username = username, onUsername = { username = it; userMissing = false; error = null },
-                                        password = password, onPassword = { password = it; passMissing = false; error = null },
-                                        userMissing = userMissing, passMissing = passMissing, userFocus = userFocus, passFocus = passFocus,
-                                        keep = keep, onKeep = { keep = it }, forgot = forgot, busy = busy, bio = bioUsable, error = error,
-                                        onForgot = { if (!Launch.web(context, s.server.trimEnd('/') + "/auth/forgot")) fail("تعذّر فتح المتصفح.") },
-                                        onSubmit = ::submit, onBio = ::biometric,
-                                    )
-                                    Step.Choose -> Choose(z, copy, networks, busy, error, onPick = { n -> tenant = n.slug; submit() })
-                                    Step.Code -> Code(z, copy, code, { code = it; error = null }, busy, error, onSubmit = ::submit)
+                        Faces(step) { st ->
+                            when (st) {
+                                Step.Credentials -> Credentials(
+                                    z, copy,
+                                    username = username, onUsername = { username = it; userMissing = false; error = null },
+                                    password = password, onPassword = { password = it; passMissing = false; error = null },
+                                    userMissing = userMissing, passMissing = passMissing, userFocus = userFocus, passFocus = passFocus,
+                                    keep = keep, onKeep = { keep = it }, forgot = info?.let { it.forgot || !it.recovery.isNullOrEmpty() } == true, busy = busy, bio = bioUsable, error = error,
+                                    onForgot = ::forgotten, onSubmit = ::submit, onBio = ::biometric,
+                                )
+                                Step.Choose -> Choose(z, copy, networks, busy, error, onPick = { n -> tenant = n.slug; submit() })
+                                Step.Code -> Code(z, copy, code, { code = it; error = null }, busy, error, onSubmit = ::submit)
+                                Step.Find -> FindAccount(z, copy, more, channels, recovery, username, { username = it; userMissing = false; error = null }, userMissing, busy, error, onSubmit = ::findAccount)
+                                Step.Reset -> CodeFace(
+                                    if (recovery.sent.channel == "email") more.checkEmail else more.checkPhone, recovery.sent.target, more.code, recovery.until, recovery.note, other = null, sending = busy,
+                                    onAgain = { recover("resend", mapOf("flow" to recovery.sent.flow), onError = { recovery.note = copy.say(it) }) { recovery.sent(it); recovery.note = it.message } },
+                                    onOther = {},
+                                    check = { typed ->
+                                        codeAnswer({ copy.say(it) }, ::over) { recovery.proven = app.repo.forgot(Endpoint(s.server, null, null, s.loginLang), mapOf("flow" to recovery.sent.flow, "code" to typed), "verify") }
+                                    },
+                                    onPassed = { step = Step.Proven },
+                                )
+                                Step.Proven -> PassedFace(more.code.verified, recovery.rows(more, copy.username), more.next) { step = Step.Renew }
+                                Step.Renew -> NewPassword(z, copy, more, recovery, busy, error, onType = { error = null }, onSubmit = ::savePassword)
+                                Step.Renewed -> PassedFace(more.changed, listOf(PassedRow(Lucide.CircleUser, copy.username, username)), copy.signIn) {
+                                    backToCredentials()
+                                    enter = true
                                 }
                             }
                         }
@@ -387,8 +469,12 @@ fun LoginScreen() {
                 }
                 // تحت البطاقة: حساب جديد، أو الرجوع إلى أول خطوة
                 val under = @Composable {
-                    if (step == Step.Credentials) Capsule(copy.noAccount, copy.signup) { if (!Launch.web(context, BuildConfig.SIGNUP_URL)) fail("تعذّر فتح المتصفح.") }
-                    else Capsule(null, copy.back) { if (!busy) backToCredentials() }
+                    when (step) {
+                        Step.Credentials -> Capsule(copy.noAccount, copy.signup) { if (!Launch.web(context, BuildConfig.SIGNUP_URL)) fail("تعذّر فتح المتصفح.") }
+                        Step.Reset -> Capsule(null, more.otherContact) { if (!busy) back() }
+                        Step.Renewed -> Unit
+                        else -> Capsule(null, copy.back) { if (!busy) backToCredentials() }
+                    }
                 }
                 if (z.side) SideLayout(z, copy, room, { serverSheet = true }, bar, card, under) else TallLayout(z, room, { serverSheet = true }, bar, card, under)
             }
@@ -570,7 +656,7 @@ private fun Capsule(prompt: String?, action: String, onClick: () -> Unit) {
 // ---------------------------------------------------------------------
 
 @Composable
-private fun Heading(z: Sizes, title: String, intro: String) {
+internal fun Heading(z: Sizes, title: String, intro: String) {
     val c = Theme.c
     Text(title, style = Theme.t.display.copy(fontSize = z.title, lineHeight = z.title * 1.4f), color = c.text)
     Spacer(Modifier.height(3.dp))
@@ -586,54 +672,60 @@ private fun Credentials(
     keep: Boolean, onKeep: (Boolean) -> Unit, forgot: Boolean, busy: Boolean, bio: Boolean, error: String?,
     onForgot: () -> Unit, onSubmit: () -> Unit, onBio: () -> Unit,
 ) {
-    Heading(z, copy.title, copy.intro)
-    Entry(z, username, onUsername, copy.username, Lucide.User, if (userMissing) copy.usernameHint else null, userFocus, imeAction = ImeAction.Next, onIme = { val _ = runCatching { passFocus.requestFocus() } })
-    Spacer(Modifier.height(z.gap))
-    Entry(z, password, onPassword, copy.password, Lucide.Lock, if (passMissing) copy.passwordHint else null, passFocus, reveal = copy.showPassword to copy.hidePassword, imeAction = ImeAction.Done, onIme = onSubmit)
-    Row(Modifier.fillMaxWidth().padding(top = z.gap), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Remember(copy.remember, keep, onKeep)
-        if (forgot) {
-            Text(
-                copy.forgot, style = Theme.t.bodyStrong.copy(fontSize = 14.sp), color = Theme.c.primary, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable(haptic = false, onClick = onForgot).padding(horizontal = 6.dp, vertical = 8.dp),
-            )
+    Column(Modifier.fillMaxWidth()) {
+        Heading(z, copy.title, copy.intro)
+        Entry(z, username, onUsername, copy.username, Lucide.User, if (userMissing) copy.usernameHint else null, userFocus, imeAction = ImeAction.Next, onIme = { val _ = runCatching { passFocus.requestFocus() } })
+        Spacer(Modifier.height(z.gap))
+        Entry(z, password, onPassword, copy.password, Lucide.Lock, if (passMissing) copy.passwordHint else null, passFocus, reveal = copy.showPassword to copy.hidePassword, imeAction = ImeAction.Done, onIme = onSubmit)
+        Row(Modifier.fillMaxWidth().padding(top = z.gap), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Remember(copy.remember, keep, onKeep)
+            if (forgot) {
+                Text(
+                    copy.forgot, style = Theme.t.bodyStrong.copy(fontSize = 14.sp), color = Theme.c.primary, maxLines = 1,
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).pressable(haptic = false, onClick = onForgot).padding(horizontal = 6.dp, vertical = 8.dp),
+                )
+            }
         }
-    }
-    Alert(error)
-    Row(Modifier.fillMaxWidth().padding(top = if (z.low) 12.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(copy.signIn, onSubmit, Modifier.weight(1f), loading = busy, height = z.field - 2.dp)
-        if (bio) {
-            Box(
-                Modifier.size(z.field - 2.dp).glass(ButtonShape, Pane.Lit).clip(ButtonShape).pressable(enabled = !busy, onClick = onBio),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.Fingerprint, copy.bio, tint = Theme.c.primary, modifier = Modifier.size(28.dp)) }
+        Alert(error)
+        Row(Modifier.fillMaxWidth().padding(top = if (z.low) 12.dp else 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(copy.signIn, onSubmit, Modifier.weight(1f), loading = busy, height = z.field - 2.dp)
+            if (bio) {
+                Box(
+                    Modifier.size(z.field - 2.dp).glass(ButtonShape, Pane.Lit).clip(ButtonShape).pressable(enabled = !busy, onClick = onBio),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Lucide.Fingerprint, copy.bio, tint = Theme.c.primary, modifier = Modifier.size(28.dp)) }
+            }
         }
     }
 }
 
 @Composable
 private fun Choose(z: Sizes, copy: Copy, networks: List<NetworkChoice>, busy: Boolean, error: String?, onPick: (NetworkChoice) -> Unit) {
-    Heading(z, copy.chooseTitle, copy.chooseIntro)
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        networks.forEach { n -> NetworkRow(copy, n, enabled = !busy && n.usable) { onPick(n) } }
+    Column(Modifier.fillMaxWidth()) {
+        Heading(z, copy.chooseTitle, copy.chooseIntro)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            networks.forEach { n -> NetworkRow(copy, n, enabled = !busy && n.usable) { onPick(n) } }
+        }
+        Alert(error)
     }
-    Alert(error)
 }
 
 @Composable
 private fun Code(z: Sizes, copy: Copy, code: String, onCode: (String) -> Unit, busy: Boolean, error: String?, onSubmit: () -> Unit) {
-    Heading(z, copy.codeTitle, copy.codeIntro)
-    CodeField(code, onCode, Modifier.fillMaxWidth().semantics { contentDescription = copy.codeLabel }, failed = error != null, onDone = onSubmit)
-    Alert(error)
-    Button(copy.verify, onSubmit, Modifier.fillMaxWidth().padding(top = if (z.low) 14.dp else 20.dp), loading = busy, enabled = code.length >= 6, height = z.field - 2.dp)
+    Column(Modifier.fillMaxWidth()) {
+        Heading(z, copy.codeTitle, copy.codeIntro)
+        CodeField(code, onCode, Modifier.fillMaxWidth().semantics { contentDescription = copy.codeLabel }, failed = error != null, onDone = onSubmit)
+        Alert(error)
+        Button(copy.verify, onSubmit, Modifier.fillMaxWidth().padding(top = if (z.low) 14.dp else 20.dp), loading = busy, enabled = code.length >= 6, height = z.field - 2.dp)
+    }
 }
 
 /** حقل غائر في الزجاج: تسميته بداخله، وتصغر وتصعد حين يُكتب فيه */
 @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
 @Composable
-private fun Entry(
+internal fun Entry(
     z: Sizes, value: String, onValue: (String) -> Unit, label: String, icon: ImageVector, error: String?, requester: FocusRequester,
-    reveal: Pair<String, String>? = null, imeAction: ImeAction, onIme: () -> Unit,
+    reveal: Pair<String, String>? = null, keyboard: KeyboardType = KeyboardType.Ascii, imeAction: ImeAction, onIme: () -> Unit,
 ) {
     val c = Theme.c
     var focused by remember { mutableStateOf(false) }
@@ -658,7 +750,7 @@ private fun Entry(
                 textStyle = text.copy(color = c.text, textAlign = if (rtl) TextAlign.Right else TextAlign.Left, textDirection = TextDirection.Content),
                 cursorBrush = SolidColor(c.primary),
                 visualTransformation = if (reveal != null && !shown) PasswordVisualTransformation('\u2022') else VisualTransformation.None,
-                keyboardOptions = KeyboardOptions(keyboardType = if (reveal != null) KeyboardType.Password else KeyboardType.Ascii, imeAction = imeAction, autoCorrectEnabled = false),
+                keyboardOptions = KeyboardOptions(keyboardType = if (reveal != null) KeyboardType.Password else keyboard, imeAction = imeAction, autoCorrectEnabled = false),
                 keyboardActions = KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
                 decorationBox = { inner ->
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
@@ -717,7 +809,7 @@ private fun Remember(label: String, checked: Boolean, onChange: (Boolean) -> Uni
 
 /** رسالة خطأ من الخادم أو الاتصال، تظهر وتختفي بهدوء */
 @Composable
-private fun Alert(message: String?) {
+internal fun Alert(message: String?) {
     // آخر رسالة تبقى ظاهرة وهي تختفي
     val last = remember { arrayOf("") }
     if (message != null) last[0] = message

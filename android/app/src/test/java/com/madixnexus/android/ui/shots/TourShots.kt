@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -818,7 +817,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
             if (screen.first == "quick-turn") compose.onNodeWithContentDescription("الاختصارات").performTouchInput { cancel() }
             if (System.getenv("TOUR_TEXTS") != null) File("build/shots/$place/$folder/${screen.first}.tsv").writeText(places())
-            val texts = texts()
+            val texts = compose.texts()
             // سطر واحد لكل ملاحظة: كتل الأوامر طويلة
             fun StringBuilder.note(s: String) = appendLine("${screen.first}: ${s.replace('\n', ' ').take(180)}")
             texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.note(it) }
@@ -826,7 +825,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
             texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
             // هاتف المعاينة المصغّر مرسوم فيه القائمة فوق الصفحة، بلا طبقة تفصلهما
-            if (screen.first != "designs-menu") overlaps().distinct().forEach { piled.note(it) }
+            if (screen.first != "designs-menu") compose.overlaps().distinct().forEach { piled.note(it) }
             if (source in Canned && !offline) moveTo(LocalServer.URL)
         }
         // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
@@ -901,52 +900,6 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 listOf(box.left, box.top, box.right, box.bottom, size, style.fontWeight?.weight ?: 400, r.layoutInput.text.text.replace(Regex("\\s+"), " ")).joinToString("\t")
             }
             .joinToString("\n")
-    }
-
-    /**
-     * نصّان مرسومان فوق بعضهما. ما يمر تحت شريط ثابت أو قائمة مفتوحة فوقه ليس تداخلاً: يُقارن ما في منطقة التمرير نفسها وحده،
-     * وما هو خارجها كلها (الرأس والشريط السفلي) مع بعضه. والحقل نفسه عقدة تشمل عنوانه، فلا يُحسب.
-     */
-    private fun overlaps(): List<String> {
-        val nodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes()
-        val top = nodes.lastOrNull()?.root
-        fun area(n: SemanticsNode): Int = generateSequence(n.parent) { it.parent }.firstOrNull {
-            SemanticsProperties.VerticalScrollAxisRange in it.config || SemanticsProperties.HorizontalScrollAxisRange in it.config || SemanticsProperties.PaneTitle in it.config
-        }?.id ?: -1
-        // القائمة الجانبية المغلقة خارج الشاشة، ونصوصها تتجمع عند حافتها
-        val wide = 0f..<(top?.let { r -> compose.onAllNodes(isRoot()).fetchSemanticsNodes().firstOrNull { it.root === r } }?.size?.width?.toFloat() ?: 0f)
-        // ما تغطيه بطاقة أمامه كله، كبطاقات الرزمة الخلفية
-        fun covered(n: SemanticsNode) = generateSequence(n) { it.parent }.any { SemanticsProperties.HideFromAccessibility in it.config }
-        val seen = nodes.filter { it.root === top && !covered(it) && SemanticsProperties.EditableText !in it.config && it.positionInRoot.x in wide && it.boundsInRoot.width > 2f && it.boundsInRoot.height > 2f }.map { n ->
-            val out = mutableListOf<TextLayoutResult>()
-            val _ = n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
-            Triple(n, area(n), out.firstOrNull()?.layoutInput?.text?.text.orEmpty())
-        }.filter { it.third.isNotBlank() }
-        return seen.flatMapIndexed { i, (a, where, text) ->
-            seen.drop(i + 1).filter { (b, other, _) ->
-                val over = a.boundsInRoot.intersect(b.boundsInRoot)
-                where == other && over.width > 3f && over.height > 0.3f * minOf(a.boundsInRoot.height, b.boundsInRoot.height)
-            }.map { "$text فوق ${it.third}" }
-        }
-    }
-
-    private fun texts(): List<TextLayoutResult> =
-        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
-            .fetchSemanticsNodes()
-            .mapNotNull { node ->
-                val out = mutableListOf<TextLayoutResult>()
-                val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
-                out.firstOrNull()
-            }
-
-    /** المنقوط، والمقطوع بلا نقاط لأن سطوره أكثر من المسموح */
-    private fun cutOff(r: TextLayoutResult) = r.didOverflowHeight || (0 until r.lineCount).any { r.isLineEllipsized(it) }
-
-    /** كلمة انقسمت بين سطرين لأن مكانها أضيق منها */
-    private fun brokenWord(r: TextLayoutResult): String? {
-        val text = r.layoutInput.text.text
-        val at = (0 until r.lineCount - 1).map { r.getLineEnd(it) }.firstOrNull { it in 1 until text.length && text[it - 1].isLetter() && text[it].isLetter() } ?: return null
-        return "${text.take(at)}|${text.drop(at)}"
     }
 
     /** قيم حقول من سطر واحد أعرض من مكانها الظاهر، كرقم اختفى خلف وحدته */

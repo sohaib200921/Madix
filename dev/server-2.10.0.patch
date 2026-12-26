@@ -1,0 +1,2901 @@
+diff --git a/FEATURES.md b/FEATURES.md
+index f39345a..15f8e34 100644
+--- a/FEATURES.md
++++ b/FEATURES.md
+@@ -440,6 +440,12 @@
+   - 28 عملية كانت تظهر برمزها في سجل العمليات صار لها اسم.
+   - تنبيه الاشتراكات التي تقترب من نهايتها بصيغة عربية صحيحة لكل عدد.
+ 
++### الإصدار 2.10.0 (بلا ترحيل لقاعدة البيانات)
++- **استعادة كلمة المرور:** اسم المستخدم مع رقم الهاتف أو البريد الإلكتروني المسجّل في الحساب، والرمز يصل إلى ما كُتب منهما. من الموقع، ومن داخل تطبيق الأندرويد 3.2.0 بلا متصفح.
++- **تغيير رقم الهاتف أو البريد من «حسابي»:** رمز إلى الرقم المسجّل أولاً، ثم رمز إلى الرقم الجديد. من لم يعد عنده رقمه يختار بريده المسجّل، ومن لا رقم له ولا بريد يؤكد بكلمة مروره. حفظ الحساب العادي لا يغيّرهما، والمدير يعدّل بيانات غيره من الموظفين كما كان.
++- **بطاقة رمز التحقق:** ستة مربعات تدور في حلقة أثناء التحقق، ثم تصل بينها خطوط خضراء وتجتمع في علامة صح، وإعادة الإرسال بعد دقيقة. تشمل تأكيد الهاتف عند التسجيل.
++- **رموز البريد** تخرج من بريد المنصة المضبوط في لوحة المنصة، ورموز الهاتف من بوابة رسائلها.
++
+ ## 7. ترتيب التنفيذ
+ 
+ | المرحلة | المحتوى |
+diff --git a/app/Controllers/AccountController.php b/app/Controllers/AccountController.php
+index 4dc367d..0fc812a 100644
+--- a/app/Controllers/AccountController.php
++++ b/app/Controllers/AccountController.php
+@@ -11,6 +11,7 @@ use App\Core\Response;
+ use App\Core\Session;
+ use App\Permissions;
+ use App\Core\Settings;
++use App\Services\ContactChange;
+ use App\Services\TelegramActions;
+ use App\Services\TelegramStaff;
+ use App\Services\Totp;
+@@ -118,8 +119,11 @@ final class AccountController extends Controller
+             'theme' => 'required|in:system,light,dark,black',
+         ], ['name' => 'الاسم', 'phone' => 'الهاتف', 'email' => 'البريد الإلكتروني', 'theme' => 'المظهر']);
+ 
++        if ($blocked = ContactChange::blocked($request, $user, 'يتغيّر من زر «تغيير» بجانبه.')) {
++            return $this->backWithErrors($request, $blocked, '/account');
++        }
+         $update = [
+-            'name' => $data['name'], 'phone' => $data['phone'], 'email' => $data['email'],
++            'name' => $data['name'],
+             // الوضع فاتح ما لم يُختر الداكن: «حسب الجهاز» لم يعد خياراً
+             'theme' => in_array($data['theme'], ['dark', 'black'], true) ? $data['theme'] : 'light', 'updated_at' => now(),
+         ];
+@@ -156,6 +160,28 @@ final class AccountController extends Controller
+         return $this->ok('تم حفظ بيانات الحساب.', '/account');
+     }
+ 
++    /** تغيير رقم الهاتف أو البريد: رمز إلى المسجّل حالياً ثم رمز إلى الجديد (نافذة الرمز في الصفحة) */
++    public function contactStart(Request $request): Response
++    {
++        return $this->contact(ContactChange::start($request, Auth::user()));
++    }
++
++    public function contactVerify(Request $request): Response
++    {
++        return $this->contact(ContactChange::verify($request, Auth::user()));
++    }
++
++    public function contactResend(Request $request): Response
++    {
++        return $this->contact(ContactChange::resend($request, Auth::user()));
++    }
++
++    /** @param array{0:array, 1:int} $result */
++    private function contact(array $result): Response
++    {
++        return json_response($result[0], $result[1]);
++    }
++
+     /** تفعيل الدخول بالبصمة على جهاز (من التطبيق) */
+     public function deviceEnroll(Request $request): Response
+     {
+diff --git a/app/Controllers/AdminMailController.php b/app/Controllers/AdminMailController.php
+index a1aa20b..58af74c 100644
+--- a/app/Controllers/AdminMailController.php
++++ b/app/Controllers/AdminMailController.php
+@@ -147,7 +147,7 @@ final class AdminMailController extends Controller
+             return Response::text('قالب غير معروف.', 404);
+         }
+         [$subject, $text, $rows, $button, $label] = $this->sampleWith($request, $tpl);
+-        return Response::text(PlatformMail::html($subject, $text, $button, $label, $rows, $tpl === 'invoice' || $tpl === 'transfer'), 200, 'text/html; charset=UTF-8');
++        return Response::text(PlatformMail::html($subject, $text, $button, $label, $rows, in_array($tpl, ['invoice', 'transfer', 'code'], true)), 200, 'text/html; charset=UTF-8');
+     }
+ 
+     private static function knownTemplate(string $tpl): bool
+@@ -202,7 +202,7 @@ final class AdminMailController extends Controller
+                 return json_response(['ok' => false, 'message' => 'اضبط خادم البريد واحفظه أولاً.'], 422);
+             }
+             [$subject, $text, $rows, $button, $label] = $this->sampleWith($request, $tpl);
+-            $r = PlatformMail::deliver('test', null, $to, 'تجربة: ' . $subject, $text, $button, $label, $rows, $tpl === 'invoice' || $tpl === 'transfer', $this->adminId());
++            $r = PlatformMail::deliver('test', null, $to, 'تجربة: ' . $subject, $text, $button, $label, $rows, in_array($tpl, ['invoice', 'transfer', 'code'], true), $this->adminId());
+         } else {
+             $with = [];
+             foreach (['host', 'port', 'secure', 'user', 'pass', 'from', 'from_name'] as $k) {
+diff --git a/app/Controllers/EmployeeController.php b/app/Controllers/EmployeeController.php
+index ddfebdd..119040b 100644
+--- a/app/Controllers/EmployeeController.php
++++ b/app/Controllers/EmployeeController.php
+@@ -10,6 +10,7 @@ use App\Core\HttpException;
+ use App\Core\Request;
+ use App\Core\Response;
+ use App\Permissions;
++use App\Services\ContactChange;
+ 
+ final class EmployeeController extends Controller
+ {
+@@ -85,15 +86,15 @@ final class EmployeeController extends Controller
+             throw new HttpException(403, 'لا يمكن تعديل حساب المالك.');
+         }
+         $data = $this->validated($request, $emp);
++        // رقم الموظف نفسه وبريده يتغيّران برمز تحقق من صفحة «حسابي»، لا من هنا
++        $self = (int) $emp['id'] === Auth::id() && !Auth::impersonating();
++        if ($self && ($blocked = ContactChange::blocked($request, $emp))) {
++            return $this->backWithErrors($request, $blocked, '/employees/' . $emp['id'] . '/edit');
++        }
+ 
+-        DB::transaction(function () use ($emp, $data, $request) {
+-            $update = [
+-                'name'       => $data['name'],
+-                'username'   => $data['username'],
+-                'phone'      => $data['phone'],
+-                'email'      => $data['email'],
+-                'updated_at' => now(),
+-            ];
++        DB::transaction(function () use ($emp, $data, $request, $self) {
++            $update = ['name' => $data['name'], 'username' => $data['username'], 'updated_at' => now()]
++                + ($self ? [] : ['phone' => $data['phone'], 'email' => $data['email']]);
+             $bump = false;
+             if (!$emp['is_owner']) {
+                 $update['role_preset'] = $data['role_preset'];
+diff --git a/app/Controllers/MobileAuthController.php b/app/Controllers/MobileAuthController.php
+index 0ef7a8b..f95f1e3 100644
+--- a/app/Controllers/MobileAuthController.php
++++ b/app/Controllers/MobileAuthController.php
+@@ -14,6 +14,7 @@ use App\Core\Response;
+ use App\Core\Settings;
+ use App\Core\Tenant;
+ use App\Core\Throttle;
++use App\Services\ContactChange;
+ use App\Services\Prefs;
+ use App\Services\TelegramActions;
+ use App\Services\TelegramStaff;
+@@ -188,6 +189,8 @@ final class MobileAuthController extends Controller
+                 'is_owner' => (bool) $emp['is_owner'], 'two_factor' => TwoFactor::enabled($emp),
+                 'last_login_at' => $emp['last_login_at'], 'last_login_ip' => $emp['last_login_ip'], 'created_at' => $emp['created_at'],
+                 'sounds' => (bool) Prefs::get('sounds', null, $emp),
++                // الرقم والبريد يتغيّران برمز تحقق (account/contact)، لا مع حفظ الحساب
++                'verify_contact' => true,
+             ],
+             'sessions' => $tokens,
+             'trusted' => $trusted,
+@@ -235,7 +238,10 @@ final class MobileAuthController extends Controller
+             'phone' => 'nullable|max:30',
+             'email' => 'nullable|email|max:120',
+         ], ['name' => 'الاسم', 'phone' => 'الهاتف', 'email' => 'البريد الإلكتروني']);
+-        $update = ['name' => $d['name'], 'phone' => $d['phone'] !== null ? latin_digits((string) $d['phone']) : null, 'email' => $d['email'], 'updated_at' => now()];
++        if ($blocked = ContactChange::blocked($request, $emp)) {
++            return json_response(['ok' => false, 'message' => (string) reset($blocked), 'errors' => $blocked], 422);
++        }
++        $update = ['name' => $d['name'], 'updated_at' => now()];
+         $newPass = (string) $request->input('new_password', '');
+         $changed = false;
+         if ($newPass !== '') {
+@@ -269,6 +275,22 @@ final class MobileAuthController extends Controller
+         return json_response($out);
+     }
+ 
++    /** تغيير رقم الهاتف أو البريد: رمز إلى المسجّل حالياً ثم رمز إلى الجديد */
++    public function contactStart(Request $request): Response
++    {
++        return json_response(...ContactChange::start($request, Auth::user()));
++    }
++
++    public function contactVerify(Request $request): Response
++    {
++        return json_response(...ContactChange::verify($request, Auth::user()));
++    }
++
++    public function contactResend(Request $request): Response
++    {
++        return json_response(...ContactChange::resend($request, Auth::user()));
++    }
++
+     public function sessionRevoke(Request $request, int $id): Response
+     {
+         $ok = AppTokens::revoke((int) Auth::id(), $id);
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index 6719dde..c46c811 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -135,6 +135,7 @@ final class MobileController extends Controller
+ 
+     public function info(Request $request): Response
+     {
++        $recovery = \App\Platform\Recovery::channels();
+         return json_response([
+             'ok'       => true,
+             'platform' => Brand::onPlatform(),
+@@ -143,8 +144,9 @@ final class MobileController extends Controller
+             'login'    => Brand::onPlatform() && \App\Core\Tenant::slug() === null ? 'platform' : 'network',
+             'features' => self::features(),
+             'version'  => APP_VERSION,
+-            // رابط «نسيت كلمة المرور؟» في شاشة الدخول: صفحة الاستعادة على الموقع تعمل برسائل SMS للمنصة
+-            'forgot'   => \App\Core\Platform::enabled() && \App\Platform\PlatformSms::enabled('reset'),
++            // «نسيت كلمة المرور؟» في شاشة الدخول: forgot لصفحة الموقع (التطبيقات القديمة)، وrecovery لما تعمل به الاستعادة داخل التطبيق
++            'forgot'   => $recovery !== [],
++            'recovery' => $recovery,
+             'network'  => Brand::onPlatform() ? ['name' => Brand::NAME, 'logo' => '', 'currency' => '', 'phone' => '', 'primary' => '#2453d6', 'accent' => '#5383ff', 'oled' => Theme::current()['oled'] === '1', 'backdrop' => self::backdrop()] : $this->network($request),
+         ]);
+     }
+diff --git a/app/Controllers/MobileOpsController.php b/app/Controllers/MobileOpsController.php
+index b5c724e..dc4b75a 100644
+--- a/app/Controllers/MobileOpsController.php
++++ b/app/Controllers/MobileOpsController.php
+@@ -675,6 +675,8 @@ final class MobileOpsController extends Controller
+             'permissions' => $e['is_owner'] ? Permissions::all() : array_values(DB::column('SELECT permission FROM employee_permissions WHERE employee_id = ?', [$id])),
+             'routers' => array_map('intval', DB::column('SELECT router_id FROM employee_routers WHERE employee_id = ?', [$id])),
+             'self' => (int) $e['id'] === Auth::id(),
++            // رقم الموظف نفسه وبريده يتغيّران من «الحساب» برمز تحقق
++            'contact_locked' => (int) $e['id'] === Auth::id(),
+         ]]);
+     }
+ 
+diff --git a/app/Controllers/MobileRecoveryController.php b/app/Controllers/MobileRecoveryController.php
+new file mode 100644
+index 0000000..4dba32c
+--- /dev/null
++++ b/app/Controllers/MobileRecoveryController.php
+@@ -0,0 +1,99 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\FlowToken;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Throttle;
++use App\Platform\Recovery;
++use App\Platform\VerifyCode;
++
++/**
++ * استعادة كلمة المرور من داخل التطبيق (على جذر المنصة، بلا جلسة): الاسم مع الهاتف أو البريد ← الرمز ← كلمة مرور جديدة.
++ * الحالة بين الخطوات في رمز مختوم، ولكل خطوة رمزها: لا تُحفظ كلمة المرور بلا رمز «تم التحقق».
++ */
++final class MobileRecoveryController extends Controller
++{
++    private const CODE = 'app-reset-code';
++    private const PASS = 'app-reset-pass';
++    private const MINUTES = 15;
++
++    public function start(Request $request): Response
++    {
++        if (!Recovery::channels()) {
++            return $this->no('استعادة كلمة المرور غير متاحة حالياً.');
++        }
++        $username = trim(latin_digits($request->str('username')));
++        $c = Recovery::check($username, trim($request->str('contact')), $request->ip());
++        if (!$c['ok']) {
++            return $this->no($c['message']);
++        }
++        return $this->send($request, ['u' => $username, 'c' => $c['contact'], 'n' => $c['name']]);
++    }
++
++    public function resend(Request $request): Response
++    {
++        $f = FlowToken::open(self::CODE, (string) $request->input('flow', ''));
++        if ($f === null || !Recovery::channels()) {
++            return $this->no(Recovery::EXPIRED, ['restart' => true]);
++        }
++        if (!VerifyCode::rate('reset', 'ip:' . $request->ip(), (string) $f['c'])) {
++            return $this->no('طلبت رموزاً كثيرة. حاول لاحقاً.');
++        }
++        return $this->send($request, $f);
++    }
++
++    private function send(Request $request, array $f): Response
++    {
++        $to = (string) $f['c'];
++        if (!VerifyCode::send($to, 'reset', $request->ip(), (string) $f['n'])['ok']) {
++            return $this->no('تعذّر إرسال رمز التحقق. حاول لاحقاً.');
++        }
++        $email = VerifyCode::kind($to) === 'email';
++        return json_response([
++            'ok' => true, 'step' => 'code', 'channel' => $email ? 'email' : 'phone', 'to' => VerifyCode::mask($to),
++            'flow' => FlowToken::make(self::CODE, ['u' => $f['u'], 'c' => $to, 'n' => $f['n']], self::MINUTES * 60),
++            'wait' => VerifyCode::WAIT, 'length' => VerifyCode::LENGTH,
++            'message' => $email ? 'أرسلنا رمز التحقق إلى بريدك.' : 'أرسلنا رمز التحقق إلى هاتفك.',
++        ]);
++    }
++
++    public function verify(Request $request): Response
++    {
++        $f = FlowToken::open(self::CODE, (string) $request->input('flow', ''));
++        if ($f === null) {
++            return $this->no(Recovery::EXPIRED, ['restart' => true]);
++        }
++        if (!Throttle::rate('reset-verify:' . $request->ip(), 20, 3600) || !VerifyCode::valid((string) $f['c'], $request->str('code'), 'reset')) {
++            return $this->no(Recovery::BAD_CODE, ['errors' => ['code' => Recovery::BAD_CODE]]);
++        }
++        return json_response([
++            'ok' => true, 'step' => 'password', 'username' => (string) $f['u'], 'message' => 'تم التحقق.',
++            'flow' => FlowToken::make(self::PASS, ['u' => $f['u'], 'c' => $f['c'], 'h' => Recovery::stamp((string) $f['u'], (string) $f['c'])], self::MINUTES * 60),
++        ]);
++    }
++
++    public function password(Request $request): Response
++    {
++        $f = FlowToken::open(self::PASS, (string) $request->input('flow', ''));
++        // البصمة تتغيّر بعد أول حفظ: الإذن الواحد لا يغيّر كلمة المرور مرتين
++        if ($f === null || !hash_equals((string) $f['h'], Recovery::stamp((string) $f['u'], (string) $f['c']))) {
++            return $this->no(Recovery::EXPIRED, ['restart' => true]);
++        }
++        $pass = (string) $request->input('password', '');
++        if (($error = Recovery::passwordError($pass, (string) $request->input('password_confirmation', ''))) !== null) {
++            return $this->no($error, ['errors' => ['password' => $error]]);
++        }
++        if (Recovery::setPassword((string) $f['u'], (string) $f['c'], $pass) === 0) {
++            return $this->no(Recovery::NO_MATCH, ['restart' => true]);
++        }
++        return json_response(['ok' => true, 'step' => 'done', 'username' => (string) $f['u'], 'message' => 'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.']);
++    }
++
++    private function no(string $message, array $extra = []): Response
++    {
++        return json_response(['ok' => false, 'message' => $message] + $extra, 422);
++    }
++}
+diff --git a/app/Controllers/PlatformController.php b/app/Controllers/PlatformController.php
+index 54ae74a..d7e785e 100644
+--- a/app/Controllers/PlatformController.php
++++ b/app/Controllers/PlatformController.php
+@@ -12,7 +12,9 @@ use App\Core\Session;
+ use App\Core\Tenant;
+ use App\Core\Throttle;
+ use App\Platform\PlatformSms;
++use App\Platform\Recovery;
+ use App\Platform\TenantProvisioner;
++use App\Platform\VerifyCode;
+ use App\Services\CronService;
+ use App\Services\TweetSms;
+ use Throwable;
+@@ -57,13 +59,7 @@ final class PlatformController extends Controller
+     /** هل يُطلب تأكيد رقم الهاتف عند التسجيل (مفعّل والرسائل النصية مضبوطة) */
+     public static function phoneVerification(): bool
+     {
+-        return PlatformSms::enabled('verify');
+-    }
+-
+-    /** التحقق من رمز تأكيد التسجيل: آخر رمز غير منتهٍ، وخمس محاولات كحد أقصى */
+-    public static function phoneCodeValid(string $phone, string $code): bool
+-    {
+-        return PlatformSms::codeValid($phone, $code, 'signup');
++        return VerifyCode::available('phone', 'signup');
+     }
+ 
+     /** بيانات التسجيل التي تنتظر تأكيد رقم الهاتف (ربع ساعة كحد أقصى) */
+@@ -77,12 +73,6 @@ final class PlatformController extends Controller
+         return $p['data'];
+     }
+ 
+-    /** حد إرسال الرموز: لكل عنوان ولكل رقم في الساعة */
+-    private static function codeRate(string $kind, string $ip, string $phone): bool
+-    {
+-        return Throttle::rate($kind . '-code:ip:' . $ip, 6, 3600) && Throttle::rate($kind . '-code:phone:' . $phone, 3, 3600);
+-    }
+-
+     /** خطوة التحقق: إدخال الرمز المرسل إلى الهاتف */
+     public function signupVerifyForm(Request $request): Response
+     {
+@@ -90,7 +80,7 @@ final class PlatformController extends Controller
+         if ($pending === null || Platform::setting('platform.signup') !== '1') {
+             return redirect('/signup');
+         }
+-        return view('platform/verify', $this->pane() + ['phone' => PlatformSms::mask((string) $pending['phone'])], 'split');
++        return view('platform/verify', $this->pane() + ['phone' => PlatformSms::mask((string) $pending['phone']), 'network' => (string) $pending['name']], 'split');
+     }
+ 
+     /** إعادة إرسال رمز التحقق إلى رقم التسجيل المنتظر */
+@@ -101,11 +91,11 @@ final class PlatformController extends Controller
+             return json_response(['ok' => false, 'message' => 'انتهت مهلة التسجيل. أعد إدخال بياناتك.'], 422);
+         }
+         $phone = (string) TweetSms::normalize((string) $pending['phone']);
+-        if (!self::codeRate('signup', $request->ip(), $phone)) {
++        if (!VerifyCode::rate('signup', 'ip:' . $request->ip(), $phone)) {
+             return json_response(['ok' => false, 'message' => 'طلبت رموزاً كثيرة. حاول لاحقاً.'], 429);
+         }
+         Session::release();
+-        $r = PlatformSms::sendCode($phone, 'signup', $request->ip());
++        $r = VerifyCode::send($phone, 'signup', $request->ip());
+         return json_response(['ok' => $r['ok'], 'message' => $r['ok'] ? 'أرسلنا رمز التحقق إلى هاتفك.' : 'تعذّر إرسال الرمز. حاول لاحقاً.'], $r['ok'] ? 200 : 422);
+     }
+ 
+@@ -193,12 +183,12 @@ final class PlatformController extends Controller
+         }
+         // تأكيد رقم الهاتف: تُحفظ البيانات مؤقتاً ويُرسل الرمز، ثم يُنشأ الحساب بعد إدخاله
+         $phone = (string) TweetSms::normalize($data['phone']);
+-        if (!self::codeRate('signup', $ip, $phone)) {
++        if (!VerifyCode::rate('signup', 'ip:' . $ip, $phone)) {
+             return $this->backWithErrors($request, ['phone' => 'طلبت رموزاً كثيرة لهذا الرقم. حاول لاحقاً.'], '/signup');
+         }
+         Session::set('signup_pending', ['at' => time(), 'data' => $data]);
+         Session::release();
+-        $sent = PlatformSms::sendCode($phone, 'signup', $ip);
++        $sent = VerifyCode::send($phone, 'signup', $ip);
+         Session::resume();
+         if (!$sent['ok']) {
+             Session::forget('signup_pending');
+@@ -218,7 +208,7 @@ final class PlatformController extends Controller
+                 : redirect('/signup');
+         }
+         if (!Throttle::rate('signup-verify:' . $request->ip(), 20, 3600)
+-            || !PlatformSms::codeValid((string) $pending['phone'], $request->str('phone_code'), 'signup')) {
++            || !VerifyCode::valid((string) $pending['phone'], $request->str('phone_code'), 'signup')) {
+             return $this->backWithErrors($request, ['phone_code' => 'رمز التحقق غير صحيح أو منتهي الصلاحية.'], '/signup/verify');
+         }
+         Session::forget('signup_pending');
+@@ -284,7 +274,7 @@ final class PlatformController extends Controller
+      * اتصال واحد بخادم قواعد الحسابات واستعلام مفهرس لكل حساب.
+      * @return \Generator<int, array{0:array, 1:array}> [الحساب، المستخدم]
+      */
+-    private static function employeesNamed(string $username): \Generator
++    public static function employeesNamed(string $username): \Generator
+     {
+         $cfg = Platform::tenantDb();
+         try {
+@@ -301,7 +291,7 @@ final class PlatformController extends Controller
+                 continue;
+             }
+             try {
+-                $st = $pdo->prepare('SELECT id, username, password_hash, phone, status, is_owner FROM `' . $t['db_name'] . '`.employees WHERE username = ? LIMIT 1');
++                $st = $pdo->prepare('SELECT id, name, username, password_hash, phone, email, status, is_owner FROM `' . $t['db_name'] . '`.employees WHERE username = ? LIMIT 1');
+                 $st->execute([$username]);
+                 $emp = $st->fetch();
+             } catch (Throwable) {
+@@ -332,37 +322,6 @@ final class PlatformController extends Controller
+         return $found;
+     }
+ 
+-    /**
+-     * الحسابات التي فيها مستخدم فعّال بهذا الاسم ورقم هاتفه المسجّل هو هذا الرقم:
+-     * رقم المستخدم نفسه، وللمالك الذي لم يسجّل رقماً في حسابه رقمُ الحساب عند التسجيل.
+-     * @return list<array{tenant:array, emp:array}>
+-     */
+-    public static function findByPhone(string $username, string $phone): array
+-    {
+-        $phone = TweetSms::normalize($phone);
+-        if ($phone === null || trim($username) === '') {
+-            return [];
+-        }
+-        $found = [];
+-        $checked = 0;
+-        foreach (self::employeesNamed(trim($username)) as [$t, $emp]) {
+-            if (++$checked > 25) {
+-                break;
+-            }
+-            if ($emp['status'] !== 'active') {
+-                continue;
+-            }
+-            $own = TweetSms::normalize((string) $emp['phone']);
+-            if ($own === null && (int) $emp['is_owner'] === 1) {
+-                $own = TweetSms::normalize((string) $t['phone']);
+-            }
+-            if ($own !== null && hash_equals($own, $phone)) {
+-                $found[] = ['tenant' => $t, 'emp' => $emp];
+-            }
+-        }
+-        return $found;
+-    }
+-
+     public function login(Request $request): Response
+     {
+         $username = trim($request->str('username'));
+@@ -435,147 +394,130 @@ final class PlatformController extends Controller
+     }
+ 
+     // ------------------------------------------------------------------
+-    // استعادة كلمة المرور: اسم المستخدم ورقم الهاتف ← رمز تحقق ← كلمة مرور جديدة
++    // استعادة كلمة المرور: اسم المستخدم مع الهاتف أو البريد ← رمز تحقق إليه ← كلمة مرور جديدة
+     // ------------------------------------------------------------------
+ 
+     public function forgotForm(Request $request): Response
+     {
+-        if (!PlatformSms::enabled('reset')) {
+-            return redirect('/login');
+-        }
+-        return view('platform/forgot', $this->pane(), 'split');
++        $channels = Recovery::channels();
++        return $channels ? view('platform/forgot', $this->pane() + ['channels' => $channels], 'split') : redirect('/login');
+     }
+ 
+     public function forgotSend(Request $request): Response
+     {
+-        if (!PlatformSms::enabled('reset')) {
++        if (!Recovery::channels()) {
+             return redirect('/login');
+         }
+         $username = trim($request->str('username'));
+-        $phone = TweetSms::normalize($request->str('phone'));
+-        $ip = $request->ip();
+-        $fail = static function (string $message) use ($username, $request): Response {
++        // phone: اسم الحقل في الصفحات المفتوحة قبل 2.10.0
++        $contact = trim($request->str('contact') ?: $request->str('phone'));
++        $fail = static function (string $message) use ($username, $contact): Response {
+             Session::resume();
+             Session::forget('password_reset');
+-            Session::flashInput(['username' => $username, 'phone' => $request->str('phone')]);
++            Session::flashInput(['username' => $username, 'contact' => $contact]);
+             flash('error', $message);
+             return redirect('/auth/forgot');
+         };
+-        if ($username === '' || $phone === null) {
+-            return $fail('أدخل اسم المستخدم ورقم الهاتف المسجّل في الحساب.');
++        $c = Recovery::check($username, $contact, $request->ip());
++        if (!$c['ok']) {
++            return $fail($c['message']);
+         }
+-        if (!Throttle::rate('reset:ip:' . $ip, 8, 3600) || !Throttle::rate('reset:user:' . mb_strtolower($username), 5, 3600)) {
+-            return $fail('محاولات كثيرة. حاول لاحقاً.');
+-        }
+-        if (!self::findByPhone($username, $phone)) {
+-            return $fail('اسم المستخدم أو رقم الهاتف غير مطابق لأي حساب.');
+-        }
+-        if (!self::codeRate('reset', $ip, $phone)) {
+-            return $fail('طلبت رموزاً كثيرة. حاول لاحقاً.');
+-        }
+-        Session::set('password_reset', ['at' => time(), 'username' => $username, 'phone' => $phone]);
++        Session::set('password_reset', ['at' => time(), 'username' => $username, 'contact' => $c['contact'], 'name' => $c['name']]);
+         Session::release();
+-        $sent = PlatformSms::sendCode($phone, 'reset', $ip);
+-        if (!$sent['ok']) {
++        if (!VerifyCode::send($c['contact'], 'reset', $request->ip(), $c['name'])['ok']) {
+             return $fail('تعذّر إرسال رمز التحقق. حاول لاحقاً.');
+         }
+-        return redirect('/auth/reset');
++        return redirect('/auth/verify');
+     }
+ 
+-    /** طلب استعادة ينتظر الرمز (ربع ساعة كحد أقصى) */
+-    private function pendingReset(): ?array
++    /** طلب استعادة قائم (ربع ساعة كحد أقصى): قبل الرمز، أو بعد التحقق منه */
++    private function pendingReset(bool $verified): ?array
+     {
+         $p = Session::get('password_reset');
+-        if (!is_array($p) || time() - (int) ($p['at'] ?? 0) > 900 || empty($p['username']) || empty($p['phone'])) {
++        if (!Recovery::channels() || !is_array($p) || time() - (int) ($p['at'] ?? 0) > 900 || empty($p['username']) || empty($p['contact'])) {
+             Session::forget('password_reset');
+             return null;
+         }
+-        return $p;
++        return !empty($p['verified']) === $verified ? $p : null;
+     }
+ 
+-    public function resetForm(Request $request): Response
++    public function resetVerifyForm(Request $request): Response
+     {
+-        $p = PlatformSms::enabled('reset') ? $this->pendingReset() : null;
++        $p = $this->pendingReset(false);
+         if ($p === null) {
+-            return redirect('/auth/forgot');
++            return redirect($this->pendingReset(true) !== null ? '/auth/reset' : '/auth/forgot');
++        }
++        return view('platform/reset-code', $this->pane() + ['channel' => VerifyCode::kind((string) $p['contact']), 'to' => VerifyCode::mask((string) $p['contact']), 'username' => (string) $p['username']], 'split');
++    }
++
++    public function resetVerify(Request $request): Response
++    {
++        $p = $this->pendingReset(false);
++        if ($p === null) {
++            flash('error', Recovery::EXPIRED);
++            return $request->wantsJson()
++                ? json_response(['ok' => false, 'message' => Recovery::EXPIRED, 'redirect' => url('/auth/forgot')], 422)
++                : redirect('/auth/forgot');
+         }
+-        return view('platform/reset', $this->pane() + ['phone' => PlatformSms::mask((string) $p['phone'])], 'split');
++        if (!Throttle::rate('reset-verify:' . $request->ip(), 20, 3600) || !VerifyCode::valid((string) $p['contact'], $request->str('phone_code'), 'reset')) {
++            return $this->backWithErrors($request, ['phone_code' => Recovery::BAD_CODE], '/auth/verify');
++        }
++        Session::set('password_reset', ['at' => time(), 'verified' => true] + $p);
++        return $request->wantsJson()
++            ? json_response(['ok' => true, 'message' => 'تم التحقق.', 'redirect' => url('/auth/reset')])
++            : redirect('/auth/reset');
+     }
+ 
+     /** إعادة إرسال رمز الاستعادة */
+     public function resetResend(Request $request): Response
+     {
+-        $p = PlatformSms::enabled('reset') ? $this->pendingReset() : null;
++        $p = $this->pendingReset(false);
+         if ($p === null) {
+-            return json_response(['ok' => false, 'message' => 'انتهت المهلة. ابدأ من جديد.'], 422);
++            return json_response(['ok' => false, 'message' => Recovery::EXPIRED], 422);
+         }
+-        if (!self::codeRate('reset', $request->ip(), (string) $p['phone'])) {
++        if (!VerifyCode::rate('reset', 'ip:' . $request->ip(), (string) $p['contact'])) {
+             return json_response(['ok' => false, 'message' => 'طلبت رموزاً كثيرة. حاول لاحقاً.'], 429);
+         }
+         Session::release();
+-        $r = PlatformSms::sendCode((string) $p['phone'], 'reset', $request->ip());
+-        return json_response(['ok' => $r['ok'], 'message' => $r['ok'] ? 'أرسلنا رمز التحقق إلى هاتفك.' : 'تعذّر إرسال الرمز. حاول لاحقاً.'], $r['ok'] ? 200 : 422);
++        $r = VerifyCode::send((string) $p['contact'], 'reset', $request->ip(), (string) ($p['name'] ?? ''));
++        $sent = VerifyCode::kind((string) $p['contact']) === 'email' ? 'أرسلنا رمز التحقق إلى بريدك.' : 'أرسلنا رمز التحقق إلى هاتفك.';
++        return json_response(['ok' => $r['ok'], 'message' => $r['ok'] ? $sent : 'تعذّر إرسال الرمز. حاول لاحقاً.'], $r['ok'] ? 200 : 422);
++    }
++
++    /** كلمة المرور الجديدة: بعد التحقق من الرمز فقط */
++    public function resetForm(Request $request): Response
++    {
++        $p = $this->pendingReset(true);
++        if ($p === null) {
++            return redirect($this->pendingReset(false) !== null ? '/auth/verify' : '/auth/forgot');
++        }
++        return view('platform/reset', $this->pane() + ['username' => (string) $p['username']], 'split');
+     }
+ 
+     public function resetSave(Request $request): Response
+     {
+-        $p = PlatformSms::enabled('reset') ? $this->pendingReset() : null;
++        $p = $this->pendingReset(true);
+         if ($p === null) {
+-            flash('error', 'انتهت المهلة. ابدأ من جديد.');
++            flash('error', Recovery::EXPIRED);
+             return redirect('/auth/forgot');
+         }
+-        $back = static function (array $old, string $field, string $message): Response {
+-            Session::flashInput($old, [$field => $message]);
+-            flash('error', $message);
+-            return redirect('/auth/reset');
+-        };
+-        // كلمة المرور تُفحص قبل الرمز حتى لا يُستهلك الرمز بسبب خطأ في كتابتها، ويبقى الرمز المكتوب في حقله
+-        $code = $request->str('phone_code');
+         $pass = (string) $request->input('password', '');
+-        if (mb_strlen($pass) < 8 || mb_strlen($pass) > 100) {
+-            return $back(['phone_code' => $code], 'password', 'كلمة المرور يجب ألا تقل عن 8 أحرف.');
+-        }
+-        if ($pass !== (string) $request->input('password_confirmation', '')) {
+-            return $back(['phone_code' => $code], 'password', 'تأكيد كلمة المرور غير مطابق.');
+-        }
+-        if (!Throttle::rate('reset-verify:' . $request->ip(), 20, 3600) || !PlatformSms::codeValid((string) $p['phone'], $code, 'reset')) {
+-            return $back([], 'phone_code', 'رمز التحقق غير صحيح أو منتهي الصلاحية.');
++        if (($error = Recovery::passwordError($pass, (string) $request->input('password_confirmation', ''))) !== null) {
++            Session::flashInput([], ['password' => $error]);
++            flash('error', $error);
++            return redirect('/auth/reset');
+         }
+-        $changed = self::setPassword((string) $p['username'], (string) $p['phone'], $pass);
++        $changed = Recovery::setPassword((string) $p['username'], (string) $p['contact'], $pass);
+         Session::forget('password_reset');
+         if ($changed === 0) {
+-            flash('error', 'اسم المستخدم أو رقم الهاتف غير مطابق لأي حساب.');
++            flash('error', Recovery::NO_MATCH);
+             return redirect('/auth/forgot');
+         }
+-        Throttle::clear('plogin:user:' . mb_strtolower((string) $p['username']));
+         Session::flashInput(['username' => $p['username']]);
+         flash('success', 'تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.');
+         return redirect('/login');
+     }
+ 
+-    /**
+-     * تعيين كلمة مرور جديدة للمستخدم في كل حساباته المطابقة للاسم ورقم الهاتف (شبكات المالك الواحد تبقى بكلمة واحدة).
+-     * يُخرج كل الجلسات والأجهزة المسجّلة كما في تغيير كلمة المرور من داخل النظام.
+-     * @return int عدد الحسابات التي تغيّرت فيها
+-     */
+-    public static function setPassword(string $username, string $phone, string $password): int
+-    {
+-        $hash = password_hash($password, PASSWORD_DEFAULT);
+-        $n = 0;
+-        foreach (self::findByPhone($username, $phone) as $m) {
+-            try {
+-                $pdo = Tenant::pdo($m['tenant']);
+-                $pdo->prepare('UPDATE employees SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?')->execute([$hash, now(), $m['emp']['id']]);
+-                $pdo->prepare('UPDATE employee_devices SET revoked_at = ? WHERE employee_id = ? AND revoked_at IS NULL')->execute([now(), $m['emp']['id']]);
+-                Platform::log((int) $m['tenant']['id'], 'tenant', 'tenant.password_reset', 'استعادة كلمة المرور برمز الهاتف للمستخدم ' . $m['emp']['username'], (string) $m['emp']['username']);
+-                $n++;
+-            } catch (Throwable $e) {
+-                log_message('error', 'password reset ' . $m['tenant']['slug'] . ': ' . $e->getMessage());
+-            }
+-        }
+-        return $n;
+-    }
+-
+     // ------------------------------------------------------------------
+     // المهمة المجدولة لكل الحسابات
+     // ------------------------------------------------------------------
+diff --git a/app/Core/Audit.php b/app/Core/Audit.php
+index 55681b3..b8c729f 100644
+--- a/app/Core/Audit.php
++++ b/app/Core/Audit.php
+@@ -24,6 +24,7 @@ final class Audit
+         'auth.recovery'       => 'دخول برمز استرجاع',
+         'employee.create'     => 'إضافة موظف',
+         'employee.update'     => 'تعديل موظف',
++        'employee.contact'    => 'تغيير رقم الهاتف أو البريد',
+         'employee.delete'     => 'حذف موظف',
+         'employee.logout'     => 'إنهاء جلسات موظف',
+         'settings.update'     => 'تعديل الإعدادات',
+diff --git a/app/Core/FlowToken.php b/app/Core/FlowToken.php
+new file mode 100644
+index 0000000..c1fb245
+--- /dev/null
++++ b/app/Core/FlowToken.php
+@@ -0,0 +1,33 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Core;
++
++/**
++ * رمز خطوة: حالة قصيرة العمر يحملها المتصفح أو التطبيق بين خطوات عملية واحدة (رمز التحقق مثلاً) بلا جلسة على الخادم.
++ * المحتوى مشفّر ومختوم بمفتاح الخادم: لا يُقرأ ولا يُعدَّل، ولكل عملية اسمها فلا يصلح رمزها لغيرها.
++ */
++final class FlowToken
++{
++    public static function make(string $kind, array $data, int $seconds): string
++    {
++        $json = (string) json_encode(['k' => $kind, 'x' => time() + $seconds] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
++        return Platform::enabled() ? Platform::seal($json) : Crypto::encrypt($json);
++    }
++
++    /** محتوى الرمز، أو null إن كان مزوّراً أو منتهياً أو لعملية أخرى */
++    public static function open(string $kind, string $token): ?array
++    {
++        // القيم بلا بادئة التشفير يعيدها Crypto كما هي: لا تُقبل هنا
++        if (strlen($token) > 2000 || !preg_match('/^(s1|g1):[A-Za-z0-9+\/=]+$/', $token)) {
++            return null;
++        }
++        try {
++            $plain = Platform::enabled() ? Platform::unseal($token) : Crypto::decrypt($token);
++        } catch (\Throwable) {
++            return null;
++        }
++        $d = json_decode($plain, true);
++        return is_array($d) && ($d['k'] ?? '') === $kind && (int) ($d['x'] ?? 0) >= time() ? $d : null;
++    }
++}
+diff --git a/app/Core/Platform.php b/app/Core/Platform.php
+index a9fc90e..32fc450 100644
+--- a/app/Core/Platform.php
++++ b/app/Core/Platform.php
+@@ -54,6 +54,7 @@ final class Platform
+         'signup.verify_phone'    => '1',
+         'sms.welcome'            => '1',
+         'sms.password_reset'     => '1',
++        'sms.contact_change'     => '1',
+         // البريد الإلكتروني (يعمل عند ضبط خادم البريد من لوحة المسؤول ← البريد الإلكتروني)
+         'mail.welcome'           => '1',
+         'mail.invoice'           => '1',
+@@ -61,6 +62,7 @@ final class Platform
+         'mail.expired'           => '1',
+         'mail.transfer'          => '1',
+         'mail.ticket'            => '1',
++        'mail.code'              => '1',
+         'mail.secure'            => 'tls',
+         'mail.port'              => '587',
+         // إشعارات المسؤول على تيليجرام
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 5f52f7d..3fd89e7 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -2,6 +2,72 @@
+ // Arabic → English dictionary for the interface (written by hand; no machine translation).
+ // Keys are the Arabic texts as written in the code; {0} {1} mark numbers in templates.
+ return [
++    // 2.10.0: رموز التحقق للهاتف والبريد
++    'أهلاً بك في' => 'Welcome to',
++    'يتغيّر من زر «تغيير» بجانبه.' => 'is changed with the “Change” button next to it.',
++    'رقم الهاتف يتغيّر من زر «تغيير» بجانبه.' => 'The phone number is changed with the “Change” button next to it.',
++    'البريد الإلكتروني يتغيّر من زر «تغيير» بجانبه.' => 'The email address is changed with the “Change” button next to it.',
++    'رقم الهاتف يتغيّر برمز تحقق من صفحة «حسابي» في الموقع أو من آخر إصدار للتطبيق.' => 'The phone number is changed with a verification code, from “My account” on the website or the latest version of the app.',
++    'البريد الإلكتروني يتغيّر برمز تحقق من صفحة «حسابي» في الموقع أو من آخر إصدار للتطبيق.' => 'The email address is changed with a verification code, from “My account” on the website or the latest version of the app.',
++    'تغيير رقم الهاتف أو البريد' => 'Phone number or email change',
++    'أرسلنا رمز التحقق إلى البريد.' => 'We sent a verification code by email.',
++    'أرسلنا رمز التحقق إلى الهاتف.' => 'We sent a verification code to the phone.',
++    'أرسلنا رمز التحقق إلى بريدك.' => 'We sent a verification code to your email.',
++    'اكتب البريد الإلكتروني الجديد.' => 'Enter the new email address.',
++    'اكتب رقم الهاتف الجديد.' => 'Enter the new phone number.',
++    'البريد الإلكتروني غير صالح.' => 'The email address is not valid.',
++    'تغيير البريد الإلكتروني إلى' => 'Email changed to',
++    'تغيير رقم الهاتف إلى' => 'Phone number changed to',
++    'تم تغيير البريد الإلكتروني.' => 'Email address changed.',
++    'تم تغيير رقم الهاتف.' => 'Phone number changed.',
++    'رقم الهاتف غير صالح. اكتبه بالصيغة 05XXXXXXXX.' => 'The phone number is not valid. Write it as 05XXXXXXXX.',
++    'رقم الهاتف غير صالح. اكتبه بالصيغة {0}XXXXXXXX.' => 'The phone number is not valid. Write it as {0}XXXXXXXX.',
++    'هذا الحقل لا يُعدَّل هنا.' => 'This field cannot be edited here.',
++    'هذا هو البريد المسجّل في حسابك.' => 'This is already the email address of your account.',
++    'هذا هو الرقم المسجّل في حسابك.' => 'This is already the phone number of your account.',
++    'استعادة كلمة المرور غير متاحة حالياً.' => 'Password recovery is not available right now.',
++    'التحقق' => 'Verification',
++    'تأكيد بريدك الإلكتروني' => 'confirming your email address',
++    'تغيير بيانات حسابك' => 'changing your account details',
++    'رمز التحقق بالبريد: استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد' => 'Verification codes by email: password recovery, and phone number or email changes',
++    'رمز تحقق' => 'Verification code',
++    'سبب الرمز' => 'Reason for the code',
++    'تغيير رقم الهاتف أو البريد برمز تحقق' => 'Phone number or email change with a verification code',
++    'رمز تغيير بيانات الحساب' => 'Account details change code',
++    'أدخل اسم المستخدم، ورقم الهاتف أو البريد الإلكتروني المسجّل في الحساب.' => 'Enter the username, and the phone number or email address of the account.',
++    'استعادة كلمة المرور برمز البريد للمستخدم' => 'Password recovery by email code for user',
++    'اسم المستخدم لا يطابق هذا الرقم أو البريد.' => 'The username does not match this phone number or email address.',
++    'الاستعادة بالبريد غير متاحة حالياً. اكتب رقم الهاتف المسجّل.' => 'Recovery by email is not available right now. Enter the phone number of the account.',
++    'الاستعادة بالهاتف غير متاحة حالياً. اكتب البريد الإلكتروني المسجّل.' => 'Recovery by phone is not available right now. Enter the email address of the account.',
++    'للمستخدم' => 'For user',
++    'الوجهة غير صالحة.' => 'The destination is not valid.',
++    'أدخل الرمز المكوّن من {0} أرقام المرسل إلى' => 'Enter the {0}-digit code we sent to',
++    'إرسال الرمز إلى' => 'Send the code to',
++    'إعادة الإرسال' => 'Resend',
++    'تحقق من الرمز' => 'Verify code',
++    'تم التحقق' => 'Verified',
++    'جارٍ التحقق' => 'Verifying…',
++    'لم يصلك الرمز؟' => 'Didn’t get a code?',
++    'متابعة' => 'Continue',
++    'البريد الإلكتروني الجديد' => 'New email address',
++    'تأكيد البريد الجديد' => 'Confirm the new email',
++    'تأكيد البريد المسجّل' => 'Confirm your current email',
++    'تأكيد الرقم الجديد' => 'Confirm the new number',
++    'تأكيد الرقم المسجّل' => 'Confirm your current number',
++    'تغيير البريد الإلكتروني' => 'Change email address',
++    'تغيير بيانات التواصل' => 'Change contact details',
++    'تغيير رقم الهاتف' => 'Change phone number',
++    'رقم الهاتف الجديد' => 'New phone number',
++    'اسم المستخدم والبريد المسجّل في الحساب' => 'The username and the email address of the account',
++    'اسم المستخدم، والهاتف أو البريد المسجّل في الحساب' => 'The username, and the phone number or email address of the account',
++    'رقم الهاتف أو البريد الإلكتروني' => 'Phone number or email address',
++    'تغيير' => 'Change',
++    'البريد الإلكتروني مؤكَّد' => 'Email confirmed',
++    'رقم الهاتف مؤكَّد' => 'Phone number confirmed',
++    'تغيير الهاتف أو البريد' => 'Use another phone or email',
++    'تفقّد بريدك' => 'Check your inbox',
++    'تفقّد رسائلك' => 'Check your messages',
++    'تم إنشاء الشبكة' => 'Network created',
+     // 2.7.0: نوافذ بطاقات لوحة التحكم
+     'عرض المتصلين' => 'View online users',
+     'ذروة آخر ساعة' => 'Peak in the last hour',
+@@ -672,7 +738,7 @@ return [
+     'إعادة إرسال غير المرسلة' => 'Resend unsent',
+     'إعادة اتصال' => 'Reconnect',
+     'إعادة الإرسال إلى' => 'Resend to',
+-    'إعادة الإرسال بعد' => 'Resend after',
++    'إعادة الإرسال بعد' => 'Resend in',
+     'إعادة التحكم بالكوكيز إلى كل شبكة' => 'Return cookie control to each network',
+     'إعادة التطبيق على جهاز' => 'Reapply on device',
+     'إعادة الكرت كأنه جديد؟ يُصفَّر الاستهلاك والتواريخ والجهاز المرتبط.' => 'Reset the card as if new? Usage, dates and the bound device are cleared.',
+diff --git a/app/Platform/Demo.php b/app/Platform/Demo.php
+index 7aa4476..6865287 100644
+--- a/app/Platform/Demo.php
++++ b/app/Platform/Demo.php
+@@ -30,7 +30,7 @@ final class Demo
+     public const RESET_EVERY = 3600;
+     /** مسارات الكتابة الممنوعة (بادئة المسار بعد اسم الشبكة) */
+     private const BLOCKED = [
+-        '/account/2fa', '/account/devices', '/employees', '/routers', '/tunnels', '/server', '/cables', '/hotspot/deploy',
++        '/account/2fa', '/account/contact', '/account/devices', '/employees', '/routers', '/tunnels', '/server', '/cables', '/hotspot/deploy',
+         '/sessions', '/devices', '/usage/cap', '/usage/uncap', '/sms', '/telegram', '/inbox', '/assistant', '/subscribers/import-smart',
+         '/settings/backup', '/billing', '/support', '/networks',
+     ];
+diff --git a/app/Platform/PlatformMail.php b/app/Platform/PlatformMail.php
+index a4d076d..44287ce 100644
+--- a/app/Platform/PlatformMail.php
++++ b/app/Platform/PlatformMail.php
+@@ -11,7 +11,7 @@ use Throwable;
+  * بريد المنصة إلى أصحاب الحسابات:
+  *  - إعداد خادم SMTP من لوحة المسؤول (كلمة المرور مشفّرة بمفتاح المنصة ولا تُعرض).
+  *  - رسائل تلقائية لكل منها مفتاح تشغيل وعنوان ونص يكتبهما المسؤول: الترحيب، الفاتورة عند كل دفعة،
+- *    تذكير قرب الانتهاء وفترتي السماح والقراءة فقط، إشعار الإيقاف، استلام التحويل البنكي ورفضه، ورد الدعم الفني.
++ *    تذكير قرب الانتهاء وفترتي السماح والقراءة فقط، إشعار الإيقاف، استلام التحويل البنكي ورفضه، ورد الدعم الفني، ورمز التحقق.
+  *  - بريد جماعي يكتبه المسؤول، وسجل لكل رسالة أُرسلت أو تعذّر إرسالها.
+  * لا تُوقف أي رسالة العملية التي سبّبتها إن تعذّر إرسالها: يُسجَّل الخطأ ويستمر النظام.
+  */
+@@ -25,6 +25,7 @@ final class PlatformMail
+         'expired'  => ['mail.expired', 'إشعار إيقاف الحساب عند انتهاء الاشتراك', 'circle-x', ['expired' => '']],
+         'transfer' => ['mail.transfer', 'تأكيد استلام التحويل البنكي، وسبب رفضه إن رُفض', 'hand-coins', ['transfer' => 'عند الاستلام', 'transfer_rejected' => 'عند الرفض']],
+         'ticket'   => ['mail.ticket', 'إشعار رد الدعم الفني على تذكرة الزبون', 'message-circle', ['ticket' => '']],
++        'code'     => ['mail.code', 'رمز التحقق بالبريد: استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد', 'shield-check', ['code' => '']],
+     ];
+ 
+     public const TEMPLATES = [
+@@ -42,6 +43,8 @@ final class PlatformMail
+         'transfer_rejected' => "مرحباً {الاسم}،\n\nنعتذر، لم تتم الموافقة على تحويلك بمبلغ {المبلغ}.\nالسبب: {السبب}\n\nيمكنك إرسال طلب جديد من صفحة «الاشتراك» في نظامك، أو التواصل معنا للمساعدة.\n\nمع أطيب التحيات،\nفريق {المنصة}",
+         'ticket_subject' => 'رد جديد على تذكرتك: {الموضوع}',
+         'ticket' => "مرحباً {الاسم}،\n\nرد فريق الدعم على تذكرتك «{الموضوع}»:\n\n{الرد}\n\nيمكنك متابعة المحادثة من صفحة «الدعم الفني» في نظامك.\n\nمع أطيب التحيات،\nفريق {المنصة}",
++        'code_subject' => 'رمز التحقق من {المنصة}',
++        'code' => "مرحباً {الاسم}،\n\nهذا رمز {الغرض}. اكتبه في الصفحة المفتوحة عندك.\n\nالرمز صالح لمدة {الدقائق} دقائق. إن لم تطلبه فتجاهل هذه الرسالة، ولا تشارك الرمز مع أحد.",
+     ];
+ 
+     /** رموز الترحيب (تبقى لتوافق الشاشات القديمة) */
+@@ -57,13 +60,14 @@ final class PlatformMail
+         'transfer' => ['{المبلغ}' => 'المبلغ', '{الباقة}' => 'الباقة', '{المدة}' => 'المدة', '{رقم_العملية}' => 'رقم العملية'],
+         'transfer_rejected' => ['{المبلغ}' => 'المبلغ', '{السبب}' => 'السبب'],
+         'ticket' => ['{الموضوع}' => 'موضوع التذكرة', '{الرد}' => 'نص الرد'],
++        'code' => ['{الغرض}' => 'سبب الرمز', '{الدقائق}' => 'مدة الصلاحية'],
+         'broadcast' => [],
+     ];
+ 
+     /** أنواع السجل */
+     public const KINDS = [
+         'welcome' => 'ترحيب', 'invoice' => 'فاتورة', 'reminder' => 'تذكير', 'expired' => 'إيقاف', 'transfer' => 'تحويل',
+-        'ticket' => 'دعم فني', 'broadcast' => 'بريد جماعي', 'test' => 'تجريبية',
++        'ticket' => 'دعم فني', 'code' => 'رمز تحقق', 'broadcast' => 'بريد جماعي', 'test' => 'تجريبية',
+     ];
+ 
+     public const SUBJECT_MAX = 150;
+@@ -109,7 +113,8 @@ final class PlatformMail
+     /** رموز قالب (المشتركة والخاصة) للأزرار في لوحة المسؤول */
+     public static function tokens(string $tpl): array
+     {
+-        return self::COMMON + (self::TOKENS[$tpl] ?? []);
++        $common = $tpl === 'code' ? array_diff_key(self::COMMON, ['{الشبكة}' => 1]) : self::COMMON;
++        return $common + (self::TOKENS[$tpl] ?? []);
+     }
+ 
+     /** @return array{0:string, 1:string} [العنوان، النص] بعد تعويض الرموز */
+@@ -168,7 +173,9 @@ final class PlatformMail
+     /** @return array{ok:bool, message:string} */
+     public static function send(string $to, string $subject, string $text, ?string $button = null, array $with = [], ?string $buttonLabel = null, array $rows = [], bool $total = false): array
+     {
+-        return Mailer::send(self::config($with), $to, $subject, self::html($subject, $text, $button, $buttonLabel, $rows, $total), $text);
++        // النسخة النصية تحمل صفوف الجدول أيضاً: رمز التحقق أو تفاصيل الفاتورة لمن يقرأ بريده نصاً
++        $plain = $rows ? $text . "\n\n" . implode("\n", array_map(static fn ($r) => $r[0] . ': ' . $r[1], $rows)) : $text;
++        return Mailer::send(self::config($with), $to, $subject, self::html($subject, $text, $button, $buttonLabel, $rows, $total), $plain);
+     }
+ 
+     /**
+@@ -336,6 +343,27 @@ final class PlatformMail
+         return self::deliver('ticket', (int) $tenant['id'], $to, $subject, $text, Platform::rootUrl() . '/' . $tenant['slug'] . '/support/' . (int) $ticket['id'], 'فتح التذكرة')['ok'];
+     }
+ 
++    /** سبب الرمز كما يظهر في الرسالة */
++    private const CODE_REASONS = ['reset' => 'استعادة كلمة المرور', 'change' => 'تغيير بيانات حسابك', 'confirm' => 'تأكيد بريدك الإلكتروني'];
++
++    /**
++     * رسالة رمز تحقق (الرموز نفسها في VerifyCode).
++     * @return array{ok:bool, message:string}
++     */
++    public static function code(string $to, string $code, string $purpose, string $name = '', ?int $tenantId = null): array
++    {
++        [$subject, $text] = self::codeContent($purpose, $name);
++        return self::deliver('code', $tenantId, $to, $subject, $text, null, null, [['رمز التحقق', $code]], true);
++    }
++
++    /** @return array{0:string, 1:string} [العنوان، النص] */
++    private static function codeContent(string $purpose, string $name): array
++    {
++        [$subject, $text] = self::render('code', ['{الاسم}' => trim($name), '{الغرض}' => self::CODE_REASONS[$purpose] ?? 'التحقق', '{الدقائق}' => (string) PlatformSms::CODE_MINUTES]);
++        // بلا اسم: «مرحباً،» لا «مرحباً ،»
++        return [$subject, str_replace(' ،', '،', $text)];
++    }
++
+     /** عيّنة لمعاينة قالب في لوحة المسؤول: [العنوان، النص، الصفوف، الزر، تسمية الزر] */
+     public static function sample(string $tpl): array
+     {
+@@ -354,6 +382,7 @@ final class PlatformMail
+                 [['الباقة', 'الاحترافية'], ['المدة', Billing::monthsLabel(3)], ['رقم العملية', '784512'], ['المبلغ', self::money(150, $cur)]], null, null],
+             'transfer_rejected' => [...self::render('transfer_rejected', self::base($tenant) + ['{المبلغ}' => self::money(150, $cur), '{السبب}' => 'الصورة غير واضحة']), [], Platform::rootUrl() . '/alnoor/billing', 'صفحة الاشتراك'],
+             'ticket' => [...self::render('ticket', self::base($tenant) + ['{الموضوع}' => 'مشكلة في طباعة الكروت', '{الرد}' => 'أهلاً بك، تم حل المشكلة. جرّب الطباعة من جديد.']), [], Platform::rootUrl() . '/alnoor/support/1', 'فتح التذكرة'],
++            'code' => [...self::codeContent('reset', 'محمد'), [['رمز التحقق', '482913']], null, null],
+             default => [...self::welcomeContent('محمد', 'شبكة النور', 'mohammad'), [], Platform::rootUrl() . '/login', null],
+         };
+     }
+diff --git a/app/Platform/PlatformSms.php b/app/Platform/PlatformSms.php
+index a17880f..c4cf39e 100644
+--- a/app/Platform/PlatformSms.php
++++ b/app/Platform/PlatformSms.php
+@@ -4,14 +4,13 @@ declare(strict_types=1);
+ namespace App\Platform;
+ 
+ use App\Core\Brand;
+-use App\Core\DB;
+ use App\Core\Platform;
+ use App\Services\TweetSms;
+ 
+ /**
+  * رسائل المنصة النصية إلى أصحاب الحسابات ببوابة المسؤول:
+- * تذكير الاشتراك، رمز تأكيد رقم الهاتف عند التسجيل، رسالة الترحيب، ورمز استعادة كلمة المرور.
+- * الرسائل التلقائية الثلاث تُشغَّل وتُوقف من لوحة المسؤول ← الرسائل النصية.
++ * تذكير الاشتراك، رسالة الترحيب، ورموز التحقق: تأكيد رقم الهاتف، واستعادة كلمة المرور، وتغيير الرقم أو البريد.
++ * الرسائل التلقائية تُشغَّل وتُوقف من لوحة المسؤول ← الرسائل النصية.
+  */
+ final class PlatformSms
+ {
+@@ -20,6 +19,7 @@ final class PlatformSms
+         'verify'  => ['signup.verify_phone', 'تأكيد رقم الهاتف برمز تحقق عند إنشاء الحساب'],
+         'welcome' => ['sms.welcome', 'رسالة ترحيب بعد إنشاء الحساب'],
+         'reset'   => ['sms.password_reset', 'استعادة كلمة المرور برمز تحقق'],
++        'change'  => ['sms.contact_change', 'تغيير رقم الهاتف أو البريد برمز تحقق'],
+     ];
+ 
+     /** مدة صلاحية رمز التحقق بالدقائق */
+@@ -107,6 +107,7 @@ final class PlatformSms
+         'verify'  => "مرحباً بك في {المنصة}.\nرمز التحقق الخاص بك: {الرمز}\nالرمز صالح لمدة {الدقائق} دقائق، ونرجو عدم مشاركته مع أي شخص.",
+         'welcome' => "أهلاً وسهلاً بك {الاسم} في {المنصة}.\nتم إنشاء حساب شبكتك «{الشبكة}» بنجاح.\nاسم المستخدم: {اسم_المستخدم}\nرابط الدخول: {الرابط}\nنرجو الاحتفاظ باسم المستخدم وكلمة المرور وعدم مشاركتهما مع أحد. نتمنى لك تجربة موفقة.",
+         'reset'   => "{المنصة}: رمز استعادة كلمة المرور لحسابك هو {الرمز}\nالرمز صالح لمدة {الدقائق} دقائق. إن لم تطلب ذلك فتجاهل هذه الرسالة، ولا تشارك الرمز مع أحد.",
++        'change'  => "{المنصة}: رمز تغيير رقم الهاتف أو البريد في حسابك هو {الرمز}\nصالح {الدقائق} دقائق. إن لم تطلبه فلا تعطه لأحد.",
+     ];
+ 
+     /** المتغيرات المتاحة لكل رسالة: المتغير => وصفه */
+@@ -114,6 +115,7 @@ final class PlatformSms
+         'verify'  => ['{الرمز}' => 'رمز التحقق', '{الدقائق}' => 'مدة الصلاحية', '{المنصة}' => 'اسم المنصة'],
+         'welcome' => ['{الاسم}' => 'اسم المالك', '{الشبكة}' => 'اسم الشبكة', '{اسم_المستخدم}' => 'اسم المستخدم', '{الرابط}' => 'رابط الدخول', '{المنصة}' => 'اسم المنصة'],
+         'reset'   => ['{الرمز}' => 'رمز التحقق', '{الدقائق}' => 'مدة الصلاحية', '{المنصة}' => 'اسم المنصة'],
++        'change'  => ['{الرمز}' => 'رمز التحقق', '{الدقائق}' => 'مدة الصلاحية', '{المنصة}' => 'اسم المنصة'],
+     ];
+ 
+     /** أقصى طول لنص الرسالة */
+@@ -136,7 +138,7 @@ final class PlatformSms
+         if (mb_strlen($text) > self::TEMPLATE_MAX) {
+             return 'النص أطول من ' . self::TEMPLATE_MAX . ' حرف.';
+         }
+-        if (in_array($feature, ['verify', 'reset'], true) && !str_contains($text, '{الرمز}')) {
++        if (in_array($feature, ['verify', 'reset', 'change'], true) && !str_contains($text, '{الرمز}')) {
+             return 'النص يجب أن يحتوي {الرمز}.';
+         }
+         return null;
+@@ -149,78 +151,31 @@ final class PlatformSms
+         return trim(strtr(self::template($feature), $vars));
+     }
+ 
+-    public static function verifyText(string $code): string
+-    {
+-        return self::render('verify', ['{الرمز}' => $code]);
+-    }
+-
+-    public static function resetText(string $code): string
+-    {
+-        return self::render('reset', ['{الرمز}' => $code]);
+-    }
+-
+     public static function welcomeText(string $ownerName, string $network, string $username): string
+     {
+         return self::render('welcome', ['{الاسم}' => trim($ownerName), '{الشبكة}' => trim($network), '{اسم_المستخدم}' => $username]);
+     }
+ 
+-    // ------------------------------------------------------------------
+-    // رموز التحقق (للتسجيل ولاستعادة كلمة المرور، كلٌّ برموزه)
+-    // ------------------------------------------------------------------
+-
+     /**
+-     * إنشاء رمز تحقق من 6 أرقام وإرساله إلى الرقم.
+-     * @param string $purpose signup | reset
++     * رسالة رمز تحقق (الرموز نفسها في VerifyCode). الرمز لا يظهر في سجل الرسائل.
++     * @param string $purpose signup | reset | change | confirm
+      * @return array{ok:bool, message:string}
+      */
+-    public static function sendCode(string $phone, string $purpose, ?string $ip = null): array
+-    {
+-        $n = TweetSms::normalize($phone);
+-        if ($n === null) {
+-            return ['ok' => false, 'message' => 'رقم الهاتف غير صالح.'];
+-        }
+-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+-        DB::insert('phone_codes', [
+-            'phone' => $n, 'purpose' => $purpose, 'code_hash' => self::codeHash($n, $purpose, $code), 'attempts' => 0,
+-            'expires_at' => date('Y-m-d H:i:s', time() + self::CODE_MINUTES * 60), 'ip' => $ip, 'created_at' => now(),
+-        ]);
+-        $text = $purpose === 'reset' ? self::resetText($code) : self::verifyText($code);
+-        $r = self::send($n, $text, $purpose === 'reset' ? 'رمز استعادة كلمة المرور' : 'رمز تأكيد رقم الهاتف', null, str_replace($code, '••••••', $text));
++    public static function code(string $phone, string $code, string $purpose): array
++    {
++        [$template, $kind] = match ($purpose) {
++            'reset' => ['reset', 'رمز استعادة كلمة المرور'],
++            'change' => ['change', 'رمز تغيير بيانات الحساب'],
++            default => ['verify', 'رمز تأكيد رقم الهاتف'],
++        };
++        $text = self::render($template, ['{الرمز}' => $code]);
++        $r = self::send($phone, $text, $kind, null, str_replace($code, '••••••', $text));
+         if (!$r['ok']) {
+             log_message('error', 'platform sms (' . $purpose . ' code): ' . $r['message']);
+         }
+         return $r;
+     }
+ 
+-    private static function codeHash(string $phone, string $purpose, string $code): string
+-    {
+-        // رموز التسجيل تبقى بصيغتها السابقة، وكل غرض آخر يدخل اسمه في البصمة فلا يصلح رمزه لغيره
+-        return hash('sha256', ($purpose === 'signup' ? '' : $purpose . ':') . $phone . ':' . $code);
+-    }
+-
+-    /** التحقق من الرمز: آخر رمز غير منتهٍ لهذا الغرض، وخمس محاولات كحد أقصى، ويُستعمل مرة واحدة */
+-    public static function codeValid(string $phone, string $code, string $purpose): bool
+-    {
+-        $n = TweetSms::normalize($phone);
+-        $code = (string) preg_replace('/\D/', '', latin_digits($code));
+-        if ($n === null || strlen($code) !== 6) {
+-            return false;
+-        }
+-        $row = DB::row(
+-            'SELECT * FROM phone_codes WHERE phone = ? AND purpose = ? AND verified_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1',
+-            [$n, $purpose, now()]
+-        );
+-        if (!$row || (int) $row['attempts'] >= 5) {
+-            return false;
+-        }
+-        if (!hash_equals((string) $row['code_hash'], self::codeHash($n, $purpose, $code))) {
+-            DB::query('UPDATE phone_codes SET attempts = attempts + 1 WHERE id = ?', [$row['id']]);
+-            return false;
+-        }
+-        DB::update('phone_codes', ['verified_at' => now()], 'id = ?', [$row['id']]);
+-        return true;
+-    }
+-
+     /** إخفاء وسط الرقم عند عرضه: 0599•••456 */
+     public static function mask(string $phone): string
+     {
+diff --git a/app/Platform/Recovery.php b/app/Platform/Recovery.php
+new file mode 100644
+index 0000000..0489f90
+--- /dev/null
++++ b/app/Platform/Recovery.php
+@@ -0,0 +1,145 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Platform;
++
++use App\Controllers\PlatformController;
++use App\Core\Platform;
++use App\Core\Tenant;
++use App\Core\Throttle;
++use Throwable;
++
++/**
++ * استعادة كلمة المرور لصفحات الموقع وللتطبيق: اسم المستخدم مع الهاتف أو البريد المربوط بالحساب،
++ * ثم رمز تحقق إلى ما كُتب منهما، ثم كلمة مرور جديدة.
++ */
++final class Recovery
++{
++    public const NO_MATCH = 'اسم المستخدم لا يطابق هذا الرقم أو البريد.';
++    public const EXPIRED = 'انتهت المهلة. ابدأ من جديد.';
++    public const BAD_CODE = 'رمز التحقق غير صحيح أو منتهي الصلاحية.';
++
++    /** ما تعمل به الاستعادة الآن: phone وemail */
++    public static function channels(): array
++    {
++        return array_values(array_filter(['phone', 'email'], static fn (string $k): bool => VerifyCode::available($k, 'reset')));
++    }
++
++    /**
++     * هاتف الموظف المسجّل بصيغته الموحّدة: رقمه نفسه، وللمالك الذي لم يسجّل رقماً في حسابه رقمُ الشبكة عند التسجيل.
++     */
++    public static function phoneOf(array $emp, ?array $tenant): ?string
++    {
++        $own = VerifyCode::normalize((string) ($emp['phone'] ?? ''));
++        if ($own === null && (int) ($emp['is_owner'] ?? 0) === 1 && $tenant !== null) {
++            $own = VerifyCode::normalize((string) ($tenant['phone'] ?? ''));
++        }
++        return $own !== null && VerifyCode::kind($own) === 'phone' ? $own : null;
++    }
++
++    public static function emailOf(array $emp): ?string
++    {
++        $own = VerifyCode::normalize((string) ($emp['email'] ?? ''));
++        return $own !== null && VerifyCode::kind($own) === 'email' ? $own : null;
++    }
++
++    /**
++     * الحسابات التي فيها مستخدم فعّال بهذا الاسم، وهاتفه أو بريده المسجّل هو هذا.
++     * @return list<array{tenant:array, emp:array}>
++     */
++    public static function find(string $username, string $contact): array
++    {
++        $to = VerifyCode::normalize($contact);
++        if ($to === null || trim($username) === '') {
++            return [];
++        }
++        $found = [];
++        $checked = 0;
++        foreach (PlatformController::employeesNamed(trim($username)) as [$t, $emp]) {
++            if (++$checked > 25) {
++                break;
++            }
++            if ($emp['status'] !== 'active') {
++                continue;
++            }
++            $own = VerifyCode::kind($to) === 'email' ? self::emailOf($emp) : self::phoneOf($emp, $t);
++            if ($own !== null && hash_equals($own, $to)) {
++                $found[] = ['tenant' => $t, 'emp' => $emp];
++            }
++        }
++        return $found;
++    }
++
++    /**
++     * التحقق من الاسم والهاتف أو البريد وحدود المحاولات قبل إرسال الرمز.
++     * @return array{ok:bool, message:string, contact:string, name:string}
++     */
++    public static function check(string $username, string $contact, string $ip): array
++    {
++        $no = static fn (string $m): array => ['ok' => false, 'message' => $m, 'contact' => '', 'name' => ''];
++        $channels = self::channels();
++        $to = VerifyCode::normalize($contact);
++        if (trim($username) === '' || trim($contact) === '') {
++            return $no($channels === ['phone'] ? 'أدخل اسم المستخدم ورقم الهاتف المسجّل في الحساب.' : 'أدخل اسم المستخدم، ورقم الهاتف أو البريد الإلكتروني المسجّل في الحساب.');
++        }
++        if ($to === null) {
++            return $no(str_contains($contact, '@') ? 'البريد الإلكتروني غير صالح.' : 'رقم الهاتف غير صالح. اكتبه بالصيغة 05XXXXXXXX.');
++        }
++        if (!in_array(VerifyCode::kind($to), $channels, true)) {
++            return $no(VerifyCode::kind($to) === 'email' ? 'الاستعادة بالبريد غير متاحة حالياً. اكتب رقم الهاتف المسجّل.' : 'الاستعادة بالهاتف غير متاحة حالياً. اكتب البريد الإلكتروني المسجّل.');
++        }
++        if (!Throttle::rate('reset:ip:' . $ip, 8, 3600) || !Throttle::rate('reset:user:' . mb_strtolower(trim($username)), 5, 3600)) {
++            return $no('محاولات كثيرة. حاول لاحقاً.');
++        }
++        $found = self::find($username, $to);
++        if (!$found) {
++            return $no(self::NO_MATCH);
++        }
++        if (!VerifyCode::rate('reset', 'ip:' . $ip, $to)) {
++            return $no('طلبت رموزاً كثيرة. حاول لاحقاً.');
++        }
++        return ['ok' => true, 'message' => '', 'contact' => $to, 'name' => (string) $found[0]['emp']['name']];
++    }
++
++    /** خطأ في كلمة المرور الجديدة، أو null إن كانت مقبولة */
++    public static function passwordError(string $pass, string $again): ?string
++    {
++        if (mb_strlen($pass) < 8 || mb_strlen($pass) > 100) {
++            return 'كلمة المرور يجب ألا تقل عن 8 أحرف.';
++        }
++        return $pass !== $again ? 'تأكيد كلمة المرور غير مطابق.' : null;
++    }
++
++    /** بصمة كلمات المرور الحالية للحسابات المطابقة: تتغيّر بعد أول حفظ، فلا يُستعمل إذن الاستعادة مرتين */
++    public static function stamp(string $username, string $contact): string
++    {
++        return hash('sha256', implode('|', array_map(static fn ($m) => $m['tenant']['id'] . ':' . $m['emp']['password_hash'], self::find($username, $contact))));
++    }
++
++    /**
++     * كلمة مرور جديدة للمستخدم في كل حساباته المطابقة للاسم والهاتف أو البريد (شبكات المالك الواحد تبقى بكلمة واحدة).
++     * يُخرج كل الجلسات والأجهزة المسجّلة كما في تغيير كلمة المرور من داخل النظام.
++     * @return int عدد الحسابات التي تغيّرت فيها
++     */
++    public static function setPassword(string $username, string $contact, string $password): int
++    {
++        $hash = password_hash($password, PASSWORD_DEFAULT);
++        $by = VerifyCode::kind($contact) === 'email' ? 'البريد' : 'الهاتف';
++        $n = 0;
++        foreach (self::find($username, $contact) as $m) {
++            try {
++                $pdo = Tenant::pdo($m['tenant']);
++                $pdo->prepare('UPDATE employees SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?')->execute([$hash, now(), $m['emp']['id']]);
++                $pdo->prepare('UPDATE employee_devices SET revoked_at = ? WHERE employee_id = ? AND revoked_at IS NULL')->execute([now(), $m['emp']['id']]);
++                Platform::log((int) $m['tenant']['id'], 'tenant', 'tenant.password_reset', 'استعادة كلمة المرور برمز ' . $by . ' للمستخدم ' . $m['emp']['username'], (string) $m['emp']['username']);
++                $n++;
++            } catch (Throwable $e) {
++                log_message('error', 'password reset ' . $m['tenant']['slug'] . ': ' . $e->getMessage());
++            }
++        }
++        if ($n > 0) {
++            Throttle::clear('plogin:user:' . mb_strtolower(trim($username)));
++        }
++        return $n;
++    }
++}
+diff --git a/app/Platform/VerifyCode.php b/app/Platform/VerifyCode.php
+new file mode 100644
+index 0000000..d0ed9b0
+--- /dev/null
++++ b/app/Platform/VerifyCode.php
+@@ -0,0 +1,125 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Platform;
++
++use App\Core\Platform;
++use App\Core\Throttle;
++use App\Services\TweetSms;
++
++/**
++ * رموز التحقق إلى الهاتف (رسالة نصية) أو البريد الإلكتروني: 6 أرقام، صالحة 10 دقائق، خمس محاولات، وتُستعمل مرة واحدة.
++ * الأغراض: signup تأكيد رقم التسجيل، reset استعادة كلمة المرور، change إذن تغيير الهاتف أو البريد (يصل إلى المسجّل حالياً)،
++ * confirm تأكيد الرقم أو البريد الجديد. رمز كل غرض لا يصلح لغيره.
++ * تُحفظ في قاعدة المنصة، وتعمل من صفحات المنصة ومن داخل نظام الشبكة.
++ */
++final class VerifyCode
++{
++    public const LENGTH = 6;
++    public const ATTEMPTS = 5;
++    /** الثواني قبل أن يُعرض زر إعادة الإرسال */
++    public const WAIT = 60;
++
++    /** نوع الوجهة: email أو phone */
++    public static function kind(string $target): string
++    {
++        return str_contains($target, '@') ? 'email' : 'phone';
++    }
++
++    /** الوجهة بصيغتها الموحّدة: 9725XXXXXXXX أو بريد بأحرف صغيرة، أو null إن كانت غير صالحة */
++    public static function normalize(string $raw): ?string
++    {
++        // المسافات وعلامات الاتجاه الخفية تأتي مع النسخ واللصق
++        $s = (string) preg_replace('/[\s\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]+/u', '', $raw);
++        if (!str_contains($s, '@')) {
++            return TweetSms::normalize($s);
++        }
++        $s = mb_strtolower($s);
++        return mb_strlen($s) <= 120 && filter_var($s, FILTER_VALIDATE_EMAIL) !== false ? $s : null;
++    }
++
++    /** هل يمكن إرسال رمز لهذا الغرض إلى هذا النوع الآن (مفعّل من لوحة المسؤول والبوابة أو خادم البريد مضبوط) */
++    public static function available(string $kind, string $purpose): bool
++    {
++        if (!Platform::enabled() || Demo::active()) {
++            return false;
++        }
++        if ($kind === 'email') {
++            return PlatformMail::enabled('code');
++        }
++        return PlatformSms::enabled(match ($purpose) {
++            'signup' => 'verify',
++            'reset' => 'reset',
++            default => 'change',
++        });
++    }
++
++    /** الوجهة مع إخفاء وسطها: 0599•••456 أو al••••a@example.com */
++    public static function mask(string $target): string
++    {
++        if (self::kind($target) === 'phone') {
++            return PlatformSms::mask($target);
++        }
++        [$name, $domain] = explode('@', $target, 2);
++        $len = mb_strlen($name);
++        $keep = $len > 3 ? 2 : 1;
++        return mb_substr($name, 0, $keep) . '••••' . ($len > 3 ? mb_substr($name, -1) : '') . '@' . $domain;
++    }
++
++    /** حد إرسال الرموز في الساعة: لكل وجهة، ولكل مُرسِل (عنوان الشبكة، أو الموظف داخل نظامه) */
++    public static function rate(string $purpose, string $sender, string $target): bool
++    {
++        return Throttle::rate($purpose . '-code:' . $sender, 6, 3600) && Throttle::rate($purpose . '-code:to:' . self::column($target), 3, 3600);
++    }
++
++    /**
++     * إنشاء رمز وإرساله إلى الوجهة (بصيغتها الموحّدة).
++     * @return array{ok:bool, message:string}
++     */
++    public static function send(string $target, string $purpose, ?string $ip = null, string $name = '', ?int $tenantId = null): array
++    {
++        $to = self::normalize($target);
++        if ($to === null) {
++            return ['ok' => false, 'message' => 'الوجهة غير صالحة.'];
++        }
++        $code = str_pad((string) random_int(0, 999999), self::LENGTH, '0', STR_PAD_LEFT);
++        Platform::insert('phone_codes', [
++            'phone' => self::column($to), 'purpose' => $purpose, 'code_hash' => self::hash($to, $purpose, $code), 'attempts' => 0,
++            'expires_at' => date('Y-m-d H:i:s', time() + PlatformSms::CODE_MINUTES * 60), 'ip' => $ip, 'created_at' => date('Y-m-d H:i:s'),
++        ]);
++        return self::kind($to) === 'email'
++            ? PlatformMail::code($to, $code, $purpose, $name, $tenantId)
++            : PlatformSms::code($to, $code, $purpose);
++    }
++
++    /** التحقق من الرمز: آخر رمز غير منتهٍ لهذا الغرض، والمحاولة تُحسب قبل المقارنة فلا تنفع المحاولات المتزامنة */
++    public static function valid(string $target, string $code, string $purpose): bool
++    {
++        $to = self::normalize($target);
++        $code = (string) preg_replace('/\D/', '', latin_digits($code));
++        if ($to === null || strlen($code) !== self::LENGTH) {
++            return false;
++        }
++        $row = Platform::row(
++            'SELECT id, code_hash FROM phone_codes WHERE phone = ? AND purpose = ? AND verified_at IS NULL AND expires_at > ? ORDER BY id DESC LIMIT 1',
++            [self::column($to), $purpose, date('Y-m-d H:i:s')]
++        );
++        if (!$row || Platform::exec('UPDATE phone_codes SET attempts = attempts + 1 WHERE id = ? AND attempts < ? AND verified_at IS NULL', [$row['id'], self::ATTEMPTS]) !== 1) {
++            return false;
++        }
++        return hash_equals((string) $row['code_hash'], self::hash($to, $purpose, $code))
++            && Platform::exec('UPDATE phone_codes SET verified_at = ? WHERE id = ? AND verified_at IS NULL', [date('Y-m-d H:i:s'), $row['id']]) === 1;
++    }
++
++    /** قيمة عمود الوجهة: الرقم كما هو، والبريد ببصمة قصيرة بطول العمود نفسه (فلا يُحفظ البريد هنا) */
++    private static function column(string $target): string
++    {
++        return self::kind($target) === 'email' ? 'e' . substr(hash('sha256', $target), 0, 14) : $target;
++    }
++
++    private static function hash(string $target, string $purpose, string $code): string
++    {
++        // رموز التسجيل بصيغتها السابقة، وكل غرض آخر يدخل اسمه في البصمة
++        return hash('sha256', ($purpose === 'signup' ? '' : $purpose . ':') . $target . ':' . $code);
++    }
++}
+diff --git a/app/Services/ContactChange.php b/app/Services/ContactChange.php
+new file mode 100644
+index 0000000..dc1f606
+--- /dev/null
++++ b/app/Services/ContactChange.php
+@@ -0,0 +1,238 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\Audit;
++use App\Core\Auth;
++use App\Core\DB;
++use App\Core\FlowToken;
++use App\Core\Platform;
++use App\Core\Request;
++use App\Core\Tenant;
++use App\Core\Throttle;
++use App\Platform\Recovery;
++use App\Platform\VerifyCode;
++
++/**
++ * تغيير رقم الهاتف أو البريد في حساب الموظف نفسه (من الموقع والتطبيق):
++ *   1. رمز تحقق إلى المسجّل حالياً: تغيير الرقم إلى الرقم القديم، وتغيير البريد إلى البريد القديم.
++ *      من لم يعد عنده الأول يختار الثاني إن كان مربوطاً، ومن لا يمكن إرسال رمز له يؤكد بكلمة المرور الحالية.
++ *   2. رمز إلى الرقم أو البريد الجديد، حتى لا يُربط الحساب برقم فيه خطأ لا يصل إليه صاحبه.
++ * الحالة بين الخطوات في رمز مختوم (FlowToken)، فتعمل الخطوات نفسها من الجلسة ومن التطبيق.
++ */
++final class ContactChange
++{
++    private const MINUTES = 15;
++    private const FLOW = 'contact';
++    private const LABELS = ['phone' => 'رقم الهاتف', 'email' => 'البريد الإلكتروني'];
++
++    // ------------------------------------------------------------------
++    // الحفظ العادي للحساب: الرقم والبريد لا يتغيّران فيه
++    // ------------------------------------------------------------------
++
++    /**
++     * ما حاول النموذج العادي تغييره من الرقم والبريد [الحقل => الرسالة]. القيمة نفسها بأي صيغة ليست تغييراً.
++     */
++    public static function blocked(Request $request, array $emp, string $message = 'يتغيّر برمز تحقق من صفحة «حسابي» في الموقع أو من آخر إصدار للتطبيق.'): array
++    {
++        $out = [];
++        foreach (self::LABELS as $field => $label) {
++            if ($request->has($field) && !self::same($field, (string) $request->input($field, ''), (string) ($emp[$field] ?? ''))) {
++                $out[$field] = $label . ' ' . $message;
++            }
++        }
++        return $out;
++    }
++
++    private static function same(string $field, string $a, string $b): bool
++    {
++        $clean = static fn (string $v): string => VerifyCode::normalize($v) ?? mb_strtolower(trim(latin_digits($v)));
++        return $clean($a) === $clean($b);
++    }
++
++    // ------------------------------------------------------------------
++    // الخطوات
++    // ------------------------------------------------------------------
++
++    /**
++     * بدء التغيير: التحقق من القيمة الجديدة ثم إرسال الرمز إلى المسجّل حالياً.
++     * @return array{0:array, 1:int} [الرد، رمز HTTP]
++     */
++    public static function start(Request $request, array $emp): array
++    {
++        $field = $request->str('field');
++        if (!isset(self::LABELS[$field])) {
++            return self::no('هذا الحقل لا يُعدَّل هنا.');
++        }
++        [$value, $error] = self::value($field, (string) $request->input('value', ''));
++        if ($error !== null) {
++            return self::no($error, $field);
++        }
++        if (self::same($field, $value, (string) ($emp[$field] ?? ''))) {
++            return self::no($field === 'phone' ? 'هذا هو الرقم المسجّل في حسابك.' : 'هذا هو البريد المسجّل في حسابك.', $field);
++        }
++        // مسؤول المنصة داخل نظام الزبون يغيّرهما مباشرة: زبون فقد رقمه وبريده معاً
++        if (Auth::impersonating()) {
++            return self::apply($emp, $field, $value, false);
++        }
++        $state = ['e' => (int) $emp['id'], 't' => (int) (Tenant::id() ?? 0), 'f' => $field, 'v' => $value, 'o' => self::stamp($emp)];
++        $routes = self::routes($emp, $field);
++        if (!$routes) {
++            return self::reply($state + ['s' => 'password'], '');
++        }
++        return self::sendOld($request, $emp, $state, $routes, $request->str('via'));
++    }
++
++    /** إدخال الرمز (أو كلمة المرور): بعد القديم يُرسل رمز الجديد، وبعد الجديد يُحفظ */
++    public static function verify(Request $request, array $emp): array
++    {
++        $state = self::state($request, $emp);
++        if ($state === null) {
++            return self::no(Recovery::EXPIRED, null, ['restart' => true]);
++        }
++        $key = 'contact-verify:' . $emp['id'];
++        if (!Throttle::rate($key, 20, 3600)) {
++            return self::no('محاولات كثيرة. حاول لاحقاً.');
++        }
++        $purpose = $state['s'] === 'new' ? 'confirm' : 'change';
++        if ($state['s'] === 'password') {
++            if (!password_verify((string) $request->input('password', ''), (string) $emp['password_hash'])) {
++                return self::no('كلمة المرور غير صحيحة.', 'password');
++            }
++        } elseif (!VerifyCode::valid($state['s'] === 'new' ? $state['v'] : (string) $state['to'], $request->str('code'), $purpose)) {
++            return self::no(Recovery::BAD_CODE, 'code');
++        }
++        if ($state['s'] !== 'new' && VerifyCode::available($state['f'], 'confirm')) {
++            return self::sendNew($request, $emp, $state);
++        }
++        return self::apply($emp, (string) $state['f'], (string) $state['v'], $state['s'] === 'new');
++    }
++
++    /** إعادة إرسال رمز الخطوة الحالية، أو إرساله إلى الوجهة الأخرى المسجّلة (via) */
++    public static function resend(Request $request, array $emp): array
++    {
++        $state = self::state($request, $emp);
++        if ($state === null || $state['s'] === 'password') {
++            return self::no(Recovery::EXPIRED, null, ['restart' => true]);
++        }
++        return $state['s'] === 'new'
++            ? self::sendNew($request, $emp, $state)
++            : self::sendOld($request, $emp, $state, self::routes($emp, (string) $state['f']), $request->str('via') ?: VerifyCode::kind((string) $state['to']));
++    }
++
++    // ------------------------------------------------------------------
++
++    /** القيمة الجديدة كما تُحفظ: 05XXXXXXXX أو بريد بأحرف صغيرة. @return array{0:string, 1:?string} */
++    private static function value(string $field, string $raw): array
++    {
++        $n = VerifyCode::normalize($raw);
++        if ($field === 'email') {
++            return $n !== null && VerifyCode::kind($n) === 'email' ? [$n, null] : ['', trim($raw) === '' ? 'اكتب البريد الإلكتروني الجديد.' : 'البريد الإلكتروني غير صالح.'];
++        }
++        if ($n !== null && VerifyCode::kind($n) === 'phone') {
++            return ['0' . substr($n, 3), null];
++        }
++        $plain = trim(latin_digits($raw));
++        if ($plain === '') {
++            return ['', 'اكتب رقم الهاتف الجديد.'];
++        }
++        // رقم لا تصله الرسائل (أرضي أو من دولة أخرى) يُقبل فقط حين لا يُرسل رمز إلى الرقم الجديد
++        return !VerifyCode::available('phone', 'confirm') && preg_match('/^\+?[0-9][0-9 \-]{5,28}$/', $plain)
++            ? [$plain, null]
++            : ['', 'رقم الهاتف غير صالح. اكتبه بالصيغة 05XXXXXXXX.'];
++    }
++
++    /**
++     * الوجهات المسجّلة التي يصلها رمز الإذن، الأولى هي الحقل نفسه.
++     * @return array<string, string> [phone|email => الوجهة]
++     */
++    private static function routes(array $emp, string $field): array
++    {
++        $own = ['phone' => Recovery::phoneOf($emp, Tenant::current()), 'email' => Recovery::emailOf($emp)];
++        $out = [];
++        foreach ($field === 'email' ? ['email', 'phone'] : ['phone', 'email'] as $kind) {
++            if ($own[$kind] !== null && VerifyCode::available($kind, 'change')) {
++                $out[$kind] = $own[$kind];
++            }
++        }
++        return $out;
++    }
++
++    private static function sendOld(Request $request, array $emp, array $state, array $routes, string $via): array
++    {
++        $kind = isset($routes[$via]) ? $via : (string) array_key_first($routes);
++        if ($kind === '') {
++            return self::no(Recovery::EXPIRED, null, ['restart' => true]);
++        }
++        $state = ['s' => 'old', 'to' => $routes[$kind]] + $state;
++        $other = array_diff_key($routes, [$kind => 1]);
++        $extra = ['other' => $other ? ['channel' => (string) array_key_first($other), 'to' => VerifyCode::mask((string) reset($other))] : null];
++        return self::deliver($request, $emp, $state, $routes[$kind], 'change', $extra);
++    }
++
++    private static function sendNew(Request $request, array $emp, array $state): array
++    {
++        return self::deliver($request, $emp, ['s' => 'new'] + $state, (string) $state['v'], 'confirm', ['other' => null]);
++    }
++
++    /** إرسال رمز الخطوة. إن تعذّر يبقى التغيير في خطوته (مع رمز الخطوة) ليُعاد الإرسال أو تُختار الوجهة الأخرى */
++    private static function deliver(Request $request, array $emp, array $state, string $to, string $purpose, array $extra): array
++    {
++        $message = '';
++        $sent = VerifyCode::rate($purpose, 'emp:' . $emp['id'], (string) VerifyCode::normalize($to));
++        if (!$sent) {
++            $message = 'طلبت رموزاً كثيرة. حاول لاحقاً.';
++        } else {
++            \App\Core\Session::release();
++            $r = VerifyCode::send($to, $purpose, $request->ip(), (string) $emp['name'], Tenant::id());
++            $sent = $r['ok'];
++            $message = $sent ? (VerifyCode::kind($to) === 'email' ? 'أرسلنا رمز التحقق إلى البريد.' : 'أرسلنا رمز التحقق إلى الهاتف.') : 'تعذّر إرسال رمز التحقق. حاول لاحقاً.';
++        }
++        return self::reply($state, $to, $extra + ['sent' => $sent, 'message' => $message]);
++    }
++
++    private static function reply(array $state, string $to, array $extra = []): array
++    {
++        return [[
++            'ok' => true, 'step' => $state['s'], 'field' => $state['f'],
++            'flow' => FlowToken::make(self::FLOW, $state, self::MINUTES * 60),
++            'channel' => $to !== '' ? VerifyCode::kind($to) : null, 'to' => $to !== '' ? VerifyCode::mask($to) : '',
++            'wait' => VerifyCode::WAIT, 'length' => VerifyCode::LENGTH,
++        ] + $extra + ['sent' => true, 'other' => null, 'message' => ''], 200];
++    }
++
++    /** حالة الخطوة لهذا الموظف في هذه الشبكة، ما دام رقمه وبريده وكلمة مروره كما كانت عند البدء */
++    private static function state(Request $request, array $emp): ?array
++    {
++        $s = FlowToken::open(self::FLOW, (string) $request->input('flow', ''));
++        return $s !== null && $s['e'] === (int) $emp['id'] && $s['t'] === (int) (Tenant::id() ?? 0) && hash_equals((string) $s['o'], self::stamp($emp)) ? $s : null;
++    }
++
++    private static function stamp(array $emp): string
++    {
++        return substr(hash('sha256', $emp['phone'] . '|' . $emp['email'] . '|' . $emp['password_hash'] . '|' . $emp['session_version']), 0, 24);
++    }
++
++    /** حفظ القيمة الجديدة. رقم المالك أو بريده المسجّل للشبكة على المنصة يتبعه إن كان هو القديم نفسه */
++    private static function apply(array $emp, string $field, string $value, bool $verified): array
++    {
++        DB::update('employees', [$field => $value, 'updated_at' => now()], 'id = ?', [$emp['id']]);
++        $t = Tenant::current();
++        if ((int) $emp['is_owner'] === 1 && $t !== null && Platform::enabled()) {
++            $old = $field === 'phone' ? Recovery::phoneOf($emp, $t) : Recovery::emailOf($emp);
++            if ($old !== null && $old === VerifyCode::normalize((string) ($t[$field] ?? ''))) {
++                Platform::update('tenants', [$field => $value, 'updated_at' => date('Y-m-d H:i:s')] + ($field === 'phone' ? ['phone_verified_at' => $verified ? date('Y-m-d H:i:s') : null] : []), 'id = ?', [$t['id']]);
++            }
++        }
++        $mask = VerifyCode::normalize($value) !== null ? VerifyCode::mask($value) : $value;
++        Audit::log('employee.contact', ($field === 'phone' ? 'تغيير رقم الهاتف إلى ' : 'تغيير البريد الإلكتروني إلى ') . $mask, 'employee', (int) $emp['id']);
++        return [['ok' => true, 'step' => 'done', 'field' => $field, 'value' => $value, 'verified' => $verified,
++            'message' => $field === 'phone' ? 'تم تغيير رقم الهاتف.' : 'تم تغيير البريد الإلكتروني.'], 200];
++    }
++
++    private static function no(string $message, ?string $field = null, array $extra = []): array
++    {
++        return [['ok' => false, 'message' => $message] + ($field !== null ? ['errors' => [$field => $message]] : []) + $extra, 422];
++    }
++}
+diff --git a/app/Views/account/show.php b/app/Views/account/show.php
+index f5a29ed..a253819 100644
+--- a/app/Views/account/show.php
++++ b/app/Views/account/show.php
+@@ -27,13 +27,12 @@ if ($twoFactor['setup'] !== null) {
+           <input class="input input-ltr" value="<?= e($user['username']) ?>" readonly>
+         </div>
+         <div class="field col-6">
+-          <label for="phone">الهاتف</label>
+-          <input class="input input-ltr" id="phone" name="phone" value="<?= e(old('phone', $user['phone'])) ?>">
++          <label for="phone">رقم الهاتف</label>
++          <div class="contact-field"><input class="input input-ltr" id="phone" value="<?= e((string) $user['phone']) ?>" readonly><button type="button" class="btn" data-contact="phone"><?= icon('pencil') ?><?= (string) $user['phone'] === '' ? 'إضافة' : 'تغيير' ?></button></div>
+         </div>
+         <div class="field col-6">
+           <label for="email">البريد الإلكتروني</label>
+-          <input class="input input-ltr" id="email" name="email" type="email" value="<?= e(old('email', $user['email'])) ?>">
+-          <?= error_html('email') ?>
++          <div class="contact-field"><input class="input input-ltr" id="email" value="<?= e((string) $user['email']) ?>" readonly><button type="button" class="btn" data-contact="email"><?= icon('pencil') ?><?= (string) $user['email'] === '' ? 'إضافة' : 'تغيير' ?></button></div>
+         </div>
+         <div class="field col-6">
+           <label for="theme">المظهر</label>
+@@ -224,3 +223,4 @@ document.addEventListener('DOMContentLoaded', function () {
+   box.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2, scalable: true });
+ });
+ </script>
++<?= $v->partial('contact-dialog') ?>
+diff --git a/app/Views/auth/login.php b/app/Views/auth/login.php
+index 7c1fe2a..d6485e1 100644
+--- a/app/Views/auth/login.php
++++ b/app/Views/auth/login.php
+@@ -29,7 +29,7 @@ $v->title = 'تسجيل الدخول';
+   </div>
+   <button type="submit" class="btn btn-primary btn-lg btn-block login-submit"><?= icon('log-in') ?>دخول</button>
+   <button type="button" class="btn btn-lg btn-block login-bio" data-biometric-login hidden><?= icon('fingerprint') ?>الدخول بالبصمة</button>
+-  <?php if (\App\Core\Platform::enabled() && \App\Platform\PlatformSms::enabled('reset')): ?>
++  <?php if (\App\Platform\Recovery::channels()): ?>
+   <div class="login-forgot"><a href="<?= e(root_path() . '/auth/forgot') ?>">نسيت كلمة المرور؟</a></div>
+   <?php endif; ?>
+ </form>
+diff --git a/app/Views/employees/form.php b/app/Views/employees/form.php
+index 80afe1e..e96e10a 100644
+--- a/app/Views/employees/form.php
++++ b/app/Views/employees/form.php
+@@ -4,6 +4,8 @@ use App\Permissions;
+ 
+ $isEdit = $emp !== null;
+ $isOwner = $isEdit && $emp['is_owner'];
++// رقم المستخدم نفسه وبريده يتغيّران برمز تحقق من «حسابي»
++$isSelf = $isEdit && (int) $emp['id'] === App\Core\Auth::id() && !App\Core\Auth::impersonating();
+ $v->title = $isEdit ? 'تعديل موظف' : 'إضافة موظف';
+ $v->breadcrumbs = [['الموظفون', '/employees'], [$v->title, null]];
+ $action = $isEdit ? url('/employees/' . $emp['id']) : url('/employees');
+@@ -34,11 +36,19 @@ foreach (Permissions::PRESETS as $key => $p) {
+             </div>
+             <div class="field col-6">
+               <label for="phone">الهاتف</label>
++              <?php if ($isSelf): ?>
++              <div class="contact-field"><input class="input input-ltr" id="phone" value="<?= e((string) $emp['phone']) ?>" readonly><button type="button" class="btn" data-contact="phone"><?= icon('pencil') ?><?= (string) $emp['phone'] === '' ? 'إضافة' : 'تغيير' ?></button></div>
++              <?php else: ?>
+               <input class="input input-ltr" id="phone" name="phone" value="<?= e(old('phone', $emp['phone'] ?? '')) ?>">
++              <?php endif; ?>
+             </div>
+             <div class="field col-6">
+               <label for="email">البريد الإلكتروني</label>
++              <?php if ($isSelf): ?>
++              <div class="contact-field"><input class="input input-ltr" id="email" value="<?= e((string) $emp['email']) ?>" readonly><button type="button" class="btn" data-contact="email"><?= icon('pencil') ?><?= (string) $emp['email'] === '' ? 'إضافة' : 'تغيير' ?></button></div>
++              <?php else: ?>
+               <input class="input input-ltr" id="email" name="email" type="email" value="<?= e(old('email', $emp['email'] ?? '')) ?>">
++              <?php endif; ?>
+               <?= error_html('email') ?>
+             </div>
+             <div class="field col-6">
+@@ -175,3 +185,6 @@ document.addEventListener('DOMContentLoaded', function () {
+   syncGroups();
+ });
+ </script>
++<?php if ($isSelf): ?>
++<?= $v->partial('contact-dialog') ?>
++<?php endif; ?>
+diff --git a/app/Views/layouts/split.php b/app/Views/layouts/split.php
+index 09ea769..1c592ab 100644
+--- a/app/Views/layouts/split.php
++++ b/app/Views/layouts/split.php
+@@ -56,6 +56,7 @@ $tools = static function (string $cls) {
+ })();
+ </script>
+ <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
++<?= $v->styleTags() ?>
+ <?= \App\Core\Theme::style() ?>
+ <?= Brand::headTags() ?>
+ </head>
+diff --git a/app/Views/partials/code-card.php b/app/Views/partials/code-card.php
+new file mode 100644
+index 0000000..fe6184b
+--- /dev/null
++++ b/app/Views/partials/code-card.php
+@@ -0,0 +1,77 @@
++<?php
++/**
++ * بطاقة رمز التحقق الزجاجية: ستة مربعات، ثم حركة التحقق، ثم وجه «تم التحقق» (js/verify.js).
++ * صفحة كاملة (التسجيل واستعادة كلمة المرور) أو داخل نافذة «حسابي»؛ دون جافاسكربت يعمل النموذج بحقل واحد.
++ * @var App\Core\View $v
++ * @var string $action     مسار إرسال الرمز (فارغ في النافذة: يديرها السكربت)
++ * @var string $resend     مسار إعادة الإرسال
++ * @var string $channel    phone أو email
++ * @var string $to         الوجهة مع إخفاء وسطها
++ * @var string $title
++ * @var string $done       عنوان وجه النجاح
++ * @var list<array{0:string,1:string,2:string}> $rows  صفوف وجه النجاح [الأيقونة، النص، القيمة]
++ * @var string $field      اسم حقل الرمز
++ * @var string $extra      وجوه أخرى للبطاقة قبل وجه الرمز (نافذة «حسابي»)
++ * @var int    $auto       انتقال تلقائي بعد هذا العدد من الثواني (0: بزر «متابعة» وحده)
++ */
++$action ??= '';
++$resend ??= '';
++$channel ??= 'phone';
++$to ??= '';
++$rows ??= [];
++$field ??= 'phone_code';
++$auto ??= 0;
++$extra ??= '';
++$page = $action !== '';
++$tag = $page ? 'h1' : 'h2';
++$v->style('css/pages/verify.css');
++$v->script('js/verify.js');
++?>
++<div class="vc" data-vc<?= $page ? ' data-vc-page data-vc-auto="' . (int) $auto . '"' : '' ?>>
++<?= $extra ?>
++  <div class="vc-face" data-vc-face="code"<?= $page ? '' : ' hidden' ?>>
++    <span class="vc-orb" data-vc-orb>
++      <svg class="vc-orbit" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36"/></svg>
++      <span data-vc-icon="phone"<?= $channel === 'phone' ? '' : ' hidden' ?>><?= icon('message-circle') ?></span>
++      <span data-vc-icon="email"<?= $channel === 'email' ? '' : ' hidden' ?>><?= icon('mail') ?></span>
++      <i class="vc-dot"></i>
++    </span>
++    <<?= $tag ?> class="vc-title" data-vc-title><?= e($title) ?></<?= $tag ?>>
++    <p class="vc-sub">أدخل الرمز المكوّن من 6 أرقام المرسل إلى <b class="vc-to" dir="ltr" translate="no" data-vc-to><?= e($to) ?></b></p>
++    <form method="post" action="<?= e($action) ?>" autocomplete="off" data-vc-form>
++      <?= csrf_field() ?>
++      <div class="vc-plain" data-vc-plain<?= $page ? '' : ' hidden' ?>>
++        <input class="input input-ltr otp-input" name="<?= e($field) ?>" inputmode="numeric" maxlength="6" autocomplete="one-time-code" aria-label="رمز التحقق"<?= $page ? ' required autofocus' : '' ?>>
++      </div>
++      <div class="vc-stage" data-vc-stage dir="ltr"<?= $page ? ' hidden' : '' ?>>
++        <svg class="vc-beams" data-vc-beams aria-hidden="true"></svg>
++        <?php for ($i = 1; $i <= 6; $i++): ?><input class="vc-tile" inputmode="numeric" maxlength="1" autocomplete="<?= $i === 1 ? 'one-time-code' : 'off' ?>" aria-label="الرقم <?= $i ?> من 6"><?php endfor; ?>
++        <span class="vc-seal" data-vc-seal aria-hidden="true"><i></i><i></i><svg width="36" height="36" viewBox="0 0 24 24"><path d="M5.5 12.6l4.2 4.2 8.8-9.2"/></svg></span>
++      </div>
++      <div class="vc-note" data-vc-note role="status" aria-live="polite"><?= e((string) field_error($field)) ?></div>
++      <button type="submit" class="btn btn-primary btn-lg btn-block vc-go" data-vc-go>
++        <span class="vc-go-face" data-vc-go-face="ready">تحقق من الرمز</span>
++        <span class="vc-go-face" data-vc-go-face="busy" hidden><i class="vc-spin"></i>جارٍ التحقق</span>
++        <span class="vc-go-face" data-vc-go-face="done" hidden><?= icon('check') ?>تم التحقق</span>
++      </button>
++    </form>
++    <div class="vc-again">
++      <span>لم يصلك الرمز؟</span>
++      <button type="button" class="vc-resend" data-vc-resend="<?= e($resend) ?>" data-wait="<?= \App\Platform\VerifyCode::WAIT ?>">
++        <svg class="vc-clock" width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="7" data-vc-clock/></svg><span data-vc-resend-text>إعادة الإرسال</span>
++      </button>
++    </div>
++    <button type="button" class="vc-other" data-vc-other hidden><span data-vc-other-icon="phone" hidden><?= icon('message-circle', 'icon-sm') ?></span><span data-vc-other-icon="email" hidden><?= icon('mail', 'icon-sm') ?></span><span>إرسال الرمز إلى</span><b dir="ltr" translate="no" data-vc-other-to></b></button>
++  </div>
++
++  <div class="vc-face vc-face-ok" data-vc-face="ok" hidden>
++    <span class="vc-orb is-ok"><i></i><i></i><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.6l4.2 4.2 8.8-9.2"/></svg></span>
++    <<?= $tag ?> class="vc-title" data-vc-ok-title tabindex="-1"><?= e($done ?? 'تم التحقق') ?></<?= $tag ?>>
++    <ul class="vc-rows" data-vc-rows>
++      <?php foreach ($rows as [$ic, $label, $value]): ?>
++      <li<?= $page ? '' : ' data-contact-row="' . e($ic === 'mail' ? 'email' : 'phone') . '"' ?>><span class="vc-row-ic"><?= icon($ic) ?></span><span class="vc-row-text"><b><?= e($label) ?></b><small translate="no"><bdi<?= $page ? '' : ' data-contact-new' ?>><?= e($value) ?></bdi></small></span><span class="vc-row-ok"><?= icon('check', 'icon-sm') ?></span></li>
++      <?php endforeach; ?>
++    </ul>
++    <a class="btn btn-primary btn-lg btn-block vc-next" href="#" data-vc-next><?= $page ? 'متابعة' . icon('chevron-left') : icon('check') . 'تم' ?></a>
++  </div>
++</div>
+diff --git a/app/Views/partials/contact-dialog.php b/app/Views/partials/contact-dialog.php
+new file mode 100644
+index 0000000..ac15e1c
+--- /dev/null
++++ b/app/Views/partials/contact-dialog.php
+@@ -0,0 +1,37 @@
++<?php
++/**
++ * نافذة تغيير رقم الهاتف أو البريد برموز التحقق: الجديد، ثم رمز المسجّل حالياً، ثم رمز الجديد (js/verify.js).
++ * تفتحها الأزرار [data-contact="phone|email"].
++ * @var App\Core\View $v
++ */
++ob_start(); ?>
++  <div class="vc-face" data-vc-face="ask">
++    <span class="vc-orb"><svg class="vc-orbit" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36"/></svg><span data-contact-kind="phone"><?= icon('phone') ?></span><span data-contact-kind="email" hidden><?= icon('mail') ?></span></span>
++    <h2 class="vc-title"><span data-contact-kind="phone">تغيير رقم الهاتف</span><span data-contact-kind="email" hidden>تغيير البريد الإلكتروني</span></h2>
++    <form class="vc-ask" data-contact-ask novalidate autocomplete="on">
++      <div class="field">
++        <label for="contact-value"><span data-contact-kind="phone">رقم الهاتف الجديد</span><span data-contact-kind="email" hidden>البريد الإلكتروني الجديد</span></label>
++        <input class="input input-ltr" id="contact-value" name="contact_value" maxlength="120" autocapitalize="off" spellcheck="false">
++        <div class="vc-note" role="status" aria-live="polite"></div>
++      </div>
++      <button type="submit" class="btn btn-primary btn-lg btn-block"><?= icon('send') ?>إرسال رمز التحقق</button>
++    </form>
++  </div>
++  <div class="vc-face" data-vc-face="password" hidden>
++    <span class="vc-orb"><svg class="vc-orbit" width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="36"/></svg><span><?= icon('lock') ?></span></span>
++    <h2 class="vc-title">تأكيد كلمة المرور</h2>
++    <form class="vc-ask" data-contact-pass novalidate autocomplete="off">
++      <div class="field">
++        <label for="contact-password">كلمة المرور الحالية</label>
++        <input class="input input-ltr" id="contact-password" type="password" maxlength="100" autocomplete="current-password">
++        <div class="vc-note" role="status" aria-live="polite"></div>
++      </div>
++      <button type="submit" class="btn btn-primary btn-lg btn-block"><?= icon('check') ?>تأكيد</button>
++    </form>
++  </div>
++<?php $extra = ob_get_clean(); ?>
++<dialog class="modal vc-dialog" data-contact-dialog="<?= e(url('/account/contact')) ?>" aria-label="تغيير بيانات التواصل"
++  data-old-phone="تأكيد الرقم المسجّل" data-old-email="تأكيد البريد المسجّل" data-new-phone="تأكيد الرقم الجديد" data-new-email="تأكيد البريد الجديد">
++  <button type="button" class="btn btn-ghost btn-icon btn-sm vc-close" data-modal-close aria-label="إغلاق"><?= icon('x') ?></button>
++  <?= $v->partial('code-card', ['title' => 'رمز التحقق', 'extra' => $extra, 'rows' => [['phone', 'رقم الهاتف الجديد', ''], ['mail', 'البريد الإلكتروني الجديد', '']]]) ?>
++</dialog>
+diff --git a/app/Views/platform/forgot.php b/app/Views/platform/forgot.php
+index 27f53ac..9e1d348 100644
+--- a/app/Views/platform/forgot.php
++++ b/app/Views/platform/forgot.php
+@@ -1,11 +1,13 @@
+ <?php
+-/** @var App\Core\View $v */
++/** @var App\Core\View $v @var list<string> $channels ما تعمل به الاستعادة: phone وemail */
++$both = count($channels) > 1;
++$label = $both ? 'رقم الهاتف أو البريد الإلكتروني' : ($channels[0] === 'email' ? 'البريد الإلكتروني' : 'رقم الهاتف');
+ $v->title = 'استعادة كلمة المرور';
+ ?>
+ <div class="login-head">
+   <span class="login-badge"><?= icon('key-round') ?></span>
+   <h1>استعادة كلمة المرور</h1>
+-  <p>اسم المستخدم ورقم الهاتف المسجّل في الحساب</p>
++  <p><?= $both ? 'اسم المستخدم، والهاتف أو البريد المسجّل في الحساب' : ($channels[0] === 'email' ? 'اسم المستخدم والبريد المسجّل في الحساب' : 'اسم المستخدم ورقم الهاتف المسجّل في الحساب') ?></p>
+ </div>
+ <form method="post" action="<?= e(url('/auth/forgot')) ?>" class="login-form" autocomplete="on">
+   <?= csrf_field() ?>
+@@ -14,8 +16,8 @@ $v->title = 'استعادة كلمة المرور';
+     <div class="input-icon"><?= icon('circle-user') ?><input class="input input-ltr" id="username" name="username" value="<?= e(old('username')) ?>" required autofocus maxlength="60" autocapitalize="off" spellcheck="false" autocomplete="username"></div>
+   </div>
+   <div class="field">
+-    <label for="phone">رقم الهاتف</label>
+-    <div class="input-icon"><?= icon('phone') ?><input class="input input-ltr" id="phone" name="phone" value="<?= e(old('phone')) ?>" required maxlength="30" inputmode="tel" autocomplete="tel" placeholder="05XXXXXXXX"></div>
++    <label for="contact"><?= e($label) ?></label>
++    <div class="input-icon"><?= icon($channels[0] === 'email' ? 'mail' : 'phone') ?><input class="input input-ltr" id="contact" name="contact" value="<?= e(old('contact')) ?>" required maxlength="120" autocapitalize="off" spellcheck="false" inputmode="<?= $both || $channels[0] === 'email' ? 'email' : 'tel' ?>" autocomplete="<?= $both ? 'on' : ($channels[0] === 'email' ? 'email' : 'tel') ?>" placeholder="<?= $both ? '05XXXXXXXX  /  name@example.com' : ($channels[0] === 'email' ? 'name@example.com' : '05XXXXXXXX') ?>"></div>
+   </div>
+   <button type="submit" class="btn btn-primary btn-lg btn-block login-submit"><?= icon('send') ?>إرسال رمز التحقق</button>
+ </form>
+diff --git a/app/Views/platform/login.php b/app/Views/platform/login.php
+index 8929ee3..7921355 100644
+--- a/app/Views/platform/login.php
++++ b/app/Views/platform/login.php
+@@ -39,7 +39,7 @@ $status = ['trial' => 'تجريبي', 'active' => 'مفعّل', 'expired' => 'م
+     <div class="input-icon password-field"><?= icon('lock') ?><input class="input input-ltr" id="password" name="password" type="password" required autocomplete="current-password"><button type="button" class="btn btn-ghost btn-icon btn-sm toggle-pass" aria-label="إظهار كلمة المرور"><?= icon('eye') ?></button></div>
+   </div>
+   <button type="submit" class="btn btn-primary btn-lg btn-block login-submit"><?= icon('log-in') ?>دخول</button>
+-  <?php if (\App\Platform\PlatformSms::enabled('reset')): ?>
++  <?php if (\App\Platform\Recovery::channels()): ?>
+   <div class="login-forgot"><a href="<?= e(url('/auth/forgot')) ?>">نسيت كلمة المرور؟</a></div>
+   <?php endif; ?>
+ </form>
+diff --git a/app/Views/platform/reset-code.php b/app/Views/platform/reset-code.php
+new file mode 100644
+index 0000000..8511afc
+--- /dev/null
++++ b/app/Views/platform/reset-code.php
+@@ -0,0 +1,13 @@
++<?php
++/** @var App\Core\View $v @var string $channel phone أو email @var string $to الوجهة مع إخفاء وسطها @var string $username */
++$v->title = 'رمز التحقق';
++?>
++<?= $v->partial('code-card', [
++    'action' => url('/auth/verify'), 'resend' => url('/auth/resend'), 'channel' => $channel, 'to' => $to,
++    'title' => $channel === 'email' ? 'تفقّد بريدك' : 'تفقّد رسائلك',
++    'rows' => [
++        $channel === 'email' ? ['mail', 'البريد الإلكتروني مؤكَّد', $to] : ['phone', 'رقم الهاتف مؤكَّد', $to],
++        ['circle-user', 'اسم المستخدم', $username],
++    ],
++]) ?>
++<div class="login-alt"><a href="<?= e(url('/auth/forgot')) ?>">تغيير الهاتف أو البريد</a></div>
+diff --git a/app/Views/platform/reset.php b/app/Views/platform/reset.php
+index 1921da0..2712cf6 100644
+--- a/app/Views/platform/reset.php
++++ b/app/Views/platform/reset.php
+@@ -1,23 +1,18 @@
+ <?php
+-/** @var App\Core\View $v @var string $phone رقم الهاتف مع إخفاء وسطه */
++/** @var App\Core\View $v @var string $username */
+ $v->title = 'كلمة مرور جديدة';
+-$v->script('js/code.js');
+ ?>
+ <div class="login-head">
+   <span class="login-badge"><?= icon('lock-open') ?></span>
+   <h1>كلمة مرور جديدة</h1>
+-  <p>أرسلنا رمز التحقق إلى <b dir="ltr"><?= e($phone) ?></b></p>
++  <p>للمستخدم <b dir="ltr" translate="no"><?= e($username) ?></b></p>
+ </div>
+ <form method="post" action="<?= e(url('/auth/reset')) ?>" class="login-form" autocomplete="off">
+   <?= csrf_field() ?>
+-  <div class="field">
+-    <label for="phone_code">رمز التحقق</label>
+-    <div class="input-icon"><?= icon('key-round') ?><input class="input input-ltr otp-input" id="phone_code" name="phone_code" value="<?= e(old('phone_code')) ?>" required inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus></div>
+-    <?= error_html('phone_code') ?>
+-  </div>
++  <input type="text" name="username" value="<?= e($username) ?>" autocomplete="username" hidden>
+   <div class="field">
+     <label for="password">كلمة المرور الجديدة</label>
+-    <div class="input-icon password-field"><?= icon('lock') ?><input class="input input-ltr" id="password" name="password" type="password" required minlength="8" maxlength="100" autocomplete="new-password"><button type="button" class="btn btn-ghost btn-icon btn-sm toggle-pass" aria-label="إظهار كلمة المرور"><?= icon('eye') ?></button></div>
++    <div class="input-icon password-field"><?= icon('lock') ?><input class="input input-ltr" id="password" name="password" type="password" required autofocus minlength="8" maxlength="100" autocomplete="new-password"><button type="button" class="btn btn-ghost btn-icon btn-sm toggle-pass" aria-label="إظهار كلمة المرور"><?= icon('eye') ?></button></div>
+     <?= error_html('password') ?>
+   </div>
+   <div class="field">
+@@ -25,7 +20,5 @@ $v->script('js/code.js');
+     <div class="input-icon"><?= icon('lock') ?><input class="input input-ltr" id="password_confirmation" name="password_confirmation" type="password" required minlength="8" maxlength="100" autocomplete="new-password"></div>
+   </div>
+   <button type="submit" class="btn btn-primary btn-lg btn-block login-submit"><?= icon('check') ?>حفظ كلمة المرور</button>
+-  <button type="button" class="btn btn-lg btn-block code-resend" data-resend="<?= e(url('/auth/resend')) ?>" data-wait="60"><?= icon('send') ?>إعادة إرسال الرمز</button>
+-  <div class="slug-status" data-code-status></div>
+ </form>
+ <div class="login-alt"><a href="<?= e(url('/login')) ?>">العودة إلى تسجيل الدخول</a></div>
+diff --git a/app/Views/platform/verify.php b/app/Views/platform/verify.php
+index 6ab4a2a..088ad56 100644
+--- a/app/Views/platform/verify.php
++++ b/app/Views/platform/verify.php
+@@ -1,31 +1,12 @@
+ <?php
+-/** @var App\Core\View $v @var string $phone رقم الهاتف مع إخفاء وسطه */
++/** @var App\Core\View $v @var string $phone رقم الهاتف مع إخفاء وسطه @var string $network اسم الشبكة */
+ $v->title = 'تأكيد رقم الهاتف';
+-$v->script('js/code.js');
+-$v->script('js/otp.js');
+ ?>
+-<div class="login-head">
+-  <span class="login-badge"><?= icon('shield-check') ?></span>
+-  <h1>تأكيد رقم الهاتف</h1>
+-  <p>أرسلنا رمز التحقق إلى <b dir="ltr"><?= e($phone) ?></b></p>
+-</div>
+-<form method="post" action="<?= e(url('/signup/verify')) ?>" class="login-form" autocomplete="off" data-otp-form>
+-  <?= csrf_field() ?>
+-  <div class="field">
+-    <label for="phone_code">رمز التحقق</label>
+-    <?php /* حقل واحد يعمل دون جافاسكربت، ويُستبدل بستة مربعات عند توفرها */ ?>
+-    <div class="input-icon" data-otp-fallback><?= icon('key-round') ?><input class="input input-ltr otp-input" id="phone_code" name="phone_code" required inputmode="numeric" maxlength="6" autocomplete="one-time-code" autofocus></div>
+-    <div class="otp" data-otp hidden>
+-      <div class="otp-ring" data-otp-ring dir="ltr">
+-        <?php for ($i = 1; $i <= 6; $i++): ?><input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="<?= $i === 1 ? 'one-time-code' : 'off' ?>" aria-label="الرقم <?= $i ?> من 6"><?php endfor; ?>
+-      </div>
+-      <span class="otp-done" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+-    </div>
+-    <div class="slug-status" data-otp-status aria-live="polite"></div>
+-    <?= error_html('phone_code') ?>
+-  </div>
+-  <button type="submit" class="btn btn-primary btn-lg btn-block login-submit" data-otp-submit><?= icon('user-check') ?>تأكيد وإنشاء الحساب</button>
+-  <button type="button" class="btn btn-lg btn-block code-resend" data-resend="<?= e(url('/signup/code')) ?>" data-wait="60"><?= icon('send') ?>إعادة إرسال الرمز</button>
+-  <div class="slug-status" data-code-status></div>
+-</form>
++<?= $v->partial('code-card', [
++    'action' => url('/signup/verify'), 'resend' => url('/signup/code'), 'channel' => 'phone', 'to' => $phone,
++    'title' => 'تفقّد رسائلك', 'done' => 'أهلاً بك في ' . App\Core\Brand::NAME,
++    // تذكرة الدخول إلى الحساب الجديد قصيرة العمر: الانتقال تلقائي إن لم يُضغط «متابعة»
++    'auto' => 6,
++    'rows' => [['phone', 'رقم الهاتف مؤكَّد', $phone], ['network', 'تم إنشاء الشبكة', $network]],
++]) ?>
+ <div class="login-alt"><a href="<?= e(url('/signup', ['edit' => 1])) ?>">تعديل البيانات</a></div>
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index 06e552c..4f0b1d6 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.9.0');
++define('APP_VERSION', '2.10.0');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
+diff --git a/app/routes.php b/app/routes.php
+index 054f754..523e199 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -196,6 +196,9 @@ return static function (Router $r): void {
+     $r->post($v . '/biometric/revoke', [$ma, 'biometricRevoke'], $app());
+     $r->get($v . '/account', [$ma, 'account'], $app());
+     $r->post($v . '/account', [$ma, 'accountUpdate'], $app());
++    $r->post($v . '/account/contact', [$ma, 'contactStart'], $app());
++    $r->post($v . '/account/contact/verify', [$ma, 'contactVerify'], $app());
++    $r->post($v . '/account/contact/resend', [$ma, 'contactResend'], $app());
+     $r->post($v . '/account/sessions/{id}/revoke', [$ma, 'sessionRevoke'], $app());
+     $r->post($v . '/account/trusted/{id}/revoke', [$ma, 'trustedRevoke'], $app());
+     $r->get($v . '/networks', [$ma, 'networks'], $app());
+@@ -558,6 +561,9 @@ return static function (Router $r): void {
+     $r->get('/install', [InstallController::class, 'done'], ['auth' => false]);
+     $r->get('/account', [AccountController::class, 'show']);
+     $r->post('/account', [AccountController::class, 'update']);
++    $r->post('/account/contact', [AccountController::class, 'contactStart']);
++    $r->post('/account/contact/verify', [AccountController::class, 'contactVerify']);
++    $r->post('/account/contact/resend', [AccountController::class, 'contactResend']);
+     $r->post('/account/theme', [AccountController::class, 'theme']);
+     $r->post('/account/nav-card', [AccountController::class, 'navCard']);
+     $r->post('/account/devices', [AccountController::class, 'deviceEnroll']);
+diff --git a/app/routes_platform.php b/app/routes_platform.php
+index d206c94..64c5d25 100644
+--- a/app/routes_platform.php
++++ b/app/routes_platform.php
+@@ -24,6 +24,11 @@ return static function (Router $r): void {
+     $pub = ['auth' => false];
+     $r->get('/api/app/v1/info', [MobileController::class, 'info'], ['auth' => false, 'csrf' => false]);
+     $r->post('/api/app/v1/login', [\App\Controllers\MobileAuthController::class, 'platformLogin'], ['auth' => false, 'csrf' => false]);
++    // استعادة كلمة المرور من داخل التطبيق
++    $mr = \App\Controllers\MobileRecoveryController::class;
++    foreach (['/forgot' => 'start', '/forgot/resend' => 'resend', '/forgot/verify' => 'verify', '/forgot/password' => 'password'] as $path => $action) {
++        $r->post('/api/app/v1' . $path, [$mr, $action], ['auth' => false, 'csrf' => false]);
++    }
+     $r->get('/', [PlatformController::class, 'home'], $pub);
+     $r->get('/signup', [PlatformController::class, 'signupForm'], $pub);
+     $r->post('/signup', [PlatformController::class, 'signup'], $pub);
+@@ -32,9 +37,11 @@ return static function (Router $r): void {
+     $r->post('/signup/code', [PlatformController::class, 'signupCode'], $pub);
+     $r->get('/signup/verify', [PlatformController::class, 'signupVerifyForm'], $pub);
+     $r->post('/signup/verify', [PlatformController::class, 'signupVerify'], $pub);
+-    // استعادة كلمة المرور برمز تحقق إلى الهاتف
++    // استعادة كلمة المرور برمز تحقق إلى الهاتف أو البريد
+     $r->get('/auth/forgot', [PlatformController::class, 'forgotForm'], $pub);
+     $r->post('/auth/forgot', [PlatformController::class, 'forgotSend'], $pub);
++    $r->get('/auth/verify', [PlatformController::class, 'resetVerifyForm'], $pub);
++    $r->post('/auth/verify', [PlatformController::class, 'resetVerify'], $pub);
+     $r->get('/auth/reset', [PlatformController::class, 'resetForm'], $pub);
+     $r->post('/auth/reset', [PlatformController::class, 'resetSave'], $pub);
+     $r->post('/auth/resend', [PlatformController::class, 'resetResend'], $pub);
+diff --git a/public/assets/css/pages/verify.css b/public/assets/css/pages/verify.css
+new file mode 100644
+index 0000000..1f092ae
+--- /dev/null
++++ b/public/assets/css/pages/verify.css
+@@ -0,0 +1,127 @@
++/* بطاقة رمز التحقق الزجاجية (js/verify.js) */
++.vc{--vc-ok:#158f4a;--vc-tile:min(52px,calc((100% - 40px)/6));position:relative;isolation:isolate;text-align:center}
++[data-theme="dark"] .vc{--vc-ok:#1e9f5c}
++.vc-face[hidden],.vc [hidden]{display:none!important}
++.vc-face{display:flex;flex-direction:column;align-items:center}
++.vc-face.is-out{animation:vc-out .26s ease-in both}
++.vc-face.is-in{animation:vc-in .5s var(--ease-out) both}
++.vc-face form{width:100%}
++
++/* الصفحة: لوح زجاج فوق هالة بلون النظام */
++.vc[data-vc-page]{padding:34px clamp(18px,5vw,32px) 26px;border-radius:calc(28px*var(--radius-k,1));background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 74%,transparent),color-mix(in srgb,var(--surface) 90%,transparent));border:1px solid color-mix(in srgb,var(--surface) 60%,var(--border));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 55%,transparent),0 30px 70px -34px color-mix(in srgb,var(--primary) 46%,transparent),var(--shadow);-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5)}
++[data-theme="dark"] .vc[data-vc-page]{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 30px 70px -30px rgba(0,0,0,.7)}
++.login-card:has(.vc[data-vc-page])::before{content:"";position:absolute;inset:-110px -96px -70px;z-index:-1;pointer-events:none;background:radial-gradient(closest-side at 32% 32%,color-mix(in srgb,var(--primary) 26%,transparent),transparent),radial-gradient(closest-side at 70% 48%,color-mix(in srgb,var(--accent-2,var(--primary)) 24%,transparent),transparent),radial-gradient(closest-side at 42% 72%,color-mix(in srgb,var(--primary) 18%,transparent),transparent)}
++.auth-main:has(.vc){overflow-x:clip}
++.login-card:has([data-vc-face="ok"]:not([hidden])) .login-alt{visibility:hidden}
++
++/* الأيقونة وحلقتها */
++.vc-orb{position:relative;width:60px;height:60px;margin:8px 0 18px;border-radius:50%;display:grid;place-items:center;color:var(--primary);background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 92%,transparent),color-mix(in srgb,var(--primary) 14%,var(--surface)));border:1px solid color-mix(in srgb,var(--primary) 22%,var(--border));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 12px 26px -14px color-mix(in srgb,var(--primary) 70%,transparent)}
++[data-theme="dark"] .vc-orb{box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 12px 26px -12px rgba(0,0,0,.7)}
++.vc-orb>span{display:grid}
++.vc-orb .icon{width:25px;height:25px}
++.vc-orbit{position:absolute;inset:-9px;width:calc(100% + 18px);height:calc(100% + 18px);fill:none;stroke:var(--primary);stroke-width:1.6;stroke-linecap:round;opacity:.16}
++.vc-orbit circle{stroke-dasharray:226;transition:stroke-dasharray .4s}
++.vc.is-busy .vc-orbit{opacity:.95;animation:vc-spin .9s linear infinite}
++.vc.is-busy .vc-orbit circle{stroke-dasharray:66 160}
++.vc-dot{position:absolute;top:14px;inset-inline-end:13px;width:11px;height:11px;border-radius:50%;background:var(--danger);border:2px solid var(--surface)}
++.vc.is-busy .vc-dot{opacity:0}
++
++.vc-title{margin:0;font-size:calc(22px*var(--fs));font-weight:700;letter-spacing:-.01em;line-height:1.4;color:var(--text);outline:none}
++.vc-sub{margin:6px 0 0;max-width:330px;color:var(--muted);font-size:calc(14px*var(--fs));line-height:1.9;text-wrap:balance}
++.vc-to{display:inline-block;padding:0 9px;border-radius:8px;color:var(--text);font-weight:600;line-height:1.75;white-space:nowrap;background:color-mix(in srgb,var(--text) 7%,transparent);border:1px solid color-mix(in srgb,var(--text) 8%,transparent)}
++.vc-plain{margin-top:22px}
++.vc-plain .input{text-align:center;height:50px;font-size:calc(20px*var(--fs))}
++
++/* المربعات: صف أثناء الكتابة، وحلقة أثناء التحقق (المواضع من السكربت) */
++.vc-stage{position:relative;height:186px;margin:14px 0 4px;width:100%;touch-action:manipulation}
++.vc-stage::after{content:"";position:absolute;inset:22px 12%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--primary) 12%,transparent),transparent);transition:background .4s}
++.vc.is-ok .vc-stage::after{background:radial-gradient(closest-side,color-mix(in srgb,var(--vc-ok) 24%,transparent),transparent)}
++.vc-tile{position:absolute;top:0;left:0;width:var(--vc-tile);height:58px;padding:0;margin:0;text-align:center;font:inherit;font-size:calc(24px*var(--fs));font-weight:700;font-variant-numeric:tabular-nums;color:var(--text);caret-color:var(--primary);background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 88%,transparent),color-mix(in srgb,var(--surface-3) 80%,transparent));border:1.5px solid var(--border-strong);border-radius:calc(15px*var(--radius-k,1));outline:none;box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),var(--shadow-xs);transition:border-color .2s,box-shadow .2s,background-color .2s,color .2s}
++[data-theme="dark"] .vc-tile{background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.045));border-color:rgba(255,255,255,.17);box-shadow:inset 0 1px 0 rgba(255,255,255,.09)}
++.vc-tile.is-filled{border-color:color-mix(in srgb,var(--primary) 55%,var(--border-strong))}
++.vc-tile:focus{border-color:var(--primary);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 0 0 4px var(--primary-soft),0 12px 20px -12px color-mix(in srgb,var(--primary) 75%,transparent)}
++.vc-tile.pop{animation:vc-pop .22s var(--ease-pop)}
++.vc.is-wrong .vc-tile{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
++.vc.is-wrong .vc-stage{animation:vc-shake .45s cubic-bezier(.36,.07,.19,.97)}
++.vc-tile.is-ok{color:var(--vc-ok);border-color:var(--vc-ok);background:linear-gradient(180deg,color-mix(in srgb,var(--vc-ok) 24%,var(--surface)),color-mix(in srgb,var(--vc-ok) 13%,var(--surface)));box-shadow:0 0 22px -4px color-mix(in srgb,var(--vc-ok) 60%,transparent)}
++.vc-beams{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
++.vc-beams line{stroke:var(--vc-ok);stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--vc-ok) 85%,transparent))}
++.vc-beams circle{fill:#fff;filter:drop-shadow(0 0 7px var(--vc-ok))}
++.vc-seal{position:absolute;top:50%;left:50%;width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:calc(24px*var(--radius-k,1));display:grid;place-items:center;color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--vc-ok) 76%,#fff),var(--vc-ok));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 36px -14px var(--vc-ok);opacity:0;pointer-events:none}
++.vc-seal svg,.vc-orb.is-ok svg{width:36px;height:36px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24}
++.vc-seal i,.vc-orb.is-ok i{position:absolute;inset:0;border-radius:inherit;border:1.5px solid var(--vc-ok);opacity:0}
++.vc-seal.is-on{opacity:1;animation:vc-seal .62s var(--ease-pop) both}
++.vc-seal.is-on svg{animation:vc-draw .34s .34s ease-out forwards}
++.vc-seal.is-on i{animation:vc-ripple 1s .3s ease-out}
++.vc-seal.is-on i+i{animation-delay:.5s}
++
++.vc-note{min-height:22px;margin:0 0 10px;font-size:calc(13px*var(--fs));line-height:1.7;color:var(--danger)}
++.vc-note.is-info{color:var(--muted)}
++.vc-go{position:relative;height:50px;overflow:hidden;transition:background-color .3s,border-color .3s,color .3s,box-shadow .3s,opacity .2s}
++.vc-go-face{display:inline-flex;align-items:center;justify-content:center;gap:9px;animation:vc-swap .26s var(--ease-out)}
++.vc.is-busy .vc-go{color:var(--text);background:var(--surface);border-color:var(--border-strong);opacity:1}
++.vc.is-ok .vc-go,.vc.is-ok .vc-go:hover{color:#fff;background:linear-gradient(180deg,color-mix(in srgb,var(--vc-ok) 86%,#fff),var(--vc-ok));border-color:transparent;box-shadow:0 14px 28px -14px var(--vc-ok);opacity:1}
++.vc-spin{width:17px;height:17px;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 22%,transparent);border-top-color:currentColor;animation:vc-spin .7s linear infinite}
++
++.vc-again{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;margin-top:16px;font-size:calc(13px*var(--fs));color:var(--muted);transition:opacity .25s}
++.vc-resend,.vc-other{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 6px;border:0;border-radius:9px;background:none;font:inherit;font-weight:600;color:var(--primary);cursor:pointer}
++.vc-resend:hover,.vc-other:hover{background:var(--primary-soft)}
++.vc-resend[disabled]{color:var(--text-2);cursor:default;background:none;font-variant-numeric:tabular-nums}
++.vc-clock{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;transform:rotate(-90deg)}
++.vc-clock circle:first-child{opacity:.22}
++.vc-clock [data-vc-clock]{stroke-dasharray:44;stroke-dashoffset:44;stroke-linecap:round}
++.vc-resend:not([disabled]) .vc-clock{display:none}
++.vc-other{margin-top:4px;font-size:calc(13px*var(--fs))}
++.vc-other>span{display:inline-flex}
++.vc.is-busy .vc-again,.vc.is-busy .vc-other,.vc.is-ok .vc-again,.vc.is-ok .vc-other{opacity:.45;pointer-events:none}
++
++/* وجه النجاح */
++.vc-orb.is-ok{width:76px;height:76px;margin:14px 0 22px;color:#fff;border:0;background:linear-gradient(150deg,color-mix(in srgb,var(--vc-ok) 76%,#fff),var(--vc-ok));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 18px 38px -14px var(--vc-ok)}
++.vc-face-ok.is-in .vc-orb.is-ok{animation:vc-pop-in .5s var(--ease-pop) both}
++.vc-face-ok.is-in .vc-orb.is-ok svg{animation:vc-draw .34s .3s ease-out forwards}
++.vc-face-ok.is-in .vc-orb.is-ok i{animation:vc-ripple 1.3s .25s ease-out}
++.vc-face-ok.is-in .vc-orb.is-ok i+i{animation-delay:.5s}
++.vc-face-ok:not(.is-in) svg{stroke-dashoffset:0}
++.vc-rows{list-style:none;width:100%;margin:22px 0 20px;padding:0;display:grid;gap:10px;text-align:start}
++.vc-rows li{display:flex;align-items:center;gap:12px;min-height:62px;padding:10px 12px;border-radius:calc(16px*var(--radius-k,1));background:color-mix(in srgb,var(--surface-2) 74%,transparent);border:1px solid var(--border)}
++.vc-face-ok.is-in li{animation:vc-row .46s calc(.22s + var(--i,0)*.12s) var(--ease-out) both}
++.vc-rows li:nth-child(2){--i:1}.vc-rows li:nth-child(3){--i:2}
++.vc-row-ic{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--text-2);background:color-mix(in srgb,var(--text) 6%,transparent)}
++.vc-row-ic .icon{width:18px;height:18px}
++.vc-row-text{flex:1;min-width:0;display:grid;line-height:1.55}
++.vc-row-text b{font-weight:600;color:var(--text);font-size:calc(14px*var(--fs))}
++.vc-row-text small{color:var(--muted);font-size:calc(12.5px*var(--fs));overflow-wrap:anywhere}
++.vc-row-ok{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--vc-ok)}
++.vc-row-ok .icon{width:14px;height:14px;stroke-width:3}
++.vc-face-ok.is-in .vc-row-ok{animation:vc-pop-in .42s calc(.62s + var(--i,0)*.14s) var(--ease-pop) both}
++.vc-next{height:50px}
++.vc-face-ok.is-in .vc-next{animation:vc-row .46s .5s var(--ease-out) both}
++[dir="ltr"] .vc-next .icon{transform:scaleX(-1)}
++
++/* نافذة تغيير الرقم أو البريد في «حسابي» */
++dialog.modal.vc-dialog{width:min(430px,calc(100vw - 28px));border-radius:calc(28px*var(--radius-k,1));padding:30px clamp(18px,5vw,30px) 24px;background:linear-gradient(180deg,color-mix(in srgb,var(--surface) 80%,transparent),color-mix(in srgb,var(--surface) 92%,transparent));border:1px solid color-mix(in srgb,var(--surface) 50%,var(--border));box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent),0 40px 90px -30px rgba(10,20,50,.38);-webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6)}
++[data-theme="dark"] dialog.modal.vc-dialog{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 40px 90px -30px rgba(0,0,0,.8)}
++dialog.modal.vc-dialog::backdrop{background:color-mix(in srgb,var(--bg) 46%,transparent);-webkit-backdrop-filter:blur(9px) saturate(1.2);backdrop-filter:blur(9px) saturate(1.2)}
++.vc-dialog .vc-close{position:absolute;top:14px;inset-inline-end:14px;z-index:2}
++.vc-ask{width:100%;margin-top:20px;text-align:start}
++.vc-ask .input{height:48px}
++.vc-ask .vc-note{margin-top:6px;text-align:start}
++.contact-field{display:flex;gap:8px}
++.contact-field .input{flex:1;min-width:0}
++.contact-field .btn{flex:none;height:auto}
++
++@keyframes vc-out{to{opacity:0;filter:blur(12px);transform:scale(.985)}}
++@keyframes vc-in{from{opacity:0;filter:blur(12px);transform:translateY(8px)}to{opacity:1;filter:none;transform:none}}
++@keyframes vc-row{from{opacity:0;filter:blur(8px);transform:translateY(14px)}to{opacity:1;filter:none;transform:none}}
++@keyframes vc-spin{to{transform:rotate(360deg)}}
++@keyframes vc-pop{50%{scale:1.09}}
++@keyframes vc-pop-in{from{opacity:0;transform:scale(.3)}60%{opacity:1}to{opacity:1;transform:none}}
++@keyframes vc-seal{from{opacity:0;transform:scale(.16) rotate(-80deg)}55%{opacity:1}to{opacity:1;transform:none}}
++@keyframes vc-draw{to{stroke-dashoffset:0}}
++@keyframes vc-ripple{0%{opacity:.7;transform:none}100%{opacity:0;transform:scale(1.75)}}
++@keyframes vc-swap{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
++@keyframes vc-shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
++@media (max-width:380px){.vc{--vc-tile:min(48px,calc((100% - 30px)/6))}.vc-tile{height:52px;font-size:calc(21px*var(--fs))}}
++@media (hover:none),(pointer:coarse){dialog.modal.vc-dialog::backdrop{background:color-mix(in srgb,var(--bg) 70%,transparent)}dialog.modal.vc-dialog{background:color-mix(in srgb,var(--surface) 95%,transparent)}}
++@media (prefers-reduced-motion:reduce){.vc *,.vc{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}.vc-spin{animation-duration:1.4s!important}}
++[data-motion="none"] .vc *{animation-duration:.01ms!important;animation-delay:0s!important}
+diff --git a/public/assets/js/code.js b/public/assets/js/code.js
+deleted file mode 100644
+index 23a7f50..0000000
+--- a/public/assets/js/code.js
++++ /dev/null
+@@ -1,40 +0,0 @@
+-(function(document){
+-'use strict';
+-var btn=document.querySelector('[data-resend]');
+-if(!btn){return;}
+-var note=document.querySelector('[data-code-status]');
+-var label=btn.innerHTML;
+-var timer=null;
+-function say(ok,msg){
+-if(!note){return;}
+-note.className='slug-status '+(ok?'is-ok':'is-bad');
+-note.textContent=msg;
+-}
+-function wait(seconds){
+-var left=seconds;
+-var show=function(){btn.textContent='إعادة الإرسال بعد '+left+' ث';};
+-clearInterval(timer);
+-btn.disabled=true;
+-show();
+-timer=setInterval(function(){
+-left-=1;
+-if(left<=0){clearInterval(timer);btn.innerHTML=label;btn.disabled=false;return;}
+-show();
+-},1000);
+-}
+-btn.addEventListener('click',function(){
+-btn.disabled=true;
+-var csrf=(document.querySelector('meta[name="csrf-token"]')||{}).content||'';
+-fetch(btn.getAttribute('data-resend'),{
+-method:'POST',credentials:'same-origin',
+-headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':csrf,'X-Requested-With':'XMLHttpRequest'},
+-body:'{}'
+-}).then(function(r){return r.json().then(function(d){return{ok:r.ok&&d.ok!==false,d:d};});})
+-.then(function(res){
+-say(res.ok,res.d.message||'');
+-if(res.ok){wait(60);}else{btn.disabled=false;}
+-})
+-.catch(function(){say(false,'تعذّر الاتصال بالخادم.');btn.disabled=false;});
+-});
+-wait(parseInt(btn.getAttribute('data-wait'),10)||60);
+-})(document);
+diff --git a/public/assets/js/i18n/en/code.js b/public/assets/js/i18n/en/code.js
+deleted file mode 100644
+index 3fe28f1..0000000
+--- a/public/assets/js/i18n/en/code.js
++++ /dev/null
+@@ -1,40 +0,0 @@
+-(function(document){
+-'use strict';
+-var btn=document.querySelector('[data-resend]');
+-if(!btn){return;}
+-var note=document.querySelector('[data-code-status]');
+-var label=btn.innerHTML;
+-var timer=null;
+-function say(ok,msg){
+-if(!note){return;}
+-note.className='slug-status '+(ok?'is-ok':'is-bad');
+-note.textContent=msg;
+-}
+-function wait(seconds){
+-var left=seconds;
+-var show=function(){btn.textContent='Resend after '+left+' s';};
+-clearInterval(timer);
+-btn.disabled=true;
+-show();
+-timer=setInterval(function(){
+-left-=1;
+-if(left<=0){clearInterval(timer);btn.innerHTML=label;btn.disabled=false;return;}
+-show();
+-},1000);
+-}
+-btn.addEventListener('click',function(){
+-btn.disabled=true;
+-var csrf=(document.querySelector('meta[name="csrf-token"]')||{}).content||'';
+-fetch(btn.getAttribute('data-resend'),{
+-method:'POST',credentials:'same-origin',
+-headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':csrf,'X-Requested-With':'XMLHttpRequest'},
+-body:'{}'
+-}).then(function(r){return r.json().then(function(d){return{ok:r.ok&&d.ok!==false,d:d};});})
+-.then(function(res){
+-say(res.ok,res.d.message||'');
+-if(res.ok){wait(60);}else{btn.disabled=false;}
+-})
+-.catch(function(){say(false,'Could not connect to the server.');btn.disabled=false;});
+-});
+-wait(parseInt(btn.getAttribute('data-wait'),10)||60);
+-})(document);
+diff --git a/public/assets/js/i18n/en/verify.js b/public/assets/js/i18n/en/verify.js
+new file mode 100644
+index 0000000..25e90c0
+--- /dev/null
++++ b/public/assets/js/i18n/en/verify.js
+@@ -0,0 +1,304 @@
++/* English build of verify.js — generated by cli/i18n.php, do not edit */
++(function(document,window){
++'use strict';
++if(!window.fetch||!Element.prototype.animate){return;}
++var DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9',
++'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
++var SVG='http://www.w3.org/2000/svg';
++var OFFLINE='Could not connect to the server. Try again.';
++function calm(){return document.documentElement.getAttribute('data-motion')==='none'||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
++function digits(s){return String(s||'').replace(/[٠-٩۰-۹]/g,function(c){return DIGITS[c];}).replace(/\D/g,'');}
++function pause(ms){return new Promise(function(r){setTimeout(r,calm()?0:ms);});}
++function post(url,body){
++var csrf=(document.querySelector('meta[name="csrf-token"]')||{}).content||'';
++return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':csrf,'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(body||{})})
++.then(function(r){return r.json().then(function(d){return{ok:r.ok&&d.ok!==false,d:d};});})
++.catch(function(){return{ok:false,offline:true,d:{message:OFFLINE}};});
++}
++function Card(root){
++var q=function(s){return root.querySelector(s);};
++var stage=q('[data-vc-stage]'),form=q('[data-vc-form]'),plain=q('[data-vc-plain]'),note=q('[data-vc-note]');
++var beams=q('[data-vc-beams]'),seal=q('[data-vc-seal]'),again=q('[data-vc-resend]'),other=q('[data-vc-other]');
++var tiles=Array.prototype.slice.call(stage.querySelectorAll('.vc-tile'));
++var pos=[],ring=false,busy=false,clock=null,self={onCode:null,onResend:null,onOther:null};
++plain.hidden=true;
++plain.querySelector('input').disabled=true;
++stage.hidden=false;
++function code(){return tiles.map(function(t){return t.value;}).join('');}
++function size(){return{w:stage.clientWidth,h:stage.clientHeight,tw:tiles[0].offsetWidth,th:tiles[0].offsetHeight};}
++function rowAt(i,s){
++var gap=tiles.length>1?Math.min(9,(s.w-s.tw*tiles.length)/(tiles.length-1)):0,all=s.tw*tiles.length+gap*(tiles.length-1);
++return{x:(s.w-all)/2+i*(s.tw+gap),y:(s.h-s.th)/2};
++}
++function ringAt(i,s,turn){
++var a=(-120+i*60+(turn||0))*Math.PI/180,r=(s.h-s.th)/2/Math.sin(Math.PI/3)*.98;
++return{x:s.w/2+r*Math.cos(a)-s.tw/2,y:s.h/2+r*Math.sin(a)-s.th/2};
++}
++function put(i,p){pos[i]=p;tiles[i].style.transform='translate('+p.x+'px,'+p.y+'px)';}
++function lay(){var s=size();if(!s.w){return;}tiles.forEach(function(t,i){put(i,ring?ringAt(i,s):rowAt(i,s));});}
++function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
++function fly(toRing,ms){
++var s=size();
++ring=toRing;
++if(calm()||!s.w){lay();return Promise.resolve();}
++return Promise.all(tiles.map(function(t,i){
++var from=pos[i]||rowAt(i,s),frames=[],n=18;
++for(var k=0;k<=n;k++){
++var e=ease(k/n),to=toRing?ringAt(i,s,(1-e)*-105):rowAt(i,s),x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e;
++frames.push({transform:'translate('+x+'px,'+y+'px) scale('+(1+.06*Math.sin(Math.PI*e))+')'});
++}
++put(i,toRing?ringAt(i,s):rowAt(i,s));
++return t.animate(frames,{duration:ms,delay:i*26,fill:'backwards'}).finished.catch(function(){});
++}));
++}
++function say(msg,info){note.textContent=msg||'';note.classList.toggle('is-info',!!info);}
++function go(face){root.querySelectorAll('[data-vc-go-face]').forEach(function(f){f.hidden=f.getAttribute('data-vc-go-face')!==face;});}
++function lock(on){tiles.forEach(function(t){t.readOnly=on;t.tabIndex=on?-1:0;if(on){t.blur();}});if(on&&window.getSelection){window.getSelection().removeAllRanges();}}
++function focus(){var n=code().length;tiles[Math.min(n,tiles.length-1)].focus({preventScroll:true});}
++function clear(){tiles.forEach(function(t){t.value='';t.classList.remove('is-filled','is-ok');});}
++function fill(from,text){
++var d=digits(text);
++if(d.length>=tiles.length){from=0;}
++for(var i=0;i<d.length&&from+i<tiles.length;i++){tiles[from+i].value=d[i];}
++tiles[Math.min(from+d.length,tiles.length-1)].focus({preventScroll:true});
++sync();
++}
++function sync(){
++tiles.forEach(function(t){var on=t.value!=='';if(on&&!t.classList.contains('is-filled')){t.classList.remove('pop');void t.offsetWidth;t.classList.add('pop');}t.classList.toggle('is-filled',on);});
++if(code().length===tiles.length){submit();}
++}
++tiles.forEach(function(t,i){
++t.addEventListener('input',function(){
++if(busy){return;}
++var d=digits(t.value);
++t.value='';
++say('');
++if(d.length>1){fill(i,d);return;}
++t.value=d;
++if(d&&i<tiles.length-1){tiles[i+1].focus({preventScroll:true});}
++sync();
++});
++t.addEventListener('keydown',function(e){
++if(busy){return;}
++if(e.key==='Backspace'&&!t.value&&i>0){e.preventDefault();tiles[i-1].value='';tiles[i-1].focus({preventScroll:true});sync();}
++if(e.key==='ArrowLeft'&&i>0){e.preventDefault();tiles[i-1].focus({preventScroll:true});}
++if(e.key==='ArrowRight'&&i<tiles.length-1){e.preventDefault();tiles[i+1].focus({preventScroll:true});}
++});
++t.addEventListener('paste',function(e){
++var x=(e.clipboardData||window.clipboardData).getData('text');
++if(!busy&&digits(x)){e.preventDefault();fill(i,x);}
++});
++t.addEventListener('focus',function(){t.select();});
++});
++form.addEventListener('submit',function(e){e.preventDefault();submit();});
++function submit(){
++if(busy){return;}
++var c=code();
++if(c.length<tiles.length){say('Enter the full code.');focus();return;}
++busy=true;
++say('');
++lock(true);
++root.classList.add('is-busy');
++go('busy');
++Promise.all([self.onCode(c),fly(true,760),pause(950)]).then(function(r){
++var res=r[0];
++root.classList.remove('is-busy');
++if(!res.ok){bad(res);return;}
++good().then(function(){self.onDone(res.d);});
++});
++}
++function bad(res){
++go('ready');
++fly(false,420).then(function(){
++if(res.d.redirect){window.location.href=res.d.redirect;return;}
++if(res.d.restart&&self.onRestart){self.reset();self.onRestart(res.d);return;}
++say(res.d.message||'The verification code is incorrect or expired.');
++if(res.offline){busy=false;lock(false);focus();return;}
++root.classList.add('is-wrong');
++setTimeout(function(){root.classList.remove('is-wrong');clear();busy=false;lock(false);focus();},620);
++});
++}
++function good(){
++root.classList.add('is-ok');
++go('done');
++if(calm()){seal.classList.add('is-on');tiles.forEach(function(t){t.style.opacity=0;});return pause(0);}
++var s=size(),cx=s.w/2,cy=s.h/2;
++beams.innerHTML='';
++beams.setAttribute('viewBox','0 0 '+s.w+' '+s.h);
++tiles.forEach(function(t,i){
++var p=pos[i],x=p.x+s.tw/2,y=p.y+s.th/2,l=document.createElementNS(SVG,'line');
++var k=1-Math.min(s.tw,s.th)*.56/Math.hypot(cx-x,cy-y),len=Math.hypot(cx-x,cy-y)*k;
++l.setAttribute('x1',cx+(x-cx)*k);l.setAttribute('y1',cy+(y-cy)*k);l.setAttribute('x2',cx);l.setAttribute('y2',cy);
++l.style.strokeDasharray=len+' '+(len+20);
++beams.appendChild(l);
++l.animate([{strokeDashoffset:len+2,opacity:0},{opacity:1,offset:.2},{strokeDashoffset:0,opacity:1}],{duration:260,delay:i*85,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'});
++setTimeout(function(){t.classList.add('is-ok');t.animate([{scale:1},{scale:1.1},{scale:1}],{duration:260});},i*85+30);
++});
++var core=document.createElementNS(SVG,'circle');
++core.setAttribute('cx',cx);core.setAttribute('cy',cy);core.setAttribute('r',5);
++beams.appendChild(core);
++core.animate([{opacity:0,r:'0px'},{opacity:1,r:'5px'}],{duration:260,delay:260,fill:'both'});
++return pause(980).then(function(){
++beams.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});
++return Promise.all(tiles.map(function(t,i){
++var frames=[],p=pos[i];
++for(var k=0;k<=14;k++){
++var e=Math.pow(k/14,2.1),c=ringAt(i,s,e*130),x=c.x+(cx-s.tw/2-c.x)*e,y=c.y+(cy-s.th/2-c.y)*e;
++frames.push({transform:'translate('+x+'px,'+y+'px) scale('+(1-.62*e)+')',opacity:k===14?0:1});
++}
++return t.animate(frames,{duration:430,fill:'forwards'}).finished.catch(function(){});
++}));
++}).then(function(){seal.classList.add('is-on');return pause(1150);});
++}
++self.reset=function(){
++tiles.forEach(function(t){t.getAnimations().forEach(function(a){a.cancel();});t.style.opacity='';});
++beams.getAnimations().forEach(function(a){a.cancel();});
++beams.innerHTML='';
++seal.classList.remove('is-on');
++root.classList.remove('is-ok','is-busy','is-wrong');
++ring=false;busy=false;
++clear();lock(false);say('');go('ready');lay();
++};
++self.show=function(d){
++if(d.title){q('[data-vc-title]').textContent=d.title;}
++q('[data-vc-to]').textContent=d.to;
++root.querySelectorAll('[data-vc-icon]').forEach(function(x){x.hidden=x.getAttribute('data-vc-icon')!==d.channel;});
++self.other(d.other);
++};
++self.other=function(o){
++other.hidden=!o;
++if(!o){return;}
++q('[data-vc-other-to]').textContent=o.to;
++root.querySelectorAll('[data-vc-other-icon]').forEach(function(x){x.hidden=x.getAttribute('data-vc-other-icon')!==o.channel;});
++};
++var text=q('[data-vc-resend-text]'),hand=q('[data-vc-clock]'),label=text.textContent;
++self.wait=function(sec){
++var end=Date.now()+sec*1000;
++clearInterval(clock);
++function tick(){
++var left=Math.ceil((end-Date.now())/1000);
++if(left<=0){clearInterval(clock);again.disabled=false;text.textContent=label;return;}
++again.disabled=true;
++text.textContent='Resend in '+Math.floor(left/60)+':'+('0'+left%60).slice(-2);
++hand.style.strokeDashoffset=44*(1-left/sec);
++}
++tick();
++if(sec>0){clock=setInterval(tick,500);}
++};
++function ask(fn,el){
++if(busy){return;}
++el.disabled=true;
++fn().then(function(r){
++el.disabled=false;
++if(r.d.restart&&self.onRestart){self.onRestart(r.d);return;}
++say(r.d.message||'',r.ok&&r.d.sent!==false);
++if(r.ok){clear();self.wait(r.d.sent===false?0:r.d.wait||parseInt(again.getAttribute('data-wait'),10)||60);}
++if(root.offsetParent!==null){focus();}
++});
++}
++again.addEventListener('click',function(){ask(self.onResend,again);});
++other.addEventListener('click',function(){ask(self.onOther,other);});
++self.say=say;self.focus=focus;self.lay=lay;self.wait0=parseInt(again.getAttribute('data-wait'),10)||60;
++self.again=again;self.form=form;
++if(window.ResizeObserver){new ResizeObserver(lay).observe(stage);}else{window.addEventListener('resize',lay);}
++lay();
++return self;
++}
++function morph(root,to){
++var now=root.querySelector('[data-vc-face]:not([hidden])'),next=root.querySelector('[data-vc-face="'+to+'"]');
++if(now){now.classList.remove('is-in');now.classList.add('is-out');}
++return pause(now?230:0).then(function(){
++root.querySelectorAll('[data-vc-face]').forEach(function(f){f.hidden=f!==next;f.classList.remove('is-out');});
++next.classList.add('is-in');
++return next;
++});
++}
++var page=document.querySelector('[data-vc-page]');
++if(page){
++var card=Card(page),field=page.querySelector('[data-vc-plain] input').name;
++card.onCode=function(c){var b={};b[field]=c;return post(card.form.action,b);};
++card.onResend=function(){return post(card.again.getAttribute('data-vc-resend'));};
++card.onDone=function(d){
++var next=page.querySelector('[data-vc-next]'),auto=parseInt(page.getAttribute('data-vc-auto'),10)||0;
++next.href=d.redirect;
++morph(page,'ok').then(function(f){f.querySelector('[data-vc-ok-title]').focus({preventScroll:true});});
++if(auto){setTimeout(function(){window.location.href=d.redirect;},auto*1000);}
++};
++card.wait(card.wait0);
++card.focus();
++}
++var dlg=document.querySelector('[data-contact-dialog]');
++if(dlg){
++var root=dlg.querySelector('[data-vc]'),box=Card(root),url=dlg.getAttribute('data-contact-dialog'),kind='phone',flow='',changed=false;
++var ask=root.querySelector('[data-contact-ask]'),pass=root.querySelector('[data-contact-pass]');
++var say=function(f,m){f.querySelector('.vc-note').textContent=m||'';};
++var hold=function(f,on){var b=f.querySelector('button[type="submit"]');b.disabled=on;b.classList.toggle('is-loading',on);};
++var step=function(d){
++flow=d.flow||'';
++if(d.step==='password'){morph(root,'password').then(function(){pass.querySelector('input').focus();});return;}
++if(d.step==='done'){
++changed=true;
++root.querySelectorAll('[data-contact-row]').forEach(function(r){r.hidden=r.getAttribute('data-contact-row')!==kind;});
++root.querySelectorAll('[data-contact-new]').forEach(function(b){b.textContent=d.value;});
++root.querySelector('[data-vc-ok-title]').textContent=String(d.message).replace(/\.$/,'');
++morph(root,'ok').then(function(f){f.querySelector('[data-vc-ok-title]').focus({preventScroll:true});});
++return;
++}
++var fresh=root.querySelector('[data-vc-face="code"]').hidden;
++var draw=function(){
++box.reset();
++box.show({title:dlg.getAttribute(d.step==='new'?(d.channel==='email'?'data-new-email':'data-new-phone'):(d.channel==='email'?'data-old-email':'data-old-phone')),to:d.to,channel:d.channel,other:d.other});
++box.wait(d.sent===false?0:d.wait);
++if(d.sent===false){box.say(d.message);}
++};
++if(fresh){draw();morph(root,'code').then(function(){box.lay();box.focus();});return;}
++var f=root.querySelector('[data-vc-face="code"]');
++f.classList.remove('is-in');f.classList.add('is-out');
++pause(230).then(function(){draw();f.classList.remove('is-out');f.classList.add('is-in');box.focus();});
++};
++box.onCode=function(c){return post(url+'/verify',{flow:flow,code:c});};
++box.onDone=step;
++box.onResend=function(){return post(url+'/resend',{flow:flow}).then(keep);};
++box.onOther=function(){return post(url+'/resend',{flow:flow,via:box.via}).then(function(r){keep(r);if(r.ok){box.show({to:r.d.to,channel:r.d.channel,other:r.d.other,title:dlg.getAttribute(r.d.channel==='email'?'data-old-email':'data-old-phone')});}return r;});};
++var keep=function(r){if(r.ok){flow=r.d.flow;box.via=r.d.other?r.d.other.channel:'';}return r;};
++var first=function(m){box.reset();morph(root,'ask').then(function(){say(ask,m);ask.querySelector('input').focus();});};
++box.onRestart=function(d){first(d.message);};
++ask.addEventListener('submit',function(e){
++e.preventDefault();
++hold(ask,true);say(ask,'');
++post(url,{field:kind,value:ask.querySelector('input').value}).then(function(r){
++hold(ask,false);
++if(!r.ok){say(ask,r.d.message);ask.querySelector('input').focus();return;}
++keep(r);step(r.d);
++});
++});
++pass.addEventListener('submit',function(e){
++e.preventDefault();
++hold(pass,true);say(pass,'');
++post(url+'/verify',{flow:flow,password:pass.querySelector('input').value}).then(function(r){
++hold(pass,false);
++pass.querySelector('input').value='';
++if(!r.ok){if(r.d.restart){first(r.d.message);return;}say(pass,r.d.message);pass.querySelector('input').focus();return;}
++keep(r);step(r.d);
++});
++});
++document.addEventListener('click',function(e){
++var b=e.target.closest('[data-contact]');
++if(!b){return;}
++kind=b.getAttribute('data-contact');
++flow='';changed=false;
++box.reset();box.wait(0);
++root.querySelectorAll('[data-vc-face]').forEach(function(f){f.hidden=f.getAttribute('data-vc-face')!=='ask';f.classList.remove('is-in','is-out');});
++root.querySelectorAll('[data-contact-kind]').forEach(function(x){x.hidden=x.getAttribute('data-contact-kind')!==kind;});
++var i=ask.querySelector('input');
++i.value='';i.type=kind==='email'?'email':'tel';i.placeholder=kind==='email'?'name@example.com':'05XXXXXXXX';i.autocomplete=kind==='email'?'email':'tel';
++i.setAttribute('aria-label',ask.querySelector('[data-contact-kind="'+kind+'"]').textContent);
++say(ask,'');say(pass,'');
++if(typeof dlg.showModal==='function'){dlg.showModal();}else{dlg.setAttribute('open','');}
++i.focus();
++});
++var shut=function(){if(typeof dlg.close==='function'){dlg.close();}else{dlg.removeAttribute('open');}};
++root.querySelector('[data-vc-next]').addEventListener('click',function(e){e.preventDefault();shut();});
++dlg.addEventListener('close',function(){if(changed){window.location.reload();}});
++}
++})(document,window);
+diff --git a/public/assets/js/verify.js b/public/assets/js/verify.js
+new file mode 100644
+index 0000000..9062404
+--- /dev/null
++++ b/public/assets/js/verify.js
+@@ -0,0 +1,303 @@
++(function(document,window){
++'use strict';
++if(!window.fetch||!Element.prototype.animate){return;}
++var DIGITS={'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9',
++'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
++var SVG='http://www.w3.org/2000/svg';
++var OFFLINE='تعذّر الاتصال بالخادم. حاول مجدداً.';
++function calm(){return document.documentElement.getAttribute('data-motion')==='none'||(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
++function digits(s){return String(s||'').replace(/[٠-٩۰-۹]/g,function(c){return DIGITS[c];}).replace(/\D/g,'');}
++function pause(ms){return new Promise(function(r){setTimeout(r,calm()?0:ms);});}
++function post(url,body){
++var csrf=(document.querySelector('meta[name="csrf-token"]')||{}).content||'';
++return fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':csrf,'X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(body||{})})
++.then(function(r){return r.json().then(function(d){return{ok:r.ok&&d.ok!==false,d:d};});})
++.catch(function(){return{ok:false,offline:true,d:{message:OFFLINE}};});
++}
++function Card(root){
++var q=function(s){return root.querySelector(s);};
++var stage=q('[data-vc-stage]'),form=q('[data-vc-form]'),plain=q('[data-vc-plain]'),note=q('[data-vc-note]');
++var beams=q('[data-vc-beams]'),seal=q('[data-vc-seal]'),again=q('[data-vc-resend]'),other=q('[data-vc-other]');
++var tiles=Array.prototype.slice.call(stage.querySelectorAll('.vc-tile'));
++var pos=[],ring=false,busy=false,clock=null,self={onCode:null,onResend:null,onOther:null};
++plain.hidden=true;
++plain.querySelector('input').disabled=true;
++stage.hidden=false;
++function code(){return tiles.map(function(t){return t.value;}).join('');}
++function size(){return{w:stage.clientWidth,h:stage.clientHeight,tw:tiles[0].offsetWidth,th:tiles[0].offsetHeight};}
++function rowAt(i,s){
++var gap=tiles.length>1?Math.min(9,(s.w-s.tw*tiles.length)/(tiles.length-1)):0,all=s.tw*tiles.length+gap*(tiles.length-1);
++return{x:(s.w-all)/2+i*(s.tw+gap),y:(s.h-s.th)/2};
++}
++function ringAt(i,s,turn){
++var a=(-120+i*60+(turn||0))*Math.PI/180,r=(s.h-s.th)/2/Math.sin(Math.PI/3)*.98;
++return{x:s.w/2+r*Math.cos(a)-s.tw/2,y:s.h/2+r*Math.sin(a)-s.th/2};
++}
++function put(i,p){pos[i]=p;tiles[i].style.transform='translate('+p.x+'px,'+p.y+'px)';}
++function lay(){var s=size();if(!s.w){return;}tiles.forEach(function(t,i){put(i,ring?ringAt(i,s):rowAt(i,s));});}
++function ease(t){return t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;}
++function fly(toRing,ms){
++var s=size();
++ring=toRing;
++if(calm()||!s.w){lay();return Promise.resolve();}
++return Promise.all(tiles.map(function(t,i){
++var from=pos[i]||rowAt(i,s),frames=[],n=18;
++for(var k=0;k<=n;k++){
++var e=ease(k/n),to=toRing?ringAt(i,s,(1-e)*-105):rowAt(i,s),x=from.x+(to.x-from.x)*e,y=from.y+(to.y-from.y)*e;
++frames.push({transform:'translate('+x+'px,'+y+'px) scale('+(1+.06*Math.sin(Math.PI*e))+')'});
++}
++put(i,toRing?ringAt(i,s):rowAt(i,s));
++return t.animate(frames,{duration:ms,delay:i*26,fill:'backwards'}).finished.catch(function(){});
++}));
++}
++function say(msg,info){note.textContent=msg||'';note.classList.toggle('is-info',!!info);}
++function go(face){root.querySelectorAll('[data-vc-go-face]').forEach(function(f){f.hidden=f.getAttribute('data-vc-go-face')!==face;});}
++function lock(on){tiles.forEach(function(t){t.readOnly=on;t.tabIndex=on?-1:0;if(on){t.blur();}});if(on&&window.getSelection){window.getSelection().removeAllRanges();}}
++function focus(){var n=code().length;tiles[Math.min(n,tiles.length-1)].focus({preventScroll:true});}
++function clear(){tiles.forEach(function(t){t.value='';t.classList.remove('is-filled','is-ok');});}
++function fill(from,text){
++var d=digits(text);
++if(d.length>=tiles.length){from=0;}
++for(var i=0;i<d.length&&from+i<tiles.length;i++){tiles[from+i].value=d[i];}
++tiles[Math.min(from+d.length,tiles.length-1)].focus({preventScroll:true});
++sync();
++}
++function sync(){
++tiles.forEach(function(t){var on=t.value!=='';if(on&&!t.classList.contains('is-filled')){t.classList.remove('pop');void t.offsetWidth;t.classList.add('pop');}t.classList.toggle('is-filled',on);});
++if(code().length===tiles.length){submit();}
++}
++tiles.forEach(function(t,i){
++t.addEventListener('input',function(){
++if(busy){return;}
++var d=digits(t.value);
++t.value='';
++say('');
++if(d.length>1){fill(i,d);return;}
++t.value=d;
++if(d&&i<tiles.length-1){tiles[i+1].focus({preventScroll:true});}
++sync();
++});
++t.addEventListener('keydown',function(e){
++if(busy){return;}
++if(e.key==='Backspace'&&!t.value&&i>0){e.preventDefault();tiles[i-1].value='';tiles[i-1].focus({preventScroll:true});sync();}
++if(e.key==='ArrowLeft'&&i>0){e.preventDefault();tiles[i-1].focus({preventScroll:true});}
++if(e.key==='ArrowRight'&&i<tiles.length-1){e.preventDefault();tiles[i+1].focus({preventScroll:true});}
++});
++t.addEventListener('paste',function(e){
++var x=(e.clipboardData||window.clipboardData).getData('text');
++if(!busy&&digits(x)){e.preventDefault();fill(i,x);}
++});
++t.addEventListener('focus',function(){t.select();});
++});
++form.addEventListener('submit',function(e){e.preventDefault();submit();});
++function submit(){
++if(busy){return;}
++var c=code();
++if(c.length<tiles.length){say('أدخل الرمز كاملاً.');focus();return;}
++busy=true;
++say('');
++lock(true);
++root.classList.add('is-busy');
++go('busy');
++Promise.all([self.onCode(c),fly(true,760),pause(950)]).then(function(r){
++var res=r[0];
++root.classList.remove('is-busy');
++if(!res.ok){bad(res);return;}
++good().then(function(){self.onDone(res.d);});
++});
++}
++function bad(res){
++go('ready');
++fly(false,420).then(function(){
++if(res.d.redirect){window.location.href=res.d.redirect;return;}
++if(res.d.restart&&self.onRestart){self.reset();self.onRestart(res.d);return;}
++say(res.d.message||'رمز التحقق غير صحيح أو منتهي الصلاحية.');
++if(res.offline){busy=false;lock(false);focus();return;}
++root.classList.add('is-wrong');
++setTimeout(function(){root.classList.remove('is-wrong');clear();busy=false;lock(false);focus();},620);
++});
++}
++function good(){
++root.classList.add('is-ok');
++go('done');
++if(calm()){seal.classList.add('is-on');tiles.forEach(function(t){t.style.opacity=0;});return pause(0);}
++var s=size(),cx=s.w/2,cy=s.h/2;
++beams.innerHTML='';
++beams.setAttribute('viewBox','0 0 '+s.w+' '+s.h);
++tiles.forEach(function(t,i){
++var p=pos[i],x=p.x+s.tw/2,y=p.y+s.th/2,l=document.createElementNS(SVG,'line');
++var k=1-Math.min(s.tw,s.th)*.56/Math.hypot(cx-x,cy-y),len=Math.hypot(cx-x,cy-y)*k;
++l.setAttribute('x1',cx+(x-cx)*k);l.setAttribute('y1',cy+(y-cy)*k);l.setAttribute('x2',cx);l.setAttribute('y2',cy);
++l.style.strokeDasharray=len+' '+(len+20);
++beams.appendChild(l);
++l.animate([{strokeDashoffset:len+2,opacity:0},{opacity:1,offset:.2},{strokeDashoffset:0,opacity:1}],{duration:260,delay:i*85,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'});
++setTimeout(function(){t.classList.add('is-ok');t.animate([{scale:1},{scale:1.1},{scale:1}],{duration:260});},i*85+30);
++});
++var core=document.createElementNS(SVG,'circle');
++core.setAttribute('cx',cx);core.setAttribute('cy',cy);core.setAttribute('r',5);
++beams.appendChild(core);
++core.animate([{opacity:0,r:'0px'},{opacity:1,r:'5px'}],{duration:260,delay:260,fill:'both'});
++return pause(980).then(function(){
++beams.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'});
++return Promise.all(tiles.map(function(t,i){
++var frames=[],p=pos[i];
++for(var k=0;k<=14;k++){
++var e=Math.pow(k/14,2.1),c=ringAt(i,s,e*130),x=c.x+(cx-s.tw/2-c.x)*e,y=c.y+(cy-s.th/2-c.y)*e;
++frames.push({transform:'translate('+x+'px,'+y+'px) scale('+(1-.62*e)+')',opacity:k===14?0:1});
++}
++return t.animate(frames,{duration:430,fill:'forwards'}).finished.catch(function(){});
++}));
++}).then(function(){seal.classList.add('is-on');return pause(1150);});
++}
++self.reset=function(){
++tiles.forEach(function(t){t.getAnimations().forEach(function(a){a.cancel();});t.style.opacity='';});
++beams.getAnimations().forEach(function(a){a.cancel();});
++beams.innerHTML='';
++seal.classList.remove('is-on');
++root.classList.remove('is-ok','is-busy','is-wrong');
++ring=false;busy=false;
++clear();lock(false);say('');go('ready');lay();
++};
++self.show=function(d){
++if(d.title){q('[data-vc-title]').textContent=d.title;}
++q('[data-vc-to]').textContent=d.to;
++root.querySelectorAll('[data-vc-icon]').forEach(function(x){x.hidden=x.getAttribute('data-vc-icon')!==d.channel;});
++self.other(d.other);
++};
++self.other=function(o){
++other.hidden=!o;
++if(!o){return;}
++q('[data-vc-other-to]').textContent=o.to;
++root.querySelectorAll('[data-vc-other-icon]').forEach(function(x){x.hidden=x.getAttribute('data-vc-other-icon')!==o.channel;});
++};
++var text=q('[data-vc-resend-text]'),hand=q('[data-vc-clock]'),label=text.textContent;
++self.wait=function(sec){
++var end=Date.now()+sec*1000;
++clearInterval(clock);
++function tick(){
++var left=Math.ceil((end-Date.now())/1000);
++if(left<=0){clearInterval(clock);again.disabled=false;text.textContent=label;return;}
++again.disabled=true;
++text.textContent='إعادة الإرسال بعد '+Math.floor(left/60)+':'+('0'+left%60).slice(-2);
++hand.style.strokeDashoffset=44*(1-left/sec);
++}
++tick();
++if(sec>0){clock=setInterval(tick,500);}
++};
++function ask(fn,el){
++if(busy){return;}
++el.disabled=true;
++fn().then(function(r){
++el.disabled=false;
++if(r.d.restart&&self.onRestart){self.onRestart(r.d);return;}
++say(r.d.message||'',r.ok&&r.d.sent!==false);
++if(r.ok){clear();self.wait(r.d.sent===false?0:r.d.wait||parseInt(again.getAttribute('data-wait'),10)||60);}
++if(root.offsetParent!==null){focus();}
++});
++}
++again.addEventListener('click',function(){ask(self.onResend,again);});
++other.addEventListener('click',function(){ask(self.onOther,other);});
++self.say=say;self.focus=focus;self.lay=lay;self.wait0=parseInt(again.getAttribute('data-wait'),10)||60;
++self.again=again;self.form=form;
++if(window.ResizeObserver){new ResizeObserver(lay).observe(stage);}else{window.addEventListener('resize',lay);}
++lay();
++return self;
++}
++function morph(root,to){
++var now=root.querySelector('[data-vc-face]:not([hidden])'),next=root.querySelector('[data-vc-face="'+to+'"]');
++if(now){now.classList.remove('is-in');now.classList.add('is-out');}
++return pause(now?230:0).then(function(){
++root.querySelectorAll('[data-vc-face]').forEach(function(f){f.hidden=f!==next;f.classList.remove('is-out');});
++next.classList.add('is-in');
++return next;
++});
++}
++var page=document.querySelector('[data-vc-page]');
++if(page){
++var card=Card(page),field=page.querySelector('[data-vc-plain] input').name;
++card.onCode=function(c){var b={};b[field]=c;return post(card.form.action,b);};
++card.onResend=function(){return post(card.again.getAttribute('data-vc-resend'));};
++card.onDone=function(d){
++var next=page.querySelector('[data-vc-next]'),auto=parseInt(page.getAttribute('data-vc-auto'),10)||0;
++next.href=d.redirect;
++morph(page,'ok').then(function(f){f.querySelector('[data-vc-ok-title]').focus({preventScroll:true});});
++if(auto){setTimeout(function(){window.location.href=d.redirect;},auto*1000);}
++};
++card.wait(card.wait0);
++card.focus();
++}
++var dlg=document.querySelector('[data-contact-dialog]');
++if(dlg){
++var root=dlg.querySelector('[data-vc]'),box=Card(root),url=dlg.getAttribute('data-contact-dialog'),kind='phone',flow='',changed=false;
++var ask=root.querySelector('[data-contact-ask]'),pass=root.querySelector('[data-contact-pass]');
++var say=function(f,m){f.querySelector('.vc-note').textContent=m||'';};
++var hold=function(f,on){var b=f.querySelector('button[type="submit"]');b.disabled=on;b.classList.toggle('is-loading',on);};
++var step=function(d){
++flow=d.flow||'';
++if(d.step==='password'){morph(root,'password').then(function(){pass.querySelector('input').focus();});return;}
++if(d.step==='done'){
++changed=true;
++root.querySelectorAll('[data-contact-row]').forEach(function(r){r.hidden=r.getAttribute('data-contact-row')!==kind;});
++root.querySelectorAll('[data-contact-new]').forEach(function(b){b.textContent=d.value;});
++root.querySelector('[data-vc-ok-title]').textContent=String(d.message).replace(/\.$/,'');
++morph(root,'ok').then(function(f){f.querySelector('[data-vc-ok-title]').focus({preventScroll:true});});
++return;
++}
++var fresh=root.querySelector('[data-vc-face="code"]').hidden;
++var draw=function(){
++box.reset();
++box.show({title:dlg.getAttribute(d.step==='new'?(d.channel==='email'?'data-new-email':'data-new-phone'):(d.channel==='email'?'data-old-email':'data-old-phone')),to:d.to,channel:d.channel,other:d.other});
++box.wait(d.sent===false?0:d.wait);
++if(d.sent===false){box.say(d.message);}
++};
++if(fresh){draw();morph(root,'code').then(function(){box.lay();box.focus();});return;}
++var f=root.querySelector('[data-vc-face="code"]');
++f.classList.remove('is-in');f.classList.add('is-out');
++pause(230).then(function(){draw();f.classList.remove('is-out');f.classList.add('is-in');box.focus();});
++};
++box.onCode=function(c){return post(url+'/verify',{flow:flow,code:c});};
++box.onDone=step;
++box.onResend=function(){return post(url+'/resend',{flow:flow}).then(keep);};
++box.onOther=function(){return post(url+'/resend',{flow:flow,via:box.via}).then(function(r){keep(r);if(r.ok){box.show({to:r.d.to,channel:r.d.channel,other:r.d.other,title:dlg.getAttribute(r.d.channel==='email'?'data-old-email':'data-old-phone')});}return r;});};
++var keep=function(r){if(r.ok){flow=r.d.flow;box.via=r.d.other?r.d.other.channel:'';}return r;};
++var first=function(m){box.reset();morph(root,'ask').then(function(){say(ask,m);ask.querySelector('input').focus();});};
++box.onRestart=function(d){first(d.message);};
++ask.addEventListener('submit',function(e){
++e.preventDefault();
++hold(ask,true);say(ask,'');
++post(url,{field:kind,value:ask.querySelector('input').value}).then(function(r){
++hold(ask,false);
++if(!r.ok){say(ask,r.d.message);ask.querySelector('input').focus();return;}
++keep(r);step(r.d);
++});
++});
++pass.addEventListener('submit',function(e){
++e.preventDefault();
++hold(pass,true);say(pass,'');
++post(url+'/verify',{flow:flow,password:pass.querySelector('input').value}).then(function(r){
++hold(pass,false);
++pass.querySelector('input').value='';
++if(!r.ok){if(r.d.restart){first(r.d.message);return;}say(pass,r.d.message);pass.querySelector('input').focus();return;}
++keep(r);step(r.d);
++});
++});
++document.addEventListener('click',function(e){
++var b=e.target.closest('[data-contact]');
++if(!b){return;}
++kind=b.getAttribute('data-contact');
++flow='';changed=false;
++box.reset();box.wait(0);
++root.querySelectorAll('[data-vc-face]').forEach(function(f){f.hidden=f.getAttribute('data-vc-face')!=='ask';f.classList.remove('is-in','is-out');});
++root.querySelectorAll('[data-contact-kind]').forEach(function(x){x.hidden=x.getAttribute('data-contact-kind')!==kind;});
++var i=ask.querySelector('input');
++i.value='';i.type=kind==='email'?'email':'tel';i.placeholder=kind==='email'?'name@example.com':'05XXXXXXXX';i.autocomplete=kind==='email'?'email':'tel';
++i.setAttribute('aria-label',ask.querySelector('[data-contact-kind="'+kind+'"]').textContent);
++say(ask,'');say(pass,'');
++if(typeof dlg.showModal==='function'){dlg.showModal();}else{dlg.setAttribute('open','');}
++i.focus();
++});
++var shut=function(){if(typeof dlg.close==='function'){dlg.close();}else{dlg.removeAttribute('open');}};
++root.querySelector('[data-vc-next]').addEventListener('click',function(e){e.preventDefault();shut();});
++dlg.addEventListener('close',function(){if(changed){window.location.reload();}});
++}
++})(document,window);

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,6 +74,9 @@ import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.EmployeeFormR
 import com.madixnexus.android.ui.rememberLoader
 import com.madixnexus.android.ui.screens.cards.OptionRow
+import com.madixnexus.android.ui.screens.settings.Contact
+import com.madixnexus.android.ui.screens.settings.ContactBox
+import com.madixnexus.android.ui.screens.settings.ContactDialog
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.over
 import kotlinx.coroutines.async
@@ -198,6 +202,7 @@ fun EmployeeFormScreen(id: Long?) {
     }
     val load by state
     var danger by rememberSaveable { mutableStateOf<String?>(null) }
+    var contact by remember { mutableStateOf<Contact?>(null) }
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
@@ -224,8 +229,11 @@ fun EmployeeFormScreen(id: Long?) {
         val body = buildMap<String, Any?> {
             put("name", vm.name.trim())
             put("username", vm.username.trim())
-            put("phone", vm.phone.trim().ifBlank { null })
-            put("email", vm.email.trim().ifBlank { null })
+            // رقم المستخدم نفسه وبريده يتغيّران برموز التحقق لا مع الحفظ
+            if (emp?.contactLocked != true) {
+                put("phone", vm.phone.trim().ifBlank { null })
+                put("email", vm.email.trim().ifBlank { null })
+            }
             put("status", vm.status)
             put("role_preset", vm.preset)
             put("router_scope", vm.scope)
@@ -260,9 +268,15 @@ fun EmployeeFormScreen(id: Long?) {
                     Spacer(Modifier.height(12.dp))
                     Field(vm.username, { v -> vm.username = v.filterNot { it.isWhitespace() }.take(60) }, "اسم الدخول", icon = Lucide.UserCog, ltr = true, error = run.err("username"))
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.phone, { vm.phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
-                    Spacer(Modifier.height(12.dp))
-                    Field(vm.email, { vm.email = it.trim().take(120) }, "البريد", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    if (emp?.contactLocked == true) {
+                        ContactBox(Contact.Phone, vm.phone) { contact = Contact.Phone }
+                        Spacer(Modifier.height(12.dp))
+                        ContactBox(Contact.Email, vm.email) { contact = Contact.Email }
+                    } else {
+                        Field(vm.phone, { vm.phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
+                        Spacer(Modifier.height(12.dp))
+                        Field(vm.email, { vm.email = it.trim().take(120) }, "البريد", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    }
                 }
             }
             item(key = "password") {
@@ -327,6 +341,9 @@ fun EmployeeFormScreen(id: Long?) {
         }
     }
 
+    contact?.let { kind ->
+        ContactDialog(kind, onDismiss = { contact = null }) { if (kind == Contact.Phone) vm.phone = it else vm.email = it }
+    }
     val e = emp ?: return
     danger?.let { op ->
         val (question, verb) = when (op) {

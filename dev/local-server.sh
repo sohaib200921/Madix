@@ -5,7 +5,7 @@
 #   dev/local-server.sh setup   packages, unpack the installer payload, apply the mobile API patch
 #                               (skipped when the payload has it already, as from 2026.12.07-7abe4431),
 #                               config, databases with demo data, lab router on the RouterOS mock
-#   dev/local-server.sh start   start MariaDB, the PHP server and the four mocks (idempotent)
+#   dev/local-server.sh start   start MariaDB, the PHP server and the five mocks (idempotent)
 #   dev/local-server.sh token   print a fresh owner token (network galaxy-net)
 #
 # Afterwards: API base  http://127.0.0.1:8090/galaxy-net/api/app/v1   (Authorization: Bearer <token>)
@@ -61,6 +61,7 @@ PHP
   mock 8099 ai_mock "assistant mock"
   mock 8097 google_mock "Google Drive mock"
   mock 8098 tg_mock "Telegram mock"
+  mock 8096 msg_mock "text message and mail mock"
   for _ in $(seq 1 30); do curl -s -o /dev/null -m 2 "$URL/api/app/v1/info" && return 0; sleep 0.5; done
   echo "the PHP server did not start, see $STATE/php.log" >&2
   return 1
@@ -109,6 +110,7 @@ return [
     'ai' => ['api_base' => 'http://127.0.0.1:8099'],
     'google' => ['oauth_base' => 'http://127.0.0.1:8097', 'token_base' => 'http://127.0.0.1:8097', 'api_base' => 'http://127.0.0.1:8097', 'upload_base' => 'http://127.0.0.1:8097'],
     'telegram' => ['api_base' => 'http://127.0.0.1:8098'],
+    'sms' => ['api_base' => 'http://127.0.0.1:8096'],
 ];
 PHP
   fi

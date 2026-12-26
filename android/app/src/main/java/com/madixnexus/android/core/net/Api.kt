@@ -41,6 +41,8 @@ class ApiException(
     val twoFactor: Boolean get() = body?.bool("two_factor") == true
     val twoFactorRequired: Boolean get() = body?.bool("two_factor_required") == true
     val reset: Boolean get() = body?.bool("reset") == true
+    /** انتهت مهلة خطوات التحقق برمز: تبدأ من أولها */
+    val restart: Boolean get() = body?.bool("restart") == true
     val readonly: Boolean get() = body?.bool("readonly") == true
     val blocked: Boolean get() = status == 403 && body?.bool("blocked") == true
     val unauthorized: Boolean get() = status == 401
