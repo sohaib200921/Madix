@@ -78,6 +78,7 @@ private val Services = listOf(
     Triple("firewall", "الجدار الناري", Lucide.ShieldCheck),
     Triple("guard", "الحماية من التخمين", Lucide.ShieldBan),
     Triple("tunnel", "نفق أجهزة MikroTik", Lucide.Waypoints),
+    Triple("push", "إشعارات الهواتف", Lucide.BellRing),
 )
 
 @Composable

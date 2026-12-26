@@ -111,6 +111,7 @@ return [
     'google' => ['oauth_base' => 'http://127.0.0.1:8097', 'token_base' => 'http://127.0.0.1:8097', 'api_base' => 'http://127.0.0.1:8097', 'upload_base' => 'http://127.0.0.1:8097'],
     'telegram' => ['api_base' => 'http://127.0.0.1:8098'],
     'sms' => ['api_base' => 'http://127.0.0.1:8096'],
+    'passkeys' => ['rp' => 'madix.test'],
 ];
 PHP
   fi

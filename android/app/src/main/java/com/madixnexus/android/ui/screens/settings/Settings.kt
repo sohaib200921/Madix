@@ -42,6 +42,7 @@ import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.dots
+import com.madixnexus.android.core.push.canPush
 import com.madixnexus.android.core.store.MenuStyle
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.ui.LocalApp
@@ -66,7 +67,11 @@ import com.madixnexus.android.ui.nav.AboutR
 import com.madixnexus.android.ui.nav.AccountR
 import com.madixnexus.android.ui.nav.DesignsR
 import com.madixnexus.android.ui.nav.NetworksR
+import com.madixnexus.android.ui.nav.NotifyR
+import com.madixnexus.android.ui.nav.PasskeysR
 import com.madixnexus.android.ui.nav.SecurityR
+import com.madixnexus.android.ui.nav.WidgetsR
+import com.madixnexus.android.ui.notify.label
 import com.madixnexus.android.ui.screens.admin.Avatar
 import com.madixnexus.android.ui.shell.QuickSheet
 import com.madixnexus.android.ui.shell.quickActions
@@ -147,6 +152,16 @@ fun SettingsScreen() {
                 )
             }
         }
+        if (s.canPush || s.has("widget")) item(key = "phone") {
+            Section("الهاتف") {
+                if (s.canPush) {
+                    val push by app.push.state.collectAsState()
+                    SettingRow(Lucide.BellRing, "الإشعارات", subtitle = push.label, tint = c.warning, inset = 14.dp, onClick = { nav.navigate(NotifyR) })
+                }
+                if (s.canPush && s.has("widget")) Hairline(Modifier.padding(horizontal = 14.dp))
+                if (s.has("widget")) SettingRow(Lucide.LayoutGrid, "بطاقات الشاشة الرئيسية", tint = c.info, inset = 14.dp, onClick = { nav.navigate(WidgetsR) })
+            }
+        }
         item(key = "security") {
             Section("الأمان") {
                 SettingRow(
@@ -158,6 +173,10 @@ fun SettingsScreen() {
                     },
                 )
                 Hairline(Modifier.padding(horizontal = 14.dp))
+                if (s.has("passkeys")) {
+                    SettingRow(Lucide.KeyRound, "الدخول بدون كلمة مرور", tint = c.success, inset = 14.dp, onClick = { nav.navigate(PasskeysR) })
+                    Hairline(Modifier.padding(horizontal = 14.dp))
+                }
                 SettingRow(Lucide.MonitorSmartphone, "الأجهزة والجلسات", tint = c.primary, inset = 14.dp, onClick = { nav.navigate(SecurityR) })
             }
         }
@@ -180,7 +199,7 @@ fun SettingsScreen() {
         }
     }
 
-    if (enroll) EnrollSheet(onDismiss = { enroll = false }) { pass, done ->
+    if (enroll) PasswordSheet("تفعيل البصمة", onDismiss = { enroll = false }) { pass, done ->
         scope.launch {
             app.auth.enrollBiometric(pass)
                 .onSuccess { enroll = false; notice.show("تم تفعيل الدخول بالبصمة.") }
@@ -323,12 +342,13 @@ internal fun Mock(p: Palette, modifier: Modifier, hero: Rich? = null) {
     }
 }
 
+/** كلمة المرور قبل تفعيل دخول جديد إلى الحساب */
 @Composable
-private fun EnrollSheet(onDismiss: () -> Unit, onSubmit: (String, (String) -> Unit) -> Unit) {
+internal fun PasswordSheet(title: String, onDismiss: () -> Unit, onSubmit: (String, (String) -> Unit) -> Unit) {
     var pass by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Sheet("تفعيل البصمة", onDismiss) {
+    Sheet(title, onDismiss) {
         Field(pass, { pass = it; error = null }, "كلمة المرور", icon = Lucide.KeyRound, password = true, ltr = true, error = error, imeAction = ImeAction.Done, onDone = {
             if (pass.isNotBlank() && !busy) { busy = true; onSubmit(pass) { busy = false; error = it } }
         })

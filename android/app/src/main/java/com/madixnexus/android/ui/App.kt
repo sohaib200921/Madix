@@ -35,7 +35,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.madixnexus.android.core.push.pushOwner
 import com.madixnexus.android.core.store.Session
+import com.madixnexus.android.data.AlertRow
 import com.madixnexus.android.ui.components.Backdrop
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalNotice
@@ -108,6 +110,7 @@ import com.madixnexus.android.ui.nav.MonitorR
 import com.madixnexus.android.ui.nav.NetDevicesR
 import com.madixnexus.android.ui.nav.NetworksR
 import com.madixnexus.android.ui.nav.NewSaleR
+import com.madixnexus.android.ui.nav.NotifyR
 import com.madixnexus.android.ui.nav.OperationsR
 import com.madixnexus.android.ui.nav.OutageFormR
 import com.madixnexus.android.ui.nav.OutageR
@@ -115,6 +118,7 @@ import com.madixnexus.android.ui.nav.OutageSettingsR
 import com.madixnexus.android.ui.nav.OutagesR
 import com.madixnexus.android.ui.nav.PageFileR
 import com.madixnexus.android.ui.nav.PagePickR
+import com.madixnexus.android.ui.nav.PasskeysR
 import com.madixnexus.android.ui.nav.PlanFormR
 import com.madixnexus.android.ui.nav.PlansR
 import com.madixnexus.android.ui.nav.PowerDetailR
@@ -159,7 +163,12 @@ import com.madixnexus.android.ui.nav.TransferR
 import com.madixnexus.android.ui.nav.TunnelsR
 import com.madixnexus.android.ui.nav.UsageR
 import com.madixnexus.android.ui.nav.WhatIfR
+import com.madixnexus.android.ui.nav.WidgetsR
 import com.madixnexus.android.ui.nav.YearReviewR
+import com.madixnexus.android.ui.notify.Landing
+import com.madixnexus.android.ui.notify.Notices
+import com.madixnexus.android.ui.notify.NotifyScreen
+import com.madixnexus.android.ui.notify.PushInvite
 import com.madixnexus.android.ui.opening.IntroScreen
 import com.madixnexus.android.ui.opening.OpeningStage
 import com.madixnexus.android.ui.screens.admin.AuditScreen
@@ -252,6 +261,7 @@ import com.madixnexus.android.ui.screens.ops.TaskScreen
 import com.madixnexus.android.ui.screens.ops.TasksScreen
 import com.madixnexus.android.ui.screens.ops.WhatIfScreen
 import com.madixnexus.android.ui.screens.ops.YearReviewScreen
+import com.madixnexus.android.ui.screens.ops.alertTarget
 import com.madixnexus.android.ui.screens.ops.visitCount
 import com.madixnexus.android.ui.screens.platform.BillingScreen
 import com.madixnexus.android.ui.screens.platform.BlockedScreen
@@ -274,6 +284,7 @@ import com.madixnexus.android.ui.screens.settings.BackupsScreen
 import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.android.ui.screens.settings.NetworksScreen
 import com.madixnexus.android.ui.screens.settings.OutageSettingsScreen
+import com.madixnexus.android.ui.screens.settings.PasskeysScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.settings.SystemSettingsScreen
@@ -286,6 +297,7 @@ import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.widget.WidgetsScreen
 import kotlinx.coroutines.launch
 
 private enum class Stage { Intro, Login, Lock, Main }
@@ -403,9 +415,44 @@ private fun MainNav() {
     CompositionLocalProvider(LocalNav provides nav) {
         Box(Modifier.fillMaxSize()) {
             Pages(nav)
+            Arrivals(nav)
+            PushInvite()
             // المكتبة نفسها فيها إنهاء التجربة والاعتماد
             val here by nav.currentBackStackEntryAsState()
             TrialPill(here?.destination?.hasRoute<DesignsR>() == false)
+        }
+    }
+}
+
+/** ما فُتح من إشعار أو بطاقة على الشاشة الرئيسية، إن كان لهذا الحساب */
+@Composable
+private fun Arrivals(nav: NavHostController) {
+    val app = LocalApp.current
+    LaunchedEffect(nav) {
+        app.landing.collect { to ->
+            if (to == null) return@collect
+            app.landing.value = null
+            val s = app.session.current
+            if (to.owner != s.pushOwner()) return@collect
+            val item = to.item
+            if (item?.kind == "alert") app.scope.launch { app.push.read(item.id, to.owner) }
+            nav.navigate(landingRoute(to, s) ?: return@collect) { launchSingleTop = true }
+        }
+    }
+}
+
+/** صفحة الإشعار: مصدره نفسه، وإلا فصفحة التنبيهات */
+internal fun landingRoute(to: Landing, s: Session): Any? = when (to.page) {
+    Notices.PAGE_PUSH -> NotifyR
+    Notices.PAGE_ALERTS -> AlertsR
+    Notices.PAGE_SESSIONS -> SessionsR()
+    Notices.PAGE_SALES -> SalesR()
+    Notices.PAGE_ROUTERS -> RoutersR()
+    else -> to.item?.let { i ->
+        when (i.kind) {
+            "sale" -> SaleR(i.id)
+            "test" -> NotifyR
+            else -> alertTarget(AlertRow(id = i.id, type = i.type, level = i.level, routerId = i.routerId, ref = i.ref), s) ?: AlertsR
         }
     }
 }
@@ -546,6 +593,9 @@ private fun Pages(nav: NavHostController) {
         composable<DesignsR> { DesignsScreen() }
         composable<AccountR> { AccountScreen() }
         composable<SecurityR> { SecurityScreen() }
+        composable<NotifyR> { NotifyScreen() }
+        composable<WidgetsR> { WidgetsScreen() }
+        composable<PasskeysR> { PasskeysScreen() }
         composable<NetworksR> { NetworksScreen() }
         composable<AboutR> { AboutScreen() }
     }

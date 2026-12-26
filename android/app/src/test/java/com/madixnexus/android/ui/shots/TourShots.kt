@@ -1,5 +1,6 @@
 package com.madixnexus.android.ui.shots
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -72,6 +73,7 @@ import com.madixnexus.android.core.field.FieldWork
 import com.madixnexus.android.core.field.SavedTasks
 import com.madixnexus.android.core.field.Visit
 import com.madixnexus.android.core.map.TileStore
+import com.madixnexus.android.core.push.PushPrefs
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
 import com.madixnexus.android.data.AccountBlocked
@@ -81,6 +83,8 @@ import com.madixnexus.android.ui.components.LocalMenuButton
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalScene
 import com.madixnexus.android.ui.nav.CardFilters
+import com.madixnexus.android.ui.notify.NotifyScreen
+import com.madixnexus.android.ui.notify.PushInvite
 import com.madixnexus.android.ui.screens.admin.AuditScreen
 import com.madixnexus.android.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.android.ui.screens.admin.EmployeesScreen
@@ -195,6 +199,7 @@ import com.madixnexus.android.ui.screens.settings.BackupsScreen
 import com.madixnexus.android.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.android.ui.screens.settings.NetworksScreen
 import com.madixnexus.android.ui.screens.settings.OutageSettingsScreen
+import com.madixnexus.android.ui.screens.settings.PasskeysScreen
 import com.madixnexus.android.ui.screens.settings.SecurityScreen
 import com.madixnexus.android.ui.screens.settings.SettingsScreen
 import com.madixnexus.android.ui.screens.settings.SystemSettingsScreen
@@ -212,6 +217,13 @@ import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.Looked
 import com.madixnexus.android.ui.theme.MadixTheme
 import com.madixnexus.android.ui.theme.Pile
+import com.madixnexus.android.ui.widget.WidgetsScreen
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -225,16 +237,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.util.ReflectionHelpers
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.math.absoluteValue
 
 /**
  * جولة على الشاشات الرئيسية ببيانات الخادم المحلي (dev/local-server.sh)، بالفاتح والداكن.
@@ -356,6 +363,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         // TOUR_SDK=30: كما يرسمه التطبيق على هاتف أقدم لا تمويه فيه
         System.getenv("TOUR_SDK")?.toIntOrNull()?.let { ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", it) }
         app = AppContainer(ApplicationProvider.getApplicationContext<Context>(), PlainVault())
+        // مشغّل يقبل إضافة البطاقات من التطبيق، كأغلب الهواتف
+        shadowOf(AppWidgetManager.getInstance(ApplicationProvider.getApplicationContext())).setRequestPinAppWidgetSupported(true)
         runBlocking { LocalServer.signIn(app) }
         if (offline) leaveCoverage()
     }
@@ -712,11 +721,16 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "account" to { AccountScreen() },
         "account-code" to { AccountScreen() },
         "security" to { SecurityScreen() },
+        "notify" to { NotifyScreen() },
+        "widgets" to { WidgetsScreen() },
+        "passkeys" to { PasskeysScreen() },
+        "push-first" to { MainShell(); PushInvite() },
     )
 
     /** النافذة: الشاشة التي تفتح منها، ثم ما يُضغط فيها بالترتيب */
     private val openers = mapOf(
         "design-night" to "designs>الوضع الداكن",
+        "notify-sale" to "notify>المبيعات", "push-invite" to "push-first", "passkey-new" to "passkeys>إضافة مفتاح آخر", "passkey-delete" to "passkeys>2:حذف",
         "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
         "subs-filter" to "subscribers>تصفية", "subs-more" to "subscribers-top>المزيد", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
         "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",
@@ -800,6 +814,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             if (source.startsWith("design")) runBlocking {
                 app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
             }
+            // الإشعارات تعمل في صفحتها، ودعوة تشغيلها لمن لم يُسأل بعد
+            runBlocking { app.session.setPush { PushPrefs(on = source == "notify", asked = source != "push-first", quiet = true) } }
             if (source in Canned && !offline) moveTo(managed.value.url("/").toString().trimEnd('/'))
             current = screen
             settle()
@@ -996,6 +1012,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     }
 
     private fun interact(name: String) {
+        if (name.startsWith("push-")) {
+            compose.mainClock.advanceTimeBy(2_500)
+            return settle()
+        }
         if (windows) return openers.getValue(name).split('>').drop(1).forEach(::tap)
         if (app.session.current.menuButton != (name == "home-top")) {
             runBlocking { app.session.setMenuButton(name == "home-top") }

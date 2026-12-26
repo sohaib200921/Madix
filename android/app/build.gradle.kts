@@ -27,8 +27,8 @@ android {
         applicationId = "com.madixnexus.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 320
-        versionName = "3.2.0"
+        versionCode = 330
+        versionName = "3.3.0"
         val server = (project.findProperty("madix.server") as String?) ?: "https://madix.org"
         buildConfigField("String", "SERVER_URL", "\"$server\"")
         // إنشاء الحسابات من الموقع فقط: التطبيق يفتح هذه الصفحة في المتصفح
@@ -163,6 +163,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.biometric)
+    // مفاتيح المرور: من مدير كلمات المرور في الهاتف، وقبل أندرويد 14 عبر خدمات Google Play
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.profileinstaller)
     implementation(platform(libs.compose.bom))

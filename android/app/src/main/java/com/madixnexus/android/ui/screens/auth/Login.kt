@@ -109,6 +109,7 @@ import com.madixnexus.android.core.BioResult
 import com.madixnexus.android.core.Biometric
 import com.madixnexus.android.core.Launch
 import com.madixnexus.android.core.LoginOutcome
+import com.madixnexus.android.core.PhonePasskeys
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.data.CodeStep
@@ -147,10 +148,10 @@ import com.madixnexus.android.ui.friendly
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.modeFor
+import java.time.Year
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
-import java.time.Year
 
 /*
  * شاشة الدخول: الشعار واسم المنتج فوق الجليد، وتحتهما بطاقة زجاجية واحدة تتبدّل خطواتها بداخلها
@@ -201,6 +202,10 @@ internal class Copy(
             "تعذّر فتح المتصفح." to "Couldn’t open the browser.",
             "سجّل الدخول بكلمة المرور." to "Sign in with your password.",
             "حدث خطأ غير متوقع." to "Something went wrong.",
+            "لا يوجد مفتاح مرور على هذا الهاتف. سجّل الدخول بكلمة المرور." to "This phone has no passkey for your account. Sign in with your password.",
+            "هذا المفتاح لم يعد مرتبطاً بالحساب. سجّل الدخول بكلمة المرور." to "This passkey is no longer linked to the account. Sign in with your password.",
+            PhonePasskeys.OLD_SERVICES to "Update Google Play services on this phone, then try again.",
+            PhonePasskeys.NOT_IN to "Passkey sign-in didn’t complete.",
             HelloChanged to "Your device fingerprints changed. Sign in with your password, then turn fingerprint sign-in on again.",
         )
     }
@@ -350,6 +355,20 @@ fun LoginScreen() {
         }
     }
 
+    // هاتف لم تُفعّل عليه البصمة بعد: مفتاح المرور من حساب صاحبه يدخله بها
+    val keyUsable = !bioUsable && app.auth.keys.supported && info?.features?.contains("passkeys") == true
+    var offered by rememberSaveable { mutableStateOf(false) }
+
+    fun passkey(quiet: Boolean = false) {
+        if (busy) return
+        val activity = context.findActivity() ?: return
+        scope.launch {
+            if (!quiet) { focus.clearFocus(); busy = true; error = null }
+            app.auth.passkeyLogin(activity, s.server, quiet, keep, s.loginLang)?.let(::handle)
+            if (!quiet) busy = false
+        }
+    }
+
     fun backToCredentials() {
         step = Step.Credentials; tenant = null; code = ""; error = null
         recovery.clearPasswords()
@@ -412,6 +431,14 @@ fun LoginScreen() {
         app.opening.await()
         if (bioUsable && !app.auth.manualLogout) biometric()
     }
+    LaunchedEffect(keyUsable) {
+        app.opening.await()
+        // مرة واحدة: مفتاح محفوظ على الهاتف يُعرض وحده، وغيابه لا يظهر
+        if (keyUsable && !offered && !app.auth.manualLogout) {
+            offered = true
+            passkey(quiet = true)
+        }
+    }
     LaunchedEffect(enter, step) {
         if (enter && step == Step.Credentials) {
             enter = false
@@ -442,8 +469,8 @@ fun LoginScreen() {
                                     username = username, onUsername = { username = it; userMissing = false; error = null },
                                     password = password, onPassword = { password = it; passMissing = false; error = null },
                                     userMissing = userMissing, passMissing = passMissing, userFocus = userFocus, passFocus = passFocus,
-                                    keep = keep, onKeep = { keep = it }, forgot = info?.let { it.forgot || !it.recovery.isNullOrEmpty() } == true, busy = busy, bio = bioUsable, error = error,
-                                    onForgot = ::forgotten, onSubmit = ::submit, onBio = ::biometric,
+                                    keep = keep, onKeep = { keep = it }, forgot = info?.let { it.forgot || !it.recovery.isNullOrEmpty() } == true, busy = busy, bio = bioUsable || keyUsable, error = error,
+                                    onForgot = ::forgotten, onSubmit = ::submit, onBio = { if (bioUsable) biometric() else passkey() },
                                 )
                                 Step.Choose -> Choose(z, copy, networks, busy, error, onPick = { n -> tenant = n.slug; submit() })
                                 Step.Code -> Code(z, copy, code, { code = it; error = null }, busy, error, onSubmit = ::submit)

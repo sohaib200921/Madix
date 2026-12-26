@@ -8,9 +8,14 @@ import com.madixnexus.android.core.net.Download
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.net.Upload
 import com.madixnexus.android.core.net.formFields
+import com.madixnexus.android.core.push.PushInbox
+import com.madixnexus.android.core.push.PushOpen
+import com.madixnexus.android.core.push.PushPrefs
 import com.madixnexus.android.core.str
+import com.madixnexus.android.ui.widget.WidgetData
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -48,6 +53,13 @@ class Repo(private val api: ApiClient) {
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("login/biometric", body, override = endpoint))
     suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "android"))
     suspend fun biometricRevoke(deviceId: Long) = act("biometric/revoke", mapOf("device_id" to deviceId))
+    /** مفتاح مرور: طلب الدخول به من جذر الخادم، وإنشاؤه وحفظه وحذفه من حساب الموظف */
+    suspend fun passkeyRequest(endpoint: Endpoint): JsonObject = api.post("passkey/request", root = true, override = endpoint)
+    suspend fun passkeyLogin(endpoint: Endpoint, body: Map<String, Any?>): LoginResult =
+        AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("passkey/login", body, root = true, override = endpoint))
+    suspend fun passkeyOptions(password: String): JsonObject = api.post("account/passkeys/options", mapOf("password" to password))
+    suspend fun passkeyStore(flow: String?, credential: JsonElement, device: String) = act("account/passkeys", mapOf("flow" to flow, "credential" to credential, "device" to device))
+    suspend fun passkeyDelete(id: Long) = act("account/passkeys/$id/delete")
     /** استعادة كلمة المرور بلا جلسة: null تبدأ، ثم resend وverify وpassword */
     suspend fun forgot(endpoint: Endpoint, body: Map<String, Any?>, step: String? = null): CodeStep =
         AppJson.decodeFromJsonElement(CodeStep.serializer(), api.post(if (step == null) "forgot" else "forgot/$step", body, root = true, override = endpoint))
@@ -66,6 +78,11 @@ class Repo(private val api: ApiClient) {
     suspend fun networks(): NetworksList = get("networks")
     suspend fun switchNetwork(id: Long, code: String? = null): LoginResult =
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("networks/$id/switch", mapOf("code" to code)))
+    /** إشعارات هذا الهاتف: عنوان الخط المفتوح وبطاقته، وما استجد بعد المؤشر، وتجربة */
+    suspend fun pushOpen(prefs: PushPrefs): PushOpen = AppJson.decodeFromJsonElement(PushOpen.serializer(), api.post("push/open", prefs.query))
+    suspend fun pushInbox(prefs: PushPrefs, cursor: String?): PushInbox = get("push/inbox", prefs.query + ("cursor" to cursor))
+    suspend fun pushTest() = act("push/test")
+    suspend fun widget(): WidgetData = get("widget")
     suspend fun undo(token: String) = act("undo/$token")
     suspend fun search(q: String): SearchResult = get("search", mapOf("q" to q))
     suspend fun searchActions(): SearchResult = get("search", mapOf("q" to "", "actions" to 1))

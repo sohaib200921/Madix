@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 /*
  * Local data that the app's picture tour needs beyond the other seeds: the last day of router readings, a fake Telegram
- * bot and Google client (both answered by the mocks), SMS batches, live usage, a long outage, numbered devices and the
- * cards of the last sale.
+ * bot and Google client (both answered by the mocks), SMS batches, live usage, a long outage, numbered devices, the
+ * cards of the last sale and two passkeys.
  * Development only. Run after dev/seed-fleet.php and dev/seed-map.php, and again right before a tour: live usage counts for
  * a quarter of an hour only.
  *   php dev/seed-tour.php /srv/madix
@@ -119,3 +119,13 @@ if ($sale && !$pdo->query('SELECT COUNT(*) FROM cards WHERE sale_id = ' . (int) 
         ->execute([$sale['id'], $sale['category_id']]);
 }
 echo 'cards of sale ', $sale['id'] ?? '-', ': ', $sale ? (int) $pdo->query('SELECT COUNT(*) FROM cards WHERE sale_id = ' . (int) $sale['id'])->fetchColumn() : 0, "\n";
+
+// ---- مفتاحا مرور لصاحب الشبكة: محفوظ في حسابه، وعلى هاتف واحد
+$owner = (int) $pdo->query("SELECT id FROM employees WHERE username = 'owner1'")->fetchColumn();
+if (!$pdo->query('SELECT COUNT(*) FROM employee_passkeys WHERE employee_id = ' . $owner)->fetchColumn()) {
+    $k = $pdo->prepare('INSERT INTO employee_passkeys (employee_id, credential_hash, credential_id, public_key, name, synced, created_at, last_used_at) VALUES (?,?,?,?,?,?,?,?)');
+    foreach ([['Samsung SM-S928B', 1, $at(20 * 24), $at(3)], ['Xiaomi 13T', 0, $at(9 * 24), null]] as $i => [$name, $synced, $made, $used]) {
+        $k->execute([$owner, hash('sha256', "demo-$i"), "demo-$i", '-', $name, $synced, $made, $used]);
+    }
+}
+echo 'passkeys: ', $count('employee_passkeys'), "\n";

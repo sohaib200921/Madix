@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- صورة بطاقة الشاشة الرئيسية لكل وضع -->
+    <style name="WidgetDay"><item name="android:visibility">visible</item></style>
+    <style name="WidgetNight"><item name="android:visibility">gone</item></style>
+
+    <style name="Theme.Madix.Widget" parent="android:Theme.DeviceDefault.DayNight" />
+</resources>

@@ -1,14 +1,17 @@
 package com.madixnexus.android.core
 
+import android.app.Activity
 import android.os.Build
 import com.madixnexus.android.core.net.ApiException
 import com.madixnexus.android.core.net.Endpoint
 import com.madixnexus.android.core.store.BioRecord
 import com.madixnexus.android.core.store.SessionStore
 import com.madixnexus.android.core.store.Vault
+import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.data.LoginResult
 import com.madixnexus.android.data.NetworkChoice
 import com.madixnexus.android.data.Repo
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import javax.crypto.Cipher
@@ -21,7 +24,7 @@ sealed interface LoginOutcome {
 }
 
 /** الدخول والخروج والبصمة وتبديل الشبكة */
-class AuthManager(private val session: SessionStore, private val repo: Repo, private val vault: Vault) {
+class AuthManager(private val session: SessionStore, private val repo: Repo, private val vault: Vault, val keys: Passkeys) {
 
     /** يمنع ظهور نافذة البصمة تلقائياً بعد خروج المستخدم بنفسه */
     var manualLogout = false
@@ -148,6 +151,60 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
         }
     }
+
+    // مفاتيح المرور ------------------------------------------------------
+
+    /**
+     * الدخول بمفتاح مرور على الهاتف: بلا اسم مستخدم ولا كلمة مرور، ولو كان الهاتف جديداً.
+     * null: ألغى المستخدم، أو [quiet] ولا مفتاح على الهاتف.
+     */
+    suspend fun passkeyLogin(activity: Activity, server: String, quiet: Boolean, remember: Boolean = session.current.remember, lang: String? = null): LoginOutcome? {
+        val root = Endpoint(server.trimEnd('/'), null, null, lang)
+        var chosen = false
+        return try {
+            val ask = repo.passkeyRequest(root)
+            val options = ask["options"].toString()
+            when (val k = keys.get(activity, options, quiet)) {
+                KeyResult.Cancelled -> null
+                KeyResult.None -> if (quiet) null else LoginOutcome.Failure("لا يوجد مفتاح مرور على هذا الهاتف. سجّل الدخول بكلمة المرور.")
+                is KeyResult.Error -> if (quiet) null else LoginOutcome.Failure(k.message)
+                is KeyResult.Ok -> {
+                    chosen = true
+                    val credential = AppJson.parseToJsonElement(k.json)
+                    val r = try {
+                        repo.passkeyLogin(root, mapOf("flow" to ask.str("flow"), "credential" to credential, "device" to deviceName, "platform" to "android"))
+                    } catch (e: ApiException) {
+                        if (e.body?.bool("gone") == true) (credential as? JsonObject)?.str("id")?.let { keys.forget(options, it) }
+                        throw e
+                    }
+                    session.signIn(root.server, r.tenant, r.token, r.user, r.network, r.user.username, remember)
+                    manualLogout = false
+                    refreshFeatures()
+                    LoginOutcome.Success
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (quiet && !chosen) null else LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
+        }
+    }
+
+    /** مفتاح مرور جديد للحساب بعد كلمة المرور. false: ألغاه المستخدم في نافذة الهاتف */
+    suspend fun passkeyCreate(activity: Activity, password: String): Boolean {
+        val ask = repo.passkeyOptions(password)
+        return when (val k = keys.create(activity, ask["options"].toString())) {
+            is KeyResult.Ok -> {
+                val _ = repo.passkeyStore(ask.str("flow"), AppJson.parseToJsonElement(k.json), deviceName)
+                true
+            }
+            is KeyResult.Error -> error(k.message)
+            KeyResult.None, KeyResult.Cancelled -> false
+        }
+    }
+
+    suspend fun passkeyDelete(id: Long): ActionResult =
+        repo.passkeyDelete(id).also { r -> r.raw.obj("signal")?.let { keys.keepOnly(it.toString()) } }
 
     // الشبكات ------------------------------------------------------------
 

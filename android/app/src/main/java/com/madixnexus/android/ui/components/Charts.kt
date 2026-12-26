@@ -65,7 +65,7 @@ private fun smoothPath(points: List<Offset>): Path {
 }
 
 /** منحنى ينساب بين نقاطه ويمر بها كلها، ولا يعلو على أعلاها أو ينزل تحت أدناها (ميل فريتش-كارلسون) */
-private fun flowPath(points: List<Offset>): Path {
+internal fun flowPath(points: List<Offset>): Path {
     val p = Path()
     if (points.isEmpty()) return p
     p.moveTo(points[0].x, points[0].y)

@@ -147,6 +147,9 @@ import java.net.URLEncoder
 @Serializable data object DesignsR
 @Serializable data object AccountR
 @Serializable data object SecurityR
+@Serializable data object NotifyR
+@Serializable data object WidgetsR
+@Serializable data object PasskeysR
 @Serializable data object NetworksR
 @Serializable data object AboutR
 

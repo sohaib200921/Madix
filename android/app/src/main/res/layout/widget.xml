@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- بطاقة الشاشة الرئيسية: صورة يرسمها WidgetPainter، وفوقها مناطق الضغط. الاتجاه ثابت: الصورة من اليمين إلى اليسار بأي لغة للهاتف -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:layoutDirection="ltr"
+    android:theme="@style/Theme.Madix.Widget">
+
+    <ImageView
+        android:id="@+id/widget_one"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <!-- حين يتبع التطبيق وضع الهاتف: صورتان، ويظهر منهما ما يناسب الوضع الآن -->
+    <ImageView
+        android:id="@+id/widget_day"
+        style="@style/WidgetDay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <ImageView
+        android:id="@+id/widget_night"
+        style="@style/WidgetNight"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <FrameLayout
+        android:id="@+id/widget_open"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_press" />
+
+    <!-- بجانب العدد: المبيعات فوق الأجهزة -->
+    <LinearLayout
+        android:id="@+id/widget_side"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_marginTop="46dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="42"
+            android:orientation="vertical"
+            android:paddingLeft="12dp"
+            android:paddingBottom="12dp">
+
+            <FrameLayout
+                android:id="@+id/widget_side_sales"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginBottom="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_press_tile" />
+
+            <FrameLayout
+                android:id="@+id/widget_side_devices"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="4dp"
+                android:layout_weight="1"
+                android:background="@drawable/widget_press_tile" />
+        </LinearLayout>
+
+        <!-- مشغّل الهاتف لا يقبل Space -->
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="58" />
+    </LinearLayout>
+
+    <!-- تحت الرسم: الأجهزة يساراً والمبيعات يميناً -->
+    <LinearLayout
+        android:id="@+id/widget_foot"
+        android:layout_width="match_parent"
+        android:layout_height="74dp"
+        android:layout_gravity="bottom"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:paddingLeft="12dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="12dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/widget_foot_devices"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginRight="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_press_tile" />
+
+        <FrameLayout
+            android:id="@+id/widget_foot_sales"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginLeft="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_press_tile" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/widget_refresh"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="top|left"
+        android:background="@drawable/widget_press_round"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:id="@+id/widget_busy"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

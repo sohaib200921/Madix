@@ -62,6 +62,7 @@ import kotlin.math.sqrt
  * ومعها نسخة ضبابية منها يراها الزجاج من خلفه: لا يُحسب ضباب أثناء التمرير، والشكل واحد على كل إصدارات أندرويد.
  */
 class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
+    internal val softened = soft
     val image = sharp.asImageBitmap()
     internal val soft = soft.asImageBitmap()
 
@@ -388,6 +389,9 @@ private fun drawIce(key: IceKey): Ice {
     val soft = soften(sharp, 9f * painter.unit, if (key.dark || key.mist?.silk != null) 1.15f else 1.5f, if (key.dark) 64f else null)
     return Ice(sharp, soft, Size(key.width.toFloat(), key.height.toFloat()))
 }
+
+/** الخلفية المموّهة وحدها، لما يُرسم خارج شاشات التطبيق (بطاقات الشاشة الرئيسية): لا تُحفظ بين الخلفيات */
+internal fun haze(key: IceKey): Bitmap = drawIce(key).softened
 
 /**
  * مشهد الإقلاع: الخلفية نفسها مفكوكة، أرضيتها بأضوائها ثم طيّاتها زوجاً زوجاً. فوق بعضها في مكانها تطابق [whole] تماماً.

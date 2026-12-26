@@ -23,6 +23,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.MadixRoot
 import com.madixnexus.android.ui.components.Ices
 import com.madixnexus.android.ui.components.animated
+import com.madixnexus.android.ui.notify.Landing
 import com.madixnexus.android.ui.theme.Looked
 import com.madixnexus.android.ui.theme.splash
 import kotlinx.coroutines.launch
@@ -40,6 +41,12 @@ class MainActivity : FragmentActivity() {
         super.attachBaseContext(base.createConfigurationContext(arabic()))
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        Landing.read(intent)?.let { container.landing.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -49,6 +56,7 @@ class MainActivity : FragmentActivity() {
         )
         val app = container
         val opening = app.opening
+        if (savedInstanceState == null) app.landing.value = Landing.read(intent)
         // عند فتح التطبيق من الصفر. ومن أعاده النظام إلى صفحته، أو عاد من المتصفح، أو أطفأ الحركات في هاتفه يدخل مباشرة
         if (!app.opened && savedInstanceState == null && intent.action == Intent.ACTION_MAIN && animated(this)) opening.begin()
         // إعدادات الهاتف التي رُسمت بها شاشة النظام: ثيم التطبيق قد يبدّلها بعد لحظات

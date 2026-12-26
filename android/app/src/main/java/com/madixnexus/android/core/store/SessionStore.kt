@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.core.push.PushPrefs
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,6 +59,8 @@ data class Session(
     val menu: MenuStyle = MenuStyle.Drawer,
     /** زر القائمة الجانبية أعلى الصفحات الرئيسية أيضاً، لا في الشريط السفلي وحده */
     val menuButton: Boolean = false,
+    /** بطاقات الشاشة الرئيسية تشفّ عن خلفية الهاتف */
+    val widgetClear: Boolean = true,
     /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
     val menuOpen: Set<String> = emptySet(),
     /** اختصارات النواة بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
@@ -79,6 +82,8 @@ data class Session(
     val black: Boolean = false,
     /** أول فتح بعد التثبيت: الصفحات التعريفية قبل تسجيل الدخول */
     val intro: Boolean = false,
+    /** الإشعارات على هذا الهاتف */
+    val push: PushPrefs = PushPrefs(),
 ) {
     val signedIn: Boolean get() = token != null && user != null
     fun can(vararg perms: String): Boolean {
@@ -113,6 +118,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
             menuButton = p[K.menuButton] == "1",
+            widgetClear = p[K.widgetClear] != "0",
             menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
             mapSatellite = p[K.mapBase] == "satellite",
@@ -125,6 +131,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             loginLang = if (p[K.loginLang] == "en") "en" else "ar",
             // لا شيء محفوظ بعد: من حدّث التطبيق من إصدار سابق استعمله، فلا تظهر له
             intro = p.asMap().isEmpty(),
+            push = p[K.push]?.let { runCatching { AppJson.decodeFromString(PushPrefs.serializer(), it) }.getOrNull() } ?: PushPrefs(),
             black = p[K.black]?.let { it == "1" } ?: (p[K.theme] == ThemeMode.Black.name),
         )
         followZone(current.network)
@@ -264,6 +271,11 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(menuButton = on) }
     }
 
+    suspend fun setWidgetClear(on: Boolean) {
+        edit { it[K.widgetClear] = if (on) "1" else "0" }
+        _state.update { it.copy(widgetClear = on) }
+    }
+
     suspend fun setMenuOpen(groups: Set<String>) {
         edit { it[K.menuOpen] = groups.joinToString("\n") }
         _state.update { it.copy(menuOpen = groups) }
@@ -294,6 +306,22 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(controlSound = on) }
     }
 
+    suspend fun setPush(change: (PushPrefs) -> PushPrefs) {
+        val next = change(current.push)
+        edit {
+            it[K.push] = AppJson.encodeToString(PushPrefs.serializer(), next)
+            // من فعّلها من جديد يبدأ من الآن، ولا يصله ما حدث وهي متوقفة
+            if (next.on && !current.push.on) it.remove(K.pushCursor)
+        }
+        _state.update { it.copy(push = next) }
+    }
+
+    /** آخر ما وصل هذا الهاتف من إشعارات الحساب [owner]، أو null إن لم يبدأ */
+    suspend fun pushCursor(owner: String): String? =
+        context.prefs.data.first()[K.pushCursor]?.takeIf { it.substringBefore('\n') == owner }?.substringAfter('\n')
+
+    suspend fun setPushCursor(owner: String, cursor: String) = edit { it[K.pushCursor] = "$owner\n$cursor" }
+
     suspend fun setBio(record: BioRecord?) {
         edit {
             if (record == null) it.remove(K.bio) else it[K.bio] = AppJson.encodeToString(BioRecord.serializer(), record)
@@ -321,12 +349,15 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         val designSeen = stringPreferencesKey("design_seen")
         val menu = stringPreferencesKey("menu")
         val menuButton = stringPreferencesKey("menu_button")
+        val widgetClear = stringPreferencesKey("widget_clear")
         val menuOpen = stringPreferencesKey("menu_open")
         val quick = stringPreferencesKey("quick")
         val mapBase = stringPreferencesKey("map_base")
         val mapLabels = stringPreferencesKey("map_labels")
         val mapHidden = stringPreferencesKey("map_hidden")
         val controlSound = stringPreferencesKey("control_sound")
+        val push = stringPreferencesKey("push")
+        val pushCursor = stringPreferencesKey("push_cursor")
         val bio = stringPreferencesKey("bio")
         val lastUsername = stringPreferencesKey("last_username")
         val remember = stringPreferencesKey("remember")

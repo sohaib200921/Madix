@@ -1127,6 +1127,18 @@ data class Account(
     val logins: List<LoginEntry> = emptyList(),
     /** ربط حساب الموظف بأوامر تيليجرام؛ null: خادم أقدم */
     val telegram: AccountTelegram? = null,
+    /** مفاتيح المرور؛ null: خادم أقدم، أو بلا نطاق باسمه */
+    val passkeys: List<PasskeyItem>? = null,
+)
+
+/** مفتاح مرور في الحساب. synced: ينتقل مع حساب صاحبه إلى هاتفه الجديد */
+@Serializable
+data class PasskeyItem(
+    val id: Long = 0,
+    val name: String = "",
+    val synced: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("last_used_at") val lastUsedAt: String? = null,
 )
 
 /** ربط الموظف بأوامر التنفيذ من تيليجرام */

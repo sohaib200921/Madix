@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Madix Nexus</string>
+    <!-- بطاقات الشاشة الرئيسية كما يعرضها مشغّل الهاتف -->
+    <string name="widget_network">الشبكة الآن</string>
+    <string name="widget_network_about">المتصلون الآن ويومهم، ومبيعات اليوم، وأجهزة MikroTik</string>
+    <string name="widget_sales">مبيعات اليوم</string>
+    <string name="widget_sales_about">مجموع اليوم وعدد عملياته مقارنة بأمس</string>
+    <string name="widget_devices">أجهزة MikroTik</string>
+    <string name="widget_devices_about">كم جهازاً يعمل الآن، وأيها متوقف</string>
 </resources>
