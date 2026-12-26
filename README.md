@@ -160,13 +160,13 @@
 
 ```bash
 sudo madix backup
-sudo madix update https://github.com/sohaib200921/Madix/raw/dddf92ae41d11269b6557a20b19e9fc30b3855e6/madix-nexus-vps.sh
+sudo madix update https://github.com/sohaib200921/Madix/raw/751bda1b7a33c07bd1a9e09bfcda8db72c473791/madix-nexus-vps.sh
 sudo madix status
 sudo madix doctor
 ```
 
 - تأكد أن `sudo madix backup` انتهى بنجاح قبل المتابعة: المثبّت يأخذ نسخة بنفسه أيضاً، لكنه قد يستمر إن فشلت.
-- بصمة ملف المثبّت (SHA-256): `e18618ab3d85e99f8b5c73452331e3b6d183df34a8da04a21b93e17dc7e64138`. الرابط مثبّت على إصداره، فلا يتغير الملف خلفه.
+- بصمة ملف المثبّت (SHA-256): `6db8fca81ed3118f4e7292965f6f4704ee8e3dadd338f6dda21ca92532ee6662`. الرابط مثبّت على إصداره، فلا يتغير الملف خلفه.
 - يقرأ المثبّت نمط التشغيل المحفوظ، بما فيه `platform`، ويحاول إنشاء نسخة احتياطية إضافية.
 - بعدها يضع الملفات الجديدة، ويرحّل قواعد كل الشبكات، ويعيد تحميل Apache وPHP. البيانات تبقى كما هي.
 - يرحّل قاعدة كل شبكة إلى النسخة 39، وقاعدة المنصة إلى 13:
@@ -201,7 +201,7 @@ sudo madix doctor
 - **«تنزيلات التطبيق» في لوحة المسؤول:** من نزّل، واسم مستخدمه وشبكته، ورقمه أو بريده، وجهازه ودولته، والوقت، وعدد المرات. ومنها تُفتح الصفحة وتُوقف.
 - **`https://app.madix.org`** يفتح الصفحة نفسها. أمر واحد بعد التحديث يضع ملف التطبيق ويهيّئ العنوان (وسجل DNS من نوع A باسم `app`):
   ```bash
-  curl -fsSL https://github.com/sohaib200921/Madix/raw/dddf92ae41d11269b6557a20b19e9fc30b3855e6/dev/app-link.sh | sudo bash
+  curl -fsSL https://github.com/sohaib200921/Madix/raw/751bda1b7a33c07bd1a9e09bfcda8db72c473791/dev/app-link.sh | sudo bash
   ```
 - الصفحة تبقى «غير متاحة» حتى يوضع ملف التطبيق بهذا الأمر، وتُضبط بوابة الرسائل أو البريد في لوحة المسؤول. كل تنزيل يرسل رسالة واحدة من الرصيد (أو بريداً).
 
