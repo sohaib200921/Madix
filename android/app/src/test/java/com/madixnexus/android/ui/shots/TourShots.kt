@@ -373,13 +373,16 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     private fun leaveCoverage() {
         val tasks = runBlocking { app.repo.fieldTasks() }
         val s = app.session.current
+        // فتح الحساب الأول يمسح مهام غيره: يُنتظر قبل كتابة مهام الثاني
+        val user = checkNotNull(s.user)
+        awaitField(FieldWork.owner(s.server, s.tenant, user.id))
         val nowhere = "http://127.0.0.1:9"
-        val owner = FieldWork.owner(nowhere, s.tenant, s.user!!.id)
+        val owner = FieldWork.owner(nowhere, s.tenant, user.id)
         FieldStore(File(app.files, owner)).run {
             saveTasks(SavedTasks(System.currentTimeMillis() - 42 * 60_000, tasks))
             visits().forEach { remove(it.receipt) }
         }
-        runBlocking { app.session.signIn(nowhere, s.tenant, s.token!!, s.user, s.network!!, "owner1") }
+        runBlocking { app.session.signIn(nowhere, s.tenant, s.token!!, user, s.network!!, "owner1") }
         awaitField(owner)
         val t = tasks.tasks.first { it.mine }
         val part = tasks.items.first()

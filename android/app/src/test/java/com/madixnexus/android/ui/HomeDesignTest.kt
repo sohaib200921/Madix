@@ -700,11 +700,12 @@ class HomeDesignTest {
         var picked by mutableStateOf<Long?>(null)
         compose.setContent {
             MadixTheme(ThemeMode.Light, design = Designs.Honey) {
-                Column { PackTiles(packs, Designs.Honey.board!!.packs(false), Pile.Bars, picked, "₪", CardCounts(new = 24, sold = 30, active = 12, expired = 170, available = 24)) { picked = it } }
+                Column { PackTiles(packs, Designs.Honey.board!!.packs(false), Pile.Bars, picked, "₪", CardCounts(new = 26, sold = 30, active = 12, expired = 170, available = 24)) { picked = it } }
             }
         }
         compose.onNodeWithText("24", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("من 236 كرتاً", useUnmergedTree = true).assertExists()
+        // المتاح والنشط والمباع: مجموع الأرقام التي تحته، بلا المنتهي ولا المعطّل
+        compose.onNodeWithText("من 66 كرتاً", useUnmergedTree = true).assertExists()
         assertTrue(top("شهر") < top("أسبوع") && top("أسبوع") < top("يوم") && top("يوم") < top("ساعة"))
         val before = top("ساعة")
         compose.onNode(hasText("يوم") and hasClickAction()).performClick()

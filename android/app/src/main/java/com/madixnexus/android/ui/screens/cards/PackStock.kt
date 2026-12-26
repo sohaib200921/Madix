@@ -108,8 +108,8 @@ internal fun PackBars(list: List<Category>, counts: CardCounts?, selected: Long?
             Text("كروت متاحة", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = c.textDim, maxLines = 1)
             Row {
                 FitText(Fmt.int(one?.available ?: counts?.let { it.available ?: it.new } ?: list.sumOf { it.available }), Theme.t.hero.copy(fontSize = 72.sp, lineHeight = 82.sp), c.text, Modifier.weight(1f).alignByBaseline())
-                // عند اختيار باقة تصل أعدادها وحدها بعد لحظة
-                val all = counts?.let { it.new + it.sold + it.active + it.expired + it.depleted } ?: 0
+                // المتاح والنشط والمباع كما في الرئيسية، بلا المنتهي. وعند اختيار باقة تصل أعدادها وحدها بعد لحظة
+                val all = counts?.let { (it.available ?: it.new) + it.sold + it.active } ?: 0
                 if (all > 0) {
                     Spacer(Modifier.width(12.dp))
                     Text("من ${ofCards(all)}", style = Theme.t.body, color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
