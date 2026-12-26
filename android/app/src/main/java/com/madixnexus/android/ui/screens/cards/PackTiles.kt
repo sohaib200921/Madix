@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.madixnexus.android.R
 import com.madixnexus.android.core.Fmt
+import com.madixnexus.android.data.CardCounts
 import com.madixnexus.android.data.Category
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.FitText
@@ -97,7 +98,7 @@ private const val Shown = 4
 
 /** الباقات بطاقات ملوّنة من الأغلى إلى الأرخص بترتيب [pile]؛ والضغط على واحدة يعرض كروتها وحدها */
 @Composable
-internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
+internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selected: Long?, currency: String, counts: CardCounts? = null, onPick: (Long?) -> Unit) {
     val list = remember(all) { all.sortedByDescending { it.price } }
     var open by rememberSaveable { mutableStateOf(false) }
     val shown = if (open || list.indexOfFirst { it.id == selected } >= Shown) list else list.take(Shown)
@@ -105,6 +106,8 @@ internal fun PackTiles(all: List<Category>, tones: List<Rich>, pile: Pile, selec
         if (pile == Pile.Wallet) PackWallet(shown, tones, selected, currency, onPick)
         else if (pile.turns) PackDeck(list, tones, pile, selected, currency, onPick)
         else if (pile == Pile.First) PackFirst(shown, tones, selected, currency, onPick)
+        else if (pile == Pile.Levels) PackLevels(shown, tones, selected, currency, onPick)
+        else if (pile == Pile.Bars) PackBars(shown, counts, selected, currency, onPick)
         else if (pile == Pile.Rings) PackRings(shown, list.sumOf { it.available }, selected, currency, onPick)
         else if (pile == Pile.Strips) shown.forEachIndexed { i, p -> PackStrip(p, tones[i % tones.size], p.id == selected, currency) { onPick(if (p.id == selected) null else p.id) } }
         else shown.withIndex().chunked(2).forEach { pair ->
@@ -334,6 +337,8 @@ private fun deckHeight() = 152.dp + (DeckHeight - 152.dp) * LocalDensity.current
 private fun PackDeck(list: List<Category>, tones: List<Rich>, pile: Pile, selected: Long?, currency: String, onPick: (Long?) -> Unit) {
     val fan = pile == Pile.Fan
     val row = pile == Pile.Slide
+    // على الصفحة الملوّنة جارتاها أخفّ منها
+    val faint = row && Theme.design.board?.crown == true
     // الصف يُظهر جارتيها معاً: باقتان وحدهما لا تتكرران على الجانبين
     val turns = if (list.size > (if (row) 2 else 1)) DeckTurns else 1
     val first = list.indexOfFirst { it.id == selected }.coerceAtLeast(0)
@@ -372,6 +377,7 @@ private fun PackDeck(list: List<Category>, tones: List<Rich>, pile: Pile, select
                         val k = 1f - 0.12f * abs(a).coerceAtMost(1f)
                         scaleX = k
                         scaleY = k
+                        if (faint) alpha = 1f - 0.68f * abs(a).coerceAtMost(1f)
                         // تصغر نحو الأمامية فيبقى الفاصل بينهما كما هو
                         transformOrigin = TransformOrigin(if (a * side > 0f) 1f else 0f, 0.5f)
                     } else if (a > 0f && fan) {
@@ -449,9 +455,9 @@ private fun PackFace(p: Category, tone: Rich, on: Boolean, currency: String, mod
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text("${Fmt.int(p.available)} ${availableCards(p.available)}", style = Theme.t.body.copy(fontSize = 15.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).alignByBaseline())
             Spacer(Modifier.width(12.dp))
-            Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Text(Fmt.amount(p.price), style = Theme.t.hero.copy(fontSize = 34.sp, lineHeight = 42.sp), color = c.primary, maxLines = 1, modifier = Modifier.alignByBaseline())
             Spacer(Modifier.width(6.dp))
-            Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = c.textDim, maxLines = 1, modifier = Modifier.alignByBaseline())
+            Text(currency, style = Theme.t.title.copy(fontSize = 19.sp), color = if (c.primary == c.text) c.textDim else c.primary, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
     }
 }
@@ -531,6 +537,11 @@ internal fun PackTilesWait(pile: Pile) {
         Skeleton(height = deckHeight(), shape = RoundedCornerShape(30.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { repeat(3) { Skeleton(Modifier.weight(1f), height = SmallTall, shape = RoundedCornerShape(24.dp)) } }
     }
+    if (pile == Pile.Levels) return Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        // الاسم والسعر تحت كل عمود
+        repeat(Shown) { Skeleton(Modifier.weight(1f).padding(bottom = 60.dp), height = TubeTall, shape = TubeShape) }
+    }
+    if (pile == Pile.Bars) return Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = 305.dp, shape = RoundedCornerShape(32.dp))
     if (pile == Pile.Rings) return Skeleton(Modifier.padding(top = 2.dp, bottom = 12.dp), height = 182.dp, shape = RoundedCornerShape(Corner + 4.dp))
     if (pile == Pile.Strips) return Column(Modifier.padding(top = 2.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(Shown) { Skeleton(height = StripTall, shape = RoundedCornerShape(Corner)) }

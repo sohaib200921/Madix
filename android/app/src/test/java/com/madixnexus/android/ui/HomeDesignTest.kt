@@ -28,15 +28,25 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.AppContainer
+import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.store.PlainVault
 import com.madixnexus.android.core.store.ThemeMode
+import com.madixnexus.android.data.CardCounts
 import com.madixnexus.android.data.Category
+import com.madixnexus.android.data.Dashboard
+import com.madixnexus.android.data.HeatRow
+import com.madixnexus.android.data.Heatmap
+import com.madixnexus.android.data.HourPoint
+import com.madixnexus.android.data.Kpi
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.barsOf
+import com.madixnexus.android.ui.screens.cards.CardsScreen
 import com.madixnexus.android.ui.screens.cards.PackTiles
 import com.madixnexus.android.ui.screens.home.HomeScreen
+import com.madixnexus.android.ui.screens.home.dayOf
+import com.madixnexus.android.ui.screens.home.weekOf
 import com.madixnexus.android.ui.theme.Design
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.MadixTheme
@@ -77,6 +87,9 @@ class HomeDesignTest {
 
     private fun json(body: String) = MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(body).build()
 
+    /** الإعلان يزيح ما تحته متى وصل: لا يصل إلا لمن يختبره */
+    @Volatile private var announced = false
+
     @Before
     fun start() {
         val day = (0..47).joinToString(",") { """{"time":"${it / 2}:00","cpu":10,"users":${40 + it % 9}}""" }
@@ -85,8 +98,11 @@ class HomeDesignTest {
                 val path = request.url.encodedPath
                 asked += path
                 return when {
-                    path.endsWith("/platform/status") -> json("""{"ok":true,"announcement":{"text":"إعلان وصل قبل الأرقام","level":"info"}}""")
+                    path.endsWith("/platform/status") -> json(if (announced) """{"ok":true,"announcement":{"text":"إعلان وصل قبل الأرقام","level":"info"}}""" else """{"ok":true}""")
                     path.endsWith("/dashboard/details") -> json(details)
+                    path.endsWith("/categories") -> json("""{"ok":true,"items":[${packs.joinToString(",") { """{"id":${it.id},"name":"${it.name}","price":${it.price},"available":${it.available}}""" }}]}""")
+                    path.endsWith("/cards") -> json("""{"ok":true,"page":1,"total":2,"items":[{"id":11,"username":"40701680","status":"new"},{"id":12,"username":"40701673","status":"sold"}],"counts":{"new":24,"sold":65,"active":14}}""")
+                    path.endsWith("/reports/run") -> heat?.let { json("""{"ok":true,"report":{"heatmap":{"rows":[$it]}}}""") } ?: MockResponse.Builder().code(500).body("{}").build()
                     path.endsWith("/dashboard") -> {
                         val _ = dashboard.await(20, TimeUnit.SECONDS)
                         json(
@@ -118,6 +134,7 @@ class HomeDesignTest {
     private var details = """{"ok":true}"""
     private var routers = """{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}"""
     private var online24 = ""
+    private var heat: String? = null
 
     /** الخادم يرسل تفاصيل الرئيسية وفيها هذه الباقات */
     private fun stocked(vararg packs: Pair<String, Int>) {
@@ -148,6 +165,7 @@ class HomeDesignTest {
     fun lateNumbersDoNotScrollTheSheetAway() = late(Designs.Violet)
 
     private fun late(d: Design) {
+        announced = true
         show(d)
         await("إعلان وصل قبل الأرقام")
         dashboard.countDown()
@@ -484,13 +502,220 @@ class HomeDesignTest {
         val day = barsOf(List(24) { it.toDouble() }, List(24) { "$it:00" })
         assertEquals(List(24) { it.toDouble() }, day.map { it.value })
         assertEquals("0:00", day.first().label)
+        // يوم يبدأ في منتصف ساعة: 25 قراءة، وكل واحدة بعمودها
+        assertEquals(25, barsOf(List(25) { it.toDouble() }, List(25) { "$it:00" }).size)
         for (n in 2..150) {
             val bars = barsOf(List(n) { it.toDouble() }, List(n) { "$it" })
-            assertTrue("$n قراءة: ${bars.size} عموداً", bars.size in 2..24)
+            assertTrue("$n قراءة: ${bars.size} عموداً", bars.size in 2..25)
             assertEquals(n - 1.0, bars.last().value, 0.0)
             assertEquals("0", bars.first().label)
             assertTrue(bars.zipWithNext().all { (a, b) -> a.value < b.value })
         }
+    }
+
+    /** العمود الأخير اسمه «الآن»: عدد المتصلين نفسه، لا متوسط ساعته. والخط كما وصل */
+    @Test
+    fun theLastBarIsTheLiveCount() {
+        val d = Dashboard(kpi = Kpi(online = 40), online24 = listOf(HourPoint("5", 90.0), HourPoint("6", 43.0)))
+        assertEquals(listOf(90.0, 40.0), dayOf(d, bars = true))
+        assertEquals(listOf(90.0, 43.0), dayOf(d, bars = false))
+        assertTrue(dayOf(Dashboard(), bars = true).isEmpty())
+    }
+
+    /** الأنابيب: يوم كامل في ثلاثة عشر، وآخرها القراءة الأخيرة وحدها */
+    @Test
+    fun capsulesPairTheHours() {
+        for (n in 24..25) {
+            val bars = barsOf(List(n) { it.toDouble() }, List(n) { "$it" }, 13)
+            assertEquals(13, bars.size)
+            assertEquals(n - 1.0, bars.last().value, 0.0)
+        }
+    }
+
+    /** الخوخي: العدد داخل الحلقة، وتحتها كل جهاز بعدده، والرسم في بطاقة وحده بعد الأرقام */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun theRingHoldsTheNumber() {
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Peach)
+        await("المتصلون الآن")
+        await("المتصلون")
+        compose.waitForIdle()
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        fun mid(text: String) = at(text).let { (it.left + it.right).value / 2 }
+        assertEquals("في الوسط", 210f, mid("المتصلون الآن"), 2f)
+        assertTrue(at("المتصلون الآن").bottom < at("PPPoE").top && at("PPPoE").bottom < at("برج ب").top)
+        assertTrue("الأكثر من اليمين", at("برج ب").left > at("برج أ").right)
+        assertTrue(top("مشترك") < top("جهاز برج ج متوقف") && top("جهاز برج ج متوقف") < top("المتصلون") && top("المتصلون") < top("أجهزة MikroTik"))
+    }
+
+    /** الخوخي بلا متصلين على أي جهاز: لا حلقة فارغة، والرسم مكانها */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun withoutDevicesTheRingGivesWay() {
+        routers = """{"id":3,"name":"برج ج","status":"offline"}"""
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Peach)
+        await("المتصلون الآن")
+        await("برج ج")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("المتصلون").assertCountEquals(0)
+    }
+
+    private fun week() = (0..6).joinToString(",") { d -> """{"label":"$d","values":[${(0..23).joinToString(",") { h -> if (h % 5 == 4) "null" else "${100 * d + h}" }}]}""" }
+
+    /** العسلي: ستة أيام ثم اليوم، ورسم اليوم في بطاقة وحده */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun theWeekEndsToday() {
+        online24 = day(24)
+        heat = week()
+        dashboard.countDown()
+        show(Designs.Honey)
+        await("المتصلون الآن")
+        await("اليوم")
+        compose.waitForIdle()
+        val days = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        assertEquals("ستة بأسمائها، واليوم مرة", 6, days.sumOf { compose.onAllNodesWithText(it, useUnmergedTree = true).fetchSemanticsNodes().size })
+        val today = compose.onNodeWithText("اليوم", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(days.flatMap { n -> compose.onAllNodesWithText(n, useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.top } }.all { it < with(compose.density) { today.top.toPx() } })
+        assertTrue("الرسم بعد الأرقام", top("المتصلون") > top("مشترك"))
+    }
+
+    /** العسلي لمن لا يرى التقارير، أو على خادم لم يرسلها: رسم اليوم في البطاقة نفسها، ولا يتكرر تحتها */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun withoutTheWeekTheDayStays() {
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Honey)
+        await("المتصلون الآن")
+        compose.waitUntil(10_000) { asked.any { it.endsWith("/reports/run") } && compose.onAllNodesWithText("اليوم", useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
+        compose.onAllNodesWithText("المتصلون").assertCountEquals(0)
+        assertTrue(compose.onNode(hasText("المتصلون الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }.value > 300f)
+    }
+
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun theWeekIsNotAskedWithoutPermission() {
+        runBlocking { app.session.signIn(server.url("/").toString().trimEnd('/'), "net", "t", UserInfo(id = 9, name = "مدير النظام", permissions = listOf("routers.view", "sessions.view")), NetworkInfo(name = "شبكة"), "owner") }
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Honey)
+        await("المتصلون الآن")
+        compose.waitForIdle()
+        assertFalse(asked.any { it.endsWith("/reports/run") })
+        compose.onAllNodesWithText("اليوم", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    /** خريطة الأسبوع: تبدأ من غد الأسبوع الماضي وتنتهي باليوم، وما لم يأتِ من اليوم فارغ، وما لم يُقرأ لا يُحسب صفراً */
+    @Test
+    fun weekStartsAfterTodayLastWeek() {
+        val map = Heatmap(rows = List(7) { d -> HeatRow("$d", List(24) { h -> if (d == 2 && h < 2) null else (100 * d + h).toDouble() }) })
+        val week = weekOf(map, weekday = 3, hour = 9)!!
+        assertEquals(listOf("الخميس", "الجمعة", "السبت", "الأحد", "الاثنين", "الثلاثاء", "اليوم"), week.names)
+        assertEquals(400.5, week.cells[0][0]!!, 0.0)
+        assertEquals(300.5, week.cells[6][0]!!, 0.0)
+        assertEquals("الساعة 9 داخل مربعها", 308.5, week.cells[6][4]!!, 0.0)
+        assertTrue(week.cells[6].drop(5).all { it == null })
+        assertNull(week.cells[5][0])
+        assertEquals(0f, week.heat(0.5), 0f)
+        assertEquals(1f, week.heat(622.5), 0f)
+        assertNull(weekOf(null, 3, 9))
+        assertNull(weekOf(Heatmap(rows = List(7) { HeatRow("", List(24) { null }) }), 3, 9))
+        assertNull(weekOf(Heatmap(rows = List(6) { HeatRow("", List(24) { 1.0 }) }), 3, 9))
+    }
+
+    /** الوردي السماوي: العدد وتحته هوتسبوت وPPPoE وبجانبهما الحلقة، ثم الأجهزة ببطاقاتها الملوّنة، والرسم وحده في الآخر */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun theSplitStandsBesideTheNumber() {
+        online24 = day(24)
+        dashboard.countDown()
+        show(Designs.Candy)
+        await("المتصلون الآن")
+        await("المتصلون")
+        compose.waitForIdle()
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        assertTrue(at("المتصلون الآن").bottom < at("هوتسبوت").top && at("هوتسبوت").bottom < at("PPPoE").top)
+        assertTrue("مكان الحلقة على اليسار", at("هوتسبوت").left.value > 180f)
+        assertTrue(top("أجهزة MikroTik") < top("جهاز برج ج متوقف") && top("جهاز برج ج متوقف") < top("مشترك") && top("مشترك") < top("المتصلون"))
+        assertTrue(at("برج ب").left > at("برج أ").right)
+    }
+
+    /** الفوشيا: الباقات على الصفحة الملوّنة بساعة هاتف بيضاء، والأرقام والكروت على الورقة تحتها. وقائمة دفعة وحدها كبقية الصفحات */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun cardsStandOnTheColouredPage() {
+        val card = Fmt.ltr("40701680")
+        var root by mutableStateOf(true)
+        design = Designs.Fuchsia
+        compose.setContent {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+                MadixTheme(ThemeMode.Light, design = design) { CardsScreen(batch = if (root) null else 5, root = root) }
+            }
+        }
+        await(card)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("شهر", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        assertTrue(app.looks.deepTop)
+        fun at(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true)[0].getBoundsInRoot()
+        assertTrue(at("شهر").bottom < at("متاحة").top && at("متاحة").bottom < at(card).top)
+        design = Designs.Coral
+        compose.waitForIdle()
+        assertFalse("تصميم بلا رأس في الكروت", app.looks.deepTop)
+        design = Designs.Fuchsia
+        root = false
+        await(card)
+        compose.waitForIdle()
+        assertFalse(app.looks.deepTop)
+    }
+
+    /** الأعمدة: كل باقة بعدد كروتها فوق اسمها، والضغط يختار بلا أن يتحرك شيء والضغط ثانية يعيد الكل */
+    @Test
+    fun tubesStandInOneRowAndPickOne() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Peach) { Column { PackTiles(packs, Designs.Peach.board!!.packs(false), Pile.Levels, picked, "₪") { picked = it } } }
+        }
+        fun at(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getBoundsInRoot()
+        assertTrue(listOf("شهر", "أسبوع", "يوم", "ساعة").map { at(it).left }.zipWithNext().all { (a, b) -> a > b })
+        assertTrue(at("21").bottom < at("ساعة").top && at("0").bottom < at("شهر").top && at("ساعة").top == at("شهر").top)
+        val before = at("ساعة")
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(3L, picked)
+        assertEquals(before, at("ساعة"))
+        compose.onNode(hasText("أسبوع") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertNull(picked)
+    }
+
+    /** الصفوف: العدد كله فوقها، وباختيار باقة يصير عددها هي، والضغط ثانية يعيده */
+    @Test
+    fun barsShowTheTotalThenThePicked() {
+        var picked by mutableStateOf<Long?>(null)
+        compose.setContent {
+            MadixTheme(ThemeMode.Light, design = Designs.Honey) {
+                Column { PackTiles(packs, Designs.Honey.board!!.packs(false), Pile.Bars, picked, "₪", CardCounts(new = 24, sold = 30, active = 12, expired = 170, available = 24)) { picked = it } }
+            }
+        }
+        compose.onNodeWithText("24", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("من 236 كرتاً", useUnmergedTree = true).assertExists()
+        assertTrue(top("شهر") < top("أسبوع") && top("أسبوع") < top("يوم") && top("يوم") < top("ساعة"))
+        val before = top("ساعة")
+        compose.onNode(hasText("يوم") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(2L, picked)
+        compose.onAllNodesWithText("2", useUnmergedTree = true).assertCountEquals(2)
+        assertEquals("الاختيار لا يحرّك ما تحته", before, top("ساعة"))
+        compose.onNode(hasText("يوم") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertNull(picked)
+        compose.onNodeWithText("24", useUnmergedTree = true).assertExists()
     }
 
     /** أرقام على الصفحة نفسها: الاسم بلا صورة، ثم العدد، ثم الأرقام الثلاثة، ثم زرّان فالمتوقف فالأجهزة */

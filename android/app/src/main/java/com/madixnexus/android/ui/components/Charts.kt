@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -272,16 +273,17 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
 
 /**
  * رسم بطاقة الرئيسية أعمدةً من الصفر: آخرها «الآن» بلون الكتابة وقيمته فوقه، وما قبله باهت.
+ * و[capsules]: كل عمود يمتلئ داخل أنبوبه، والقيمة فوق آخرها في فقاعة.
  * السحب الأفقي عليه يقرأ أي عمود، والقراءات الكثيرة تُجمع حتى يبقى لكل عمود عرضه. يُرسم من اليسار إلى اليمين دائماً.
  */
 @Composable
-fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, format: (Double) -> String) {
+fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 152.dp, key: Any? = null, capsules: Boolean = false, format: (Double) -> String) {
     val c = Theme.c
     val t = Theme.t
     val measurer = rememberTextMeasurer()
     val anim = remember(key) { Animatable(0f) }
     LaunchedEffect(key) { anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-    val bars = remember(values, labels) { barsOf(values, labels) }
+    val bars = remember(values, labels, capsules) { barsOf(values, labels, if (capsules) MostCapsules else MostBars) }
     var touch by remember { mutableStateOf<Int?>(null) }
     val ink = c.skin.pulse
     Canvas(
@@ -304,16 +306,24 @@ fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = M
         val edge = BarEdge.toPx()
         val hi = bars.maxOf { it.value }.takeIf { it > 0 } ?: 1.0
         val step = (size.width - 2 * edge) / bars.size
-        val gap = (step * 0.28f).coerceIn(2.dp.toPx(), 6.dp.toPx())
-        val round = CornerRadius(minOf(4.dp.toPx(), (step - gap) / 2))
+        val gap = if (capsules) maxOf(step * 0.42f, step - 18.dp.toPx()) else (step * 0.28f).coerceIn(2.dp.toPx(), 6.dp.toPx())
+        val round = CornerRadius(if (capsules) (step - gap) / 2 else minOf(4.dp.toPx(), (step - gap) / 2))
         fun center(i: Int) = edge + step * (i + 0.5f)
-        fun rise(i: Int) = ((bars[i].value / hi).toFloat() * (floor - top)).coerceAtLeast(3.dp.toPx())
+        fun rise(i: Int) = ((bars[i].value / hi).toFloat() * (floor - top)).coerceAtLeast(if (capsules) step - gap else 3.dp.toPx())
         val at = touch?.takeIf { it < bars.size }
         bars.indices.forEach { i ->
             val h = rise(i) * anim.value
             val left = center(i) - (step - gap) / 2
+            val lit = i == (at ?: bars.lastIndex)
+            if (capsules) {
+                val wide = step - gap
+                drawRoundRect(ink.fill.copy(alpha = 0.16f), Offset(left, top), Size(wide, floor - top), round)
+                val tall = maxOf(h, wide * anim.value)
+                drawRoundRect(if (lit) SolidColor(ink.deep) else Brush.verticalGradient(listOf(ink.fill, ink.from), floor - tall, floor), Offset(left, floor - tall), Size(wide, tall), round)
+                return@forEach
+            }
             val bar = Path().apply { addRoundRect(RoundRect(Rect(left, floor - h, left + step - gap, floor), topLeft = round, topRight = round)) }
-            drawPath(bar, if (i == (at ?: bars.lastIndex)) ink.deep else ink.fill)
+            drawPath(bar, if (lit) ink.deep else ink.fill)
         }
         fun note(text: String, x: Float, y: Float, style: TextStyle): ClosedFloatingPointRange<Float> {
             val l = measurer.measure(text, style, maxLines = 1)
@@ -335,7 +345,8 @@ fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = M
             free = note(text, x, base, small).endInclusive + space
         }
         if (anim.value < 1f) return@Canvas
-        if (at == null) note(format(bars.last().value), center(bars.lastIndex), floor - rise(bars.lastIndex) - top + 9.dp.toPx(), strong)
+        if (at == null && capsules) bubble(measurer, format(bars.last().value), Offset(center(bars.lastIndex), floor - rise(bars.lastIndex)), t.label.copy(color = ink.core, fontWeight = FontWeight.Bold), ink.deep, Color.Transparent)
+        else if (at == null) note(format(bars.last().value), center(bars.lastIndex), floor - rise(bars.lastIndex) - top + 9.dp.toPx(), strong)
         else bubble(measurer, bars[at].label.let { if (it.isEmpty()) "" else "$it  ·  " } + format(bars[at].value), Offset(center(at), floor - rise(at)), t.label.copy(color = c.text), c.raised, c.strokeStrong)
     }
 }
@@ -343,16 +354,19 @@ fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = M
 /** ما بين الأعمدة وحافتي البطاقة */
 private val BarEdge = 20.dp
 
-/** أكثر ما يُرسم من الأعمدة */
-private const val MostBars = 24
+/** أكثر ما يُرسم من الأعمدة: 24 ساعة تقع على 25 ساعة من ساعات اليوم، فلا يتبدّل عددها بين ساعة وأخرى */
+private const val MostBars = 25
+
+/** الأنابيب أعرض: ساعتان في كل واحد */
+private const val MostCapsules = 13
 
 internal class Bar(val value: Double, val label: String)
 
 /** أعمدة الرسم: كل عمود متوسط ما جُمع فيه وباسم أوله، وآخرها القراءة الأخيرة وحدها */
-internal fun barsOf(values: List<Double>, labels: List<String>): List<Bar> {
+internal fun barsOf(values: List<Double>, labels: List<String>, most: Int = MostBars): List<Bar> {
     if (values.size < 2) return emptyList()
     val before = values.lastIndex
-    val each = (before + MostBars - 2) / (MostBars - 1)
+    val each = (before + most - 2) / (most - 1)
     // الناقص في أول المدة لا في آخرها
     val short = before % each
     val starts = (if (short > 0) listOf(0) else emptyList()) + (short until before step each)

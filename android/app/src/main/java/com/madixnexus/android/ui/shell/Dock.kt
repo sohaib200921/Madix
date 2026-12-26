@@ -298,7 +298,7 @@ private fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifie
             }
             .drawWithCache {
                 val r = size.minDimension / 2
-                val body = Brush.linearGradient(0f to ink.top, 0.78f to ink.bottom, start = Offset(size.width * 0.6f, 0f), end = Offset(size.width * 0.4f, size.height))
+                val body = Brush.linearGradient(*ink.body.mapIndexed { i, it -> 0.78f * i / (ink.body.size - 1) to it }.toTypedArray(), start = Offset(size.width * 0.6f, 0f), end = Offset(size.width * 0.4f, size.height))
                 val shine = Brush.radialGradient(0f to ink.shine, 0.62f to ink.shine.copy(alpha = 0f), center = Offset(r, r * 0.12f), radius = r * 1.6f)
                 val rim = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.9f), 0.4f to Color.White.copy(alpha = 0.28f), 0.7f to Color.White.copy(alpha = 0.3f), 1f to ink.rim.copy(alpha = 0.95f))
                 val line = 1.2.dp.toPx()

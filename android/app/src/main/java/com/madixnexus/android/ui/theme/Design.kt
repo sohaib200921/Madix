@@ -62,9 +62,11 @@ class Mist(val base: List<Color>, val glows: List<Glow> = emptyList(), val end: 
 @Immutable
 class Glow(val x: Float, val y: Float, val rx: Float, val ry: Float, val color: Color)
 
-/** زر + الطافي: جسمه ولمعته وحافته السفلى وظلّاه، وضوؤه على القاع ([pool] ثم [spill])، ولون علامته */
+/** زر + الطافي: جسمه ولمعته وحافته السفلى وظلّاه، وضوؤه على القاع ([pool] ثم [spill])، ولون علامته. و[mid] ما بين لوني جسمه */
 @Immutable
-class OrbInk(val top: Color, val bottom: Color, val shine: Color, val rim: Color, val far: Color, val near: Color, val pool: Color, val spill: Color, val plus: Color = Color.White)
+class OrbInk(val top: Color, val bottom: Color, val shine: Color, val rim: Color, val far: Color, val near: Color, val pool: Color, val spill: Color, val plus: Color = Color.White, val mid: List<Color> = emptyList()) {
+    val body = listOf(top) + mid + bottom
+}
 
 /** خط رسم الرئيسية: بدايته ونهايته وما بينهما ([mid])، وما يملأ تحته، وقلب نقاطه */
 @Immutable
@@ -86,28 +88,32 @@ class Solid(
     val fade: Color = Color.Unspecified, val ring: Color = Color.Unspecified,
 )
 
-/** بطاقة بارزة بتدرّج [ramp] أو [silk] مكانه، وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها، و[sheen] قوة لمعة مائلة تمرّ عليها */
+/** بطاقة بارزة بتدرّج [ramp] أو [silk] مكانه، وضوء من زاويتين، و[palette] ألوان ما يُكتب عليها. [grain] قوة حبيباتها، و[sheen] قوة لمعة مائلة تمرّ عليها، و[rim] ألوان خط رفيع يدور حولها */
 @Immutable
 class Rich(
     val palette: Palette, val ramp: List<Color>, val glow: Color = Color.Transparent, val spill: Color = Color.Transparent,
-    val grain: Float = 0f, val sheen: Float = 0f, val silk: Silk? = null,
+    val grain: Float = 0f, val sheen: Float = 0f, val silk: Silk? = null, val rim: List<Color> = emptyList(),
 )
 
 /**
  * ما في الرئيسية بعد بطاقة المتصلين: مربعات الأرقام وأطولها للمبيعات ([Bento]) أو للكروت بعمود لكل باقة ([Stock])،
- * أو مربعات متساوية بلا رسم ([Tiles])، أو مربعان متجاوران برسميهما، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب.
- * و[Chart] رسم المتصلين في بطاقة وحده حين تكون في البطاقة الكبيرة حصص الأجهزة
+ * أو مربعات متساوية بلا رسم ([Tiles])، أو مربعان متجاوران برسميهما للمبيعات والسرعة ([Twin]) أو للمبيعات والكروت ([Money])، أو أرقام في شريط واحد، والإجراءات السريعة صفاً أو زرين، والمتوقف، والأجهزة قائمة أو بطاقات تُسحب.
+ * و[Chart] رسم المتصلين في بطاقة وحده حين يكون في البطاقة الكبيرة غيره (حصص الأجهزة، أو خريطة الأسبوع)
  */
-enum class Block { Bento, Stock, Tiles, Twin, Strip, Actions, Duo, Stopped, Devices, Slides, Chart }
+enum class Block { Bento, Stock, Tiles, Twin, Money, Strip, Actions, Duo, Stopped, Devices, Slides, Chart }
 
 /** عدد المتصلين: على الطرف وتوزيعه بجانبه، أو في الوسط وتوزيعه تحته */
 enum class Lead { Side, Center }
 
-/** رسم المتصلين: خط ينساب، أو أعمدة آخرها «الآن»، أو شريط بحصة كل جهاز منهم */
-enum class Trace { Line, Bars, Shares }
+/**
+ * رسم المتصلين: خط ينساب، أو أعمدة آخرها «الآن»، أو شريط بحصة كل جهاز منهم، أو حلقة بهذه الحصص حول العدد ([Ring])،
+ * أو حلقة بجانبه لهوتسبوت وPPPoE ([Split])، أو أيام الأسبوع بساعاتها تغمق مع الزحام ([Heat])،
+ * أو أعمدة كل واحد داخل أنبوبه ([Capsules])، أو ثلاث حلقات بجانبه للأجهزة والمشتركين والكروت ([Rings])
+ */
+enum class Trace { Line, Bars, Capsules, Shares, Ring, Split, Rings, Heat }
 
-/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة، أو حلقات في بطاقة واحدة، أو الأغلى كبيرة والباقي صغير تحتها، أو واحدة في الوسط وأطراف جارتيها وتحتها نقاط */
-enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings, First, Slide }
+/** الباقات في صفحة الكروت: مربعات متجاورة، أو بطاقات بعضها فوق بعض كالمحفظة، أو رزمة تُقلَّب وأولها أمامها، أو رزمة مائلة كمروحة، أو شرائط بعرض الصفحة، أو حلقات في بطاقة واحدة، أو الأغلى كبيرة والباقي صغير تحتها، أو واحدة في الوسط وأطراف جارتيها وتحتها نقاط، أو أعمدة تمتلئ بقدر كروتها، أو صفوف في بطاقة واحدة تحت عدد الكروت كلها */
+enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings, First, Slide, Levels, Bars }
 
 /**
  * لوحة التصميم: لون بطاقة المتصلين الكبيرة، وبطاقات الباقات من الأغلى إلى الأرخص في الفاتح والداكن، وترتيب الرئيسية ([blocks]).
@@ -116,13 +122,16 @@ enum class Pile { Tiles, Wallet, Deck, Fan, Strips, Rings, First, Slide }
  * [glass]: بطاقة المتصلين كبقية البطاقات بلا لون خاص بها.
  * [pills]: هوتسبوت وPPPoE كبسولتان تحت العدد في الوسط، وبدونها كلمتان بينهما خط.
  * [round]: الإجراءات السريعة دوائر كبقية أزرار التصميم، وبدونها مربعات بلونه.
- * [tabs]: رسوم المتصلين (يوم، وساعة، والسرعة) خيارات ظاهرة كلها فوق الرسم، وبدونها زر صغير يبدّلها.
+ * [tabs]: رسوم المتصلين (يوم، وساعة، والسرعة) خيارات ظاهرة كلها فوق الرسم، وبدونها زر صغير يبدّلها. و[tabsFirst] فوق العدد في أعلى البطاقة. و[pick] لون المختار منها ثم لون كلمته.
+ * [rim]: خط رفيع بهذه الألوان يدور حول بطاقة المتصلين الزجاجية.
+ * [vivid]: بطاقات الأجهزة التي تُسحب بألوان الباقات. و[crown]: صفحة الكروت كالرئيسية، باقاتها على الصفحة الملوّنة وما بعدها على الورقة.
  */
 @Immutable
 class Board(
     val hero: Rich?, private val light: List<Rich>, private val dark: List<Rich>,
     val flood: Boolean = false, val blocks: List<Block> = listOf(Block.Bento, Block.Stopped, Block.Devices), val pile: Pile = Pile.Tiles,
     private val head: Mist? = null, val lead: Lead = Lead.Side, val pills: Boolean = false, val trace: Trace = Trace.Line, val glass: Boolean = false, val tabs: Boolean = false, val round: Boolean = false,
+    val vivid: Boolean = false, val crown: Boolean = false, val tabsFirst: Boolean = false, val pick: List<Color> = emptyList(), val rim: List<Color> = emptyList(),
 ) {
     fun packs(dark: Boolean) = if (dark) this.dark else light
 
@@ -166,7 +175,15 @@ object Designs {
     val Crystal = Design("crystal", "الكريستالي", CrystalLight, CrystalDark, CrystalBlack, CrystalBoard, R.style.Theme_Madix_Splash_Crystal)
     val Frost = Design("frost", "الجليدي العادي", FrostLight, FrostDark, FrostBlack, FrostBoard, R.style.Theme_Madix_Splash_Frost)
 
-    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral, Lavender, Mint, Crystal, Frost)
+    val Peach = Design("peach", "الخوخي", PeachLight, PeachDark, PeachBlack, PeachBoard, R.style.Theme_Madix_Splash_Peach)
+    val Fuchsia = Design("fuchsia", "الفوشيا", FuchsiaLight, FuchsiaDark, FuchsiaBlack, FuchsiaBoard, R.style.Theme_Madix_Splash_Fuchsia)
+    val Honey = Design("honey", "العسلي", HoneyLight, HoneyDark, HoneyBlack, HoneyBoard, R.style.Theme_Madix_Splash_Honey)
+    val Candy = Design("candy", "الوردي السماوي", CandyLight, CandyDark, CandyBlack, CandyBoard, R.style.Theme_Madix_Splash_Candy)
+    val Azure = Design("azure", "اللازوردي", AzureLight, AzureDark, AzureBlack, AzureBoard, R.style.Theme_Madix_Splash_Azure)
+    val Berry = Design("berry", "التوتي", BerryLight, BerryDark, BerryBlack, BerryBoard, R.style.Theme_Madix_Splash_Berry)
+    val Opal = Design("opal", "الأوبال الأسود", OpalLight, OpalDark, OpalBlack, OpalBoard, R.style.Theme_Madix_Splash_Opal)
+
+    val all = listOf(Ice, Teal, Ruby, Violet, Ivory, Coral, Lavender, Mint, Crystal, Frost, Peach, Fuchsia, Honey, Candy, Azure, Berry, Opal)
 
     /** تصميم محفوظ باسمه؛ وما لم يعد موجوداً يعود إلى الأول */
     fun of(key: String?): Design = all.firstOrNull { it.key == key } ?: Ice

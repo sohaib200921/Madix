@@ -1,4 +1,4 @@
-package com.madixnexus.android.ui.screens.home
+package com.madixnexus.android.ui.components
 
 import android.graphics.ComposeShader
 import android.graphics.LinearGradient
@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -35,14 +38,38 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.madixnexus.android.ui.components.Ice
-import com.madixnexus.android.ui.components.LocalScene
-import com.madixnexus.android.ui.components.RichPainter
-import com.madixnexus.android.ui.components.paint
+import com.madixnexus.android.ui.LocalApp
+import com.madixnexus.android.ui.LocalStill
+import com.madixnexus.android.ui.theme.LocalPalette
+import com.madixnexus.android.ui.theme.Mist
 import com.madixnexus.android.ui.theme.Palette
 import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
 import kotlin.math.roundToInt
+
+/** رأس صفحة كرأس الرئيسية: ما عليه بألوان [rich] فوق الصفحة الملوّنة [page]، وما بعد العنصر [end] على ورقة تصعد فوقها */
+@Immutable
+internal class Crown(val rich: Rich, val page: Mist, val end: Any)
+
+/** بألوان الرأس الملوّن إن كان للصفحة رأس كهذا */
+@Composable
+internal fun OnHead(rich: Rich?, content: @Composable () -> Unit) {
+    if (rich == null) content() else CompositionLocalProvider(LocalPalette provides rich.palette, LocalOnGlass provides true) { content() }
+}
+
+/** ساعة الهاتف وأيقوناته بيضاء ما دامت هذه الصفحة معروضة */
+@Composable
+internal fun DeepTop() {
+    if (LocalStill.current) return
+    val looks = LocalApp.current.looks
+    DisposableEffect(looks) {
+        looks.head(true)
+        onDispose { looks.head(false) }
+    }
+}
+
+/** ما يبقى لمقبض الورقة فوق أول ما فيها */
+internal val SheetTop = 10.dp
 
 // ---------------------------------------------------------------------
 // الرأس الملوّن: يمتد من أعلى الشاشة إلى ما بعد بطاقة المتصلين، ويمرّ مع القائمة ثم يبقى منه شريط الرأس
@@ -138,15 +165,15 @@ private val SheetCorner = 38.dp
 private val SheetTurn = 30.dp
 
 @Stable
-internal class Sheet(private val list: LazyListState) {
+internal class RisingSheet(private val list: LazyListState, private val after: Any) {
     private val edge = Path()
 
-    /** أولها من أعلى الشاشة: بعد بطاقة المتصلين. وتحت الشاشة ما دامت البطاقة لم تظهر بعد */
+    /** أولها من أعلى الشاشة: بعد العنصر [after]. وتحت الشاشة ما دام لم يظهر بعد */
     private fun top(screen: Float): Float {
         val info = list.layoutInfo
         val rows = info.visibleItemsInfo
         val first = rows.firstOrNull() ?: return screen
-        val last = rows.firstOrNull { it.key == FloodEnd }
+        val last = rows.firstOrNull { it.key == after }
         return when {
             last != null -> (last.offset + last.size - info.viewportStartOffset).toFloat()
             first.index == 0 -> screen
@@ -216,18 +243,18 @@ internal class Sheet(private val list: LazyListState) {
 }
 
 @Composable
-internal fun rememberSheet(list: LazyListState): Sheet = remember(list) { Sheet(list) }
+internal fun rememberSheet(list: LazyListState, after: Any = FloodEnd): RisingSheet = remember(list, after) { RisingSheet(list, after) }
 
 /** الورقة خلف صفوف القائمة، و[bar] أسفل الرأس */
 @Composable
-internal fun Modifier.sheet(sheet: Sheet, bar: Dp): Modifier {
+internal fun Modifier.sheet(sheet: RisingSheet, bar: Dp): Modifier {
     val c = Theme.c
     return drawBehind { with(sheet) { body(bar.toPx(), c) } }
 }
 
 /** الصفحة الملوّنة فوق ما يمرّ تحت الرأس حتى حافة الورقة */
 @Composable
-internal fun SheetBar(sheet: Sheet, bar: Dp, plain: Color, strength: () -> Float) {
+internal fun SheetBar(sheet: RisingSheet, bar: Dp, plain: Color, strength: () -> Float) {
     val scene = LocalScene.current
     val c = Theme.c
     Box(Modifier.fillMaxSize().drawBehind { with(sheet) { bar(bar.toPx(), scene?.ice, plain, c, strength()) } })

@@ -38,7 +38,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -78,30 +77,39 @@ import com.madixnexus.android.ui.components.BarChart
 import com.madixnexus.android.ui.components.CardShape
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DayNight
+import com.madixnexus.android.ui.components.DeepTop
 import com.madixnexus.android.ui.components.ErrorState
 import com.madixnexus.android.ui.components.FitText
+import com.madixnexus.android.ui.components.FloodBar
+import com.madixnexus.android.ui.components.FloodEnd
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.Grid
 import com.madixnexus.android.ui.components.HeroShape
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.Initial
 import com.madixnexus.android.ui.components.LocalNav
-import com.madixnexus.android.ui.components.LocalOnGlass
 import com.madixnexus.android.ui.components.LocalPageSurface
 import com.madixnexus.android.ui.components.LocalScene
+import com.madixnexus.android.ui.components.OnHead
 import com.madixnexus.android.ui.components.Pane
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Scene
 import com.madixnexus.android.ui.components.Scenic
 import com.madixnexus.android.ui.components.Segmented
+import com.madixnexus.android.ui.components.SheetBar
+import com.madixnexus.android.ui.components.SheetTop
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.Status
 import com.madixnexus.android.ui.components.StatusDot
+import com.madixnexus.android.ui.components.flood
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rememberFlood
 import com.madixnexus.android.ui.components.rememberRunner
+import com.madixnexus.android.ui.components.rememberSheet
+import com.madixnexus.android.ui.components.sheet
 import com.madixnexus.android.ui.components.veil
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.AlertsR
@@ -125,9 +133,8 @@ import com.madixnexus.android.ui.shell.dockClearance
 import com.madixnexus.android.ui.shell.quickActions
 import com.madixnexus.android.ui.theme.Block
 import com.madixnexus.android.ui.theme.Lead
-import com.madixnexus.android.ui.theme.LocalPalette
-import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
+import com.madixnexus.android.ui.theme.Trace
 import com.madixnexus.android.ui.theme.modeFor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
@@ -169,6 +176,8 @@ fun HomeScreen() {
     val x = xState.value.data
     var pop by remember { mutableStateOf<DashPop?>(null) }
     val open: (DashPop, Any) -> Unit = { key, route -> if (details) pop = key else nav.navigate(route) }
+    // خريطة الأسبوع من تقرير الذروة، في التصميم الذي يعرضها وحده ولمن يرى التقارير
+    val week = if (board?.trace == Trace.Heat && s.can("reports.view")) rememberWeek() else null
     // الترتيب حسب حالة الشبكة: زر في الرأس، وسطر تنبيه فوق البطاقات عند انقطاع أجهزة أو ضغط على السعة
     val run = rememberRunner()
     val focus = load.data?.focus
@@ -220,10 +229,7 @@ fun HomeScreen() {
         val below = 34.dp
         // ما على الورقة لا يرى الصفحة الملوّنة خلفها
         val onSheet = remember { Scene(null) }
-        if (rich != null && !still) DisposableEffect(app) {
-            app.looks.deepTop = true
-            onDispose { app.looks.deepTop = false }
-        }
+        if (rich != null) DeepTop()
         val onSearch = { nav.navigate(SearchR) }
         PullToRefreshBox(
             isRefreshing = load.refreshing,
@@ -270,7 +276,7 @@ fun HomeScreen() {
                             val chart = if (Block.Chart in board.blocks) 152.dp else chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp)
                             boardHome(
                                 board, d, x, currency, down = down, chart = chart,
-                                quick = quick, open = open, go = go, between = { if (rich != null) notices() },
+                                quick = quick, week = week, open = open, go = go, between = { if (rich != null) notices() },
                             )
                             rest(d, x, currency, s.can("reports.view"), open, go)
                             return@LazyColumn
@@ -327,12 +333,6 @@ fun HomeScreen() {
     if (shown != null && data != null) {
         DashPopSheet(shown, data, x, currency, { s.can(it) }, { r -> nav.navigate(r) }) { pop = null }
     }
-}
-
-/** بألوان الرأس الملوّن إن كان للتصميم رأس كهذا */
-@Composable
-private fun OnHead(rich: Rich?, content: @Composable () -> Unit) {
-    if (rich == null) content() else CompositionLocalProvider(LocalPalette provides rich.palette, LocalOnGlass provides true) { content() }
 }
 
 /** [dark]: وضع الصفحة نفسها، فالرأس الملوّن داكن في الوضعين. و[face] كرة أول حرف من الاسم */

@@ -386,7 +386,7 @@ fun Modifier.trough(shape: Shape = ChipShape): Modifier = composed {
 
 /** تبويبات بمؤشر منزلق */
 @Composable
-fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp) {
+fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, height: Dp = 44.dp, pick: List<Color> = emptyList()) {
     val c = Theme.c
     BoxWithConstraints(
         modifier
@@ -402,7 +402,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                 .offset { IntOffset(x.roundToPx(), 0) }
                 .width(w)
                 .fillMaxHeight()
-                .glass(ChipShape, Pane.Thumb),
+                .then(if (pick.isEmpty()) Modifier.glass(ChipShape, Pane.Thumb) else Modifier.clip(ChipShape).background(pick.first())),
         )
         Row(Modifier.fillMaxWidth()) {
             options.forEachIndexed { i, o ->
@@ -416,7 +416,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                     contentAlignment = Alignment.Center,
                 ) {
                     FitLine(
-                        o, color = if (i == selected) c.text else c.textDim,
+                        o, color = if (i != selected) c.textDim else pick.lastOrNull() ?: c.text,
                         style = if (i == selected) Theme.t.label.copy(fontWeight = FontWeight.SemiBold) else Theme.t.label,
                     )
                 }

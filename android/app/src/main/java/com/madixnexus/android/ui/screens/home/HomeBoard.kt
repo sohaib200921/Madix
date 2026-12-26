@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -68,6 +68,7 @@ import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.DayWave
 import com.madixnexus.android.ui.components.FitText
+import com.madixnexus.android.ui.components.FloodEnd
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.IconOrb
 import com.madixnexus.android.ui.components.LocalOnGlass
@@ -78,12 +79,14 @@ import com.madixnexus.android.ui.components.PulseBars
 import com.madixnexus.android.ui.components.PulseChart
 import com.madixnexus.android.ui.components.RichCard
 import com.madixnexus.android.ui.components.Segmented
+import com.madixnexus.android.ui.components.SheetTop
 import com.madixnexus.android.ui.components.Tone
 import com.madixnexus.android.ui.components.edgeToEdge
 import com.madixnexus.android.ui.components.glass
 import com.madixnexus.android.ui.components.iconPlate
 import com.madixnexus.android.ui.components.pageWiderThan
 import com.madixnexus.android.ui.components.pressable
+import com.madixnexus.android.ui.components.rim
 import com.madixnexus.android.ui.components.tap
 import com.madixnexus.android.ui.icons.Lucide
 import com.madixnexus.android.ui.nav.CardsR
@@ -93,11 +96,13 @@ import com.madixnexus.android.ui.nav.RoutersR
 import com.madixnexus.android.ui.nav.SalesR
 import com.madixnexus.android.ui.nav.SessionsR
 import com.madixnexus.android.ui.rememberLoader
+import com.madixnexus.android.ui.screens.cards.ofCards
 import com.madixnexus.android.ui.screens.more.Module
 import com.madixnexus.android.ui.theme.Block
 import com.madixnexus.android.ui.theme.Board
 import com.madixnexus.android.ui.theme.Lead
 import com.madixnexus.android.ui.theme.LocalPalette
+import com.madixnexus.android.ui.theme.Rich
 import com.madixnexus.android.ui.theme.Theme
 import com.madixnexus.android.ui.theme.Trace
 import java.time.format.DateTimeFormatter
@@ -116,31 +121,33 @@ internal val BentoHeight = 198.dp
 /** ارتفاع الأرقام في شريط واحد */
 internal val StripHeight = 86.dp
 
-/** ما يبقى لمقبض الورقة فوق أول ما فيها */
-internal val SheetTop = 10.dp
-
 private val ActShape = RoundedCornerShape(20.dp)
 private val HeroShape = RoundedCornerShape(32.dp)
 
 internal fun LazyListScope.boardHome(
-    board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp, quick: List<Module>,
+    board: Board, d: Dashboard, x: DashDetails?, currency: String, down: Boolean, chart: Dp, quick: List<Module>, week: WeekView?,
     open: (DashPop, Any) -> Unit, go: (Any) -> Unit, between: LazyListScope.() -> Unit = {},
 ) {
     val k = d.kpi
     val facts = Facts(d, x, currency, open, go)
-    val shares = if (board.trace == Trace.Shares) shares(d.routers) else emptyList()
-    item(key = FloodEnd) { Hero(board, d, x, shares, chart) { open(DashPop.Online, SessionsR()) } }
+    val shares = if (board.trace == Trace.Shares || board.trace == Trace.Ring) shares(d.routers) else emptyList()
+    val heat = week?.takeIf { it.shown }
+    val apart = shares.isNotEmpty() || heat != null || board.trace == Trace.Split || board.trace == Trace.Rings
+    // أول ما على الورقة تحت مقبضها
+    val first = board.blocks.firstOrNull { quick.isNotEmpty() || it != Block.Actions && it != Block.Duo }
+    item(key = FloodEnd) { Hero(board, d, x, shares, heat, chart) { open(DashPop.Online, SessionsR()) } }
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(facts) }
             Block.Stock -> item(key = "numbers") { Stock(facts) }
             Block.Tiles -> item(key = "numbers") { Tiles(facts.all()) }
             Block.Twin -> item(key = "numbers") { Twin(facts) }
-            Block.Strip -> item(key = "numbers") { Strip(facts, bare = board.sheet, lines = board.open) }
+            Block.Money -> item(key = "numbers") { Twin(facts, money = true) }
+            Block.Strip -> item(key = "numbers") { Strip(facts, bare = board.sheet && block == first, lines = board.open) }
             Block.Actions -> if (quick.isNotEmpty()) {
                 item(key = "quick") {
                     val tint = Theme.c.primary
-                    Box(Modifier.padding(top = 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = if (board.round) null else ActShape) }
+                    Box(Modifier.padding(top = if (board.sheet && block == first) SheetTop + 6.dp else 2.dp, bottom = 2.dp)) { ActionGrid(quick.map { m -> Act(m.label, m.icon, tint) { go(m.route) } }, plate = if (board.round) null else ActShape) }
                 }
             }
             Block.Duo -> if (quick.isNotEmpty()) item(key = "quick") { Duo(quick, go) }
@@ -150,11 +157,11 @@ internal fun LazyListScope.boardHome(
             Block.Devices -> if (d.routers.isNotEmpty()) {
                 item(key = "routers") { Devices(d.routers, plain = board.open, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
             }
-            Block.Chart -> if (shares.isNotEmpty() && (d.online24.size > 1 || x?.live.orEmpty().size > 1)) {
+            Block.Chart -> if (apart && (d.online24.size > 1 || x?.live.orEmpty().size > 1)) {
                 item(key = "chart") { OnlineCard(d, x, chart) { open(DashPop.Online, SessionsR()) } }
             }
             Block.Slides -> if (d.routers.isNotEmpty()) {
-                item(key = "routers") { Slides(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
+                item(key = "routers") { Slides(d.routers, if (board.vivid) board.packs(Theme.c.dark) else emptyList(), onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
             }
         }
         // الرأس الملوّن متصل بما تحته: ما يصل من إعلانات وتنبيهات بعد أول قسم
@@ -196,19 +203,22 @@ private fun Turn(views: Views) {
     }
 }
 
+/** قراءات اليوم. والعمود الأخير اسمه «الآن» ورقمه فوقه: عدد المتصلين نفسه لا متوسط ساعته */
+internal fun dayOf(d: Dashboard, bars: Boolean): List<Double> = d.online24.map { it.value }.let { if (bars && it.isNotEmpty()) it.dropLast(1) + d.kpi.online.toDouble() else it }
+
 @Composable
-private fun OnlineChart(d: Dashboard, x: DashDetails?, now: PulseView, height: Dp, bars: Boolean = false) {
+private fun OnlineChart(d: Dashboard, x: DashDetails?, now: PulseView, height: Dp, bars: Boolean = false, capsules: Boolean = false) {
     val live = x?.live.orEmpty()
     val clock = Fmt.now().toLocalTime()
     val hm = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.US) }
     val values = when (now) {
-        PulseView.Day -> d.online24.map { it.value }
+        PulseView.Day -> dayOf(d, bars)
         PulseView.Hour -> live.map { it.online.toDouble() }
         PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
     }
     val labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) }
     val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
-    if (bars) PulseBars(values, labels, height = height, key = now, format = say) else PulseChart(values, labels, height = height, key = now, flow = true, format = say)
+    if (bars) PulseBars(values, labels, height = height, key = now, capsules = capsules, format = say) else PulseChart(values, labels, height = height, key = now, flow = true, format = say)
 }
 
 /** المتصلون عبر اليوم في بطاقة وحدهم */
@@ -226,16 +236,23 @@ private fun OnlineCard(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> 
     }
 }
 
-/** المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها، أو حصة كل جهاز منه ([shares]) */
+/** المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها، أو حصة كل جهاز منه ([shares])، أو خريطة أسبوعه ([week]) */
 @Composable
-private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Portion>, chart: Dp, onClick: () -> Unit) {
+private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Portion>, week: WeekView?, chart: Dp, onClick: () -> Unit) {
     val k = d.kpi
     val online by animateIntAsState(k.online, tween(1100), label = "online")
+    if (board.trace == Trace.Split) return HeroGround(board, onClick) { SplitHero(k, online) }
+    if (board.trace == Trace.Rings) return HeroGround(board, onClick) { RingsHero(k, online) }
+    if (board.trace == Trace.Ring && shares.isNotEmpty()) return HeroGround(board, onClick) { RingHero(k, online, shares) }
     val views = rememberViews(d, x)
     val now = views.now
-    val turn = shares.isEmpty() && !board.tabs
+    val turn = shares.isEmpty() && !board.tabs && week == null
     HeroGround(board, onClick) {
         val c = Theme.c
+        val tabs: @Composable (Dp, Dp) -> Unit = { above, below ->
+            if (board.tabs && week == null && now != null && views.all.size > 1) Segmented(views.all.map { it.label }, views.at, views.pick, Modifier.padding(start = 17.dp, end = 17.dp, top = above, bottom = below), height = 40.dp, pick = board.pick)
+        }
+        if (board.tabsFirst) tabs(15.dp, 0.dp)
         if (board.lead == Lead.Center) Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 21.dp, top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
                 Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 16.sp), color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.Center))
@@ -266,16 +283,17 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Porti
             }
         }
         if (shares.isNotEmpty()) Shares(shares, Modifier.padding(start = 19.dp, end = 19.dp, top = 16.dp, bottom = 19.dp))
+        else if (week != null) HeatGrid(week, chart, Modifier.padding(start = 19.dp, end = 19.dp, top = 12.dp, bottom = 15.dp))
         else if (now == null) Spacer(Modifier.height(20.dp)) else {
-            if (board.tabs && views.all.size > 1) Segmented(views.all.map { it.label }, views.at, views.pick, Modifier.padding(start = 17.dp, end = 17.dp, top = TabsHeight - 40.dp), height = 40.dp)
-            OnlineChart(d, x, now, chart, bars = board.trace == Trace.Bars)
+            if (!board.tabsFirst) tabs(TabsHeight - 40.dp, 0.dp)
+            OnlineChart(d, x, now, chart, bars = board.trace == Trace.Bars || board.trace == Trace.Capsules, capsules = board.trace == Trace.Capsules)
             Spacer(Modifier.height(10.dp))
         }
     }
 }
 
 /** ما على جهاز من المتصلين */
-private class Portion(val name: String, val value: Int)
+internal class Portion(val name: String, val value: Int)
 
 private const val MaxShares = 6
 
@@ -314,6 +332,16 @@ private fun Shares(list: List<Portion>, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        Legend(list)
+    }
+}
+
+/** اسم كل جهاز وعدد المتصلين عليه بجانب لونه، اثنان في كل صف */
+@Composable
+internal fun Legend(list: List<Portion>, modifier: Modifier = Modifier) {
+    val c = Theme.c
+    val inks = c.skin.shares
+    Column(modifier) {
         list.chunked(2).forEachIndexed { row, pair ->
             Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                 pair.forEachIndexed { i, p ->
@@ -357,7 +385,9 @@ private fun Pill(label: String, value: Int) {
 @Composable
 private fun HeroGround(board: Board, onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val rich = board.hero
-    if (board.glass) return Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = HeroShape, padding = PaddingValues(0.dp), content = content)
+    if (board.glass) return Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = HeroShape, padding = PaddingValues(0.dp)) {
+        if (board.rim.isEmpty()) content() else Column(Modifier.fillMaxWidth().rim(board.rim, 32.dp), content = content)
+    }
     if (rich != null && !board.flood) return RichCard(rich, Modifier.fillMaxWidth(), onClick = onClick, corner = 32.dp, padding = PaddingValues(0.dp), content = content)
     CompositionLocalProvider(LocalPalette provides (rich?.palette ?: LocalPalette.current), LocalOnGlass provides (rich != null)) {
         Column(Modifier.edgeToEdge().tap(remember { MutableInteractionSource() }, onClick = onClick), content = content)
@@ -427,6 +457,10 @@ private class Facts(d: Dashboard, val x: DashDetails?, currency: String, open: (
         if (x != null) open(DashPop.Cards, route) else go(route)
     }
     val devices = if (k.routersTotal > 0) Fact("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", alarm = k.routersOnline < k.routersTotal) { open(DashPop.Routers, RoutersR()) } else null
+
+    /** المتاح من الكروت [left]، ومعه النشط والمباع [stock] */
+    val left = k.cardsAvailable
+    val stock = k.cardsAvailable + k.cardsActive + k.cardsSold
 
     fun all() = listOfNotNull(sales, speed, cards, devices)
 
@@ -512,17 +546,17 @@ private fun Levels(stock: List<DashStock>, modifier: Modifier) {
  * ومكان ما لا يُعرض منهما الكروت المتاحة ثم الأجهزة، وتحت كل رقم نسبته.
  */
 @Composable
-private fun Twin(all: Facts) {
+private fun Twin(all: Facts, money: Boolean = false) {
     val x = all.x
     val tiles = buildList<Pair<Fact, @Composable ColumnScope.() -> Unit>> {
         if (all.sales != null) add(all.sales to { if (all.days.size > 1) DayBars(all.days, Modifier.fillMaxWidth().height(42.dp)) })
-        if (all.speed != null && x != null) add(
+        if (!money && all.speed != null && x != null) add(
             all.speed to {
                 val (up, unit) = Fmt.rate(x.tx)
                 Share("رفع ${Fmt.ltr("$up $unit")}", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
             },
         )
-        add(all.cards to {})
+        add(all.cards to { if (money && all.stock > 0) Share("من ${ofCards(all.stock)}", all.left.toFloat() / all.stock) })
         if (all.devices != null) add(all.devices to {})
     }.take(2)
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gap)) {
@@ -651,11 +685,12 @@ private fun Devices(list: List<RouterRow>, plain: Boolean, onAll: () -> Unit, on
     }
 }
 
-private val SlideShape = RoundedCornerShape(26.dp)
+private val SlideCorner = 26.dp
+private val SlideShape = RoundedCornerShape(SlideCorner)
 
-/** الأجهزة بطاقات تُسحب: الأكثر متصلين أولاً، ورسم آخر 24 ساعة لكل جهاز أسفل بطاقته، والمتوقف في آخرها */
+/** الأجهزة بطاقات تُسحب: الأكثر متصلين أولاً، ورسم آخر 24 ساعة لكل جهاز أسفل بطاقته، والمتوقف في آخرها. ومع [tones] كل واحدة بلون */
 @Composable
-private fun Slides(all: List<RouterRow>, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
+private fun Slides(all: List<RouterRow>, tones: List<Rich>, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
     val list = remember(all) { all.sortedWith(compareBy({ !it.online }, { -(it.hotspot + it.ppp) })) }
     val width = if (pageWiderThan(600.dp)) 178.dp else 148.dp
     val text = with(LocalDensity.current) { (20 + 42 + 24).sp.toDp() }
@@ -665,16 +700,19 @@ private fun Slides(all: List<RouterRow>, onAll: () -> Unit, onHead: () -> Unit, 
         }
         Spacer(Modifier.height(5.dp))
         LazyRow(Modifier.edgeToEdge(), contentPadding = PaddingValues(horizontal = PageSide), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            items(list, key = { it.id }) { Slide(it, Modifier.width(width).height(text + 82.dp)) { onClick(it.id) } }
+            itemsIndexed(list, key = { _, r -> r.id }) { i, r ->
+                // المتوقف بلا لون: الأحمر عليه أوضح
+                Slide(r, if (r.online && tones.isNotEmpty()) tones[i % tones.size] else null, Modifier.width(width).height(text + 82.dp)) { onClick(r.id) }
+            }
         }
     }
 }
 
 @Composable
-private fun Slide(r: RouterRow, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
+private fun Slide(r: RouterRow, tone: Rich?, modifier: Modifier, onClick: () -> Unit) {
     val app = LocalApp.current
-    Glass(modifier, onClick = onClick, shape = SlideShape, padding = PaddingValues(0.dp)) {
+    val face: @Composable ColumnScope.() -> Unit = {
+        val c = Theme.c
         Column(Modifier.padding(start = 15.dp, end = 15.dp, top = 13.dp)) {
             Text(if (r.online) "متصل" else "متوقف", style = Theme.t.label.copy(lineHeight = 20.sp), color = if (r.online) c.textDim else c.danger, maxLines = 1)
             if (r.online) FitText(Fmt.int(r.hotspot + r.ppp), Theme.t.number.copy(fontSize = 32.sp, lineHeight = 42.sp), c.text)
@@ -693,6 +731,8 @@ private fun Slide(r: RouterRow, modifier: Modifier, onClick: () -> Unit) {
             DayWave(day.data.orEmpty(), Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp))
         }
     }
+    if (tone == null) Glass(modifier, onClick = onClick, shape = SlideShape, padding = PaddingValues(0.dp), content = face)
+    else RichCard(tone, modifier, onClick = onClick, corner = SlideCorner, padding = PaddingValues(0.dp), content = face)
 }
 
 /** يوم الجهاز بنحو 16 نقطة، كل واحدة متوسط ما حولها: بطاقة صغيرة لا تتسع لكل قراءة */

@@ -65,18 +65,21 @@ import com.madixnexus.android.ui.components.CardShape
 import com.madixnexus.android.ui.components.ChipShape
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
+import com.madixnexus.android.ui.components.Crown
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.ExportSheet
 import com.madixnexus.android.ui.components.FitText
 import com.madixnexus.android.ui.components.Glass
 import com.madixnexus.android.ui.components.LocalNav
 import com.madixnexus.android.ui.components.LocalOnGlass
+import com.madixnexus.android.ui.components.OnHead
 import com.madixnexus.android.ui.components.PageSide
 import com.madixnexus.android.ui.components.Picker
 import com.madixnexus.android.ui.components.RoundIcon
 import com.madixnexus.android.ui.components.Screen
 import com.madixnexus.android.ui.components.SearchBox
 import com.madixnexus.android.ui.components.Sheet
+import com.madixnexus.android.ui.components.SheetTop
 import com.madixnexus.android.ui.components.Skeleton
 import com.madixnexus.android.ui.components.StatusDot
 import com.madixnexus.android.ui.components.TextTabs
@@ -223,6 +226,10 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
     var more by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    // الباقات على الصفحة الملوّنة، وما بعدها على الورقة. وقائمة دفعة أو فئة وحدها بلا باقات فوقها
+    val rich = board?.hero?.takeIf { root && board.crown }
+    val crown = rich?.let { r -> remember(board, c) { board.head(c)?.let { Crown(r, it, "packs") } } }
+
     val packs by rememberLoader("cards-packs") { if (root) app.repo.categories().items.filter { it.active } else emptyList() }.first
     val list = rememberLazyListState()
 
@@ -233,7 +240,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         back = !root || selecting,
         onBack = if (selecting) ({ clear() }) else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        state = list, spacing = 0.dp, largeTitle = false,
+        state = list, spacing = 0.dp, largeTitle = false, crown = crown,
         // القائمة كلها على لوح زجاج واحد
         behindRows = Modifier.glassGroup(list, "head", "__end", PageSide) { it is Long || (it is String && it.startsWith("__")) },
         bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
@@ -264,13 +271,17 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         // مكان الباقات والأرقام محجوز من البداية: ما يُضاف فوق القائمة بعد ظهورها يدفعها خارج النظر
         if (board != null) {
             if (searching) item(key = "search") {
-                SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(top = 2.dp, bottom = 12.dp), focus = f.s("q").isEmpty())
+                OnHead(rich) { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(top = 2.dp, bottom = 12.dp), focus = f.s("q").isEmpty()) }
             }
             item(key = "packs") {
                 val all = packs.data
-                when {
-                    all == null -> if (packs.error == null) PackTilesWait(board.pile)
-                    all.isNotEmpty() -> PackTiles(all, board.packs(c.dark), board.pile, f.l("category"), currency) { pager.filter("category", it) }
+                // عددها من كل الكروت، لا مما ضاقت به التصفية
+                val whole = counts.takeIf { f.none { (k, v) -> k != "category" && k != "status" && v != null && v.toString().isNotBlank() } }
+                OnHead(rich) {
+                    when {
+                        all == null -> if (packs.error == null) PackTilesWait(board.pile)
+                        all.isNotEmpty() -> PackTiles(all, board.packs(c.dark), board.pile, f.l("category"), currency, whole) { pager.filter("category", it) }
+                    }
                 }
             }
         }
@@ -287,6 +298,8 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
                 var last by remember { mutableStateOf(counts) }
                 if (counts != null) last = counts
                 val n = last
+                // تحت مقبض الورقة
+                if (crown != null) Spacer(Modifier.height(SheetTop + 14.dp))
                 if (n == null) Skeleton(height = 82.dp, shape = CardShape) else Summary(n, bare = board?.open == true) { pager.filter("status", if (f.s("status") == it) "" else it) }
                 Spacer(Modifier.height(12.dp))
             }

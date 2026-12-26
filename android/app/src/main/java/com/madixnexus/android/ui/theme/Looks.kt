@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,8 +79,15 @@ class Looks(private val session: SessionStore) {
     /** قائمة أو اختصارات مفتوحة فوق الصفحة: شريط التجربة يختفي حتى تُغلق */
     var covered by mutableStateOf(false)
 
+    /** الصفحات الظاهرة ذات الرأس الملوّن: اثنتان معاً وقت الانتقال من واحدة إلى الأخرى */
+    private var heads by mutableIntStateOf(0)
+
     /** أعلى الصفحة الظاهرة رأس ملوّن غامق: ساعة الهاتف وأيقوناته فوقه بيضاء ولو في الوضع الفاتح */
-    var deepTop by mutableStateOf(false)
+    val deepTop get() = heads > 0
+
+    fun head(shown: Boolean) {
+        heads += if (shown) 1 else -1
+    }
 
     internal class Change(val from: Offset?, val apply: suspend () -> Unit)
 

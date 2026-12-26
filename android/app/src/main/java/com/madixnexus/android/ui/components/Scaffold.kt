@@ -41,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -84,6 +85,9 @@ val LocalNav = compositionLocalOf<NavHostController> { error("NavController غي
 /** ما يذوب من المحتوى تحت الشريط العلوي قبل أن يختفي خلفه */
 private val BarFade = 16.dp
 
+/** ارتفاع الشريط العلوي تحت ساعة الهاتف */
+private val HeadBar = 62.dp
+
 /** عرض الشاشة يتسع لتوزيع المحتوى على أعمدة (جهاز لوحي أو هاتف بالعرض) */
 @Composable
 fun pageWiderThan(min: Dp): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= min
@@ -93,10 +97,11 @@ fun pageWiderThan(min: Dp): Boolean = with(LocalDensity.current) { LocalWindowIn
  * المحتوى قائمة كسولة كي تبقى الشاشات الطويلة سلسة.
  * الشاشات الرئيسية ([back] = false) عنوانها ثابت بجانب أزرارها، و[behindRows] ما يُرسم خلف صفوف القائمة.
  * [ownHead]: أول بطاقة في الصفحة تحمل العنوان نفسه (كرت، مشترك)، فلا يتكرر فوقها، ويظهر في الشريط حين تُسحب تحته.
+ * [crown]: رأسها ملوّن كرأس الرئيسية في بعض التصاميم.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Screen(
+internal fun Screen(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -112,6 +117,7 @@ fun Screen(
     ownHead: Boolean = false,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     behindRows: Modifier = Modifier,
+    crown: Crown? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val c = Theme.c
@@ -126,11 +132,17 @@ fun Screen(
     }
     val barAlpha by animateFloatAsState(if (collapsed || (!main && !big && !ownHead)) 1f else 0f, label = "bar")
 
-    Backdrop(modifier) {
-        val list: @Composable () -> Unit = {
+    // الصفحة الملوّنة خلف الرأس، وفي الداكن قد تكون صفحة التصميم نفسها فلا تُرسم ثانية
+    val sheet = if (crown != null) rememberSheet(state, crown.end) else null
+    val page = crown?.page?.takeIf { LocalPageSurface.current.black || c.skin.mist !== it }
+    val onSheet = remember { Scene(null) }
+    if (crown != null) DeepTop()
+
+    Backdrop(modifier) { Scenic(page) {
+        val rows: @Composable () -> Unit = {
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxSize().imePadding().then(behindRows),
+                modifier = Modifier.fillMaxSize().imePadding().then(if (sheet != null) Modifier.sheet(sheet, top + HeadBar) else Modifier).then(behindRows),
                 contentPadding = PaddingValues(start = PageSide, end = PageSide, top = top + 66.dp, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing),
             ) {
@@ -150,6 +162,8 @@ fun Screen(
                 content()
             }
         }
+        // ما على الورقة لا يرى الصفحة الملوّنة خلفها
+        val list: @Composable () -> Unit = { CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { rows() } }
         if (onRefresh != null) {
             val ptr = rememberPullToRefreshState()
             PullToRefreshBox(
@@ -168,14 +182,16 @@ fun Screen(
         } else list()
 
         // الشريط العلوي: الخلفية نفسها تغطي ما يمرّ تحته، فلا يبين نص الصفحة خلف العنوان
-        Box(Modifier.fillMaxWidth().height(top + 62.dp + BarFade).veil(BarFade) { barAlpha })
-        Box(
+        if (sheet != null) SheetBar(sheet, top + HeadBar, crown!!.page.base.first()) { barAlpha }
+        else Box(Modifier.fillMaxWidth().height(top + HeadBar + BarFade).veil(BarFade) { barAlpha })
+        OnHead(crown?.rich) { Box(
             Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .height(62.dp)
+                .height(HeadBar)
                 .padding(horizontal = 14.dp),
         ) {
+            val c = Theme.c
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 if (main) {
                     Column(Modifier.weight(1f).padding(start = 6.dp, end = 10.dp)) {
@@ -202,11 +218,11 @@ fun Screen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
             }
-        }
+        } }
         if (bottomBar != null) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding(), content = bottomBar)
         }
-    }
+    } }
 }
 
 /** شريط سفلي ثابت لأزرار الحفظ في النماذج */

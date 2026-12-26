@@ -11,4 +11,11 @@
     <color name="splash_mint">#FF002D18</color>
     <color name="splash_crystal">#FF271942</color>
     <color name="splash_frost">#FF092146</color>
+    <color name="splash_peach">#FF3E1300</color>
+    <color name="splash_fuchsia">#FF3C1027</color>
+    <color name="splash_honey">#FF351D00</color>
+    <color name="splash_candy">#FF30153A</color>
+    <color name="splash_azure">#FF0F2046</color>
+    <color name="splash_berry">#FF3A112A</color>
+    <color name="splash_opal">#FF221B44</color>
 </resources>

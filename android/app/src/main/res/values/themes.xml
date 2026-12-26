@@ -42,6 +42,27 @@
     <style name="Theme.Madix.Splash.Frost">
         <item name="windowSplashScreenBackground">@color/splash_frost</item>
     </style>
+    <style name="Theme.Madix.Splash.Peach">
+        <item name="windowSplashScreenBackground">@color/splash_peach</item>
+    </style>
+    <style name="Theme.Madix.Splash.Fuchsia">
+        <item name="windowSplashScreenBackground">@color/splash_fuchsia</item>
+    </style>
+    <style name="Theme.Madix.Splash.Honey">
+        <item name="windowSplashScreenBackground">@color/splash_honey</item>
+    </style>
+    <style name="Theme.Madix.Splash.Candy">
+        <item name="windowSplashScreenBackground">@color/splash_candy</item>
+    </style>
+    <style name="Theme.Madix.Splash.Azure">
+        <item name="windowSplashScreenBackground">@color/splash_azure</item>
+    </style>
+    <style name="Theme.Madix.Splash.Berry">
+        <item name="windowSplashScreenBackground">@color/splash_berry</item>
+    </style>
+    <style name="Theme.Madix.Splash.Opal">
+        <item name="windowSplashScreenBackground">@color/splash_opal</item>
+    </style>
 
     <!-- الوضع الأسود في أي تصميم -->
     <style name="Theme.Madix.Splash.Black">

@@ -151,8 +151,10 @@ class DesignColorsTest {
             // الأرقام على الصفحة الملوّنة خلف الرأس
             val hero = board.hero
             if (hero != null) for ((mode, p) in d.modes()) board.head(p)?.let { head ->
-                check("${d.name} $mode، الرأس، نص", hero.palette.text, points(head, to = 0.62f), 7f)
-                check("${d.name} $mode، الرأس، ثانوي", hero.palette.textDim, points(head, to = 0.62f), 4.5f)
+                // الحرير بكل نقاطه كما يُرسم، وما عليه كبطاقاته الملوّنة
+                val ground = if (head.silk != null) ice(p, head).image.dots() else points(head, to = 0.62f)
+                check("${d.name} $mode، الرأس، نص", hero.palette.text, ground, if (head.silk != null) 4.5f else 7f)
+                check("${d.name} $mode، الرأس، ثانوي", hero.palette.textDim, ground, 4.5f)
             }
             val cards = listOfNotNull(board.hero?.let { "المتصلون" to it }) + board.packs(false).mapIndexed { i, r -> "باقة ${i + 1} فاتح" to r } + board.packs(true).mapIndexed { i, r -> "باقة ${i + 1} داكن" to r }
             for ((name, r) in cards) for ((spot, g) in spots(r)) {

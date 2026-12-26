@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.android.ui.theme.LocalPalette
@@ -50,7 +52,7 @@ fun RichCard(
                 .then(if (onClick != null) Modifier.sinks(press) else Modifier)
                 .glass(shape)
                 .clip(shape)
-                .rich(rich)
+                .rich(rich, corner)
                 .then(if (onClick != null) Modifier.tap(press, onClick = onClick) else Modifier)
                 .padding(padding),
         ) {
@@ -60,9 +62,16 @@ fun RichCard(
     }
 }
 
-private fun Modifier.rich(r: Rich): Modifier = drawWithCache {
+private fun Modifier.rich(r: Rich, corner: Dp): Modifier = drawWithCache {
     val painter = RichPainter(r)
     onDrawBehind { painter.draw(this, size) }
+}.rim(r.rim, corner)
+
+/** خط رفيع تدور عليه [colors] حول بطاقة زاويتها [corner] */
+internal fun Modifier.rim(colors: List<Color>, corner: Dp): Modifier = if (colors.size < 2) this else drawWithCache {
+    val line = 1.5.dp.toPx()
+    val ink = Brush.sweepGradient(colors + colors.first(), Offset(size.width / 2, size.height / 2))
+    onDrawBehind { drawRoundRect(ink, Offset(line / 2, line / 2), Size(size.width - line, size.height - line), CornerRadius(corner.toPx() - line / 2), style = Stroke(line)) }
 }
 
 /** تدرّج مائل من أعلى إلى أسفل، وضوء من الزاوية العليا اليمنى وآخر من السفلى اليسرى، ولمعة مائلة، وحبيبات خفيفة */
