@@ -247,7 +247,9 @@ internal fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () 
                 .border(if (on) 2.dp else 1.dp, if (on) c.primary else c.stroke, RoundedCornerShape(14.dp)),
         ) {
             preview()
-            if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).gleam(CircleShape, glow = 0.dp), contentAlignment = Alignment.Center) {
+            // العلامة بلون بطاقة المعاينة الملوّنة، فتفصلها عنها حلقة بيضاء
+            val ring = if (Theme.design.board?.hero != null) Modifier.border(1.5.dp, Color.White, CircleShape) else Modifier
+            if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).gleam(CircleShape, glow = 0.dp).then(ring), contentAlignment = Alignment.Center) {
                 Icon(Lucide.Check, null, tint = c.skin.ink, modifier = Modifier.size(12.dp))
             }
         }
