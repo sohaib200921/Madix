@@ -35,7 +35,7 @@ private val AzureLightSkin = Skin(
 )
 
 private val AzureDarkSkin = Skin(
-    action = listOf(Color(0xFF3A73F2), Color(0xFF1D4ED6)),
+    action = listOf(Color(0xFF336BEE), Color(0xFF1D4ED6)),
     deep = Color(0xFFC6D8FF),
     ground = Color(0xFF24397E),
     cast = Color(0xFF02051A),
@@ -113,11 +113,12 @@ internal val AzureBlack = AzureDark.copy(
     raised = Color(0xFF0E1736),
 )
 
+/** ومجرى التبويبات عليه أخفّ من غيره: كلماته بيضاء صغيرة */
 private val OnLapis = AzureDark.on(
     card = Color(0xFF1C54EA), text = Color.White, dim = Color.White, shade = Color(0xFF1040B8), shadeAlpha = 0.5f,
     pulse = PulseInk(from = Color(0xFF9DBBFF), deep = Color.White, fill = Color(0xFFDDE8FF), core = Color(0xFF1746D8)),
     action = listOf(Color.White, Color(0xFFDDE8FF)),
-)
+).copy(track = Color(0x17D6E2FF))
 private val OnDawn = AzureLight.on(Color(0xFFBCD3FF), Navy, Color(0xFF2B3C66), Color(0xFF143CAA), 0.34f)
 private val OnPaper = AzureLight.on(Color.White, Navy, Color(0xFF4A587C), Color(0xFF143CAA), 0.26f)
 private val OnDusk = AzureDark.on(card = Color(0xFF24397E), text = Color.White, dim = Color(0xFFD8E2FF), shade = Color(0xFF02051A), shadeAlpha = 0.55f)

@@ -167,6 +167,10 @@ class DesignColorsTest {
                 check("${d.name}، $name، $spot، نص", r.palette.text, g, 4.5f)
                 check("${d.name}، $name، $spot، ثانوي", r.palette.textDim, g, 4.5f)
             }
+            // التبويبات داخل البطاقة الملوّنة: كلماتها على مجراها
+            if (board.tabs && hero != null) for ((spot, g) in spots(hero)) {
+                check("${d.name}، التبويبات، $spot", hero.palette.textDim, hero.palette.track.compositeOver(g), 4.5f)
+            }
             // كلمة «باقة» على الأمامية قريبة من ضوء زاويتها
             if (board.pile in listOf(Pile.Deck, Pile.Fan)) for (r in board.packs(false) + board.packs(true)) if (r.silk == null) {
                 check("${d.name}، «باقة» عند الضوء", r.palette.text, r.glow.copy(alpha = r.glow.alpha * 0.48f).compositeOver(r.ramp.first()), 4.5f)
