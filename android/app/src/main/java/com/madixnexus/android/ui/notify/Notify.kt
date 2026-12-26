@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -334,22 +336,39 @@ internal fun PushInvite() {
         open = false
         app.scope.launch { app.session.setPush { it.copy(asked = true) } }
     }
-    GlassDialog(::close) {
-        IconOrb(Lucide.BellRing, c.primary, size = 72.dp)
-        Spacer(Modifier.height(16.dp))
+    // هاتف بالعرض: الثلاثة في سطر، فيبقى الزران ظاهرين بلا تمرير
+    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 520.dp
+    GlassDialog(::close, width = if (low) 540.dp else 380.dp) {
+        if (!low) {
+            IconOrb(Lucide.BellRing, c.primary, size = 72.dp)
+            Spacer(Modifier.height(16.dp))
+        }
         Text("إشعارات شبكتك", style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text("تصلك لحظة حدوثها ولو كان التطبيق مغلقاً", style = Theme.t.body, color = c.textDim, textAlign = TextAlign.Center)
         Spacer(Modifier.height(18.dp))
-        listOf(
+        val kinds = listOf(
             Triple(Lucide.WifiOff, "انقطاع جهاز وعودته", c.danger),
             Triple(Lucide.BatteryCharging, "البطاريات والطاقة", c.warning),
             Triple(Lucide.ShoppingCart, "المبيعات والاشتراكات", c.success),
-        ).forEach { (icon, text, tint) ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconOrb(icon, tint, size = 36.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(text, style = Theme.t.bodyStrong, color = c.text)
+        )
+        if (low) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                kinds.forEach { (icon, text, tint) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconOrb(icon, tint, size = 36.dp)
+                        Spacer(Modifier.height(6.dp))
+                        Text(text, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        } else {
+            kinds.forEach { (icon, text, tint) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconOrb(icon, tint, size = 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(text, style = Theme.t.bodyStrong, color = c.text)
+                }
             }
         }
         Spacer(Modifier.height(18.dp))

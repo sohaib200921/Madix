@@ -13,13 +13,17 @@ import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.push.PushPrefs
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
+import java.time.ZoneOffset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
-import java.time.ZoneOffset
 
 internal val Context.prefs: DataStore<Preferences> by preferencesDataStore("madix")
 
@@ -137,8 +141,17 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         followZone(current.network)
     }
 
-    private suspend fun edit(block: (MutablePreferences) -> Unit) {
-        context.prefs.edit { block(it) }
+    /**
+     * خارج خيط الواجهة: DataStore يكتب بسياق من يطلب، فطلب من خيط الواجهة كان يوقف كل كتابة بعده ما دامت الواجهة مشغولة.
+     * واحداً بعد واحد: تغييران متتاليان يُحفظان بترتيبهما.
+     */
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+
+    /** لما يُبنى على قيمته السابقة: ضغطتان سريعتان لا تمحو إحداهما الأخرى */
+    private val turn = Mutex()
+
+    private suspend fun edit(block: (MutablePreferences) -> Unit) = withContext(writes) {
+        val _ = context.prefs.edit { block(it) }
     }
 
     /**
@@ -248,14 +261,14 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(design = day, designNight = other) }
     }
 
-    suspend fun setDesignFav(key: String, on: Boolean) {
+    suspend fun setDesignFav(key: String, on: Boolean) = turn.withLock {
         val next = current.designFav.let { if (on) it + key else it - key }
         edit { it[K.designFav] = next.joinToString(",") }
         _state.update { it.copy(designFav = next) }
     }
 
-    suspend fun setDesignSeen(key: String) {
-        if (key in current.designSeen) return
+    suspend fun setDesignSeen(key: String) = turn.withLock {
+        if (key in current.designSeen) return@withLock
         val next = current.designSeen + key
         edit { it[K.designSeen] = next.joinToString(",") }
         _state.update { it.copy(designSeen = next) }
@@ -306,7 +319,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         _state.update { it.copy(controlSound = on) }
     }
 
-    suspend fun setPush(change: (PushPrefs) -> PushPrefs) {
+    suspend fun setPush(change: (PushPrefs) -> PushPrefs) = turn.withLock {
         val next = change(current.push)
         edit {
             it[K.push] = AppJson.encodeToString(PushPrefs.serializer(), next)

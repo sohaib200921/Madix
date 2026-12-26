@@ -1,0 +1,2020 @@
+From a70dc4ec236d46c77f279df530d206f30e290f2d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 15:55:46 +0000
+Subject: [PATCH 1/3] 2.12.0: notifications from this server, home screen
+ numbers, passkeys
+
+---
+ app/Controllers/AccountController.php     |  13 +-
+ app/Controllers/AdminController.php       |   1 +
+ app/Controllers/EmployeeController.php    |   7 +
+ app/Controllers/MobileAuthController.php  |   7 +
+ app/Controllers/MobileController.php      |  30 +-
+ app/Controllers/MobilePhoneController.php | 195 ++++++++++++
+ app/Core/Kernel.php                       |   2 +-
+ app/Core/Migrator.php                     |   6 +-
+ app/Lang/en.php                           |   9 +
+ app/Platform/Recovery.php                 |   1 +
+ app/Services/Notifier.php                 |   4 +
+ app/Services/Passkeys.php                 | 351 ++++++++++++++++++++++
+ app/Services/Push.php                     | 234 +++++++++++++++
+ app/Services/PushLine.php                 |  90 ++++++
+ app/Services/SalesService.php             |   5 +-
+ app/Support/Cbor.php                      |  99 ++++++
+ app/Views/account/show.php                |  19 ++
+ app/Views/server/index.php                |   3 +-
+ app/bootstrap.php                         |   2 +-
+ app/routes.php                            |  16 +
+ app/routes_platform.php                   |   5 +
+ cli/push.php                              | 213 +++++++++++++
+ database/schema.sql                       |  20 ++
+ deploy/vps/agent.php                      |   6 +
+ deploy/vps/install.sh                     | 100 +++++-
+ deploy/vps/madix.sh                       |   9 +-
+ 26 files changed, 1426 insertions(+), 21 deletions(-)
+ create mode 100644 app/Controllers/MobilePhoneController.php
+ create mode 100644 app/Services/Passkeys.php
+ create mode 100644 app/Services/Push.php
+ create mode 100644 app/Services/PushLine.php
+ create mode 100644 app/Support/Cbor.php
+ create mode 100644 cli/push.php
+
+diff --git a/app/Controllers/AccountController.php b/app/Controllers/AccountController.php
+index 0fc812a..f0cbe32 100644
+--- a/app/Controllers/AccountController.php
++++ b/app/Controllers/AccountController.php
+@@ -15,6 +15,7 @@ use App\Services\ContactChange;
+ use App\Services\TelegramActions;
+ use App\Services\TelegramStaff;
+ use App\Services\Totp;
++use App\Services\Passkeys;
+ use App\Services\TrustedDevices;
+ use App\Services\TwoFactor;
+ 
+@@ -29,6 +30,7 @@ final class AccountController extends Controller
+         );
+         $permissions = Auth::permissions();
+         $devices = TrustedDevices::list((int) $user['id']);
++        $passkeys = Passkeys::list((int) $user['id']);
+         $setup = Session::get('totp_setup');
+         $twoFactor = [
+             'enabled'  => TwoFactor::enabled($user),
+@@ -39,7 +41,7 @@ final class AccountController extends Controller
+         ];
+         $twoFactor['uri'] = $twoFactor['setup'] !== null ? Totp::uri($twoFactor['setup'], (string) $user['username'], (string) Settings::get('general.network_name', \App\Core\Brand::NAME)) : null;
+         $telegram = self::telegramState((int) $user['id']);
+-        return view('account/show', compact('user', 'logins', 'permissions', 'devices', 'twoFactor', 'telegram'));
++        return view('account/show', compact('user', 'logins', 'permissions', 'devices', 'passkeys', 'twoFactor', 'telegram'));
+     }
+ 
+     // ------------------------------------------------------------------
+@@ -155,6 +157,7 @@ final class AccountController extends Controller
+         if (isset($update['session_version'])) {
+             Session::set('session_version', $update['session_version']);
+             TrustedDevices::revokeAll((int) $user['id']);
++            Passkeys::deleteAll((int) $user['id']);
+             Audit::log('employee.update', 'تغيير كلمة مرور الحساب', 'employee', (int) $user['id']);
+         }
+         return $this->ok('تم حفظ بيانات الحساب.', '/account');
+@@ -202,6 +205,14 @@ final class AccountController extends Controller
+         return $this->ok('تم إلغاء الجهاز.', '/account');
+     }
+ 
++    /** حذف مفتاح دخول بالبصمة أُنشئ من التطبيق (هاتف ضاع مثلاً) */
++    public function passkeyDelete(Request $request, int $id): Response
++    {
++        $this->notFoundUnless(Passkeys::delete((int) Auth::id(), $id));
++        Audit::log('employee.device', 'حذف مفتاح دخول بالبصمة', 'employee', (int) Auth::id());
++        return $this->ok('تم حذف مفتاح الدخول.', '/account');
++    }
++
+     // ------------------------------------------------------------------
+     // ربط تيليجرام لأوامر التنفيذ
+     // ------------------------------------------------------------------
+diff --git a/app/Controllers/AdminController.php b/app/Controllers/AdminController.php
+index 59817f3..9ea0685 100644
+--- a/app/Controllers/AdminController.php
++++ b/app/Controllers/AdminController.php
+@@ -398,6 +398,7 @@ final class AdminController extends Controller
+             throw new HttpException(404);
+         }
+         $pdo->prepare('UPDATE employee_devices SET revoked_at = ? WHERE employee_id = ? AND revoked_at IS NULL')->execute([now(), $request->int('employee_id')]);
++        \App\Services\Passkeys::purge($pdo, $request->int('employee_id'));
+         Platform::log($id, 'admin', 'tenant.password', 'تعيين كلمة مرور جديدة لمستخدم #' . $request->int('employee_id'), AdminAuth::user()['name']);
+         return $this->ok('تم تعيين كلمة المرور.', '/admin/tenants/' . $id);
+     }
+diff --git a/app/Controllers/EmployeeController.php b/app/Controllers/EmployeeController.php
+index 119040b..5e72f78 100644
+--- a/app/Controllers/EmployeeController.php
++++ b/app/Controllers/EmployeeController.php
+@@ -11,6 +11,8 @@ use App\Core\Request;
+ use App\Core\Response;
+ use App\Permissions;
+ use App\Services\ContactChange;
++use App\Services\Passkeys;
++use App\Services\TrustedDevices;
+ 
+ final class EmployeeController extends Controller
+ {
+@@ -114,6 +116,11 @@ final class EmployeeController extends Controller
+                 $update['session_version'] = (int) $emp['session_version'] + 1;
+             }
+             DB::update('employees', $update, 'id = ?', [$emp['id']]);
++            if ($password !== '') {
++                // كلمة مرور جديدة تلغي كل دخول محفوظ: الأجهزة الموثوقة ومفاتيح البصمة
++                TrustedDevices::revokeAll((int) $emp['id']);
++                Passkeys::deleteAll((int) $emp['id']);
++            }
+         });
+         Audit::log('employee.update', 'تعديل بيانات الموظف ' . $data['name'], 'employee', (int) $emp['id']);
+         return $this->ok('تم حفظ التعديلات.', '/employees');
+diff --git a/app/Controllers/MobileAuthController.php b/app/Controllers/MobileAuthController.php
+index f95f1e3..e19a4fb 100644
+--- a/app/Controllers/MobileAuthController.php
++++ b/app/Controllers/MobileAuthController.php
+@@ -15,6 +15,7 @@ use App\Core\Settings;
+ use App\Core\Tenant;
+ use App\Core\Throttle;
+ use App\Services\ContactChange;
++use App\Services\Passkeys;
+ use App\Services\Prefs;
+ use App\Services\TelegramActions;
+ use App\Services\TelegramStaff;
+@@ -194,6 +195,11 @@ final class MobileAuthController extends Controller
+             ],
+             'sessions' => $tokens,
+             'trusted' => $trusted,
++            // مفاتيح الدخول بالبصمة على أي هاتف
++            'passkeys' => Passkeys::available() ? array_map(static fn ($p) => [
++                'id' => (int) $p['id'], 'name' => (string) $p['name'], 'synced' => (bool) $p['synced'],
++                'created_at' => $p['created_at'], 'last_used_at' => $p['last_used_at'], 'last_ip' => $p['last_ip'],
++            ], Passkeys::list((int) $emp['id'])) : null,
+             'logins' => $logins,
+             'telegram' => self::telegram((int) $emp['id']),
+         ]);
+@@ -266,6 +272,7 @@ final class MobileAuthController extends Controller
+         if ($changed) {
+             // تغيير كلمة المرور يُخرج كل الأجهزة، ويبقى هذا الجهاز داخلاً برمز جديد
+             TrustedDevices::revokeAll((int) $emp['id']);
++            Passkeys::deleteAll((int) $emp['id']);
+             Audit::log('employee.update', 'تغيير كلمة مرور الحساب من تطبيق الجوال', 'employee', (int) $emp['id']);
+             $fresh = DB::row('SELECT * FROM employees WHERE id = ?', [$emp['id']]);
+             $current = AppTokens::current();
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index c46c811..dcb1640 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -29,7 +29,7 @@ final class MobileController extends Controller
+         'biometric', 'account', 'networks', 'undo', 'search', 'power', 'outages', 'maintenance', 'expenses', 'usage', 'net_devices',
+         'audit', 'jobs', 'employees', 'monitor', 'distributors', 'areas', 'plans', 'history', 'ping', 'map', 'assistant',
+         'routers_admin', 'sites', 'cables', 'cards_admin', 'module_settings', 'hotspot_admin', 'telegram', 'system_settings', 'gdrive',
+-        'smart_import', 'map_tools', 'page_preview',
++        'smart_import', 'map_tools', 'page_preview', 'push', 'widget',
+     ];
+ 
+     /** الأقسام المدعومة مع ما يتوقف على إعداد هذا الخادم (الأنفاق الآمنة، وصفحة الخادم) */
+@@ -43,6 +43,8 @@ final class MobileController extends Controller
+             // ميزات المنصة داخل نظام الزبون: الاشتراك والدعم، ورسائل المشتركين حين يعمل بوت المنصة
+             \App\Core\Platform::enabled() && \App\Core\Tenant::current() !== null ? ['billing', 'support'] : [],
+             InboxController::available() ? ['inbox'] : [],
++            // مفاتيح الدخول بالبصمة: تحتاج نطاقاً بـ https
++            \App\Services\Passkeys::available() ? ['passkeys'] : [],
+             // صفحات 2.7.0 في التطبيق (2.8.0)، ومسارات الشبكة ومركز المتابعة بعد تفعيلها للشبكة
+             MobileFleetController::features()
+         );
+@@ -281,16 +283,7 @@ final class MobileController extends Controller
+             }
+         }
+ 
+-        [$mScope, $mParams] = Auth::routerScope('m.router_id');
+-        $online24 = DB::rows(
+-            "SELECT x.h, ROUND(SUM(x.users)) AS users FROM (
+-                SELECT m.router_id, DATE_FORMAT(m.created_at, '%Y-%m-%d %H:00') AS h,
+-                       AVG(COALESCE(m.active_hotspot, 0) + COALESCE(m.active_ppp, 0)) AS users
+-                FROM router_metrics m WHERE m.created_at >= ? AND m.online = 1" . $mScope . "
+-                GROUP BY m.router_id, h
+-             ) x GROUP BY x.h ORDER BY x.h",
+-            array_merge([date('Y-m-d H:i:s', time() - 86400)], $mParams)
+-        );
++        $online24 = self::online24();
+ 
+         $routers = DB::rows(
+             "SELECT r.id, r.name, r.status, r.cpu_load, r.memory_total, r.memory_free, r.active_hotspot, r.active_ppp, r.last_seen_at
+@@ -311,6 +304,21 @@ final class MobileController extends Controller
+         ]);
+     }
+ 
++    /** المتصلون في كل ساعة من آخر 24 ساعة، على أجهزة الموظف */
++    public static function online24(): array
++    {
++        [$scope, $params] = Auth::routerScope('m.router_id');
++        return DB::rows(
++            "SELECT x.h, ROUND(SUM(x.users)) AS users FROM (
++                SELECT m.router_id, DATE_FORMAT(m.created_at, '%Y-%m-%d %H:00') AS h,
++                       AVG(COALESCE(m.active_hotspot, 0) + COALESCE(m.active_ppp, 0)) AS users
++                FROM router_metrics m WHERE m.created_at >= ? AND m.online = 1" . $scope . "
++                GROUP BY m.router_id, h
++             ) x GROUP BY x.h ORDER BY x.h",
++            array_merge([date('Y-m-d H:i:s', time() - 86400)], $params)
++        );
++    }
++
+     /** لوحة التحكم حسب حالة الشبكة (كما في الموقع): التفضيل وسطر التنبيه، null حين لا تنطبق */
+     private static function focus(bool $financial): ?array
+     {
+diff --git a/app/Controllers/MobilePhoneController.php b/app/Controllers/MobilePhoneController.php
+new file mode 100644
+index 0000000..55308f4
+--- /dev/null
++++ b/app/Controllers/MobilePhoneController.php
+@@ -0,0 +1,195 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Controllers;
++
++use App\Core\AppTokens;
++use App\Core\Audit;
++use App\Core\Auth;
++use App\Core\Cache;
++use App\Core\DB;
++use App\Core\Platform;
++use App\Core\Request;
++use App\Core\Response;
++use App\Core\Settings;
++use App\Core\Tenant;
++use App\Core\Throttle;
++use App\Services\Passkeys;
++use App\Services\Push;
++use App\Services\TwoFactor;
++
++/**
++ * ما يصل تطبيق الجوال بهاتفه: الإشعارات، وبطاقات الشاشة الرئيسية، ومفاتيح الدخول بالبصمة.
++ */
++final class MobilePhoneController extends Controller
++{
++    // ------------------------------------------------------------------
++    // الإشعارات
++    // ------------------------------------------------------------------
++
++    public function pushOpen(Request $request): Response
++    {
++        return json_response(['ok' => true] + Push::open($request));
++    }
++
++    public function pushInbox(Request $request): Response
++    {
++        return json_response(['ok' => true] + Push::inbox($request));
++    }
++
++    public function pushTest(Request $request): Response
++    {
++        if (!Throttle::rate('push-test:' . (int) Auth::id(), 10, 600)) {
++            return json_response(['ok' => false, 'message' => 'محاولات كثيرة. حاول بعد قليل.'], 429);
++        }
++        return json_response(['ok' => true, 'live' => Push::test()]);
++    }
++
++    // ------------------------------------------------------------------
++    // بطاقات الشاشة الرئيسية: أرقام قليلة في طلب واحد خفيف
++    // ------------------------------------------------------------------
++
++    public function widget(Request $request): Response
++    {
++        $data = Cache::remember('phone.widget', [date('Y-m-d')], [], static fn () => self::numbers(), 20);
++        return json_response(['ok' => true, 'time' => time(), 'network' => Settings::networkName()] + $data);
++    }
++
++    private static function numbers(): array
++    {
++        $people = can('sessions.view') || can('dashboard.view');
++        $devices = can('routers.view') || can('dashboard.view');
++        $money = can('reports.financial') || can('sales.view');
++        $out = ['people' => null, 'devices' => null, 'sales' => null];
++        if ($people) {
++            [$scope, $params] = Auth::routerScope('s.router_id', true);
++            $s = DB::row("SELECT COUNT(*) AS n, SUM(s.service = 'hotspot') AS hs, SUM(s.service = 'ppp') AS ppp FROM sessions s WHERE s.stopped_at IS NULL" . $scope, $params);
++            $out['people'] = [
++                'online' => (int) $s['n'], 'hotspot' => (int) $s['hs'], 'ppp' => (int) $s['ppp'],
++                'day' => array_map(static fn ($r) => ['hour' => substr((string) $r['h'], 11, 2), 'value' => (int) $r['users']], MobileController::online24()),
++            ];
++        }
++        if ($devices) {
++            [$scope, $params] = Auth::routerScope('r.id');
++            $rows = DB::rows("SELECT r.name, r.status, r.last_seen_at FROM routers r WHERE r.is_active = 1" . $scope . " ORDER BY r.status = 'online', r.last_seen_at DESC, r.name", $params);
++            $down = array_values(array_filter($rows, static fn ($r) => $r['status'] !== 'online'));
++            $out['devices'] = [
++                'total' => count($rows), 'online' => count($rows) - count($down),
++                'down' => array_map(static fn ($r) => ['name' => (string) $r['name'], 'since' => $r['last_seen_at']], array_slice($down, 0, 4)),
++            ];
++        }
++        if ($money) {
++            $s = DB::row("SELECT COALESCE(SUM(total), 0) AS total, COUNT(*) AS n FROM sales WHERE status = 'completed' AND created_at >= ?", [date('Y-m-d 00:00:00')]);
++            // أمس حتى هذه الساعة: مقارنة عادلة في منتصف اليوم
++            $y = (float) DB::value(
++                "SELECT COALESCE(SUM(total), 0) FROM sales WHERE status = 'completed' AND created_at >= ? AND created_at < ?",
++                [date('Y-m-d 00:00:00', strtotime('-1 day')), date('Y-m-d H:i:s', strtotime('-1 day'))]
++            );
++            $out['sales'] = ['total' => round((float) $s['total'], 2), 'count' => (int) $s['n'], 'yesterday' => round($y, 2), 'currency' => (string) Settings::get('general.currency', '₪')];
++        }
++        return $out;
++    }
++
++    // ------------------------------------------------------------------
++    // مفاتيح الدخول: من حساب الموظف
++    // ------------------------------------------------------------------
++
++    /** إنشاء مفتاح يحتاج كلمة المرور: المفتاح يصبح بديلاً عنها على أي هاتف */
++    public function passkeyOptions(Request $request): Response
++    {
++        $emp = Auth::user();
++        if (!Passkeys::available()) {
++            return json_response(['ok' => false, 'message' => 'الدخول بالبصمة على هاتف جديد غير متاح على هذا الخادم.'], 422);
++        }
++        $key = 'passkey-new:' . $emp['id'];
++        if (Throttle::lockedFor($key) > 0) {
++            return json_response(['ok' => false, 'message' => 'محاولات كثيرة. حاول بعد قليل.'], 429);
++        }
++        if (!password_verify((string) $request->input('password', ''), (string) $emp['password_hash'])) {
++            Throttle::fail($key, 6, 900, 900);
++            return json_response(['ok' => false, 'errors' => ['password' => 'كلمة المرور غير صحيحة.'], 'message' => 'كلمة المرور غير صحيحة.'], 422);
++        }
++        Throttle::clear($key);
++        return json_response(['ok' => true] + Passkeys::creation($emp));
++    }
++
++    public function passkeyStore(Request $request): Response
++    {
++        $emp = Auth::user();
++        $device = $request->str('device');
++        $r = Passkeys::store($emp, (string) $request->input('flow', ''), $request->arr('credential'), $device, $request->ip());
++        if (!$r['ok']) {
++            return json_response($r, 422);
++        }
++        Audit::log('employee.device', 'إضافة مفتاح دخول بالبصمة من ' . ($device ?: 'هاتف'), 'employee', (int) $emp['id']);
++        return json_response(['ok' => true, 'id' => $r['id'], 'message' => 'صار بإمكانك الدخول ببصمتك على أي هاتف عليه حسابك.']);
++    }
++
++    public function passkeyDelete(Request $request, int $id): Response
++    {
++        $emp = Auth::user();
++        if (!Passkeys::delete((int) $emp['id'], $id)) {
++            return json_response(['ok' => false, 'message' => 'المفتاح غير موجود.'], 404);
++        }
++        Audit::log('employee.device', 'حذف مفتاح دخول بالبصمة', 'employee', (int) $emp['id']);
++        return json_response(['ok' => true, 'message' => 'تم حذف مفتاح الدخول.', 'known' => Passkeys::known((int) $emp['id'])]);
++    }
++
++    // ------------------------------------------------------------------
++    // الدخول بمفتاح: من جذر الخادم، والمفتاح نفسه يدل على الشبكة
++    // ------------------------------------------------------------------
++
++    public function passkeyRequest(Request $request): Response
++    {
++        if (!Passkeys::available()) {
++            return json_response(['ok' => false, 'message' => 'الدخول بالبصمة غير متاح على هذا الخادم.'], 422);
++        }
++        if (!Throttle::rate('passkey-ask:' . $request->ip(), 60, 600)) {
++            return json_response(['ok' => false, 'message' => 'محاولات كثيرة. حاول بعد قليل.'], 429);
++        }
++        return json_response(['ok' => true] + Passkeys::request());
++    }
++
++    public function passkeyLogin(Request $request): Response
++    {
++        if (!Throttle::rate('passkey-in:' . $request->ip(), 30, 600)) {
++            return json_response(['ok' => false, 'message' => 'محاولات كثيرة. حاول بعد قليل.'], 429);
++        }
++        $credential = $request->arr('credential');
++        $who = Passkeys::whose($credential);
++        if ($who === null || !Passkeys::available()) {
++            return json_response(['ok' => false, 'message' => 'هذا المفتاح لا يخص Madix Nexus.'], 422);
++        }
++        if (Platform::enabled()) {
++            $tenant = Platform::row('SELECT * FROM tenants WHERE id = ?', [$who[0]]);
++            if (!$tenant) {
++                return json_response(['ok' => false, 'gone' => true, 'message' => 'هذا المفتاح لم يعد مرتبطاً بالحساب. سجّل الدخول بكلمة المرور.'], 422);
++            }
++            if (!Tenant::usable($tenant)) {
++                return json_response(['ok' => false, 'message' => 'الخدمة متوقفة مؤقتاً لهذه الشبكة.'], 403);
++            }
++            MobileAuthController::enterTenant($tenant);
++        }
++        $r = Passkeys::verify((string) $request->input('flow', ''), $credential, $request->ip());
++        if (!$r['ok']) {
++            return json_response($r, 422);
++        }
++        // المفتاح خطوتان في واحدة (الهاتف نفسه وبصمة صاحبه)، فلا يُطلب معه رمز تطبيق المصادقة
++        $emp = $r['employee'];
++        if (TwoFactor::mustEnroll($emp) && !TwoFactor::enabled($emp)) {
++            return json_response(['ok' => false, 'message' => 'صاحب الشبكة يطلب تفعيل التحقق بخطوتين قبل الدخول.'], 422);
++        }
++        $device = $request->str('device');
++        $token = AppTokens::issue($emp, $device, $request->str('platform', 'android'), $request->ip());
++        DB::update('employees', ['last_login_at' => now(), 'last_login_ip' => $request->ip()], 'id = ?', [$emp['id']]);
++        Auth::actingAs($emp);
++        Audit::log('auth.login', 'تسجيل دخول بمفتاح البصمة من تطبيق الجوال', 'employee', (int) $emp['id'], ['device' => $device], (int) $emp['id']);
++        return json_response(['ok' => true, 'token' => $token, 'tenant' => Tenant::slug()] + MobileController::identity($request, $emp));
++    }
++
++    /** ‎/.well-known/assetlinks.json: يقرؤه نظام أندرويد ليثق بأن التطبيق وهذا النطاق لصاحب واحد */
++    public function assetLinks(Request $request): Response
++    {
++        return json_response(Passkeys::assetLinks(), 200, ['Cache-Control' => 'public, max-age=3600']);
++    }
++}
+diff --git a/app/Core/Kernel.php b/app/Core/Kernel.php
+index adfae2a..f98d1cd 100644
+--- a/app/Core/Kernel.php
++++ b/app/Core/Kernel.php
+@@ -8,7 +8,7 @@ use Throwable;
+ final class Kernel
+ {
+     /** مسارات عامة بلا جلسة (واجهات Hot Spot وجهاز MikroTik والمهام المجدولة) */
+-    private const STATELESS = ['/api/hotspot', '/api/router', '/api/app', '/api/whatsapp', '/api/bot', '/api/rum', '/cron', '/hotspot/sdk', '/health'];
++    private const STATELESS = ['/api/hotspot', '/api/router', '/api/app', '/api/whatsapp', '/api/bot', '/api/rum', '/.well-known', '/cron', '/hotspot/sdk', '/health'];
+ 
+     /** صفحات لا تُحفظ في المتصفح إطلاقاً: الدخول، والحساب (التحقق بخطوتين ورموز الاسترجاع)، والإعدادات، والتثبيت */
+     private const NO_STORE = '#^/(login|account|settings|install|signup|app|forgot|reset|verify|auth|admin/(login|account|security|settings|team|ai|mail|sms|bot|cookies|server|billing))(/|$)#';
+diff --git a/app/Core/Migrator.php b/app/Core/Migrator.php
+index 4f168ac..82d9c0d 100644
+--- a/app/Core/Migrator.php
++++ b/app/Core/Migrator.php
+@@ -12,7 +12,7 @@ use Throwable;
+ final class Migrator
+ {
+     /** نسخة البنية التي تتوقعها الشيفرة الحالية */
+-    public const VERSION = 39;
++    public const VERSION = 40;
+ 
+     private static bool $checked = false;
+ 
+@@ -269,6 +269,10 @@ final class Migrator
+                 // فلترة المحتوى (الشبكة الآمنة): مطفأة على كل جهاز حتى يشغّلها صاحب الشبكة
+                 self::createTables(['router_filters']);
+                 break;
++            case 40:
++                // مفاتيح الدخول بالبصمة (passkeys)
++                self::createTables(['employee_passkeys']);
++                break;
+             case 39:
+                 self::createTables(["incident_jobs", "service_complaints", "field_reports", "restore_checks"]);
+                 break;
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index e6f87ed..01fe88a 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -6913,4 +6913,13 @@ return [
+     'رمز تنزيل التطبيق' => 'App download code',
+     'رمز التحقق بالبريد: استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد، وتنزيل التطبيق' => 'Email verification code: password recovery, phone or email change, and app download',
+     'نسخ الرابط' => 'Copy link',
++    'إشعارات الهواتف' => 'Phone notifications',
++    'توقف سيرفر User Manager' => 'User Manager server down',
++    'عودة سيرفر User Manager' => 'User Manager server back',
++    'البصمة على أي هاتف' => 'Fingerprint on any phone',
++    'حذف مفتاح الدخول بالبصمة؟' => 'Delete this fingerprint passkey?',
++    'تم حذف مفتاح الدخول.' => 'The passkey was deleted.',
++    'حذف مفتاح دخول بالبصمة' => 'Fingerprint passkey deleted',
++    'إضافة مفتاح دخول بالبصمة من' => 'Fingerprint passkey added from',
++    'تسجيل دخول بمفتاح البصمة من تطبيق الجوال' => 'Signed in with a passkey from the mobile app',
+ ];
+diff --git a/app/Platform/Recovery.php b/app/Platform/Recovery.php
+index 0489f90..85a533a 100644
+--- a/app/Platform/Recovery.php
++++ b/app/Platform/Recovery.php
+@@ -131,6 +131,7 @@ final class Recovery
+                 $pdo = Tenant::pdo($m['tenant']);
+                 $pdo->prepare('UPDATE employees SET password_hash = ?, session_version = session_version + 1, updated_at = ? WHERE id = ?')->execute([$hash, now(), $m['emp']['id']]);
+                 $pdo->prepare('UPDATE employee_devices SET revoked_at = ? WHERE employee_id = ? AND revoked_at IS NULL')->execute([now(), $m['emp']['id']]);
++                \App\Services\Passkeys::purge($pdo, (int) $m['emp']['id']);
+                 Platform::log((int) $m['tenant']['id'], 'tenant', 'tenant.password_reset', 'استعادة كلمة المرور برمز ' . $by . ' للمستخدم ' . $m['emp']['username'], (string) $m['emp']['username']);
+                 $n++;
+             } catch (Throwable $e) {
+diff --git a/app/Services/Notifier.php b/app/Services/Notifier.php
+index 963a278..7d95bcc 100644
+--- a/app/Services/Notifier.php
++++ b/app/Services/Notifier.php
+@@ -34,6 +34,8 @@ final class Notifier
+         'messages'     => 'رسائل المشتركين',
+         'bills'        => 'الفواتير والعقود',
+         'lines'        => 'خطوط الإنترنت',
++        'radius_down'  => 'توقف سيرفر User Manager',
++        'radius_up'    => 'عودة سيرفر User Manager',
+     ];
+ 
+     /**
+@@ -69,6 +71,8 @@ final class Notifier
+                 'is_read'    => 0,
+                 'created_at' => now(),
+             ]);
++            // هواتف الشبكة: كل هاتف يأخذ ما له بصلاحيات صاحبه
++            Push::ring('alert', $type);
+             if ($telegram) {
+                 self::telegram("<b>" . htmlspecialchars($title) . "</b>" . ($message ? "\n" . htmlspecialchars($message) : ''));
+             }
+diff --git a/app/Services/Passkeys.php b/app/Services/Passkeys.php
+new file mode 100644
+index 0000000..46115b7
+--- /dev/null
++++ b/app/Services/Passkeys.php
+@@ -0,0 +1,351 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\Config;
++use App\Core\DB;
++use App\Core\FlowToken;
++use App\Core\Platform;
++use App\Core\Settings;
++use App\Core\Tenant;
++use App\Core\Throttle;
++use App\Support\Cbor;
++use PDO;
++use Throwable;
++
++/**
++ * مفاتيح الدخول (passkeys / WebAuthn): دخول التطبيق ببصمة الهاتف بلا كلمة مرور، على هذا الهاتف وأي هاتف جديد
++ * بحساب صاحبه. المفتاح الخاص يبقى في مدير كلمات المرور على الهاتف، والخادم يحفظ المفتاح العام فقط.
++ *
++ * المفتاح مربوط بنطاق المنصة (rpId) وبتوقيع التطبيق نفسه (assetlinks.json)، فلا يعمل في تطبيق أو موقع آخر.
++ * الجدول employee_passkeys في قاعدة الشبكة، ومعرّف المستخدم داخل المفتاح يدل على الشبكة والموظف.
++ */
++final class Passkeys
++{
++    /** تطبيق أندرويد: اسم الحزمة، وبصمة شهادة توقيعه SHA-256 */
++    public const PACKAGE = 'com.madixnexus.android';
++    public const CERT = 'a32190942ffc4d507b97180fff3995dbd385bac0c3efe06405288af6cdb043ac';
++
++    public const MAX = 10;
++    private const SECONDS = 300;
++    private const CREATE = 'passkey-create';
++    private const LOGIN = 'passkey-login';
++    private const NO = 'تعذّر التحقق من البصمة. حاول مرة أخرى.';
++
++    /** نطاق المفاتيح: نطاق المنصة، أو null حيث لا تعمل المفاتيح (عنوان رقمي أو بلا https) */
++    public static function rpId(): ?string
++    {
++        $fixed = (string) Config::get('passkeys.rp', '');
++        if ($fixed !== '') {
++            return $fixed;
++        }
++        $url = parse_url(Platform::enabled() ? Platform::rootUrl() : (string) Config::get('app.url', ''));
++        $host = strtolower((string) ($url['host'] ?? ''));
++        return ($url['scheme'] ?? '') === 'https' && str_contains($host, '.') && !filter_var($host, FILTER_VALIDATE_IP) ? $host : null;
++    }
++
++    public static function available(): bool
++    {
++        return self::rpId() !== null && function_exists('openssl_verify');
++    }
++
++    /** بصمات شهادات التطبيق المقبولة (وقد تُضاف أخرى في ملف الإعداد: passkeys.certs) */
++    private static function certs(): array
++    {
++        return array_values(array_unique(array_merge([self::CERT], array_map('strtolower', array_filter((array) Config::get('passkeys.certs', []), 'is_string')))));
++    }
++
++    /** ملف ‎/.well-known/assetlinks.json: يثبت لأندرويد أن هذا التطبيق وهذا النطاق لصاحب واحد */
++    public static function assetLinks(): array
++    {
++        $packages = array_merge([self::PACKAGE], array_filter((array) Config::get('passkeys.packages', []), 'is_string'));
++        return array_map(static fn (string $p) => [
++            'relation' => ['delegate_permission/common.get_login_creds', 'delegate_permission/common.handle_all_urls'],
++            'target' => [
++                'namespace' => 'android_app',
++                'package_name' => $p,
++                'sha256_cert_fingerprints' => array_map(static fn (string $c) => strtoupper(implode(':', str_split($c, 2))), self::certs()),
++            ],
++        ], array_values(array_unique($packages)));
++    }
++
++    // ------------------------------------------------------------------
++    // الترميز
++    // ------------------------------------------------------------------
++
++    public static function b64(string $bin): string
++    {
++        return rtrim(strtr(base64_encode($bin), '+/', '-_'), '=');
++    }
++
++    private static function unb64(mixed $text): string
++    {
++        return is_string($text) && strlen($text) <= 20000 && preg_match('/^[A-Za-z0-9_-]*={0,2}$/', $text) ? (string) base64_decode(strtr(rtrim($text, '='), '-_', '+/')) : '';
++    }
++
++    /** معرّف المستخدم داخل المفتاح: الشبكة والموظف، بلا اسم ولا رقم */
++    private static function handle(int $tenant, int $employee): string
++    {
++        return $tenant . '.' . $employee;
++    }
++
++    /** @return array{0:int, 1:int}|null */
++    private static function readHandle(string $handle): ?array
++    {
++        return preg_match('/^(\d{1,9})\.(\d{1,9})$/', $handle, $m) ? [(int) $m[1], (int) $m[2]] : null;
++    }
++
++    // ------------------------------------------------------------------
++    // إنشاء مفتاح
++    // ------------------------------------------------------------------
++
++    /** طلب إنشاء مفتاح للموظف الحالي بصيغة WebAuthn التي يفهمها نظام أندرويد */
++    public static function creation(array $emp): array
++    {
++        $challenge = random_bytes(32);
++        $tenant = Tenant::id() ?? 0;
++        return [
++            'flow' => FlowToken::make(self::CREATE, ['c' => self::b64($challenge), 'n' => $tenant, 'e' => (int) $emp['id']], self::SECONDS),
++            'options' => [
++                'challenge' => self::b64($challenge),
++                'rp' => ['id' => self::rpId(), 'name' => 'Madix Nexus'],
++                'user' => [
++                    'id' => self::b64(self::handle($tenant, (int) $emp['id'])),
++                    'name' => (string) $emp['username'],
++                    'displayName' => (string) $emp['username'] . ' · ' . Settings::networkName(),
++                ],
++                'pubKeyCredParams' => [['type' => 'public-key', 'alg' => -7], ['type' => 'public-key', 'alg' => -257]],
++                'timeout' => self::SECONDS * 1000,
++                'attestation' => 'none',
++                'authenticatorSelection' => ['residentKey' => 'required', 'requireResidentKey' => true, 'userVerification' => 'required'],
++                'excludeCredentials' => array_map(
++                    static fn (array $r) => ['type' => 'public-key', 'id' => (string) $r['credential_id']],
++                    DB::rows('SELECT credential_id FROM employee_passkeys WHERE employee_id = ?', [$emp['id']])
++                ),
++            ],
++        ];
++    }
++
++    /** حفظ المفتاح الجديد @return array{ok:bool, message?:string, id?:int} */
++    public static function store(array $emp, string $flow, array $credential, string $device, string $ip): array
++    {
++        $f = FlowToken::open(self::CREATE, $flow);
++        if ($f === null || (int) $f['e'] !== (int) $emp['id'] || (int) $f['n'] !== (Tenant::id() ?? 0) || !self::once((string) $f['c'])) {
++            return ['ok' => false, 'message' => 'انتهت مهلة الطلب. حاول مرة أخرى.'];
++        }
++        try {
++            $r = (array) ($credential['response'] ?? []);
++            self::client(self::unb64($r['clientDataJSON'] ?? ''), 'webauthn.create', (string) $f['c']);
++            [$att] = Cbor::first(self::unb64($r['attestationObject'] ?? ''));
++            $a = self::authenticator(is_array($att) ? (string) ($att['authData'] ?? '') : '', true);
++            $pem = self::pem($a['key']);
++        } catch (Throwable $e) {
++            log_message('warning', 'passkey create: ' . $e->getMessage());
++            return ['ok' => false, 'message' => self::NO];
++        }
++        $id = self::b64($a['id']);
++        if ((int) DB::value('SELECT COUNT(*) FROM employee_passkeys WHERE employee_id = ?', [$emp['id']]) >= self::MAX) {
++            return ['ok' => false, 'message' => 'لديك ' . self::MAX . ' مفاتيح دخول. احذف مفتاحاً لا تستعمله ثم أعد المحاولة.'];
++        }
++        if (DB::value('SELECT id FROM employee_passkeys WHERE credential_hash = ?', [hash('sha256', $id)])) {
++            return ['ok' => false, 'message' => 'هذا المفتاح محفوظ من قبل.'];
++        }
++        $row = DB::insert('employee_passkeys', [
++            'employee_id' => (int) $emp['id'], 'credential_hash' => hash('sha256', $id), 'credential_id' => $id,
++            'public_key' => $pem, 'sign_count' => $a['count'],
++            'name' => trim(mb_substr((string) preg_replace('/[\x00-\x1F]/u', '', $device), 0, 120)) ?: 'Android',
++            'synced' => $a['synced'] ? 1 : 0, 'created_at' => now(), 'created_ip' => $ip,
++        ]);
++        return ['ok' => true, 'id' => $row];
++    }
++
++    // ------------------------------------------------------------------
++    // الدخول
++    // ------------------------------------------------------------------
++
++    /** طلب الدخول: بلا اسم مستخدم، فالهاتف يعرض مفاتيح هذا النطاق المحفوظة فيه */
++    public static function request(): array
++    {
++        $challenge = random_bytes(32);
++        return [
++            'flow' => FlowToken::make(self::LOGIN, ['c' => self::b64($challenge)], self::SECONDS),
++            'options' => [
++                'challenge' => self::b64($challenge), 'rpId' => self::rpId(), 'timeout' => self::SECONDS * 1000,
++                'userVerification' => 'required', 'allowCredentials' => [],
++            ],
++        ];
++    }
++
++    /**
++     * الشبكة والموظف اللذان يدل عليهما المفتاح، قبل التحقق منه: لاختيار قاعدة البيانات فقط.
++     * @return array{0:int, 1:int}|null
++     */
++    public static function whose(array $credential): ?array
++    {
++        return self::readHandle(self::unb64(((array) ($credential['response'] ?? []))['userHandle'] ?? ''));
++    }
++
++    /**
++     * التحقق من توقيع المفتاح داخل قاعدة الشبكة.
++     * @return array{ok:bool, message?:string, gone?:bool, employee?:array, passkey?:array}  gone: المفتاح محذوف من الحساب
++     */
++    public static function verify(string $flow, array $credential, string $ip): array
++    {
++        $f = FlowToken::open(self::LOGIN, $flow);
++        if ($f === null || !self::once((string) $f['c'])) {
++            return ['ok' => false, 'message' => 'انتهت مهلة الطلب. حاول مرة أخرى.'];
++        }
++        $who = self::whose($credential);
++        $id = self::b64(self::unb64($credential['rawId'] ?? $credential['id'] ?? ''));
++        $row = $who === null || $id === '' ? null : DB::row(
++            'SELECT * FROM employee_passkeys WHERE credential_hash = ? AND employee_id = ?', [hash('sha256', $id), $who[1]]
++        );
++        if (!$row) {
++            return ['ok' => false, 'gone' => true, 'message' => 'هذا المفتاح لم يعد مرتبطاً بالحساب. سجّل الدخول بكلمة المرور.'];
++        }
++        try {
++            $r = (array) ($credential['response'] ?? []);
++            $client = self::unb64($r['clientDataJSON'] ?? '');
++            $auth = self::unb64($r['authenticatorData'] ?? '');
++            self::client($client, 'webauthn.get', (string) $f['c']);
++            $a = self::authenticator($auth, false);
++            if (openssl_verify($auth . hash('sha256', $client, true), self::unb64($r['signature'] ?? ''), (string) $row['public_key'], OPENSSL_ALGO_SHA256) !== 1) {
++                throw new \RuntimeException('bad signature');
++            }
++            if ($a['count'] > 0 && (int) $row['sign_count'] > 0 && $a['count'] <= (int) $row['sign_count']) {
++                throw new \RuntimeException('sign count went back');
++            }
++        } catch (Throwable $e) {
++            log_message('warning', 'passkey login: ' . $e->getMessage());
++            return ['ok' => false, 'message' => self::NO];
++        }
++        $emp = DB::row('SELECT * FROM employees WHERE id = ?', [$row['employee_id']]);
++        if (!$emp || $emp['status'] !== 'active') {
++            return ['ok' => false, 'message' => 'هذا المستخدم موقوف.'];
++        }
++        DB::update('employee_passkeys', ['sign_count' => $a['count'], 'last_used_at' => now(), 'last_ip' => $ip], 'id = ?', [$row['id']]);
++        return ['ok' => true, 'employee' => $emp, 'passkey' => $row];
++    }
++
++    // ------------------------------------------------------------------
++    // القائمة والحذف
++    // ------------------------------------------------------------------
++
++    public static function list(int $employeeId): array
++    {
++        return DB::rows('SELECT id, name, synced, created_at, last_used_at, last_ip FROM employee_passkeys WHERE employee_id = ? ORDER BY COALESCE(last_used_at, created_at) DESC', [$employeeId]);
++    }
++
++    /** المعرّفات الباقية: يحذف الهاتف من مدير كلمات المرور ما ليس بينها */
++    public static function known(int $employeeId): array
++    {
++        return array_map('strval', DB::column('SELECT credential_id FROM employee_passkeys WHERE employee_id = ?', [$employeeId]));
++    }
++
++    public static function delete(int $employeeId, int $id): bool
++    {
++        return DB::query('DELETE FROM employee_passkeys WHERE id = ? AND employee_id = ?', [$id, $employeeId])->rowCount() > 0;
++    }
++
++    /** تغيير كلمة المرور يلغي كل دخول محفوظ: مفاتيح الدخول كالأجهزة الموثوقة */
++    public static function deleteAll(int $employeeId): int
++    {
++        return DB::query('DELETE FROM employee_passkeys WHERE employee_id = ?', [$employeeId])->rowCount();
++    }
++
++    /** كما سبق من خارج الشبكة (استعادة كلمة المرور، ولوحة المسؤول): قاعدة قد لا تكون رُحّلت بعد */
++    public static function purge(PDO $pdo, int $employeeId): void
++    {
++        try {
++            $pdo->prepare('DELETE FROM employee_passkeys WHERE employee_id = ?')->execute([$employeeId]);
++        } catch (Throwable $e) {
++            if (!str_contains($e->getMessage(), 'employee_passkeys')) {
++                throw $e;
++            }
++        }
++    }
++
++    // ------------------------------------------------------------------
++    // قواعد WebAuthn
++    // ------------------------------------------------------------------
++
++    /** كل تحدٍّ يصلح مرة واحدة: الرد نفسه لا يُستعمل ثانية */
++    private static function once(string $challenge): bool
++    {
++        return Throttle::rate('passkey:' . substr(hash('sha256', $challenge), 0, 40), 1, self::SECONDS * 2);
++    }
++
++    /** ما وقّعه التطبيق: العملية، والتحدي نفسه، والمصدر تطبيق Madix Nexus بتوقيعه */
++    private static function client(string $json, string $type, string $challenge): void
++    {
++        $c = json_decode($json, true);
++        if (!is_array($c) || ($c['type'] ?? '') !== $type) {
++            throw new \RuntimeException('client data type');
++        }
++        if (!hash_equals($challenge, rtrim((string) ($c['challenge'] ?? ''), '='))) {
++            throw new \RuntimeException('challenge');
++        }
++        $origins = array_map(static fn (string $h) => 'android:apk-key-hash:' . self::b64((string) hex2bin($h)), self::certs());
++        if (!in_array((string) ($c['origin'] ?? ''), $origins, true)) {
++            throw new \RuntimeException('origin ' . mb_substr((string) ($c['origin'] ?? ''), 0, 90));
++        }
++        if (($c['crossOrigin'] ?? false) === true) {
++            throw new \RuntimeException('cross origin');
++        }
++    }
++
++    /**
++     * بيانات المصادقة: نطاقنا، وصاحب الهاتف حاضر وأثبت نفسه (بصمة أو قفل الشاشة).
++     * @return array{count:int, synced:bool, id:string, key:array}
++     */
++    private static function authenticator(string $data, bool $create): array
++    {
++        if (strlen($data) < 37 || !hash_equals(hash('sha256', (string) self::rpId(), true), substr($data, 0, 32))) {
++            throw new \RuntimeException('rp id');
++        }
++        $flags = ord($data[32]);
++        if (($flags & 0x01) === 0 || ($flags & 0x04) === 0) {
++            throw new \RuntimeException('user not verified');
++        }
++        $out = ['count' => (int) unpack('N', substr($data, 33, 4))[1], 'synced' => ($flags & 0x08) !== 0, 'id' => '', 'key' => []];
++        if (!$create) {
++            return $out;
++        }
++        if (($flags & 0x40) === 0 || strlen($data) < 55) {
++            throw new \RuntimeException('no credential');
++        }
++        $n = (int) unpack('n', substr($data, 53, 2))[1];
++        if ($n < 1 || $n > 1023 || strlen($data) < 55 + $n) {
++            throw new \RuntimeException('credential id');
++        }
++        $out['id'] = substr($data, 55, $n);
++        [$key] = Cbor::first(substr($data, 55 + $n));
++        $out['key'] = is_array($key) ? $key : [];
++        return $out;
++    }
++
++    /** المفتاح العام من صيغة COSE إلى PEM: ES256 (P-256) أو RS256 */
++    private static function pem(array $key): string
++    {
++        $tlv = static function (int $tag, string $v): string {
++            $n = strlen($v);
++            return chr($tag) . ($n < 128 ? chr($n) : ($n < 256 ? "\x81" . chr($n) : "\x82" . pack('n', $n))) . $v;
++        };
++        $int = static fn (string $v): string => $tlv(0x02, (ord($v[0]) & 0x80) !== 0 ? "\0" . $v : $v);
++        if (($key[1] ?? 0) === 2 && ($key[3] ?? 0) === -7 && ($key[-1] ?? 0) === 1 && strlen((string) ($key[-2] ?? '')) === 32 && strlen((string) ($key[-3] ?? '')) === 32) {
++            $algorithm = $tlv(0x30, (string) hex2bin('06072a8648ce3d020106082a8648ce3d030107'));
++            $public = "\x04" . $key[-2] . $key[-3];
++        } elseif (($key[1] ?? 0) === 3 && ($key[3] ?? 0) === -257 && strlen((string) ($key[-1] ?? '')) >= 256 && strlen((string) $key[-1]) <= 1024 && (string) ($key[-2] ?? '') !== '') {
++            $algorithm = $tlv(0x30, (string) hex2bin('06092a864886f70d0101010500'));
++            $public = $tlv(0x30, $int(ltrim((string) $key[-1], "\0")) . $int(ltrim((string) $key[-2], "\0") ?: "\0"));
++        } else {
++            throw new \RuntimeException('unsupported key');
++        }
++        $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(base64_encode($tlv(0x30, $algorithm . $tlv(0x03, "\0" . $public))), 64, "\n") . "-----END PUBLIC KEY-----\n";
++        if (openssl_pkey_get_public($pem) === false) {
++            throw new \RuntimeException('invalid key');
++        }
++        return $pem;
++    }
++}
+diff --git a/app/Services/Push.php b/app/Services/Push.php
+new file mode 100644
+index 0000000..d353584
+--- /dev/null
++++ b/app/Services/Push.php
+@@ -0,0 +1,234 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++use App\Core\AppTokens;
++use App\Core\Auth;
++use App\Core\Cache;
++use App\Core\Config;
++use App\Core\DB;
++use App\Core\Platform;
++use App\Core\Request;
++use App\Core\Settings;
++use App\Core\Tenant;
++
++/**
++ * إشعارات الهاتف من هذا الخادم مباشرة، بلا خدمة خارجية.
++ * الخط (PushLine) يقول للهاتف «يوجد جديد» فقط، ثم يأخذ الهاتف ما له من هنا بجلسته: ما تسمح به صلاحيات الموظف وأجهزته.
++ * اختيار الموظف (الأنواع، وساعات الهدوء، وحد البيعة) محفوظ في هاتفه ويصل مع الطلب، فلكل هاتف اختياره.
++ */
++final class Push
++{
++    /** أكثر ما يُعرض من تنبيهات في مرة واحدة، والباقي عدد فقط */
++    private const MAX = 12;
++    /** ما هو أقدم لا يُرسل إلى هاتف كان مطفأً: يبقى في صفحة التنبيهات */
++    private const HOURS = 24;
++
++    /**
++     * أقسام الإشعارات في إعدادات الهاتف: الاسم، وأنواع التنبيهات، والصلاحيات (تكفي واحدة منها).
++     * كلها تحتاج «عرض التنبيهات» عدا المبيعات، فهي ليست من صفحة التنبيهات.
++     */
++    public const GROUPS = [
++        'outages'  => ['الانقطاعات', ['router_down', 'router_up', 'outage', 'lines', 'radius_down', 'radius_up'], ['routers.view', 'outages.view', 'lines.view']],
++        'power'    => ['البطاريات والطاقة', ['power'], ['power.view']],
++        'network'  => ['أداء الشبكة', ['router_cpu', 'router_mem', 'cable', 'link_quality', 'heavy_usage', 'task_failed'], ['routers.view', 'links.view', 'usage.view']],
++        'subs'     => ['الاشتراكات', ['expiring'], ['subscribers.view']],
++        'stock'    => ['المخزون', ['low_stock', 'inventory_low'], ['cards.view', 'categories.view', 'inventory.view']],
++        'bills'    => ['الفواتير والعقود', ['bills'], ['expenses.view']],
++        'messages' => ['رسائل المشتركين', ['messages'], ['subscribers.messages']],
++        'security' => ['الأمان والتلاعب', ['security', 'tamper'], ['audit.view', 'routers.logins']],
++        'system'   => ['النظام والنسخ الاحتياطي', ['backup', 'system', 'job'], ['backup.manage', 'settings.manage', 'jobs.view']],
++        'sales'    => ['المبيعات الكبيرة', [], ['sales.view']],
++    ];
++
++    /** صلاحية أدق من صلاحية القسم حين يجمع القسم أنواعاً مختلفة */
++    private const TYPE_PERMS = [
++        'router_down' => ['routers.view'], 'router_up' => ['routers.view'], 'outage' => ['outages.view'], 'lines' => ['lines.view'],
++        'radius_down' => ['routers.view'], 'radius_up' => ['routers.view'],
++        'router_cpu' => ['routers.view'], 'router_mem' => ['routers.view'], 'cable' => ['routers.view'], 'task_failed' => ['routers.view'],
++        'link_quality' => ['links.view'], 'heavy_usage' => ['usage.view'],
++        'low_stock' => ['cards.view', 'categories.view'], 'inventory_low' => ['inventory.view'],
++        'backup' => ['backup.manage'], 'system' => ['settings.manage'], 'job' => ['jobs.view'],
++    ];
++
++    /** خبر في الشبكة الحالية: أيقظ الهواتف التي يعنيها (PushLine::ring) */
++    public static function ring(string $what, string $value): void
++    {
++        PushLine::ring(PushLine::name(Tenant::id()), $what, $value);
++    }
++
++    /** ما أطفأه الموظف في هاتفه من أقسام */
++    private static function off(Request $request): array
++    {
++        return array_values(array_filter(explode(',', $request->str('off'))));
++    }
++
++    /** أقل بيعة يريد الموظف أن يُبلَّغ بها، و0 إن أطفأها أو لا يرى المبيعات */
++    private static function saleMin(Request $request, array $off): float
++    {
++        return in_array('sales', $off, true) || !Auth::can('sales.view') ? 0.0 : max(0.0, $request->float('sale_min'));
++    }
++
++    private static function any(array $permissions): bool
++    {
++        foreach ($permissions as $p) {
++            if (Auth::can($p)) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    /** الأقسام المتاحة للموظف الحالي @return array<int, array{key:string, label:string}> */
++    public static function groups(): array
++    {
++        $out = [];
++        foreach (self::GROUPS as $key => [$label, , $perms]) {
++            if (($key === 'sales' || Auth::can('alerts.view')) && self::any($perms)) {
++                $out[] = ['key' => $key, 'label' => $label];
++            }
++        }
++        return $out;
++    }
++
++    /** أنواع التنبيهات المسموحة للموظف الحالي عدا الأقسام التي أطفأها @return array<string, string> النوع => قسمه */
++    public static function types(array $off = []): array
++    {
++        if (!Auth::can('alerts.view')) {
++            return [];
++        }
++        $out = [];
++        foreach (self::GROUPS as $key => [, $types, $perms]) {
++            foreach (in_array($key, $off, true) ? [] : $types as $t) {
++                if (self::any(self::TYPE_PERMS[$t] ?? $perms)) {
++                    $out[$t] = $key;
++                }
++            }
++        }
++        return $out;
++    }
++
++    /** معرّف هذا الهاتف على الخط: جلسته */
++    private static function phone(): string
++    {
++        return (string) (AppTokens::current()['id'] ?? 0);
++    }
++
++    /** فتح الخط: بطاقة موقّعة قصيرة العمر، وعنوانه، وهل هو متاح على هذا الخادم الآن */
++    public static function open(Request $request): array
++    {
++        $live = PushLine::live();
++        $off = self::off($request);
++        return [
++            'live'   => $live,
++            'ticket' => $live ? PushLine::ticket((string) (Platform::enabled() ? Platform::rootKey() : Config::get('app.key')), PushLine::name(Tenant::id()), self::phone(), array_keys(self::types($off)), self::saleMin($request, $off)) : null,
++            'path'   => '/api/push/stream',
++            'beat'   => PushLine::BEAT,
++            'groups' => self::groups(),
++            'cursor' => self::cursor(),
++        ];
++    }
++
++    /** آخر ما في الشبكة الآن: يبدأ منه هاتف جديد، فلا تصله تنبيهات قديمة */
++    public static function cursor(): string
++    {
++        return 'a' . (int) DB::value('SELECT COALESCE(MAX(id), 0) FROM alerts') . '.s' . (int) DB::value('SELECT COALESCE(MAX(id), 0) FROM sales');
++    }
++
++    /**
++     * ما استجد لهذا الموظف بعد مؤشر هاتفه.
++     * @return array{items:array, more:int, cursor:string, groups:array}
++     */
++    public static function inbox(Request $request): array
++    {
++        $now = self::cursor();
++        $groups = self::groups();
++        if (!preg_match('/^a(\d{1,10})\.s(\d{1,10})$/', $request->str('cursor'), $m)) {
++            return ['items' => [], 'more' => 0, 'cursor' => $now, 'groups' => $groups];
++        }
++        [$lastAlert, $lastSale] = [(int) $m[1], (int) $m[2]];
++        // حتى المؤشر الجديد فقط: ما يُسجَّل أثناء هذا الطلب يأتي في الطلب التالي ولا يتكرر
++        preg_match('/^a(\d+)\.s(\d+)$/', $now, $to);
++        $off = self::off($request);
++        $from = date('Y-m-d H:i:s', time() - self::HOURS * 3600);
++        $items = [];
++        $total = 0;
++
++        $types = self::types($off);
++        if ($types) {
++            [$scope, $params] = Auth::routerScope('a.router_id', true);
++            $where = 'a.id > ? AND a.id <= ? AND a.is_read = 0 AND a.created_at >= ? AND a.type IN (' . DB::in(array_keys($types)) . ')' . $scope;
++            $params = array_merge([$lastAlert, (int) $to[1], $from], array_keys($types), $params);
++            $total += (int) DB::value('SELECT COUNT(*) FROM alerts a WHERE ' . $where, $params);
++            foreach (DB::rows(
++                'SELECT a.*, r.name AS router_name FROM alerts a LEFT JOIN routers r ON r.id = a.router_id WHERE ' . $where . ' ORDER BY a.id DESC LIMIT ' . self::MAX,
++                $params
++            ) as $a) {
++                $items[] = \App\Controllers\MobileController::alertRow($a) + ['kind' => 'alert', 'group' => $types[$a['type']], 'tag' => self::tag($a)];
++            }
++        }
++
++        $min = self::saleMin($request, $off);
++        if ($min > 0) {
++            // بيعة الموظف نفسه لا تُبلَّغ إليه
++            $where = "s.id > ? AND s.id <= ? AND s.status = 'completed' AND s.total >= ? AND s.created_at >= ? AND COALESCE(s.employee_id, 0) <> ?";
++            $params = [$lastSale, (int) $to[2], $min, $from, (int) Auth::id()];
++            $total += (int) DB::value('SELECT COUNT(*) FROM sales s WHERE ' . $where, $params);
++            foreach (DB::rows(
++                'SELECT s.id, s.total, s.quantity, s.customer_name, s.created_at, c.name AS category, d.name AS distributor, e.name AS employee
++                 FROM sales s JOIN categories c ON c.id = s.category_id LEFT JOIN distributors d ON d.id = s.distributor_id LEFT JOIN employees e ON e.id = s.employee_id
++                 WHERE ' . $where . ' ORDER BY s.id DESC LIMIT ' . self::MAX,
++                $params
++            ) as $s) {
++                $buyer = (string) ($s['distributor'] ?? '') !== '' ? $s['distributor'] : (string) ($s['customer_name'] ?? '');
++                $items[] = [
++                    'id' => (int) $s['id'], 'kind' => 'sale', 'group' => 'sales', 'tag' => 'sale:' . $s['id'], 'type' => 'sale', 'level' => 'success',
++                    'title' => 'بيعة بقيمة ' . money($s['total']),
++                    'message' => implode(' · ', array_filter([$s['quantity'] . ' × ' . $s['category'], $buyer, (string) ($s['employee'] ?? '')])),
++                    'router_id' => null, 'router' => null, 'ref' => null, 'read' => false, 'type_label' => 'المبيعات الكبيرة', 'created_at' => $s['created_at'],
++                ];
++            }
++        }
++
++        // تجربة طلبها هذا الهاتف: تمر بالطريق كله ولا تُسجَّل في صفحة التنبيهات
++        $test = Cache::get('push-test', [self::phone()], [], false);
++        if (is_array($test)) {
++            Cache::put('push-test', [self::phone()], null, 1, [], false);
++            $items[] = [
++                'id' => 0, 'kind' => 'test', 'group' => 'system', 'tag' => 'test', 'type' => 'test', 'level' => 'success',
++                'title' => 'الإشعارات تعمل', 'message' => Settings::networkName(),
++                'router_id' => null, 'router' => null, 'ref' => null, 'read' => false, 'type_label' => 'تجربة', 'created_at' => (string) $test['at'],
++            ];
++            $total++;
++        }
++
++        // الأحدث يبقى إن زادت، وتُعرض بترتيب حدوثها
++        usort($items, static fn ($a, $b) => strcmp((string) $b['created_at'], (string) $a['created_at']) ?: $b['id'] <=> $a['id']);
++        $items = array_reverse(array_slice($items, 0, self::MAX));
++        return ['items' => $items, 'more' => max(0, $total - count($items)), 'cursor' => $now, 'groups' => $groups];
++    }
++
++    /** إشعارات الشيء نفسه تحل محل بعضها على الهاتف: «عاد» مكان «انقطع» */
++    private static function tag(array $a): string
++    {
++        $router = (int) ($a['router_id'] ?? 0);
++        $ref = (string) ($a['ref'] ?? '');
++        return match (true) {
++            in_array($a['type'], ['router_down', 'router_up'], true) && $router > 0 => 'router:' . $router,
++            in_array($a['type'], ['radius_down', 'radius_up'], true) => 'radius:' . $router,
++            (bool) preg_match('/^line:(?:down|up|degraded):(\d+)/', $ref, $m) => 'line:' . $m[1],
++            (bool) preg_match('/^(power|temp)-[a-z]+:(\d+)$/', $ref, $m) => $m[1] . ':' . $m[2],
++            $ref !== '' => mb_substr($ref, 0, 120),
++            default => 'alert:' . $a['id'],
++        };
++    }
++
++    /** إشعار تجريبي لهذا الهاتف وحده */
++    public static function test(): bool
++    {
++        Cache::put('push-test', [self::phone()], ['at' => now()], 120, [], false);
++        self::ring('phone', self::phone());
++        return PushLine::live();
++    }
++}
+diff --git a/app/Services/PushLine.php b/app/Services/PushLine.php
+new file mode 100644
+index 0000000..5f55574
+--- /dev/null
++++ b/app/Services/PushLine.php
+@@ -0,0 +1,90 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Services;
++
++/**
++ * خط الإشعارات بين الخادم والهواتف: خدمة صغيرة (cli/push.php) تمسك اتصال كل هاتف وتكتب له «يوجد جديد» فقط،
++ * ثم يسأل الهاتف الواجهة بجلسته فيأخذ ما له من تنبيهات (Push::inbox). لا يمر في الخط أي محتوى.
++ *
++ * لا تعتمد هذه الفئة على شيء من النظام: تستعملها الخدمة وحدها بلا قاعدة بيانات.
++ */
++final class PushLine
++{
++    /** نبضة كل دقيقتين تُبقي الاتصال مفتوحاً عبر الشبكات الخلوية */
++    public const BEAT = 120;
++    /** بطاقة الدخول إلى الخط: تصلح لفتحه مرة قريبة لا أكثر */
++    public const TICKET = 120;
++    /** أطول عمر لاتصال واحد: بعده يعود الهاتف ببطاقة جديدة، فتسري عليه حالة جلسته */
++    public const LIFE = 21600;
++
++    /** مجلد المقبسين: خادم مُدار ‎/run/madix (ينشئه systemd)، وإلا داخل storage */
++    public static function dir(): string
++    {
++        $env = (string) getenv('MADIX_PUSH_DIR');
++        if ($env !== '') {
++            return $env;
++        }
++        return is_dir('/run/madix') ? '/run/madix' : dirname(__DIR__, 2) . '/storage/push';
++    }
++
++    /** هل الخدمة تعمل الآن (تلمس ملفها كل نصف دقيقة) */
++    public static function live(): bool
++    {
++        $f = self::dir() . '/push.beat';
++        clearstatcache(true, $f);
++        return is_file($f) && time() - (int) @filemtime($f) < 100;
++    }
++
++    /**
++     * خبر جديد في شبكة: سطر إلى الخدمة، ولا شيء إن لم تكن تعمل. توقظ الخدمة من يعنيه الخبر فقط:
++     * alert ونوع التنبيه، أو sale وقيمة البيعة، أو phone ومعرّف هاتف واحد.
++     */
++    public static function ring(string $network, string $what, string $value): void
++    {
++        $path = self::dir() . '/ring.sock';
++        if (!file_exists($path)) {
++            return;
++        }
++        $s = @stream_socket_client('udg://' . $path, $no, $msg, 0.2);
++        if ($s) {
++            stream_set_blocking($s, false);
++            @fwrite($s, $network . '|' . $what . '|' . $value);
++            fclose($s);
++        }
++    }
++
++    /** اسم الشبكة على الخط: رقمها (اسم الحساب قد يتغيّر)، و'-' لتثبيت الشبكة الواحدة */
++    public static function name(?int $tenant): string
++    {
++        return $tenant === null ? '-' : 'n' . $tenant;
++    }
++
++    /**
++     * @param string[] $types أنواع التنبيهات التي توقظ هذا الهاتف (صلاحيات صاحبه واختياره)
++     * @param float    $sale  أقل بيعة توقظه، و0 لا توقظه المبيعات
++     */
++    public static function ticket(string $key, string $network, string $phone, array $types, float $sale, ?int $until = null): string
++    {
++        $body = rtrim(strtr(base64_encode((string) json_encode([$network, $phone, $until ?? time() + self::TICKET, implode(',', $types), $sale])), '+/', '-_'), '=');
++        return $body . '.' . self::sign($key, $body);
++    }
++
++    /** @return array{net:string, phone:string, types:array<string, true>, sale:float}|null null إن كانت البطاقة مزوّرة أو منتهية */
++    public static function open(string $key, string $ticket): ?array
++    {
++        if (strlen($ticket) > 1200 || !preg_match('/^([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/', $ticket, $m) || !hash_equals(self::sign($key, $m[1]), $m[2])) {
++            return null;
++        }
++        $d = json_decode((string) base64_decode(strtr($m[1], '-_', '+/')), true);
++        if (!is_array($d) || count($d) !== 5 || (int) $d[2] < time()) {
++            return null;
++        }
++        return ['net' => (string) $d[0], 'phone' => (string) $d[1], 'types' => array_fill_keys(array_filter(explode(',', (string) $d[3])), true), 'sale' => (float) $d[4]];
++    }
++
++    private static function sign(string $key, string $body): string
++    {
++        return hash_hmac('sha256', 'push|' . $body, hash('sha256', 'madix-push|' . $key, true));
++    }
++}
+diff --git a/app/Services/SalesService.php b/app/Services/SalesService.php
+index ff160b8..b9ef209 100644
+--- a/app/Services/SalesService.php
++++ b/app/Services/SalesService.php
+@@ -35,7 +35,7 @@ final class SalesService
+         }
+         $discount = max(0.0, min(100.0, $discount));
+ 
+-        return DB::transaction(static function () use ($type, $distributor, $category, $quantity, $unitPrice, $discount, $paid, $customer, $notes, $cardIds) {
++        $sold = DB::transaction(static function () use ($type, $distributor, $category, $quantity, $unitPrice, $discount, $paid, $customer, $notes, $cardIds) {
+             if ($cardIds) {
+                 $cardIds = array_values(array_unique(array_map('intval', $cardIds)));
+                 $cards = DB::column(
+@@ -83,6 +83,9 @@ final class SalesService
+             Audit::log('sale.create', 'بيع ' . $qty . ' كرت ' . $category['name'] . ($distributor ? ' للموزع ' . $distributor['name'] : ''), 'sale', $saleId, ['total' => $total, 'paid' => $paid]);
+             return ['sale_id' => $saleId, 'quantity' => $qty, 'total' => $total];
+         });
++        // بيعة كبيرة تصل هواتف من يتابع المبيعات (كلٌّ بالحد الذي اختاره)
++        Push::ring('sale', (string) $sold['total']);
++        return $sold;
+     }
+ 
+     /** إلغاء بيع: يعيد الكروت غير المستخدمة إلى المخزون */
+diff --git a/app/Support/Cbor.php b/app/Support/Cbor.php
+new file mode 100644
+index 0000000..2755e1e
+--- /dev/null
++++ b/app/Support/Cbor.php
+@@ -0,0 +1,99 @@
++<?php
++declare(strict_types=1);
++
++namespace App\Support;
++
++use RuntimeException;
++
++/**
++ * قراءة CBOR (RFC 8949) بالقدر الذي تستعمله مفاتيح الدخول: أعداد، وبايتات، ونصوص، وقوائم، وخرائط، وقيم بسيطة.
++ * المدخل من الشبكة: كل طول يُفحص قبل قراءته، والتداخل محدود.
++ */
++final class Cbor
++{
++    private int $at = 0;
++
++    private function __construct(private readonly string $data)
++    {
++    }
++
++    /** قيمة واحدة من بداية النص @return array{0:mixed, 1:int} القيمة وطولها */
++    public static function first(string $data): array
++    {
++        $c = new self($data);
++        return [$c->value(0), $c->at];
++    }
++
++    private function take(int $n): string
++    {
++        if ($n < 0 || $this->at + $n > strlen($this->data)) {
++            throw new RuntimeException('CBOR: truncated');
++        }
++        $s = substr($this->data, $this->at, $n);
++        $this->at += $n;
++        return $s;
++    }
++
++    private function length(int $info): int
++    {
++        if ($info < 24) {
++            return $info;
++        }
++        $n = match ($info) {
++            24 => ord($this->take(1)),
++            25 => unpack('n', $this->take(2))[1],
++            26 => unpack('N', $this->take(4))[1],
++            27 => unpack('J', $this->take(8))[1],
++            default => throw new RuntimeException('CBOR: unsupported length'),
++        };
++        if ($n < 0) {
++            throw new RuntimeException('CBOR: number too large');
++        }
++        return $n;
++    }
++
++    private function value(int $depth): mixed
++    {
++        if ($depth > 8) {
++            throw new RuntimeException('CBOR: too deep');
++        }
++        $byte = ord($this->take(1));
++        [$major, $info] = [$byte >> 5, $byte & 31];
++        if ($major === 7) {
++            return match ($info) {
++                20 => false,
++                21 => true,
++                22, 23 => null,
++                default => throw new RuntimeException('CBOR: unsupported value'),
++            };
++        }
++        $n = $this->length($info);
++        switch ($major) {
++            case 0:
++                return $n;
++            case 1:
++                return -1 - $n;
++            case 2:
++            case 3:
++                return $this->take($n);
++            case 4:
++                $list = [];
++                for ($i = 0; $i < $n; $i++) {
++                    $list[] = $this->value($depth + 1);
++                }
++                return $list;
++            case 5:
++                $map = [];
++                for ($i = 0; $i < $n; $i++) {
++                    $key = $this->value($depth + 1);
++                    if (!is_int($key) && !is_string($key)) {
++                        throw new RuntimeException('CBOR: unsupported key');
++                    }
++                    $map[$key] = $this->value($depth + 1);
++                }
++                return $map;
++            default:
++                throw new RuntimeException('CBOR: unsupported type');
++        }
++    }
++}
+diff --git a/app/Views/account/show.php b/app/Views/account/show.php
+index a253819..22dcd01 100644
+--- a/app/Views/account/show.php
++++ b/app/Views/account/show.php
+@@ -182,6 +182,25 @@ if ($twoFactor['setup'] !== null) {
+         <button type="button" class="btn btn-block" data-bio-enable><?= icon('fingerprint') ?>تفعيل البصمة على هذا الجهاز</button>
+       </div>
+     </div>
++    <?php if ($passkeys): ?>
++    <div class="panel">
++      <div class="panel-head"><h3><?= icon('key-round') ?>البصمة على أي هاتف</h3><span class="badge"><?= num(count($passkeys)) ?></span></div>
++      <ul class="list">
++        <?php foreach ($passkeys as $k): ?>
++          <li class="list-item">
++            <span class="list-icon is-success"><?= icon('smartphone') ?></span>
++            <div class="list-item-main">
++              <div class="list-item-title" translate="no"><?= e($k['name']) ?></div>
++              <div class="list-item-sub"><?= $k['last_used_at'] ? 'آخر استخدام ' . e(time_ago($k['last_used_at'])) : 'أُضيف ' . e(time_ago($k['created_at'])) ?></div>
++            </div>
++            <form method="post" action="<?= e(url('/account/passkeys/' . $k['id'] . '/delete')) ?>" data-confirm="حذف مفتاح الدخول بالبصمة؟">
++              <?= csrf_field() ?><button class="btn btn-ghost btn-icon btn-sm text-danger" title="حذف"><?= icon('x') ?></button>
++            </form>
++          </li>
++        <?php endforeach; ?>
++      </ul>
++    </div>
++    <?php endif; ?>
+     <div class="panel">
+       <div class="panel-head"><h3><?= icon('history') ?>سجل الدخول</h3></div>
+       <ul class="list">
+diff --git a/app/Views/server/index.php b/app/Views/server/index.php
+index d488085..c38af20 100644
+--- a/app/Views/server/index.php
++++ b/app/Views/server/index.php
+@@ -6,7 +6,8 @@ $v->title = 'الخادم';
+ $v->script('js/telegram-tools.js');
+ $v->actions = '<button type="button" class="btn btn-primary" data-srv-backup>' . icon('database') . 'نسخة احتياطية الآن</button>';
+ $services = ['web' => ['خادم الويب', 'globe'], 'db' => ['قاعدة البيانات', 'database'], 'cron' => ['المهام المجدولة', 'calendar-clock'],
+-    'firewall' => ['الجدار الناري', 'shield-check'], 'guard' => ['الحماية من التخمين', 'shield-ban'], 'tunnel' => ['نفق أجهزة MikroTik', 'waypoints']];
++    'firewall' => ['الجدار الناري', 'shield-check'], 'guard' => ['الحماية من التخمين', 'shield-ban'], 'tunnel' => ['نفق أجهزة MikroTik', 'waypoints'],
++    'push' => ['إشعارات الهواتف', 'bell']];
+ $ring = static fn (string $key, string $label, string $ic) => '<div class="gauge" data-gauge="' . $key . '"><div class="gauge-ring"><svg viewBox="0 0 84 84"><circle class="track" cx="42" cy="42" r="34"/><circle class="bar" cx="42" cy="42" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63"/></svg><b>—</b></div>'
+     . '<div class="gauge-body"><div class="gauge-label">' . icon($ic, 'icon-sm') . $label . '</div><div class="gauge-value" data-g-value>—</div><div class="gauge-sub" data-g-sub></div></div></div>';
+ ?>
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index 13cb99c..e904fe3 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.11.0');
++define('APP_VERSION', '2.12.0');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
+diff --git a/app/routes.php b/app/routes.php
+index 523e199..fea10f4 100644
+--- a/app/routes.php
++++ b/app/routes.php
+@@ -194,6 +194,21 @@ return static function (Router $r): void {
+     $r->post($v . '/login/biometric', [$ma, 'biometricLogin'], ['auth' => false, 'csrf' => false]);
+     $r->post($v . '/biometric/enroll', [$ma, 'biometricEnroll'], $app());
+     $r->post($v . '/biometric/revoke', [$ma, 'biometricRevoke'], $app());
++    // الهاتف: الإشعارات، وبطاقات الشاشة الرئيسية، ومفاتيح الدخول بالبصمة
++    $ph = \App\Controllers\MobilePhoneController::class;
++    $r->post($v . '/push/open', [$ph, 'pushOpen'], $app());
++    $r->get($v . '/push/inbox', [$ph, 'pushInbox'], $app());
++    $r->post($v . '/push/test', [$ph, 'pushTest'], $app());
++    $r->get($v . '/widget', [$ph, 'widget'], $app());
++    $r->post($v . '/account/passkeys/options', [$ph, 'passkeyOptions'], $app());
++    $r->post($v . '/account/passkeys', [$ph, 'passkeyStore'], $app());
++    $r->post($v . '/account/passkeys/{id}/delete', [$ph, 'passkeyDelete'], $app());
++    if (!\App\Core\Platform::enabled()) {
++        // تثبيت شبكة واحدة: في وضع المنصة هذه المسارات على جذرها (routes_platform.php)
++        $r->post($v . '/passkey/request', [$ph, 'passkeyRequest'], ['auth' => false, 'csrf' => false]);
++        $r->post($v . '/passkey/login', [$ph, 'passkeyLogin'], ['auth' => false, 'csrf' => false]);
++        $r->get('/.well-known/assetlinks.json', [$ph, 'assetLinks'], ['auth' => false, 'csrf' => false]);
++    }
+     $r->get($v . '/account', [$ma, 'account'], $app());
+     $r->post($v . '/account', [$ma, 'accountUpdate'], $app());
+     $r->post($v . '/account/contact', [$ma, 'contactStart'], $app());
+@@ -568,6 +583,7 @@ return static function (Router $r): void {
+     $r->post('/account/nav-card', [AccountController::class, 'navCard']);
+     $r->post('/account/devices', [AccountController::class, 'deviceEnroll']);
+     $r->post('/account/devices/{id}/revoke', [AccountController::class, 'deviceRevoke']);
++    $r->post('/account/passkeys/{id}/delete', [AccountController::class, 'passkeyDelete']);
+     $r->post('/account/2fa/start', [AccountController::class, 'totpStart']);
+     $r->post('/account/2fa/cancel', [AccountController::class, 'totpCancel']);
+     $r->post('/account/2fa/confirm', [AccountController::class, 'totpConfirm']);
+diff --git a/app/routes_platform.php b/app/routes_platform.php
+index 728b55b..34025cf 100644
+--- a/app/routes_platform.php
++++ b/app/routes_platform.php
+@@ -26,6 +26,11 @@ return static function (Router $r): void {
+     $pub = ['auth' => false];
+     $r->get('/api/app/v1/info', [MobileController::class, 'info'], ['auth' => false, 'csrf' => false]);
+     $r->post('/api/app/v1/login', [\App\Controllers\MobileAuthController::class, 'platformLogin'], ['auth' => false, 'csrf' => false]);
++    // الدخول بمفتاح البصمة: المفتاح يدل على الشبكة، وملف الثقة يقرؤه نظام أندرويد
++    $phone = \App\Controllers\MobilePhoneController::class;
++    $r->post('/api/app/v1/passkey/request', [$phone, 'passkeyRequest'], ['auth' => false, 'csrf' => false]);
++    $r->post('/api/app/v1/passkey/login', [$phone, 'passkeyLogin'], ['auth' => false, 'csrf' => false]);
++    $r->get('/.well-known/assetlinks.json', [$phone, 'assetLinks'], ['auth' => false, 'csrf' => false]);
+     // استعادة كلمة المرور من داخل التطبيق
+     $mr = \App\Controllers\MobileRecoveryController::class;
+     foreach (['/forgot' => 'start', '/forgot/resend' => 'resend', '/forgot/verify' => 'verify', '/forgot/password' => 'password'] as $path => $action) {
+diff --git a/cli/push.php b/cli/push.php
+new file mode 100644
+index 0000000..a4b6ca4
+--- /dev/null
++++ b/cli/push.php
+@@ -0,0 +1,213 @@
++<?php
++declare(strict_types=1);
++
++/*
++ * خدمة خط الإشعارات: عملية واحدة تمسك اتصالات الهواتف كلها (خلف Apache) وتوقظها حين يُسجَّل تنبيه في شبكتها.
++ *   php cli/push.php            يشغّلها systemd باسم madix-push
++ *   MADIX_PUSH_DIR=/run/madix   مجلد المقبسين
++ *   MADIX_PUSH_MAX=300          أكثر عدد من الهواتف المتصلة معاً
++ *
++ * stream.sock  يكتب إليه Apache طلبات الهواتف: GET ببطاقة موقّعة في X-Push-Ticket، والرد سطور JSON لا تنتهي
++ * ring.sock    يكتب إليه النظام سطراً عند كل تنبيه أو بيعة (PushLine::ring)
++ *
++ * بلا قاعدة بيانات ولا محتوى: تعرف الشبكة، ومعرّف الهاتف، وما الذي يوقظه.
++ */
++
++if (PHP_SAPI !== 'cli') {
++    exit(1);
++}
++
++require dirname(__DIR__) . '/app/Services/PushLine.php';
++
++use App\Services\PushLine;
++
++$file = getenv('SN_CONFIG') ?: dirname(__DIR__) . '/config/config.php';
++$config = is_file($file) ? require $file : null;
++$key = (string) ($config['app']['key'] ?? '');
++if (strlen($key) < 16) {
++    fwrite(STDERR, "System is not installed.\n");
++    exit(1);
++}
++
++$dir = PushLine::dir();
++if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
++    fwrite(STDERR, "Cannot create $dir\n");
++    exit(1);
++}
++// نسخة واحدة لكل مجلد: الثانية تنتهي ولا تأخذ مقبسي الأولى
++$lock = fopen($dir . '/push.lock', 'c');
++if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
++    fwrite(STDERR, "Already running in $dir\n");
++    exit(1);
++}
++
++$bind = static function (string $path, string $scheme, int $flags) {
++    @unlink($path);
++    $s = @stream_socket_server($scheme . '://' . $path, $no, $msg, $flags);
++    if (!$s) {
++        fwrite(STDERR, "Cannot listen on $path: $msg\n");
++        exit(1);
++    }
++    @chmod($path, 0660);
++    stream_set_blocking($s, false);
++    return $s;
++};
++$door = $bind($dir . '/stream.sock', 'unix', STREAM_SERVER_BIND | STREAM_SERVER_LISTEN);
++$bell = $bind($dir . '/ring.sock', 'udg', STREAM_SERVER_BIND);
++
++// stream_select لا يتابع أكثر من 1024 ملفاً
++$max = max(10, min(900, (int) (getenv('MADIX_PUSH_MAX') ?: 300)));
++
++/** @var array<int, array{s:resource, in:string, at:int, who:?array, beat:int, wake:float}> $lines  wake: متى يُوقَظ (0 لا جديد له) */
++$lines = [];
++$beatAt = 0;
++$stop = false;
++
++if (function_exists('pcntl_async_signals')) {
++    pcntl_async_signals(true);
++    foreach ([SIGTERM, SIGINT] as $sig) {
++        pcntl_signal($sig, static function () use (&$stop): void {
++            $stop = true;
++        });
++    }
++}
++
++$close = static function (int $id) use (&$lines): void {
++    if (isset($lines[$id])) {
++        @fclose($lines[$id]['s']);
++        unset($lines[$id]);
++    }
++};
++$say = static function (int $id, array $message) use (&$lines, $close): void {
++    $text = json_encode($message) . "\n";
++    // السطر أقصر من مخزن المقبس: كتابة ناقصة تعني أن الطرف الآخر لا يقرأ
++    if (!isset($lines[$id]) || @fwrite($lines[$id]['s'], $text) !== strlen($text)) {
++        $close($id);
++    }
++};
++$refuse = static function (int $id, string $status) use (&$lines, $close): void {
++    @fwrite($lines[$id]['s'], "HTTP/1.1 $status\r\nContent-Type: application/json\r\nContent-Length: 12\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{\"ok\":false}");
++    $close($id);
++};
++
++fwrite(STDOUT, "push line ready in $dir (up to $max phones)\n");
++
++while (!$stop) {
++    $now = microtime(true);
++    if ($now >= $beatAt) {
++        @touch($dir . '/push.beat');
++        $beatAt = $now + 30;
++        foreach ($lines as $id => $l) {
++            if ($l['who'] === null) {
++                // لم يكمل طلبه خلال عشر ثوان
++                if ($now - $l['at'] > 10) {
++                    $close($id);
++                }
++            } elseif ($now - $l['at'] >= PushLine::LIFE) {
++                $close($id);
++            } elseif ($now >= $l['beat']) {
++                $lines[$id]['beat'] = (int) $now + PushLine::BEAT;
++                $say($id, ['t' => 'beat']);
++            }
++        }
++    }
++    $next = $beatAt;
++    $read = ['door' => $door, 'bell' => $bell];
++    foreach ($lines as $id => $l) {
++        if ($l['wake'] > 0 && $now >= $l['wake']) {
++            $lines[$id]['wake'] = 0.0;
++            $say($id, ['t' => 'new']);
++            if (!isset($lines[$id])) {
++                continue;
++            }
++        } elseif ($l['wake'] > 0) {
++            $next = min($next, $l['wake']);
++        }
++        $read[$id] = $l['s'];
++    }
++    $write = $except = null;
++    $wait = max(0.02, $next - microtime(true));
++    $n = @stream_select($read, $write, $except, (int) $wait, (int) (($wait - (int) $wait) * 1e6));
++    if (!$n) {
++        continue;
++    }
++    foreach ($read as $id => $s) {
++        if ($id === 'bell') {
++            for ($i = 0; $i < 200 && ($news = (string) @stream_socket_recvfrom($bell, 200)) !== ''; $i++) {
++                [$net, $what, $value] = array_pad(explode('|', $news, 3), 3, '');
++                foreach ($lines as $lid => $l) {
++                    if ($l['who'] !== null && $l['who']['net'] === $net && $l['wake'] <= 0 && match ($what) {
++                        'alert' => isset($l['who']['types'][$value]),
++                        'sale' => $l['who']['sale'] > 0 && (float) $value >= $l['who']['sale'],
++                        'phone' => $l['who']['phone'] === $value,
++                        default => false,
++                    }) {
++                        // مهلة قصيرة: يكون الخبر قد حُفظ، وتتجمع الأخبار المتتالية في إيقاظ واحد
++                        $lines[$lid]['wake'] = microtime(true) + 0.7;
++                    }
++                }
++            }
++            continue;
++        }
++        if ($id === 'door') {
++            for ($i = 0; $i < 50 && ($c = @stream_socket_accept($door, 0)); $i++) {
++                stream_set_blocking($c, false);
++                $cid = (int) $c;
++                $lines[$cid] = ['s' => $c, 'in' => '', 'at' => time(), 'who' => null, 'beat' => 0, 'wake' => 0.0];
++                if (count($lines) > $max + 20) {
++                    $refuse($cid, '503 Service Unavailable');
++                }
++            }
++            continue;
++        }
++        if (!isset($lines[$id])) {
++            continue;
++        }
++        $chunk = @fread($s, 8192);
++        if ($chunk === '' || $chunk === false) {
++            if (feof($s)) {
++                $close($id);
++            }
++            continue;
++        }
++        if ($lines[$id]['who'] !== null) {
++            continue; // الهاتف لا يقول شيئاً بعد فتح الخط
++        }
++        $lines[$id]['in'] .= $chunk;
++        $in = $lines[$id]['in'];
++        if (strlen($in) > 16384) {
++            $refuse($id, '431 Request Header Fields Too Large');
++            continue;
++        }
++        if (!str_contains($in, "\r\n\r\n")) {
++            continue;
++        }
++        $who = preg_match('/^X-Push-Ticket:[ \t]*(\S+)/mi', $in, $m) ? PushLine::open($key, $m[1]) : null;
++        if ($who === null) {
++            $refuse($id, '401 Unauthorized');
++            continue;
++        }
++        $open = 0;
++        foreach ($lines as $other => $l) {
++            if ($l['who'] !== null && $l['who']['net'] === $who['net'] && $l['who']['phone'] === $who['phone']) {
++                $close($other); // الهاتف نفسه عاد: اتصاله القديم انقطع دون أن نعلم
++            } elseif ($l['who'] !== null) {
++                $open++;
++            }
++        }
++        if ($open >= $max) {
++            $refuse($id, '503 Service Unavailable');
++            continue;
++        }
++        $lines[$id] = ['s' => $s, 'in' => '', 'at' => time(), 'who' => $who, 'beat' => time() + PushLine::BEAT, 'wake' => 0.0];
++        @fwrite($s, "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\nX-Accel-Buffering: no\r\nConnection: close\r\n\r\n");
++        $say($id, ['t' => 'hi', 'beat' => PushLine::BEAT]);
++    }
++}
++
++foreach (array_keys($lines) as $id) {
++    $close($id);
++}
++@unlink($dir . '/stream.sock');
++@unlink($dir . '/ring.sock');
++@unlink($dir . '/push.beat');
+diff --git a/database/schema.sql b/database/schema.sql
+index 13ca0df..01d7d67 100644
+--- a/database/schema.sql
++++ b/database/schema.sql
+@@ -871,6 +871,26 @@ CREATE TABLE IF NOT EXISTS employee_devices (
+   CONSTRAINT fk_devices_employee FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ 
++-- مفاتيح الدخول بالبصمة (passkeys): المفتاح العام فقط، والخاص يبقى في هاتف صاحبه
++CREATE TABLE IF NOT EXISTS employee_passkeys (
++  id              INT UNSIGNED  NOT NULL AUTO_INCREMENT,
++  employee_id     INT UNSIGNED  NOT NULL,
++  credential_hash CHAR(64)      NOT NULL,
++  credential_id   VARCHAR(1400) NOT NULL,
++  public_key      TEXT          NOT NULL,
++  sign_count      INT UNSIGNED  NOT NULL DEFAULT 0,
++  name            VARCHAR(120)  NOT NULL,
++  synced          TINYINT(1)    NOT NULL DEFAULT 0,
++  created_at      DATETIME      NOT NULL,
++  created_ip      VARCHAR(45)   NULL,
++  last_used_at    DATETIME      NULL,
++  last_ip         VARCHAR(45)   NULL,
++  PRIMARY KEY (id),
++  UNIQUE KEY uq_passkeys_credential (credential_hash),
++  KEY idx_passkeys_employee (employee_id),
++  CONSTRAINT fk_passkeys_employee FOREIGN KEY (employee_id) REFERENCES employees (id) ON DELETE CASCADE
++) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
++
+ -- رموز دخول تطبيق الجوال (تُحفظ مُجزّأة فقط)
+ CREATE TABLE IF NOT EXISTS app_tokens (
+   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+diff --git a/deploy/vps/agent.php b/deploy/vps/agent.php
+index def8a3f..7fe50d0 100644
+--- a/deploy/vps/agent.php
++++ b/deploy/vps/agent.php
+@@ -507,6 +507,7 @@ function collect(): array
+             'firewall' => has('ufw') ? str_contains(run(['ufw', 'status'], null, 15)['out'], 'Status: active') : null,
+             'guard' => has('fail2ban-client') ? service_active('fail2ban') : null,
+             'tunnel' => has('wg') ? $tunnel['available'] : null,
++            'push' => is_link('/etc/apache2/conf-enabled/madix-push.conf') ? service_active('madix-push') : null,
+         ],
+         'ssl' => ssl_info(),
+         'updates' => pending_updates(),
+@@ -541,6 +542,11 @@ function watchdog(array $s): void
+         alert($ok ? 'service_restarted' : 'service_down', $ok ? 'warning' : 'danger', ['name' => 'web'], 600);
+     }
+ 
++    // the phones' notification line (systemd restarts it after a crash; here only when someone stopped it)
++    if (($s['services']['push'] ?? null) === false) {
++        service_restart('madix-push');
++    }
++
+     // the site itself must answer
+     if ($s['services']['web'] && has('curl')) {
+         $host = ($s['host']['domain'] ?? '') !== '' ? $s['host']['domain'] : 'localhost';
+diff --git a/deploy/vps/install.sh b/deploy/vps/install.sh
+index 4e68768..c282603 100644
+--- a/deploy/vps/install.sh
++++ b/deploy/vps/install.sh
+@@ -559,6 +559,13 @@ EOF
+     workers=$((mem_mb / 64))
+     [ "$workers" -lt 20 ] && workers=20
+     [ "$workers" -gt 150 ] && workers=150
++    # phones that stay connected for their notifications (configure_push): one thread each, on top of the 150 for pages
++    PUSH_MAX=$((mem_mb / 8))
++    [ "$PUSH_MAX" -lt 75 ] && PUSH_MAX=75
++    [ "$PUSH_MAX" -gt 400 ] && PUSH_MAX=400
++    PUSH_MAX=$((PUSH_MAX / 25 * 25))
++    local before
++    before=$(md5sum /etc/apache2/conf-available/madix.conf 2>/dev/null | cut -d' ' -f1 || true)
+     cat >/etc/apache2/conf-available/madix.conf <<EOF
+ ServerTokens Prod
+ ServerSignature Off
+@@ -582,7 +589,9 @@ MaxKeepAliveRequests 500
+ <IfModule mpm_event_module>
+     StartServers 2
+     ThreadsPerChild 25
+-    MaxRequestWorkers 150
++    MaxRequestWorkers $((150 + PUSH_MAX))
++    # spare slots: after a reload the old processes stay until their phones reconnect
++    ServerLimit $(((150 + PUSH_MAX) / 25 * 2))
+     MaxConnectionsPerChild 0
+     # an idle connection waits in the listener thread, not in a worker: a phone keeps its connection between taps
+     # (15 seconds meant a new connection, DNS + TCP + TLS, for almost every page); prefork keeps 15 above
+@@ -605,6 +614,8 @@ MaxKeepAliveRequests 500
+     <IfModule setenvif_module>
+         SetEnvIf Request_URI "^/assets/" madix_static
+         SetEnvIf Request_URI "^/(favicon\\.ico|manifest\\.webmanifest)\$" madix_static
++        # a phone's line stays open for hours: it is not a page
++        SetEnvIf Request_URI "^/api/push/" madix_static
+     </IfModule>
+     GlobalLog \${APACHE_LOG_DIR}/madix-timing.log "%{%s}t %>s %D %^FB %m %U%q" env=!madix_static
+ </IfModule>
+@@ -615,6 +626,8 @@ MaxKeepAliveRequests 500
+     </If>
+ </IfModule>
+ EOF
++    # process limits are read at start only: a reload keeps the old ones
++    [ "$before" = "$(md5sum /etc/apache2/conf-available/madix.conf | cut -d' ' -f1)" ] || APACHE_RESTART=1
+     quiet a2enconf madix
+     quiet a2enmod rewrite headers expires deflate
+     quiet a2enmod brotli || true
+@@ -880,10 +893,10 @@ configure_web() {
+     fi
+     quiet apache2ctl configtest || die "Apache configuration error. Details: $LOG_FILE"
+     svc enable apache2
+-    if [ "$ACTION" = update ] && svc_active apache2 && { [ "$PHP_MODE" = fpm ] && [ "$was_fpm" = 1 ]; }; then
++    if [ "$ACTION" = update ] && svc_active apache2 && [ "$PHP_MODE" = fpm ] && [ "$was_fpm" = 1 ] && [ "${APACHE_RESTART:-0}" != 1 ]; then
+         svc reload apache2 || svc restart apache2 || die "Apache does not start. Details: $LOG_FILE"
+     else
+-        # changing how PHP runs needs a full restart
++        # changing how PHP runs, or the process limits, needs a full restart
+         svc restart apache2 || die "Apache does not start. Details: $LOG_FILE"
+     fi
+     if [ "$PHP_MODE" = fpm ]; then
+@@ -918,6 +931,85 @@ verify_php() {
+     svc restart apache2 || die "Apache does not start. Details: $LOG_FILE"
+ }
+ 
++# notifications to the phones straight from this server: a small service holds one open connection per phone behind Apache.
++# Needs systemd and the event MPM (a waiting phone costs a thread, not a whole PHP process); without them the app asks
++# the server every quarter of an hour instead.
++configure_push() {
++    step "Phone notifications"
++    local unit=/etc/systemd/system/madix-push.service conf=/etc/apache2/conf-available/madix-push.conf code tries
++    if ! has_systemd || ! php_fpm_active; then
++        push_off
++        warn "Instant notifications need PHP-FPM and systemd; the app checks every 15 minutes instead"
++        return 0
++    fi
++    cat >"$unit" <<EOF
++[Unit]
++Description=MADIX NEXUS phone notifications
++After=network.target
++
++[Service]
++User=$WEB_USER
++Group=$WEB_USER
++RuntimeDirectory=madix
++RuntimeDirectoryMode=0750
++Environment=MADIX_PUSH_DIR=/run/madix MADIX_PUSH_MAX=$PUSH_MAX
++ExecStart=/usr/bin/php -d memory_limit=128M $APP_DIR/cli/push.php
++Restart=always
++RestartSec=3
++LimitNOFILE=4096
++NoNewPrivileges=yes
++PrivateTmp=yes
++ProtectHome=yes
++ProtectSystem=full
++
++[Install]
++WantedBy=multi-user.target
++EOF
++    cat >"$conf" <<'EOF'
++# MADIX NEXUS: the phones' notification line. It only says "something is new"; the content is read through the site.
++<IfModule proxy_http_module>
++    ProxyPass "/api/push/stream" "unix:/run/madix/stream.sock|http://localhost/" flushpackets=on disablereuse=on connectiontimeout=5 timeout=240 retry=3
++    <Location "/api/push/stream">
++        Require all granted
++        SetEnv no-gzip 1
++        SetEnv no-brotli 1
++    </Location>
++</IfModule>
++EOF
++    quiet systemctl daemon-reload || true
++    quiet systemctl enable madix-push || true
++    quiet a2enmod proxy proxy_http || true
++    quiet a2enconf madix-push || true
++    if ! quiet apache2ctl configtest || ! svc restart madix-push || ! svc reload apache2; then
++        push_off
++        warn "Phone notifications did not start; the app checks every 15 minutes instead. Details: $LOG_FILE"
++        return 0
++    fi
++    # the whole road through Apache: without a ticket the service itself answers 401
++    for tries in 1 2 3 4 5; do
++        sleep 1
++        code=$(page_code /api/push/stream)
++        [ "$code" = 401 ] && break
++    done
++    if [ "$code" = 401 ]; then
++        ok "Instant notifications for up to $PUSH_MAX phones at once"
++    else
++        push_off
++        warn "Phone notifications answered ${code:-nothing}; the app checks every 15 minutes instead. Details: journalctl -u madix-push"
++    fi
++}
++
++push_off() {
++    if [ -e /etc/apache2/conf-enabled/madix-push.conf ]; then
++        quiet a2disconf madix-push || true
++        svc reload apache2 || true
++    fi
++    if has_systemd && [ -f /etc/systemd/system/madix-push.service ]; then
++        quiet systemctl disable --now madix-push || true
++    fi
++    return 0
++}
++
+ configure_cron() {
+     cat >/etc/cron.d/madix <<EOF
+ # MADIX NEXUS scheduled tasks
+@@ -1354,6 +1446,7 @@ main() {
+         configure_ssl
+         configure_firewall
+         verify_php
++        configure_push
+         setup_agent
+         health_check
+     else
+@@ -1375,6 +1468,7 @@ main() {
+         reload_php
+         maintenance off
+         verify_php
++        configure_push
+         finish_update
+         setup_agent
+         health_check
+diff --git a/deploy/vps/madix.sh b/deploy/vps/madix.sh
+index 668a682..7069007 100644
+--- a/deploy/vps/madix.sh
++++ b/deploy/vps/madix.sh
+@@ -31,6 +31,7 @@ svc_active() { if has_systemd; then systemctl is-active --quiet "$1"; else servi
+ # PHP-FPM service when Apache runs PHP through it (empty when PHP runs inside Apache)
+ php_service() { local f; for f in /etc/apache2/conf-enabled/php*-fpm.conf; do [ -e "$f" ] && { basename "$f" .conf; return; }; done; }
+ db_service() { if [ -f /etc/init.d/mariadb ] || [ -f /lib/systemd/system/mariadb.service ] || [ -f /usr/lib/systemd/system/mariadb.service ]; then echo mariadb; else echo mysql; fi; }
++push_service() { [ -f /etc/systemd/system/madix-push.service ] && [ -e /etc/apache2/conf-enabled/madix-push.conf ]; }
+ app_url() { php -r '$c = require $argv[1]; echo $c["app"]["url"] ?? "";' "$APP_DIR/config/config.php"; }
+ agent() { [ -f "$AGENT" ] && php "$AGENT" "$@" >/dev/null 2>&1 || true; }
+ # new code or configuration in memory at once (OPcache): reload PHP-FPM, or Apache when PHP runs inside it
+@@ -331,6 +332,12 @@ cmd_doctor() {
+     if svc_active "$(db_service)"; then ok "Database server"; else bad "Database server is stopped" "madix restart"; fi
+     if svc_active cron; then ok "Scheduler"; else bad "Scheduler (cron) is stopped" "systemctl start cron"; fi
+ 
++    if push_service; then
++        if svc_active madix-push; then ok "Phone notifications (instant)"; else bad "Phone notifications are stopped" "madix restart"; fi
++    else
++        note "Phone notifications every 15 minutes, not instant (needs PHP-FPM)"
++    fi
++
+     if as_web php -r 'require $argv[1] . "/app/bootstrap.php"; App\Core\DB::value("SELECT 1");' "$APP_DIR" >/dev/null 2>&1; then
+         ok "System connects to its database"
+     else
+@@ -509,7 +516,7 @@ case "${1:-help}" in
+     tunnel|vpn) cmd_tunnel ;;
+     logs)     cmd_logs ;;
+     repair)   fix_permissions; rm -f "$MAINT"; clear_cache; reload_php; agent tick; echo "Done." ;;
+-    restart)  svc restart "$(db_service)"; v=$(php_service); [ -n "$v" ] && svc restart "$v"; svc restart apache2; echo "Restarted." ;;
++    restart)  svc restart "$(db_service)"; v=$(php_service); [ -n "$v" ] && svc restart "$v"; svc restart apache2; push_service && svc restart madix-push; echo "Restarted." ;;
+     update)   cmd_update "${2:-}" ;;
+     speed)    php /usr/local/lib/madix/speed.php "${2:-24}" "$APP_DIR" ;;
+     *)
+-- 
+2.43.0
+
+
+From bd33c8e5d866c31f5a64a6e25a8c7faf05c71701 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 16:42:37 +0000
+Subject: [PATCH 2/3] Passkeys: hand the phone what is left in the account when
+ a key is deleted
+
+---
+ app/Controllers/MobilePhoneController.php |  2 +-
+ app/Services/Passkeys.php                 | 10 +++++++---
+ 2 files changed, 8 insertions(+), 4 deletions(-)
+
+diff --git a/app/Controllers/MobilePhoneController.php b/app/Controllers/MobilePhoneController.php
+index 55308f4..c67b5ad 100644
+--- a/app/Controllers/MobilePhoneController.php
++++ b/app/Controllers/MobilePhoneController.php
+@@ -132,7 +132,7 @@ final class MobilePhoneController extends Controller
+             return json_response(['ok' => false, 'message' => 'المفتاح غير موجود.'], 404);
+         }
+         Audit::log('employee.device', 'حذف مفتاح دخول بالبصمة', 'employee', (int) $emp['id']);
+-        return json_response(['ok' => true, 'message' => 'تم حذف مفتاح الدخول.', 'known' => Passkeys::known((int) $emp['id'])]);
++        return json_response(['ok' => true, 'message' => 'تم حذف مفتاح الدخول.', 'signal' => Passkeys::signal((int) $emp['id'])]);
+     }
+ 
+     // ------------------------------------------------------------------
+diff --git a/app/Services/Passkeys.php b/app/Services/Passkeys.php
+index 46115b7..e8594c0 100644
+--- a/app/Services/Passkeys.php
++++ b/app/Services/Passkeys.php
+@@ -237,10 +237,14 @@ final class Passkeys
+         return DB::rows('SELECT id, name, synced, created_at, last_used_at, last_ip FROM employee_passkeys WHERE employee_id = ? ORDER BY COALESCE(last_used_at, created_at) DESC', [$employeeId]);
+     }
+ 
+-    /** المعرّفات الباقية: يحذف الهاتف من مدير كلمات المرور ما ليس بينها */
+-    public static function known(int $employeeId): array
++    /** ما بقي في الحساب بصيغة الهاتف (Signal API): يحذف من مدير كلمات المرور ما ليس بينه */
++    public static function signal(int $employeeId): array
+     {
+-        return array_map('strval', DB::column('SELECT credential_id FROM employee_passkeys WHERE employee_id = ?', [$employeeId]));
++        return [
++            'rpId' => self::rpId(),
++            'userId' => self::b64(self::handle(Tenant::id() ?? 0, $employeeId)),
++            'allAcceptedCredentialIds' => array_map('strval', DB::column('SELECT credential_id FROM employee_passkeys WHERE employee_id = ?', [$employeeId])),
++        ];
+     }
+ 
+     public static function delete(int $employeeId, int $id): bool
+-- 
+2.43.0
+
+
+From 810e7c2deae7d3ea060d70d6a7b46b4e1c0b73cf Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 16:43:40 +0000
+Subject: [PATCH 3/3] Same name for passwordless sign-in as the app; name the
+ notifications service in alerts
+
+---
+ app/Lang/en.php             | 2 +-
+ app/Services/ServerPush.php | 2 +-
+ app/Views/account/show.php  | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index 01fe88a..b7aec8f 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -6916,7 +6916,7 @@ return [
+     'إشعارات الهواتف' => 'Phone notifications',
+     'توقف سيرفر User Manager' => 'User Manager server down',
+     'عودة سيرفر User Manager' => 'User Manager server back',
+-    'البصمة على أي هاتف' => 'Fingerprint on any phone',
++    'الدخول بدون كلمة مرور' => 'Sign in without a password',
+     'حذف مفتاح الدخول بالبصمة؟' => 'Delete this fingerprint passkey?',
+     'تم حذف مفتاح الدخول.' => 'The passkey was deleted.',
+     'حذف مفتاح دخول بالبصمة' => 'Fingerprint passkey deleted',
+diff --git a/app/Services/ServerPush.php b/app/Services/ServerPush.php
+index 324c2bf..16bc8b8 100644
+--- a/app/Services/ServerPush.php
++++ b/app/Services/ServerPush.php
+@@ -16,7 +16,7 @@ final class ServerPush
+     /** الحد الأعلى لحجم الجزء الواحد (حد تيليجرام للبوتات 50 ميغابايت) */
+     private const PART = 45 * 1024 * 1024;
+ 
+-    public const SERVICES = ['web' => 'خادم الويب', 'db' => 'قاعدة البيانات', 'cron' => 'المهام المجدولة', 'firewall' => 'الجدار الناري', 'guard' => 'الحماية من التخمين', 'tunnel' => 'نفق أجهزة MikroTik'];
++    public const SERVICES = ['web' => 'خادم الويب', 'db' => 'قاعدة البيانات', 'cron' => 'المهام المجدولة', 'firewall' => 'الجدار الناري', 'guard' => 'الحماية من التخمين', 'tunnel' => 'نفق أجهزة MikroTik', 'push' => 'إشعارات الهواتف'];
+ 
+     public static function token(): string
+     {
+diff --git a/app/Views/account/show.php b/app/Views/account/show.php
+index 22dcd01..f976a84 100644
+--- a/app/Views/account/show.php
++++ b/app/Views/account/show.php
+@@ -184,7 +184,7 @@ if ($twoFactor['setup'] !== null) {
+     </div>
+     <?php if ($passkeys): ?>
+     <div class="panel">
+-      <div class="panel-head"><h3><?= icon('key-round') ?>البصمة على أي هاتف</h3><span class="badge"><?= num(count($passkeys)) ?></span></div>
++      <div class="panel-head"><h3><?= icon('key-round') ?>الدخول بدون كلمة مرور</h3><span class="badge"><?= num(count($passkeys)) ?></span></div>
+       <ul class="list">
+         <?php foreach ($passkeys as $k): ?>
+           <li class="list-item">
+-- 
+2.43.0
+

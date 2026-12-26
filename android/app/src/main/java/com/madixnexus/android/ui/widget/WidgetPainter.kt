@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.madixnexus.android.R
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.Glyph
@@ -250,7 +251,7 @@ internal class WidgetPainter(private val context: Context, private val design: D
         }
 
         fun message(text: String) {
-            val mark = context.getDrawable(R.drawable.ic_notice) ?: return
+            val mark = ContextCompat.getDrawable(context, R.drawable.ic_notice) ?: return
             val s = (h * 0.30f).coerceAtMost(46.dp.px())
             val l = fit(text, body, w - pad * 2)
             val gap = 10.dp.px()
@@ -276,7 +277,7 @@ internal class WidgetPainter(private val context: Context, private val design: D
             }
             val end = stamp(state, left, middle)
             val mark = 22.dp.px()
-            context.getDrawable(R.drawable.ic_notice)?.mutate()?.let { d ->
+            ContextCompat.getDrawable(context, R.drawable.ic_notice)?.mutate()?.let { d ->
                 scope.drawIntoCanvas {
                     d.setTint(c.primary.toArgb())
                     d.setBounds((right - mark).toInt(), (middle - mark / 2).toInt(), right.toInt(), (middle + mark / 2).toInt())
@@ -499,7 +500,9 @@ internal class WidgetPainter(private val context: Context, private val design: D
             val label = fit("أجهزة ${Fmt.iso("MikroTik")}", small.copy(fontSize = 12.sp), room)
             bottom -= label.size.height
             put(label, c.textDim, right, bottom)
-            val count = fit(Fmt.ltr("${Fmt.int(d.online)}/${Fmt.int(d.total)}"), (if (low) t.number else t.number.copy(fontSize = 31.sp, lineHeight = 38.sp)), room)
+            // مع شريط الأجهزة في بطاقة قصيرة: رقم أصغر قليلاً يبقى بعيداً عن الأيقونة
+            val number = if (low) t.number else if (h < 190.dp.px()) t.number.copy(fontSize = 28.sp, lineHeight = 33.sp) else t.number.copy(fontSize = 31.sp, lineHeight = 38.sp)
+            val count = fit(Fmt.ltr("${Fmt.int(d.online)}/${Fmt.int(d.total)}"), number, room)
             put(count, c.text, right, bottom - count.size.height)
             if (wide) {
                 val x = w * 0.46f

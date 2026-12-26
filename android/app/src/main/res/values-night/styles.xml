@@ -2,4 +2,6 @@
 <resources>
     <style name="WidgetDay"><item name="android:visibility">gone</item></style>
     <style name="WidgetNight"><item name="android:visibility">visible</item></style>
+
+    <style name="Theme.Madix.Widget" parent="android:Theme.DeviceDefault" />
 </resources>

@@ -730,7 +730,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
     /** النافذة: الشاشة التي تفتح منها، ثم ما يُضغط فيها بالترتيب */
     private val openers = mapOf(
         "design-night" to "designs>الوضع الداكن",
-        "notify-sale" to "notify>المبيعات", "push-invite" to "push-first", "passkey-new" to "passkeys>إضافة مفتاح آخر", "passkey-delete" to "passkeys>2:حذف",
+        "notify-sale" to "notify>المبيعات الكبيرة", "push-invite" to "push-first", "passkey-new" to "passkeys>إضافة مفتاح آخر", "passkey-delete" to "passkeys>2:حذف",
         "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
         "subs-filter" to "subscribers>تصفية", "subs-more" to "subscribers-top>المزيد", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
         "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",

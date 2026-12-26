@@ -1,5 +1,6 @@
 package com.madixnexus.android.core
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.os.Build
@@ -54,6 +55,8 @@ class PhonePasskeys(context: Context) : Passkeys {
 
     override val supported get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
 
+    // قبل أندرويد 9 لا يصل إليها أحد: supported
+    @SuppressLint("PublicKeyCredential")
     override suspend fun create(activity: Activity, options: String): KeyResult = try {
         when (val r = manager.createCredential(activity, CreatePublicKeyCredentialRequest(options))) {
             is CreatePublicKeyCredentialResponse -> KeyResult.Ok(r.registrationResponseJson)

@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,5 +57,31 @@ class SessionStoreTest {
         assertEquals("https://net.example.org", after.current.server)
         assertEquals("https://net.example.org", after.current.bio?.server)
         assertEquals("token-2", after.current.token)
+    }
+
+    /** ضغطات سريعة ورا بعضها: لا تضيع واحدة، ويُحفظ آخر ما اختير */
+    @Test
+    fun quickChangesAreAllKeptInOrder() = runBlocking {
+        val store = SessionStore(context, PlainVault())
+        store.load()
+        val kinds = (1..12).map { "kind$it" }
+        val taps = kinds.flatMapIndexed { i, kind ->
+            listOf(
+                launch { store.setPush { it.copy(off = it.off + kind) } },
+                launch { store.setDesignFav(kind, true) },
+                launch { store.setQuick(listOf("pick$i")) },
+                launch { store.setMenuButton(i % 2 == 0) },
+            )
+        }
+        taps.joinAll()
+
+        val after = SessionStore(context, PlainVault())
+        after.load()
+        for (s in listOf(store.current, after.current)) {
+            assertEquals(kinds.toSet(), s.push.off)
+            assertEquals(kinds.toSet(), s.designFav)
+            assertEquals(listOf("pick11"), s.quick)
+            assertEquals(false, s.menuButton)
+        }
     }
 }
