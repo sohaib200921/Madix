@@ -333,7 +333,7 @@ private fun LiveCard(card: MonitorCard, ended: Boolean, selecting: Boolean, sele
             }
         } else if (ended) {
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chips {
                 Tag(Fmt.duration(card.usedSeconds), c.textDim, icon = Lucide.Clock)
                 Tag(Fmt.bytes(card.usedBytes), c.textDim, icon = Lucide.Database)
                 card.distributor?.let { Tag(it, c.textDim, icon = Lucide.Store) }
@@ -381,7 +381,7 @@ private fun WrongCard(log: WrongLogin, canBlock: Boolean, onOpen: (() -> Unit)?,
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             Tag(Fmt.ago(log.createdAt), c.textDim, icon = Lucide.Clock)
             (log.device ?: log.mac)?.let { Tag(it, c.info, icon = Lucide.Smartphone) }
             if (log.macAttempts > 1) Tag("${Fmt.int(log.macAttempts)} محاولة", c.warning)

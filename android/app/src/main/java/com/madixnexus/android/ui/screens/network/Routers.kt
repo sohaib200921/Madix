@@ -48,6 +48,7 @@ import com.madixnexus.android.ui.components.ActionGrid
 import com.madixnexus.android.ui.components.AreaChart
 import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
 import com.madixnexus.android.ui.components.Faded
@@ -625,7 +626,7 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(Fmt.iso(row.username), style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text, maxLines = 1)
+                    Text(Fmt.iso(row.username), style = Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     row.category?.let { Spacer(Modifier.width(6.dp)); Tag(it, c.info) }
                 }
                 Text(
@@ -636,11 +637,11 @@ fun SessionCard(row: SessionRow, onOpen: (() -> Unit)?, onDisconnect: (() -> Uni
             if (onDisconnect != null) MiniAction(Lucide.Unplug, "قطع الاتصال", c.danger, onClick = onDisconnect)
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             Tag(Fmt.duration(row.uptime), c.success, icon = Lucide.Clock)
             Tag(Fmt.bytes(row.bytesIn), c.accent, icon = Lucide.ArrowDown)
             Tag(Fmt.bytes(row.bytesOut), c.violet, icon = Lucide.ArrowUp)
-            if (history) row.startedAt?.let { Tag(Fmt.dateTime(it), c.textDim) }
+            if (history) row.startedAt?.let { Tag(Fmt.stamp(it), c.textDim) }
         }
     }
 }

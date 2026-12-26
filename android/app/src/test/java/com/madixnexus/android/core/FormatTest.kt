@@ -139,6 +139,7 @@ class FormatTest {
         assertEquals("نسخة ${left("2026/12/25 03:00")}", Fmt.prose("نسخة 2026-12-25 03:00"))
         assertEquals("مهمة الصيانة ${left("#12")}: فحص", Fmt.prose("مهمة الصيانة #12: فحص"))
         assertEquals("الحِمل الحالي ${left("91%")}", Fmt.prose("الحِمل الحالي 91%"))
+        assertEquals("تغيير رقم الهاتف إلى ${left("0599•••888")}", Fmt.prose("تغيير رقم الهاتف إلى 0599•••888"))
         assertEquals("الجهد ${left("23.1 V")} والحرارة ${left("61 °C")}", Fmt.prose("الجهد 23.1 V والحرارة 61 °C"))
         assertEquals("الورقة ${left("4×10")}", Fmt.prose("الورقة 4×10"))
         assertEquals("الهاتف ${left("+970590000001")}", Fmt.prose("الهاتف +970590000001"))

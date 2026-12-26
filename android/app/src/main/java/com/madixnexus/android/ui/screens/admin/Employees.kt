@@ -51,6 +51,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.EmptyState
@@ -155,7 +156,7 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             if (disabled) Tag("موقوف", c.danger, icon = Lucide.Ban)
             if (!e.isOwner) Tag("${Fmt.int(e.permCount)} صلاحية", c.textDim, icon = Lucide.KeyRound)
             if (e.routerScope == "selected") Tag("${Fmt.int(e.routerCount)} جهاز", c.textDim, icon = Lucide.Router)
@@ -371,7 +372,7 @@ private fun Header(e: Employee) {
         Avatar(e.name, e.isOwner, size = 58.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chips {
                 Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) c.warning else c.info, icon = if (e.isOwner) Lucide.Crown else null)
                 if (e.twoFactor) Tag("تحقق بخطوتين", c.success, icon = Lucide.ShieldCheck)
             }

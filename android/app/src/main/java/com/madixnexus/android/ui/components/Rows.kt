@@ -80,7 +80,7 @@ fun ListRow(
                 if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (meta != null) {
                     Spacer(Modifier.height(5.dp))
-                    Chips(meta)
+                    Chips(content = meta)
                 }
             }
             if (trailing != null) {
@@ -221,9 +221,9 @@ fun Modifier.sideLine(color: Color, width: Dp, at: Dp = 0.dp, top: Dp = 0.dp): M
 /** شرائح صغيرة متتابعة */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Chips(content: @Composable () -> Unit) {
+fun Chips(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }

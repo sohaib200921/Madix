@@ -57,6 +57,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Banner
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DateField
 import com.madixnexus.android.ui.components.EmptyState
@@ -394,7 +395,7 @@ internal fun PingContent(routerId: Long) {
         }
         val ok = seqs.count { it.str("time") != null }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             Tag("نجح ${Fmt.int(ok)} من ${Fmt.int(seqs.size)}", if (ok == seqs.size) c.success else if (ok == 0) c.danger else c.warning)
             rows.lastOrNull()?.str("avg-rtt")?.let { Tag("متوسط $it", c.accent) }
         }

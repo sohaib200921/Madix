@@ -51,6 +51,7 @@ import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
 import com.madixnexus.android.ui.components.ChipShape
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DataUnits
 import com.madixnexus.android.ui.components.Field
@@ -235,7 +236,7 @@ private fun AccountItem(a: SpecialAccount, busy: Boolean, onClick: () -> Unit, o
             if (!ended) Switch(!a.disabled, { if (!busy) onToggle(it) })
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Chips {
             when {
                 ended -> Tag(if (a.status == "depleted") "مستنفد" else "منتهٍ", c.danger)
                 a.disabled -> Tag("موقوف", c.textFaint, icon = Lucide.Pause)

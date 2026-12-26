@@ -328,7 +328,7 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chips {
                     if (d.enabled) Tag("مفعّل", c.success, icon = Lucide.CircleCheck) else Tag("غير مفعّل", c.textFaint)
                     when (d.mode) {
                         "webhook" -> Tag("Webhook", c.info)

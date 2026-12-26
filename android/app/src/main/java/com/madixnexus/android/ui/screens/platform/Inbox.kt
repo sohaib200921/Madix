@@ -46,6 +46,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.PageResult
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.Composer
 import com.madixnexus.android.ui.components.Confirm
 import com.madixnexus.android.ui.components.DayHeader
@@ -269,7 +270,7 @@ private fun StateCard(chat: ChatInfo, busy: Boolean, onTake: () -> Unit, onBot: 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (human) "مع شخص" else "مع المساعد الآلي", style = Theme.t.bodyStrong, color = c.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Chips(Modifier.padding(top = 4.dp)) {
                     if (waiting) Tag("بانتظار رد", c.danger, solid = true)
                     if (chat.status == "closed") Tag("مغلقة", c.textDim)
                     if (human && chat.handler.isNotBlank()) Tag(if (chat.handler == "network") "معك" else "مع فريق المنصة", c.info)

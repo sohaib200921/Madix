@@ -1383,10 +1383,10 @@ index 0000000..d0ed9b0
 +}
 diff --git a/app/Services/ContactChange.php b/app/Services/ContactChange.php
 new file mode 100644
-index 0000000..dc1f606
+index 0000000..a4acc56
 --- /dev/null
 +++ b/app/Services/ContactChange.php
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,239 @@
 +<?php
 +declare(strict_types=1);
 +
@@ -1615,7 +1615,8 @@ index 0000000..dc1f606
 +            }
 +        }
 +        $mask = VerifyCode::normalize($value) !== null ? VerifyCode::mask($value) : $value;
-+        Audit::log('employee.contact', ($field === 'phone' ? 'تغيير رقم الهاتف إلى ' : 'تغيير البريد الإلكتروني إلى ') . $mask, 'employee', (int) $emp['id']);
++        // الرقم المخفي (0599•••888) ينقلب جزآه بعد كلمة عربية ما لم يُعزل
++        Audit::log('employee.contact', ($field === 'phone' ? 'تغيير رقم الهاتف إلى ' : 'تغيير البريد الإلكتروني إلى ') . "\u{2066}" . $mask . "\u{2069}", 'employee', (int) $emp['id']);
 +        return [['ok' => true, 'step' => 'done', 'field' => $field, 'value' => $value, 'verified' => $verified,
 +            'message' => $field === 'phone' ? 'تم تغيير رقم الهاتف.' : 'تم تغيير البريد الإلكتروني.'], 200];
 +    }

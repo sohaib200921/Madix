@@ -40,6 +40,7 @@ import com.madixnexus.android.ui.LocalApp
 import com.madixnexus.android.ui.RefreshOnReturn
 import com.madixnexus.android.ui.components.ActionBar
 import com.madixnexus.android.ui.components.Button
+import com.madixnexus.android.ui.components.Chips
 import com.madixnexus.android.ui.components.ChoiceRow
 import com.madixnexus.android.ui.components.Composer
 import com.madixnexus.android.ui.components.Confirm
@@ -120,7 +121,7 @@ private fun TicketRow(t: Ticket, onClick: () -> Unit) {
                     listOf(t.categoryLabel, Fmt.ago(t.lastMessageAt)).filter { it.isNotBlank() }.dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Chips(Modifier.padding(top = 6.dp)) {
                     if (t.unread) Tag("رد جديد", c.info, solid = true)
                     Tag(t.statusLabel, ticketColor(c, t.status))
                 }
