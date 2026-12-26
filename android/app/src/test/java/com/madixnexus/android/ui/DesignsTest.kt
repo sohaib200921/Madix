@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -116,6 +118,23 @@ class DesignsTest {
         compose.onNodeWithText("تراجع").performClick()
         until { app.session.current.design == "ice" }
         assertEquals(ThemeMode.Light, app.session.current.theme)
+    }
+
+    /** صف الألوان أطول من الشاشة: قرص المختار ظاهر عند الفتح مهما كان موضعه، ويتبعه الصف عند الاختيار */
+    @Test
+    fun theChosenDotIsAlwaysInView() {
+        val app = container()
+        val last = Designs.all.last()
+        runBlocking { app.session.setDesigns(last.key, null) }
+        show(app)
+        fun dot(name: String) = compose.onNode(hasContentDescription(name) and isSelectable())
+        dot(last.name).assertIsSelected().assertIsDisplayed()
+        dot(Designs.all[Designs.all.size - 5].name).performClick()
+        compose.waitForIdle()
+        dot(Designs.all[2].name).performScrollTo().performClick()
+        compose.waitForIdle()
+        dot(Designs.all[2].name).assertIsSelected().assertIsDisplayed()
+        dot(Designs.all.first().name).assertIsDisplayed()
     }
 
     @Test

@@ -233,6 +233,7 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.absoluteValue
 
 /**
  * جولة على الشاشات الرئيسية ببيانات الخادم المحلي (dev/local-server.sh)، بالفاتح والداكن.
@@ -1051,9 +1052,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
         // باقة من وسط الباقات الملوّنة
         if (name == "cards-pick") {
-            if (design().board?.pile in listOf(Pile.Deck, Pile.Fan)) {
-                // الرزمة: تُقلَّب إلى التالية ثم تُختار
-                fun front() = compose.onAllNodes(hasText("باقة") and hasClickAction())[0]
+            if (design().board?.pile in listOf(Pile.Deck, Pile.Fan, Pile.Slide)) {
+                // الرزمة: تُقلَّب إلى التالية ثم تُختار. وسط الشاشة للتي في الأمام
+                fun front() = compose.onAllNodes(hasText("باقة") and hasClickAction()).let { all ->
+                    val middle = compose.onRoot().fetchSemanticsNode().size.width / 2f
+                    all[all.fetchSemanticsNodes().withIndex().minBy { (_, n) -> (n.boundsInRoot.center.x - middle).absoluteValue }.index]
+                }
                 front().performTouchInput { swipeRight() }
                 settle()
                 front().performTouchInput { click() }

@@ -140,7 +140,8 @@ data class Palette(
             else -> mark(color).copy(alpha = if (chip) 0.13f else 0.08f)
         }
         if (dark) return when {
-            s < 0.26f || grey(s, v) -> Color.White.copy(alpha = if (chip) 0.10f else 0.06f)
+            // ألوان ما صفحته ملوّنة أفتح، والأحمر فيها يبقى أحمر
+            s < (if (skin.glass != null) 0.14f else 0.26f) || grey(s, v) -> Color.White.copy(alpha = if (chip) 0.10f else 0.06f)
             cool -> Color.hsv(h, 0.80f, 0.50f, if (chip) 0.52f else 0.34f)
             warm -> if (chip) Color.hsv(h, 0.80f, 0.42f, 0.60f) else color.copy(alpha = 0.05f)
             else -> Color.hsv(h, 0.80f, 0.46f, if (chip) 0.54f else 0.36f)

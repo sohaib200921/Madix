@@ -156,7 +156,8 @@ private val OwnBlack = ConcurrentHashMap<Glass, Look>()
 
 /** الزجاج نفسه بصبغة تصميمه: بياضه وظله في الفاتح، ولون نوافذه في الداكن. وفي الأسود يغمق فوق السواد */
 private fun Look.toned(g: Glass, dark: Boolean): Look {
-    if (!dark) return Look(g.milk.map(::white).toIntArray(), lit, rim, gloss, pool, g.shade, shadeAlpha, frost, solid, pane, cover, bareCover, g.shade.copy(alpha = 0.10f))
+    // نوافذه أكثر بياضاً: ما خلفها ملوّن، فلا يتسخ بما يمرّ وراءها
+    if (!dark) return Look(g.milk.map(::white).toIntArray(), lit, rim, gloss, pool, g.shade, shadeAlpha, frost, solid, intArrayOf(white(0.86f), white(0.72f), white(0.78f)), 0.54f, bareCover, g.shade.copy(alpha = 0.10f))
     fun night(like: IntArray, black: Float) = IntArray(like.size) { i -> lerp(g.night[i], Color.Black, black).copy(alpha = Color(like[i]).alpha).toArgb() }
     val deep = if (solid == null) 0f else 0.45f
     // المختار أهدأ قليلاً: صفحته ملوّنة، وفوقه كلمة بلون التصميم

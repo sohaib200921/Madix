@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,8 +112,10 @@ import com.madixnexus.android.ui.theme.modeWith
 import com.madixnexus.android.ui.theme.newDesigns
 import com.madixnexus.android.ui.theme.nightDesign
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------
 // مكتبة التصاميم: كل تصميم على هاتف حيّ ببيانات المستخدم، وتجربته على التطبيق كله، واعتماده لوضع أو للوضعين
@@ -299,7 +302,18 @@ private fun Phones(pager: PagerState, list: List<Design>, showing: Showing, tabs
 @Composable
 private fun Strip(list: List<Design>, shown: Design, dark: Boolean, onPick: (Int) -> Unit) {
     val c = Theme.c
-    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+    val scroll = rememberScrollState()
+    val at = list.indexOf(shown)
+    val centre = with(LocalDensity.current) { (48.dp * at + 19.dp).toPx() }
+    var placed by remember { mutableStateOf(false) }
+    // المختار يبقى ظاهراً مهما طال الصف: في وسطه ما أمكن
+    LaunchedEffect(at, list.size) {
+        if (at < 0) return@LaunchedEffect
+        val to = (centre - snapshotFlow { scroll.viewportSize }.first { it > 0 } / 2f).roundToInt().coerceAtLeast(0)
+        if (placed) scroll.animateScrollTo(to) else scroll.scrollTo(to)
+        placed = true
+    }
+    Row(Modifier.fillMaxWidth().sideScroll(scroll), Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
         list.forEachIndexed { i, d ->
             val on = d == shown
             val ring by animateColorAsState(if (on) c.primary else Color.Transparent, label = "ring")
