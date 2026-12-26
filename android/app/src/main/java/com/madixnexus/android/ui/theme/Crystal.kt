@@ -49,7 +49,7 @@ private val CrystalLightSkin = Skin(
 )
 
 private val CrystalDarkSkin = Skin(
-    action = listOf(Color(0xFF5E70EE), Color(0xFF8446D2)),
+    action = listOf(Color(0xFF5667E6), Color(0xFF7F41CC)),
     deep = Color(0xFFD5D0FF),
     ground = Color(0xFF332F68),
     cast = Color(0xFF05041A),

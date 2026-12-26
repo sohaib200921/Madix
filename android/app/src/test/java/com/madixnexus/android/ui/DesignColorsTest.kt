@@ -133,6 +133,11 @@ class DesignColorsTest {
             for ((ink, color) in inks(p)) check("${d.name} $mode، وسم $ink", color, p.wash(color, chip = true).on(cards), 4.5f)
             // كلمة الزر كبيرة وعريضة، ونص الرسالة عادي
             for (stop in p.skin.action) check("${d.name} $mode، زر", p.skin.ink, stop, 4f)
+            // والشريحة المختارة كلمتها أصغر، في وسط الزر وتحت طرف لمعته
+            for (at in listOf(0.35f, 0.5f)) {
+                val spot = lerp(p.skin.action.first(), p.skin.action.last(), at)
+                if (p.skin.action.size == 2) check("${d.name} $mode، شريحة", p.skin.ink, Color.White.copy(alpha = 0.042f).compositeOver(spot), 4.5f)
+            }
             for (stop in p.skin.said) check("${d.name} $mode، رسالة", Color.White, stop, 4.5f)
         }
         assertTrue(faults.joinToString("\n"), faults.isEmpty())

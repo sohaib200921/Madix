@@ -19,7 +19,7 @@ private val CandyNight = Mist(
 )
 
 private val CandyLightSkin = Skin(
-    action = listOf(Color(0xFFC2479F), Color(0xFF8F4BD8)),
+    action = listOf(Color(0xFFB83F97), Color(0xFF8845D3)),
     deep = Color(0xFF9A2A7C),
     ground = Color(0xFFF6ECFA),
     cast = Color(0xFF7A3FA8),
@@ -41,7 +41,7 @@ private val CandyLightSkin = Skin(
 )
 
 private val CandyDarkSkin = Skin(
-    action = listOf(Color(0xFFC44CA2), Color(0xFF8A4AD6)),
+    action = listOf(Color(0xFFBA4299), Color(0xFF8446D2)),
     deep = Color(0xFFFFCBE8),
     ground = Color(0xFF3D2C5C),
     cast = Color(0xFF07030F),
