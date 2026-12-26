@@ -1,8 +1,10 @@
 package com.madixnexus.android.core
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -38,7 +40,7 @@ object Launch {
     /** نافذة النظام للسماح للتطبيق بالعمل في الخلفية بلا قيود البطارية */
     @SuppressLint("BatteryLife")
     fun background(context: Context): Boolean =
-        open(context, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())) ||
+        over(context, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())) ||
             open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 
     private fun details(context: Context) = open(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
@@ -71,6 +73,13 @@ object Launch {
     /** صفحة «التشغيل التلقائي» في الهاتف، وإلا صفحة التطبيق في الإعدادات */
     fun autostart(context: Context): Boolean =
         guard().mapNotNull(ComponentName::unflattenFromString).any { open(context, Intent().setComponent(it)) } || details(context)
+
+    /** نافذة صغيرة فوق شاشة التطبيق. بمهمة جديدة تنضم إلى إعدادات الهاتف، فتظهر فوق آخر صفحة كانت مفتوحة فيها */
+    private fun over(context: Context, intent: Intent): Boolean {
+        val screen = generateSequence(context) { (it as? ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? Activity }
+            ?: return open(context, intent)
+        return runCatching { screen.startActivity(intent) }.isSuccess
+    }
 
     private fun open(context: Context, intent: Intent): Boolean =
         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
