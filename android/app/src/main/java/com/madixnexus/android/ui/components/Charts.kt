@@ -258,7 +258,7 @@ fun PulseChart(values: List<Double>, labels: List<String>, modifier: Modifier = 
             drawLine(c.strokeStrong, Offset(p.x, top - 8.dp.toPx()), Offset(p.x, floor), 1.dp.toPx())
             drawCircle(ink.core, 5.5.dp.toPx(), p)
             drawCircle(deep, 5.5.dp.toPx(), p, style = Stroke(2.2.dp.toPx()))
-            bubble(measurer, (labels.getOrNull(i)?.let { "$it  ·  " } ?: "") + format(values[i]), p, t.label.copy(color = c.text), c.raised, c.strokeStrong)
+            bubble(measurer, (labels.getOrNull(i)?.let { "$it  ·  " } ?: "") + format(values[i]), p, t.label.copy(color = c.text), c.raised, c.strokeStrong, BubbleSide)
         } else if (hi > values.min()) {
             val p = pts[values.indexOf(hi)]
             if (p != now) {
@@ -345,11 +345,14 @@ fun PulseBars(values: List<Double>, labels: List<String>, modifier: Modifier = M
             free = note(text, x, base, small).endInclusive + space
         }
         if (anim.value < 1f) return@Canvas
-        if (at == null && capsules) bubble(measurer, format(bars.last().value), Offset(center(bars.lastIndex), floor - rise(bars.lastIndex)), t.label.copy(color = ink.core, fontWeight = FontWeight.Bold), ink.deep, Color.Transparent)
+        if (at == null && capsules) bubble(measurer, format(bars.last().value), Offset(center(bars.lastIndex), floor - rise(bars.lastIndex)), t.label.copy(color = ink.core, fontWeight = FontWeight.Bold), ink.deep, Color.Transparent, BubbleSide)
         else if (at == null) note(format(bars.last().value), center(bars.lastIndex), floor - rise(bars.lastIndex) - top + 9.dp.toPx(), strong)
-        else bubble(measurer, bars[at].label.let { if (it.isEmpty()) "" else "$it  ·  " } + format(bars[at].value), Offset(center(at), floor - rise(at)), t.label.copy(color = c.text), c.raised, c.strokeStrong)
+        else bubble(measurer, bars[at].label.let { if (it.isEmpty()) "" else "$it  ·  " } + format(bars[at].value), Offset(center(at), floor - rise(at)), t.label.copy(color = c.text), c.raised, c.strokeStrong, BubbleSide)
     }
 }
+
+/** ما بين فقاعة القيمة وحافة البطاقة */
+private val BubbleSide = 9.dp
 
 /** ما بين الأعمدة وحافتي البطاقة */
 private val BarEdge = 20.dp
@@ -385,13 +388,15 @@ private fun idx(x: Float, w: Float, n: Int): Int = ((x / w) * (n - 1)).toInt().c
     if (exact - it > 0.5f && it < n - 1) it + 1 else it
 }
 
-private fun DrawScope.bubble(measurer: TextMeasurer, text: String, at: Offset, style: TextStyle, bg: Color, border: Color) {
+/** فقاعة القيمة فوق نقطتها، ولا تلامس حافة الرسم: [side] ما يبقى بينهما، ورسم الرئيسية يمتد إلى حافتي بطاقته */
+private fun DrawScope.bubble(measurer: TextMeasurer, text: String, at: Offset, style: TextStyle, bg: Color, border: Color, side: Dp = 0.dp) {
     val layout = measurer.measure(text, style)
     val padH = 10.dp.toPx()
     val padV = 6.dp.toPx()
     val w = layout.size.width + padH * 2
     val h = layout.size.height + padV * 2
-    val x = (at.x - w / 2).coerceIn(0f, size.width - w)
+    val inset = minOf(side.toPx(), (size.width - w) / 2)
+    val x = (at.x - w / 2).coerceIn(inset, size.width - w - inset)
     val y = 0f
     drawRoundRect(bg, Offset(x, y), Size(w, h), CornerRadius(h / 2))
     drawRoundRect(border, Offset(x, y), Size(w, h), CornerRadius(h / 2), style = Stroke(1.dp.toPx()))

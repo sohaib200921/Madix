@@ -544,11 +544,14 @@ internal fun pulseViews(day: Boolean, live: Boolean) = buildList {
 }
 
 @Composable
-internal fun Side(label: String, value: Int) {
+internal fun Side(label: String, value: Int) = Side(label, Fmt.int(value))
+
+@Composable
+internal fun Side(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = Theme.t.body, color = Theme.c.textDim, maxLines = 1)
         Spacer(Modifier.width(6.dp))
-        Text(Fmt.int(value), style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
+        Text(value, style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
     }
 }
 

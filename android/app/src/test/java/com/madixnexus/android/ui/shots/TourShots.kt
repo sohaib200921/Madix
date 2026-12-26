@@ -207,6 +207,7 @@ import com.madixnexus.android.ui.screens.subs.SubscriberScreen
 import com.madixnexus.android.ui.screens.subs.SubscribersScreen
 import com.madixnexus.android.ui.shell.MainShell
 import com.madixnexus.android.ui.shell.tabsFor
+import com.madixnexus.android.ui.theme.Block
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.Looked
 import com.madixnexus.android.ui.theme.MadixTheme
@@ -478,6 +479,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         "home" to { MainShell() },
         "home-half" to { MainShell() },
         "home-down" to { MainShell() },
+        "home-speed" to { MainShell() },
         "dash-online" to { MainShell() },
         "dash-traffic" to { MainShell() },
         "dash-routers" to { MainShell() },
@@ -1073,8 +1075,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             return settle()
         }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
+        // خيار السرعة فوق الرسم، في تصميم خياراته ظاهرة. ومنه تُفتح نافذتها حيث لا مربع لها
+        val tabs = design().board?.takeIf { it.tabs }
+        if (name == "home-speed") return if (tabs != null) tap("السرعة") else Unit
+        val steps = if (name == "dash-traffic" && tabs != null && Block.Money in tabs.blocks) "السرعة>السرعة الآن" else taps[name]
         // خطوات متتابعة بينها >
-        taps[name]?.split('>')?.forEach(::tap) ?: return
+        steps?.split('>')?.forEach(::tap) ?: return
         // لفّتان ونصف: عنصر يخرج وآخر يغيب والإصبع ما زال عليها
         if (name == "quick-turn") {
             compose.onNodeWithContentDescription("الاختصارات").performTouchInput {
@@ -1119,6 +1125,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 check(rows.any { runCatching { lists[it].performScrollToNode(target) }.isSuccess }) { "لا يوجد «$label»" }
             }
         }
+        // بطاقة المتصلين قد يكون وسطها خيارات الرسم: يُضغط اسمها
+        val title = if (label in Heroes) compose.onAllNodes(hasText(label), useUnmergedTree = true) else null
+        if (title != null && title.fetchSemanticsNodes().isNotEmpty()) {
+            title[0].performScrollTo().performTouchInput { click() }
+            return settle()
+        }
         val node = compose.onAllNodes(target)[nth - 1]
         // على شاشة قصيرة قد يكون أسفل ما يظهر من نافذته؛ وما لا يُمرَّر أصلاً يُضغط مكانه
         if (compose.onAllNodes(target and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().size >= nth) {
@@ -1135,6 +1147,8 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         if (long) node.performSemanticsAction(SemanticsActions.OnLongClick) else node.performClick()
         settle()
     }
+
+    private val Heroes = listOf("المتصلون الآن", "السرعة الآن")
 
     /** ينتظر انتهاء طلبات الشبكة وبلاطات الخريطة ثم الحركات الأولى */
     private fun settle() {

@@ -24,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -374,7 +373,7 @@ internal fun PingContent(routerId: Long) {
             val on = n == count
             Box(
                 Modifier.chip(on).pressable { count = n }.padding(horizontal = 14.dp, vertical = 9.dp),
-            ) { Text("${Fmt.int(n)} مرات", style = Theme.t.label, color = if (on) Color.White else c.textDim) }
+            ) { Text("${Fmt.int(n)} مرات", style = Theme.t.label, color = if (on) c.skin.ink else c.textDim) }
         }
     }
     Spacer(Modifier.height(12.dp))

@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,7 +137,9 @@ internal fun LazyListScope.boardHome(
     val apart = shares.isNotEmpty() || heat != null || board.trace == Trace.Split || board.trace == Trace.Rings
     // أول ما على الورقة تحت مقبضها
     val first = board.blocks.firstOrNull { quick.isNotEmpty() || it != Block.Actions && it != Block.Duo }
-    item(key = FloodEnd) { Hero(board, d, x, shares, heat, chart) { open(DashPop.Online, SessionsR()) } }
+    // ما تعرضه البطاقة هو ما تفتحه: المتصلون، أو السرعة حين تُختار
+    val show: (Boolean) -> Unit = { speed -> if (speed) open(DashPop.Traffic, ControlR) else open(DashPop.Online, SessionsR()) }
+    item(key = FloodEnd) { Hero(board, d, x, shares, heat, chart, show) }
     board.blocks.forEachIndexed { i, block ->
         when (block) {
             Block.Bento -> item(key = "numbers") { Bento(facts) }
@@ -158,7 +162,7 @@ internal fun LazyListScope.boardHome(
                 item(key = "routers") { Devices(d.routers, plain = board.open, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
             }
             Block.Chart -> if (apart && (d.online24.size > 1 || x?.live.orEmpty().size > 1)) {
-                item(key = "chart") { OnlineCard(d, x, chart) { open(DashPop.Online, SessionsR()) } }
+                item(key = "chart") { OnlineCard(d, x, chart, show) }
             }
             Block.Slides -> if (d.routers.isNotEmpty()) {
                 item(key = "routers") { Slides(d.routers, if (board.vivid) board.packs(Theme.c.dark) else emptyList(), onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }
@@ -223,10 +227,10 @@ private fun OnlineChart(d: Dashboard, x: DashDetails?, now: PulseView, height: D
 
 /** المتصلون عبر اليوم في بطاقة وحدهم */
 @Composable
-private fun OnlineCard(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit) {
+private fun OnlineCard(d: Dashboard, x: DashDetails?, chart: Dp, onClick: (speed: Boolean) -> Unit) {
     val views = rememberViews(d, x)
     val now = views.now ?: return
-    Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(0.dp)) {
+    Glass(Modifier.fillMaxWidth(), onClick = { onClick(now == PulseView.Speed) }, padding = PaddingValues(0.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 19.dp, end = 15.dp, top = 13.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (now == PulseView.Speed) "الإنترنت" else "المتصلون", style = Theme.t.heading, color = Theme.c.text, maxLines = 1, modifier = Modifier.weight(1f))
             Turn(views)
@@ -236,30 +240,47 @@ private fun OnlineCard(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> 
     }
 }
 
-/** المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها، أو حصة كل جهاز منه ([shares])، أو خريطة أسبوعه ([week]) */
+/**
+ * المتصلون الآن: العدد الكبير وتوزيعه، ورسمه داخل البطاقة نفسها، أو حصة كل جهاز منه ([shares])، أو خريطة أسبوعه ([week]).
+ * ومع خيارات الرسم الظاهرة ([Board.tabs]) تصير البطاقة كلها للسرعة حين تُختار: رقمها الآن، والتنزيل والرفع
+ */
 @Composable
-private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Portion>, week: WeekView?, chart: Dp, onClick: () -> Unit) {
+private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Portion>, week: WeekView?, chart: Dp, onClick: (speed: Boolean) -> Unit) {
     val k = d.kpi
     val online by animateIntAsState(k.online, tween(1100), label = "online")
-    if (board.trace == Trace.Split) return HeroGround(board, onClick) { SplitHero(k, online) }
-    if (board.trace == Trace.Rings) return HeroGround(board, onClick) { RingsHero(k, online) }
-    if (board.trace == Trace.Ring && shares.isNotEmpty()) return HeroGround(board, onClick) { RingHero(k, online, shares) }
+    if (board.trace == Trace.Split) return HeroGround(board, { onClick(false) }) { SplitHero(k, online) }
+    if (board.trace == Trace.Rings) return HeroGround(board, { onClick(false) }) { RingsHero(k, online) }
+    if (board.trace == Trace.Ring && shares.isNotEmpty()) return HeroGround(board, { onClick(false) }) { RingHero(k, online, shares) }
     val views = rememberViews(d, x)
     val now = views.now
     val turn = shares.isEmpty() && !board.tabs && week == null
-    HeroGround(board, onClick) {
+    val speed = x?.takeIf { board.tabs && week == null && now == PulseView.Speed }
+    val title = if (speed != null) "السرعة الآن" else "المتصلون الآن"
+    HeroGround(board, { onClick(speed != null) }) {
         val c = Theme.c
+        // العددان في مكان واحد بارتفاع الخط الكامل، ولو صغر أحدهما ليتسع: تبديلهما لا يحرّك ما تحتهما
+        val number: @Composable (TextStyle, Modifier) -> Unit = { big, place ->
+            if (!board.tabs) FitText(Fmt.int(online), big, c.text, place)
+            else Box(place, contentAlignment = Alignment.CenterStart) {
+                Text("0", style = big, color = Color.Transparent, modifier = Modifier.clearAndSetSemantics {})
+                if (speed != null) Rate(speed.rx + speed.tx, big) else FitText(Fmt.int(online), big, c.text)
+            }
+        }
         val tabs: @Composable (Dp, Dp) -> Unit = { above, below ->
             if (board.tabs && week == null && now != null && views.all.size > 1) Segmented(views.all.map { it.label }, views.at, views.pick, Modifier.padding(start = 17.dp, end = 17.dp, top = above, bottom = below), height = 40.dp, pick = board.pick)
         }
         if (board.tabsFirst) tabs(15.dp, 0.dp)
         if (board.lead == Lead.Center) Column(Modifier.fillMaxWidth().padding(start = 21.dp, end = 21.dp, top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth().heightIn(min = 34.dp)) {
-                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 16.sp), color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.Center))
+                Text(title, style = Theme.t.body.copy(fontSize = 16.sp), color = c.textDim, maxLines = 1, modifier = Modifier.align(Alignment.Center))
                 if (turn) Box(Modifier.align(Alignment.CenterEnd)) { Turn(views) }
             }
-            FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = 104.sp, lineHeight = 112.sp), c.text)
-            if (board.pills) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            number(Theme.t.hero.copy(fontSize = 104.sp, lineHeight = 112.sp), Modifier)
+            if (speed != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Count(rateOf(speed.rx), "↓")
+                Box(Modifier.padding(horizontal = 16.dp).width(1.dp).height(16.dp).background(c.strokeStrong))
+                Count(rateOf(speed.tx), "↑")
+            } else if (board.pills) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 Pill("هوتسبوت", k.onlineHotspot)
                 Pill("PPPoE", k.onlinePpp)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,16 +290,21 @@ private fun Hero(board: Board, d: Dashboard, x: DashDetails?, shares: List<Porti
             }
         } else Column(Modifier.padding(start = 21.dp, end = 21.dp, top = if (board.open) 4.dp else 12.dp)) {
             Row(Modifier.fillMaxWidth().heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("المتصلون الآن", style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.hero == null) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(title, style = Theme.t.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = if (board.hero == null) c.textDim else c.text, maxLines = 1, modifier = Modifier.weight(1f))
                 if (turn) Turn(views)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val size = if (board.open) 112 else 80
-                FitText(Fmt.int(online), Theme.t.hero.copy(fontSize = size.sp, lineHeight = (size + 8).sp), c.text, Modifier.weight(1f))
+                number(Theme.t.hero.copy(fontSize = size.sp, lineHeight = (size + 8).sp), Modifier.weight(1f))
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.End) {
-                    Side("هوتسبوت", k.onlineHotspot)
-                    Side("PPPoE", k.onlinePpp)
+                    if (speed != null) {
+                        Side("تنزيل", rateOf(speed.rx))
+                        Side("رفع", rateOf(speed.tx))
+                    } else {
+                        Side("هوتسبوت", k.onlineHotspot)
+                        Side("PPPoE", k.onlinePpp)
+                    }
                 }
             }
         }
@@ -359,10 +385,26 @@ internal fun Legend(list: List<Portion>, modifier: Modifier = Modifier) {
     }
 }
 
+private fun rateOf(bps: Long) = Fmt.rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
+
+/** السرعة عدداً كبيراً ووحدتها بجانبه */
+@Composable
+private fun Rate(bps: Long, style: TextStyle) {
+    val (value, unit) = Fmt.rate(bps)
+    Row {
+        FitText(value, style, Theme.c.text, Modifier.weight(1f, fill = false).alignByBaseline())
+        Spacer(Modifier.width(7.dp))
+        Text(unit, style = Theme.t.body.copy(fontSize = 17.sp, fontWeight = FontWeight.Medium), color = Theme.c.text, maxLines = 1, modifier = Modifier.alignByBaseline())
+    }
+}
+
 /** العدد ثم اسمه */
 @Composable
-private fun Count(value: Int, label: String) {
-    Text(Fmt.int(value), style = Theme.t.bodyStrong.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
+private fun Count(value: Int, label: String) = Count(Fmt.int(value), label)
+
+@Composable
+private fun Count(value: String, label: String) {
+    Text(value, style = Theme.t.bodyStrong.copy(fontSize = 16.sp, fontWeight = FontWeight.Bold), color = Theme.c.text, maxLines = 1)
     Spacer(Modifier.width(6.dp))
     Text(label, style = Theme.t.body.copy(fontSize = 15.sp), color = Theme.c.textDim, maxLines = 1)
 }

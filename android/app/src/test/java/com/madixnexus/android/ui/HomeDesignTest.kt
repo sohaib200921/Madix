@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
@@ -51,6 +52,7 @@ import com.madixnexus.android.ui.screens.cards.PackTiles
 import com.madixnexus.android.ui.screens.home.HomeScreen
 import com.madixnexus.android.ui.screens.home.dayOf
 import com.madixnexus.android.ui.screens.home.weekOf
+import com.madixnexus.android.ui.screens.network.PingContent
 import com.madixnexus.android.ui.theme.Design
 import com.madixnexus.android.ui.theme.Designs
 import com.madixnexus.android.ui.theme.MadixTheme
@@ -110,7 +112,7 @@ class HomeDesignTest {
                     path.endsWith("/dashboard") -> {
                         val _ = dashboard.await(20, TimeUnit.SECONDS)
                         json(
-                            """{"ok":true,"kpi":{"online":180,"online_hotspot":150,"online_ppp":30,"routers_total":3,"routers_online":2,"cards_available":87},
+                            """{"ok":true,"kpi":{"online":180,"online_hotspot":150,"online_ppp":30,"routers_total":3,"routers_online":2,"cards_available":87$kpis},
                                 "routers":[$routers],"online24":[$online24]}""",
                         )
                     }
@@ -139,6 +141,7 @@ class HomeDesignTest {
     @Volatile private var details: String? = """{"ok":true}"""
     private var routers = """{"id":1,"name":"برج أ","status":"online","hotspot":40},{"id":2,"name":"برج ب","status":"online","hotspot":140},{"id":3,"name":"برج ج","status":"offline"}"""
     private var online24 = ""
+    private var kpis = ""
     private var heat: String? = null
 
     /** الخادم يرسل تفاصيل الرئيسية وفيها هذه الباقات */
@@ -425,14 +428,81 @@ class HomeDesignTest {
         assertTrue(compose.onNode(hasText("المتصلون الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }.value > 300f)
     }
 
-    /** الكريستالي: يوم وساعة والسرعة خيارات ظاهرة فوق الرسم، والضغط يبدّله بلا أن يفتح صفحة المتصلين */
-    @Test
-    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
-    fun chartsStandAsTabs() {
+    private fun live() {
         details = """{"ok":true,"rx":438000000,"tx":65000000,"live":[{"ago":2,"online":170,"rx":1,"tx":1},{"ago":1,"online":175,"rx":2,"tx":1},{"ago":0,"online":180,"rx":3,"tx":1}]}"""
         runBlocking { app.session.updateFeatures(3, setOf("billing", "dash_details")) }
         online24 = day(24)
         dashboard.countDown()
+    }
+
+    /** خيار السرعة: البطاقة كلها لها، العدد الكبير والتنزيل والرفع ونافذتها. والعودة إلى اليوم تعيد المتصلين */
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-xhdpi")
+    fun theSpeedTabTurnsTheWholeCard() {
+        live()
+        show(Designs.Opal)
+        for (d in Designs.all.filter { it.board?.tabs == true }) {
+            design = d
+            await("آخر ساعة")
+            compose.waitForIdle()
+            fun has(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            assertTrue(d.key, has("المتصلون الآن") && has("180") && !has("السرعة الآن"))
+            val tall = compose.onNode(hasText("المتصلون الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }
+            // والرقم في الشريط أو المربعات اسمه «السرعة» أيضاً، وهو تحت خيارات الرسم
+            compose.onAllNodesWithText("السرعة", useUnmergedTree = true)[0].performClick()
+            compose.waitForIdle()
+            assertTrue(d.key, has("السرعة الآن") && has("503") && has(Fmt.ltr("438 Mbps")) && has(Fmt.ltr("65 Mbps")) && !has("المتصلون الآن"))
+            assertEquals(d.key, tall.value, compose.onNode(hasText("السرعة الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }.value, 1f)
+            compose.onAllNodesWithText("24 ساعة", useUnmergedTree = true)[0].performClick()
+            compose.waitForIdle()
+            assertTrue(d.key, has("المتصلون الآن") && !has("السرعة الآن"))
+        }
+    }
+
+    /** كل نافذة من نوافذ الرئيسية لها مدخل في كل تصميم: رقم أو قسم، أو خيار فوق الرسم */
+    @Test
+    @Config(qualifiers = "w420dp-h3400dp-mdpi")
+    fun everyDesignReachesEveryWindow() {
+        kpis = ""","financial":true,"sales_today":120,"subs_total":20"""
+        live()
+        var at by mutableStateOf(0)
+        compose.setContent {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+                MadixTheme(ThemeMode.Light, design = design) { key(at) { HomeScreen() } }
+            }
+        }
+        val doors = listOf(
+            "المتصلون الآن" to listOf("المتصلون الآن"), "حركة الإنترنت" to listOf("Mbps", "السرعة>السرعة الآن"), "أجهزة MikroTik" to listOf("أجهزة MikroTik"),
+            "الكروت" to listOf("نشطة"), "المشتركون" to listOf("إجمالي المشتركين"), "المال اليوم" to listOf("مبيعات اليوم", "المبيعات"),
+        )
+        val shut = mutableListOf<String>()
+        for (d in Designs.all) for ((window, ways) in doors) {
+            design = d
+            at++
+            await("أجهزة MikroTik")
+            compose.waitUntil(15_000) { compose.onAllNodesWithText("نشطة", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitForIdle()
+            val open = ways.any { way ->
+                way.split('>').all { step ->
+                    // الضغط على الكتابة نفسها: وسط البطاقة قد يكون خيارات الرسم
+                    val target = compose.onAllNodesWithText(step, useUnmergedTree = true)
+                    val there = target.fetchSemanticsNodes().isNotEmpty()
+                    if (there) target[0].performTouchInput { click() }
+                    compose.waitForIdle()
+                    there
+                }
+            }
+            val roots = compose.onAllNodes(isRoot()).fetchSemanticsNodes()
+            if (!open || roots.size < 2 || compose.onAllNodesWithText(window).fetchSemanticsNodes().none { it.root === roots.last().root }) shut += "${d.key}: $window"
+        }
+        assertEquals(emptyList<String>(), shut)
+    }
+
+    /** الكريستالي: يوم وساعة والسرعة خيارات ظاهرة فوق الرسم، والضغط يبدّله بلا أن يفتح صفحة المتصلين */
+    @Test
+    @Config(qualifiers = "w420dp-h1600dp-xhdpi")
+    fun chartsStandAsTabs() {
+        live()
         show(Designs.Crystal)
         await("آخر ساعة")
         compose.waitForIdle()
@@ -703,6 +773,26 @@ class HomeDesignTest {
         await(card)
         compose.waitForIdle()
         assertFalse(app.looks.deepTop)
+    }
+
+    /** الخيار المختار يُكتب بحبر التصميم: غامقاً على العسلي والأوبال الداكن الفاتحين، لا أبيض ثابتاً */
+    @Test
+    fun theChosenPingCountIsReadable() {
+        design = Designs.Honey
+        var mode by mutableStateOf(ThemeMode.Light)
+        compose.setContent {
+            CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController()) {
+                MadixTheme(mode, design = design) { Column { PingContent(1) } }
+            }
+        }
+        listOf(Designs.Honey to ThemeMode.Light, Designs.Honey to ThemeMode.Dark, Designs.Opal to ThemeMode.Dark).forEach { (d, m) ->
+            design = d
+            mode = m
+            compose.waitForIdle()
+            val shot = compose.onNodeWithText("4 مرات", useUnmergedTree = true).captureToImage().toPixelMap()
+            val tones = (0 until shot.width).flatMap { x -> (0 until shot.height).map { y -> shot[x, y].luminance() } }
+            assertTrue("${d.key} $m: ${tones.min()} ${tones.max()}", tones.min() < 0.12f && tones.max() > 0.3f)
+        }
     }
 
     /** الأعمدة: كل باقة بعدد كروتها فوق اسمها، والضغط يختار بلا أن يتحرك شيء والضغط ثانية يعيد الكل */
