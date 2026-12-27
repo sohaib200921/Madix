@@ -1,0 +1,56 @@
+#!/bin/sh
+# first boot: hotspot network, no forwarding except what madixd opens, Wi-Fi off until the box is linked
+uci -q batch <<'UCI'
+set system.@system[0].hostname='MADIX-Box'
+set system.@system[0].log_size='32'
+delete network.globals.ula_prefix
+delete network.wan6
+set network.lan.ipaddr='10.5.50.1'
+set network.lan.netmask='255.255.255.0'
+delete network.lan.ip6assign
+set dhcp.lan.start='10'
+set dhcp.lan.limit='200'
+set dhcp.lan.leasetime='2h'
+delete dhcp.lan.dhcpv6
+delete dhcp.lan.ra
+set dhcp.@dnsmasq[0].cachesize='300'
+set dhcp.@dnsmasq[0].dnsforwardmax='100'
+delete dhcp.@dnsmasq[0].local
+delete dhcp.@dnsmasq[0].domain
+delete dhcp.@dnsmasq[0].domainneeded
+set firewall.@defaults[0].forward='DROP'
+set firewall.@defaults[0].disable_ipv6='1'
+delete firewall.@forwarding[0]
+set firewall.madix=zone
+set firewall.madix.name='madix'
+add_list firewall.madix.network='madixwg'
+set firewall.madix.input='DROP'
+set firewall.madix.output='ACCEPT'
+set firewall.madix.forward='DROP'
+set firewall.madixapi=rule
+set firewall.madixapi.name='MADIX panel'
+set firewall.madixapi.src='madix'
+set firewall.madixapi.src_ip='10.77.0.1'
+set firewall.madixapi.proto='tcp'
+set firewall.madixapi.dest_port='8728'
+set firewall.madixapi.target='ACCEPT'
+set firewall.madixping=rule
+set firewall.madixping.name='MADIX ping'
+set firewall.madixping.src='madix'
+set firewall.madixping.proto='icmp'
+set firewall.madixping.target='ACCEPT'
+set firewall.madixinc=include
+set firewall.madixinc.type='script'
+set firewall.madixinc.path='/etc/madix/firewall.sh'
+set firewall.madixinc.reload='1'
+UCI
+[ -e /etc/config/wireless ] || wifi config
+uci -q batch <<'UCI'
+set wireless.radio0.disabled='1'
+set wireless.default_radio0.ssid='MADIX'
+set wireless.default_radio0.encryption='none'
+set wireless.default_radio0.isolate='1'
+UCI
+uci commit
+/etc/init.d/madixd enable
+exit 0

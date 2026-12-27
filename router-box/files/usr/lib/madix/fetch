@@ -1,0 +1,3 @@
+#!/bin/sh
+# fetch URL FILE: downloads with certificate checking (madixd and setup use it)
+exec uclient-fetch -q -T 25 --user-agent="MADIX-Box" --ca-certificate=/etc/madix/ca.pem -O "$2" "$1" 2>/dev/null

@@ -1,0 +1,19 @@
+#!/bin/sh
+# Keeps the tunnel alive. It normally starts from the time-sync hook; this starts it anyway when time
+# servers are blocked, and restarts it when the panel's address changed (WireGuard resolves names once).
+IF=madixwg
+while sleep 60; do
+	[ "$(uci -q get network.$IF.proto)" = wireguard ] || continue
+	if ! ip link show $IF >/dev/null 2>&1; then
+		ifup $IF
+		continue
+	fi
+	hs=$(wg show $IF latest-handshakes 2>/dev/null | awk '{ print $2; exit }')
+	now=$(date +%s)
+	up=$(cut -d. -f1 /proc/uptime)
+	last=$(cat /tmp/madix/rewire 2>/dev/null || echo 0)
+	if [ $((now - ${hs:-0})) -gt 300 ] && [ $((up - last)) -gt 300 ]; then
+		echo "$up" >/tmp/madix/rewire
+		ifup $IF
+	fi
+done

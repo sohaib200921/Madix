@@ -1,0 +1,9 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دخول الشبكة</title>
+<style>body{font:17px/1.6 system-ui,Tahoma,sans-serif;background:#f3f6fb;color:#12213a;margin:0;display:grid;min-height:100vh;place-items:center}main{width:min(340px,90vw)}h1{font-size:22px;margin:0 0 16px}label{display:block;margin:12px 0 4px}input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:1px solid #b9c5d8;border-radius:8px;direction:ltr;text-align:center}button{margin-top:18px;width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#1257d6;color:#fff}.e{color:#a11919;background:#fff;border:1px solid #c62828;border-radius:8px;padding:8px 12px}</style></head>
+<body><main><h1>أهلاً بك في الشبكة</h1>
+$(if error)<p class="e" id="e">$(error)</p>$(endif)
+<form method="post" action="$(link-login-only)" onsubmit="if(!p.value)p.value=u.value"><input type="hidden" name="dst" value="$(link-orig)">
+<label for="u">رقم الكرت</label><input id="u" name="username" autocomplete="off" required>
+<label for="p">كلمة المرور (إن وجدت)</label><input id="p" name="password" type="password">
+<button>دخول</button></form></main>
+<script>(function(){var e=document.getElementById('e');if(!e)return;var m=[['invalid','رقم الكرت أو كلمة المرور غير صحيحة.'],['no more sessions','الكرت مستخدم الآن على جهاز آخر.'],['uptime limit','انتهى وقت الكرت.'],['traffic limit','انتهى رصيد الكرت.'],['MAC address','هذا الكرت مرتبط بجهاز آخر.'],['blocked','هذا الجهاز محظور.'],['too many','محاولات كثيرة، انتظر دقيقة.']];for(var i=0;i<m.length;i++)if(e.textContent.indexOf(m[i][0])>=0){e.textContent=m[i][1];break}})()</script></body></html>

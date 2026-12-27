@@ -1,0 +1,8 @@
+#!/bin/sh
+# bring the saved link up without a reboot
+/etc/init.d/network reload
+wifi
+/etc/init.d/firewall reload
+/etc/init.d/madixd reload
+sleep 3
+ifup madixwg

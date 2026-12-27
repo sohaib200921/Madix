@@ -1,0 +1,70 @@
+#!/bin/sh
+# setup URL SSID PASSWORD STATUSFILE: links this box to the panel.
+# URL is the address inside the panel's connect command; the same script a MikroTik would import is read here.
+url="$1" ssid="$2" pw="$3" st="$4"
+ROOT="${MADIX_ROOT:-}" LIB="${MADIX_LIB:-/usr/lib/madix}"
+umask 077
+rsc="$(mktemp /tmp/madix-setup.XXXXXX)" || exit 1
+trap 'rm -f "$rsc"' EXIT
+say() { echo "work $1" >"$st"; }
+die() { echo "error $1" >"$st"; exit 1; }
+
+say "فحص الإنترنت والوقت…"
+# certificates and the tunnel both need a correct clock
+if [ "$(date +%Y)" -lt 2026 ] || [ ! -e /tmp/madix/ntp ]; then
+	for s in pool.ntp.org time.google.com time.cloudflare.com; do
+		timeout 12 ntpd -n -q -p "$s" >/dev/null 2>&1 && break
+	done
+fi
+[ "$(date +%Y)" -ge 2026 ] || die "لا يوجد إنترنت على منفذ WAN. تأكد من الكابل وجرّب مرة ثانية."
+
+say "استلام الإعداد من اللوحة…"
+"$LIB/fetch" "$url" "$rsc" && [ -s "$rsc" ] || die "تعذّر الوصول إلى اللوحة، أو الأمر منتهي الصلاحية. أنشئ أمر ربط جديد من اللوحة."
+
+get() { tr -d '\r' <"$rsc" | sed -n "$1" | head -n 1; }
+key=$(get 's/^\/interface wireguard add .* private-key="\([A-Za-z0-9+\/]\{43\}=\)".*/\1/p')
+peer=$(get 's/^\/interface wireguard peers add .* public-key="\([A-Za-z0-9+\/]\{43\}=\)".*/\1/p')
+host=$(get 's/^\/interface wireguard peers add .* endpoint-address=\([A-Za-z0-9.-]*\) .*/\1/p')
+port=$(get 's/^\/interface wireguard peers add .* endpoint-port=\([0-9]\{1,5\}\) .*/\1/p')
+addr=$(get 's/^\/ip address add address=\([0-9.]*\)\/32 network=.*/\1/p')
+srv=$(get 's/^\/ip address add address=[0-9.]*\/32 network=\([0-9.]*\) .*/\1/p')
+user=$(get 's/.*\/user add name=\([A-Za-z0-9_-]*\) group=.*/\1/p')
+pass=$(get 's/.*\/user add name=[A-Za-z0-9_-]* group=[A-Za-z0-9_-]* password="\([A-Za-z0-9]*\)".*/\1/p')
+aport=$(get 's/^\/ip service set api disabled=no port=\([0-9]\{1,5\}\)$/\1/p')
+[ -n "$key" ] && [ -n "$peer" ] && [ -n "$host" ] && [ -n "$port" ] && [ -n "$addr" ] && [ -n "$srv" ] || die "هذا الأمر بدون نفق آمن. من اللوحة اختر طريقة الربط «نفق آمن»."
+[ -n "$user" ] && [ -n "$pass" ] && [ -n "$aport" ] || die "إعداد اللوحة غير مكتمل. أنشئ أمر ربط جديد."
+
+say "حفظ الإعدادات…"
+printf '%s\n%s\n' "$pw" "$pw" | passwd root >/dev/null 2>&1 || die "تعذّر حفظ كلمة سر الجهاز."
+uci -q batch <<UCI || die "تعذّر حفظ الإعدادات."
+delete network.madixwg
+delete network.madixpeer
+set network.madixwg=interface
+set network.madixwg.proto='wireguard'
+set network.madixwg.auto='0'
+set network.madixwg.private_key='$key'
+add_list network.madixwg.addresses='$addr/32'
+set network.madixpeer=wireguard_madixwg
+set network.madixpeer.public_key='$peer'
+set network.madixpeer.endpoint_host='$host'
+set network.madixpeer.endpoint_port='$port'
+set network.madixpeer.persistent_keepalive='25'
+set network.madixpeer.route_allowed_ips='1'
+add_list network.madixpeer.allowed_ips='$srv/32'
+set firewall.madixapi.src_ip='$srv'
+set firewall.madixapi.dest_port='$aport'
+UCI
+uci set wireless.default_radio0.ssid="$ssid" && uci set wireless.radio0.disabled=0 && uci commit || die "تعذّر حفظ الإعدادات."
+
+mkdir -p "$ROOT/etc/madix"
+{
+	echo "api_user=$user"
+	echo "api_pass=$pass"
+	echo "api_allow=$srv"
+	echo "api_port=$aport"
+	echo "linked=1"
+} >"$ROOT/etc/madix/box.conf.new" && mv "$ROOT/etc/madix/box.conf.new" "$ROOT/etc/madix/box.conf" || die "تعذّر حفظ الإعدادات."
+sync
+echo "done" >"$st"
+sleep 2 # let the browser read the answer before the network restarts
+"$LIB/apply"
