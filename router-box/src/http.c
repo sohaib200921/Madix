@@ -150,6 +150,7 @@ static void setup_page(Conn *c, const char *body, int post) {
         }
     }
     char *s = slurp(p, NULL, 250); if (s) { snprintf(st, sizeof st, "%s", s); free(s); st[strcspn(st, "\n")] = 0; }
+    if (!strcmp(st, "done")) snprintf(st, sizeof st, "work تم الربط، الجهاز يطبّق الإعدادات الآن…"); // until the reload that marks it linked
     int work = !strncmp(st, "work ", 5) && job_running(J_SETUP), err = !strncmp(st, "error ", 6);
     buf_str(&b, "<!doctype html><html lang=ar dir=rtl><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>");
     if (work) buf_str(&b, "<meta http-equiv=refresh content=3>");

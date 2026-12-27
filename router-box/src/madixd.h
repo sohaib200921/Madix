@@ -100,6 +100,7 @@ extern Conn conns[MAXC];
 enum { J_FETCH = 1, J_PING, J_WALLED, J_EVENT, J_SETUP, J_RESTORE };
 int job_start(int kind, int slot, const char *tag, const char *tmp, const char *dst); /* fork: 0 in child */
 int job_running(int kind);
+void files_restored(void);
 
 /* util */
 extern volatile sig_atomic_t want_exit;

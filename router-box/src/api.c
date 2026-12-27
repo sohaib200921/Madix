@@ -388,17 +388,19 @@ void api_job_done(int slot, const char *tag, int kind, int ok, const char *tmp, 
     done(o, tag, NULL);
 }
 /* after a restart, download the hotspot pages again, one at a time, until all are here */
+static time_t restore_next; static int restore_fails;
+void files_restored(void) { restore_fails = 0; restore_next = mono(); }
 void files_restore(void) {
-    static time_t next; static int fails; time_t n = mono(); if (!cfg.linked || n < next || job_running(J_RESTORE)) return;
+    time_t n = mono(); if (!cfg.linked || n < restore_next || job_running(J_RESTORE) || job_running(J_FETCH)) return;
     for (Rec *r = tab("/madix/fetched")->head; r; r = r->next) {
         char real[600], tmp[200]; struct stat st; file_base(real, 200); snprintf(real + strlen(real), 300, "/%s", rget(r, "dst")); if (!stat(real, &st)) continue;
         if (rtrue(r, "skip")) continue;
-        mkdirs(real); snprintf(tmp, sizeof tmp, "%s/restore", cfg.work); fails++; next = n + (fails > 200 ? 300 : fails > 20 ? 20 : 3);
+        mkdirs(real); snprintf(tmp, sizeof tmp, "%s/restore", cfg.work); restore_fails++; restore_next = n + (restore_fails > 200 ? 300 : restore_fails > 20 ? 20 : 3);
         /* the next one gets its turn even when this one keeps failing */
         Tab *t = tab("/madix/fetched"); for (Rec **q = &t->head; *q; q = &(*q)->next) if (*q == r) { *q = r->next; break; }
         Rec **e = &t->head; while (*e) e = &(*e)->next; *e = r; r->next = NULL;
         if (job_start(J_RESTORE, -1, "", tmp, real) == 0) { alarm(35); execl(cfg.fetch, cfg.fetch, rget(r, "url"), tmp, (char *)NULL); _exit(127); }
         return;
     }
-    fails = 0; next = n + 10;
+    restore_fails = 0; restore_next = n + 10;
 }

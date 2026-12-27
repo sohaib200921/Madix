@@ -9,11 +9,25 @@ trap 'rm -f "$rsc"' EXIT
 say() { echo "work $1" >"$st"; }
 die() { echo "error $1" >"$st"; exit 1; }
 
+# the firmware has no "timeout" command
+limit() {
+	t=$1
+	shift
+	"$@" >/dev/null 2>&1 &
+	p=$!
+	while [ "$t" -gt 0 ] && kill -0 $p 2>/dev/null; do
+		sleep 1
+		t=$((t - 1))
+	done
+	kill $p 2>/dev/null
+	wait $p 2>/dev/null
+}
+
 say "فحص الإنترنت والوقت…"
 # certificates and the tunnel both need a correct clock
 if [ "$(date +%Y)" -lt 2026 ] || [ ! -e /tmp/madix/ntp ]; then
 	for s in pool.ntp.org time.google.com time.cloudflare.com; do
-		timeout 12 ntpd -n -q -p "$s" >/dev/null 2>&1 && break
+		limit 12 ntpd -n -q -p "$s" && break
 	done
 fi
 [ "$(date +%Y)" -ge 2026 ] || die "لا يوجد إنترنت على منفذ WAN. تأكد من الكابل وجرّب مرة ثانية."

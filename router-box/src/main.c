@@ -1,6 +1,6 @@
 #include "madixd.h"
 Cfg cfg = {.api_allow = "10.77.0.1", .lan_if = "br-lan", .gw = "10.5.50.1", .state = "/etc/madix", .work = "/tmp/madix", .rom = "/usr/share/madix/hotspot",
-    .fetch = "/usr/lib/madix/fetch", .setup = "/usr/lib/madix/setup", .leases = "/tmp/dhcp.leases", .tunnel_net = "10.77.0.0/16", .api_port = 8728, .http_port = 8080, .max_users = 800, .idle = 900, .max_files_kb = 3072};
+    .fetch = "/usr/lib/madix/fetch", .setup = "/usr/lib/madix/setup", .leases = "/tmp/dhcp.leases", .tunnel_net = "10.77.0.0/16", .api_port = 8728, .http_port = 8080, .max_users = 500, .idle = 900, .max_files_kb = 3072};
 Conn conns[MAXC]; volatile sig_atomic_t want_exit; static volatile sig_atomic_t got_hup;
 static struct Job { pid_t pid; int kind, slot; unsigned gen; char tag[64], tmp[200], dst[600]; } jobs[24];
 
@@ -32,7 +32,7 @@ static void reap(void) {
         int st; if (!jobs[i].pid || waitpid(jobs[i].pid, &st, WNOHANG) != jobs[i].pid) continue;
         struct Job j = jobs[i]; jobs[i].pid = 0; int ok = WIFEXITED(st) && !WEXITSTATUS(st);
         if (j.kind == J_WALLED) { if (ok) walled_loaded(); }
-        else if (j.kind == J_RESTORE) { if (!ok || rename(j.tmp, j.dst)) unlink(j.tmp); }
+        else if (j.kind == J_RESTORE) { if (!ok || rename(j.tmp, j.dst)) unlink(j.tmp); else files_restored(); }
         else if (j.slot >= 0) {
             Conn *c = &conns[j.slot];
             if (c->type == C_API && c->gen == j.gen) { c->busy = 0; c->last = mono(); api_job_done(j.slot, j.tag, j.kind, ok, j.tmp, j.dst); api_input(j.slot); }
@@ -100,7 +100,8 @@ int main(int argc, char **argv) {
         }
         reap();
         for (int i = 0; i < MAXC; i++) { Conn *c = &conns[i]; if (!c->type) continue; if (!c->busy && (c->out.n || c->closing)) push(c); if (c->type && !c->busy && now - c->last > (c->type == C_HTTP ? 20 : c->authed ? 120 : 10)) drop(c); }
-        if (now - t10 >= 10) { t10 = now; if_sample(); hs_tick(); db_tick(); files_restore(); }
+        if (now - t10 >= 10) { t10 = now; if_sample(); hs_tick(); db_tick(); }
+        files_restore();
         if (now - t300 >= 300) { t300 = now; walled_refresh(); }
         if (got_hup) { got_hup = 0; fw_clear(); cfg_load(conf); fw_sync(); walled_refresh(); }
     }

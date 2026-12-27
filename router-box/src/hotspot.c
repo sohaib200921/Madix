@@ -132,7 +132,7 @@ void fw_sync(void) {
     if (u.n) buf_add(&all, u.d, u.n);
     if (d.n) buf_add(&all, d.d, d.n);
     /* what a hotspot client may reach on the box itself: DHCP, DNS, ping, the login page, SSH (has a password) */
-    buf_fmt(&all, "-A MX_I -p udp --dport 53 -j ACCEPT\n-A MX_I -p udp --dport 67 -j ACCEPT\n-A MX_I -p tcp --dport 22 -j ACCEPT\n-A MX_I -p tcp --dport 53 -j ACCEPT\n-A MX_I -p tcp --dport %d -j ACCEPT\n-A MX_I -p icmp -j ACCEPT\n-A MX_I -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n-A MX_I -j DROP\nCOMMIT\n", cfg.http_port);
+    buf_fmt(&all, "-A MX_I -p udp --dport 53 -j ACCEPT\n-A MX_I -p udp --dport 67 -j ACCEPT\n-A MX_I -p tcp --dport 22 -m conntrack --ctstate NEW -m hashlimit --hashlimit-above 4/min --hashlimit-burst 4 --hashlimit-mode srcip --hashlimit-name mxssh --hashlimit-htable-max 256 -j DROP\n-A MX_I -p tcp --dport 22 -j ACCEPT\n-A MX_I -p tcp --dport 53 -j ACCEPT\n-A MX_I -p tcp --dport %d -j ACCEPT\n-A MX_I -p icmp -j ACCEPT\n-A MX_I -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT\n-A MX_I -j DROP\nCOMMIT\n", cfg.http_port);
     /* chains vanish if something reloads the firewall: hook again and retry once */
     static int again;
     if (run_restore(&all) == 0) { for (Sess *s = sessions; s; s = s->next) s->fin = s->fout = 0; }  /* counters restarted */

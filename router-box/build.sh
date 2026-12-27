@@ -23,8 +23,10 @@ PACKAGES="-opkg -ppp -ppp-mod-pppoe -ip6tables -odhcpd-ipv6only -odhcp6c -uboot-
 for v in "${VERSIONS[@]}"; do
   rm -f "$IB"/bin/targets/ar71xx/tiny/*tl-wr841-"$v"-squashfs-*.bin
   make -C "$IB" image PROFILE="tl-wr841-$v" PACKAGES="$PACKAGES" FILES="$TREE" EXTRA_IMAGE_NAME=madix >"$OUT/build-$v.log" 2>&1 || { tail -30 "$OUT/build-$v.log"; exit 1; }
-  for kind in factory sysupgrade; do
-    f=$(ls "$IB"/bin/targets/ar71xx/tiny/*tl-wr841-"$v"-squashfs-$kind.bin 2>/dev/null || true)
+  # v11 and v12 stock firmware also checks the region, so these have extra factory images
+  kinds="factory sysupgrade"; case $v in v11 | v12) kinds="factory factory-eu factory-us sysupgrade" ;; esac
+  for kind in $kinds; do
+    f=$(ls "$IB"/bin/targets/ar71xx/tiny/*tl-wr841-"$v"-squashfs-"$kind".bin 2>/dev/null || true)
     [ -n "$f" ] || { echo "$v: no $kind image: it does not fit (see build-$v.log)" >&2; continue; }
     cp "$f" "$OUT/madix-box-tl-wr841n-$v-$kind.bin"
   done
