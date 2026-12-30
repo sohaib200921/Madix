@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -75,6 +76,7 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
@@ -90,8 +92,8 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.network.SessionCard
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlinx.coroutines.delay
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 // ---------------------------------------------------------------------
 // تفاصيل الكرت
@@ -145,7 +147,7 @@ fun CardScreen(id: Long) {
             if (rows.isNotEmpty()) item(key = "info") { InfoCard(rows, title = "التفاصيل") }
             if (data.sessions.isNotEmpty()) {
                 item(key = "sessions") { SectionTitle("الجلسات") }
-                items(data.sessions, key = { "s${it.id}" }) { row -> SessionCard(row, onOpen = null, onDisconnect = null, history = true) }
+                cells(data.sessions, key = { "s${it.id}" }) { row -> SessionCard(row, onOpen = null, onDisconnect = null, history = true) }
             }
         }
     }
@@ -457,7 +459,7 @@ fun LookupScreen(q: String?) {
             if (r.items.isEmpty()) item(key = "none") { EmptyState(Lucide.Search, "لا توجد نتائج") }
             else {
                 item(key = "head") { SectionTitle("النتائج") { Text(Fmt.int(r.items.size), style = Theme.t.label, color = Theme.c.textDim) } }
-                items(r.items, key = { "c${it.id}" }) { card -> CardItem(card, onClick = { nav.navigate(CardR(card.id)) }) }
+                cells(r.items, key = { "c${it.id}" }) { card -> CardItem(card, onClick = { nav.navigate(CardR(card.id)) }) }
             }
         }
     }

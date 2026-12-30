@@ -40,7 +40,6 @@ import com.madixnexus.desktop.ui.components.paint
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 
 /** بطاقات سطح المكتب كما ستظهر، بأرقام الشبكة الآن: إضافتها بضغطة، ومقاسها، وبقاؤها فوق النوافذ */
 @Composable

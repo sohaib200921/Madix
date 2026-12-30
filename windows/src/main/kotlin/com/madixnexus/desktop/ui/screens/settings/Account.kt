@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.platform.Font
@@ -49,12 +48,9 @@ import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.AccountTelegram
 import com.madixnexus.desktop.data.DeviceSession
 import com.madixnexus.desktop.data.NetworkItem
-import com.madixnexus.desktop.data.body
-import com.madixnexus.desktop.gfx.compose
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
-import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
@@ -84,9 +80,7 @@ import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.MainR
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Mono
 import com.madixnexus.desktop.ui.theme.Theme
 import java.util.Locale
@@ -503,7 +497,7 @@ fun AboutScreen() {
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Type, "خط ثمانية", subtitle = "© ثمانية للنشر والتوزيع", tint = c.textDim, inset = 14.dp, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                SettingRow(Lucide.Type, "خط IBM Plex Mono", subtitle = "SIL Open Font License 1.1", tint = c.textDim, onClick = { open("IBM Plex Mono", "ibm-plex-mono-ofl.txt") })
+                SettingRow(Lucide.Type, "خط IBM Plex Mono", subtitle = "SIL Open Font License 1.1", tint = c.textDim, inset = 14.dp, onClick = { open("IBM Plex Mono", "ibm-plex-mono-ofl.txt") })
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Sparkles, "أيقونات Lucide", subtitle = "ISC License", tint = c.textDim, inset = 14.dp, trailing = null)
                 Hairline(Modifier.padding(horizontal = 14.dp))

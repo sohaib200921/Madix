@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -62,8 +61,6 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 private data class GenData(val categories: List<Category>, val options: GenerateOptions, val routers: List<RouterRow>)

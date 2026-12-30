@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.dots
@@ -44,7 +45,6 @@ import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.SaleRow
 import com.madixnexus.desktop.data.SalesPage
 import com.madixnexus.desktop.data.SalesSummary
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
@@ -98,7 +98,6 @@ import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlinx.coroutines.flow.filter
 
 private val Types = listOf("" to "الكل", "direct" to "مباشر", "distributor" to "لموزعين")
 private val SheetFilters = listOf("from", "to", "status", "category", "employee", "distributor")
@@ -159,9 +158,8 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
         }
         meta?.let { m -> item(key = "summary") { Summary(m.summary, currency) } }
         item(key = "types") { FilterChips(Types, f.s("type"), { pager.filter("type", it.ifEmpty { null }) }) }
-        paged(st, pager::more, pager::retry, Lucide.ShoppingCart, "لا توجد مبيعات", key = { it.id }, skeletonHeight = 76.dp) { row ->
+        paged(st, pager::more, pager::retry, Lucide.ShoppingCart, "لا توجد مبيعات", key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.createdAt) }, skeletonHeight = 76.dp) { row ->
             Column {
-                if (row.id in heads) DayHeader(row.createdAt)
                 SaleItem(row, currency) { nav.navigate(SaleR(row.id)) }
             }
         }
@@ -351,7 +349,7 @@ fun SaleScreen(id: Long) {
             }
             if (d.cards.isNotEmpty()) {
                 item(key = "cards-title") { SectionTitle("الكروت") { Text(Fmt.int(d.cards.size), style = Theme.t.label, color = c.textDim) } }
-                items(d.cards, key = { "c${it.id}" }) { card -> CardItem(card, onClick = { nav.navigate(CardR(card.id)) }) }
+                cells(d.cards, key = { "c${it.id}" }) { card -> CardItem(card, onClick = { nav.navigate(CardR(card.id)) }) }
             }
         }
     }

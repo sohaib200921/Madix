@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -36,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.arr
@@ -56,7 +55,6 @@ import com.madixnexus.desktop.data.SmsCountry
 import com.madixnexus.desktop.data.SmsProvider
 import com.madixnexus.desktop.data.SmsSettings
 import com.madixnexus.desktop.data.SmsTemplate
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
@@ -92,11 +90,9 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.put
 
 // ---------------------------------------------------------------------
 // إعدادات الرسائل: الربط، الرسائل التلقائية، الرسالة التجريبية، القوالب
@@ -386,7 +382,7 @@ fun SmsSettingsScreen() {
             if (s.templates.isEmpty()) {
                 item(key = "tpl-empty") { EmptyLine(Lucide.FileText, "لا توجد قوالب") }
             }
-            items(s.templates, key = { "tpl:${it.id}" }) { t ->
+            cells(s.templates, key = { "tpl:${it.id}" }) { t ->
                 TemplateRow(t, Modifier.padding(bottom = 10.dp), onEdit = { editing = t }, onDelete = { removing = t })
             }
         }

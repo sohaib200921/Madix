@@ -57,6 +57,7 @@ import com.madixnexus.desktop.ui.components.Stepper
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.UnitField
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -67,8 +68,6 @@ import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.screens.settings.decimal
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 private data class CapTarget(val kind: String, val refId: Long, val name: String)
 
@@ -115,12 +114,12 @@ fun UsageScreen() {
             when (tab) {
                 0 -> {
                     if (u.live.isEmpty()) item(key = "live-empty") { EmptyState(Lucide.Gauge, "لا يوجد استهلاك حالياً") }
-                    u.live.forEachIndexed { i, r -> item(key = "l$i${r.username}") { UsageCard(r, u, live = true, onOpen = { open(r.kind, r.refId) }, onCap = capAction(u, r) { cap = it }) } }
+                    cells(u.live.withIndex().toList(), key = { (i, r) -> "l$i${r.username}" }) { (i, r) -> UsageCard(r, u, live = true, onOpen = { open(r.kind, r.refId) }, onCap = capAction(u, r) { cap = it }) }
                 }
                 1 -> {
                     if (u.top.isEmpty()) item(key = "top-empty") { EmptyState(Lucide.ChartColumn, "لا توجد بيانات") }
                     val max = u.top.maxOfOrNull { it.down + it.up }?.coerceAtLeast(1) ?: 1
-                    u.top.forEachIndexed { i, r -> item(key = "t$i${r.username}") { UsageCard(r, u, live = false, rank = i + 1, max = max, onOpen = { open(r.kind, r.refId) }, onCap = capAction(u, r) { cap = it }) } }
+                    cells(u.top.withIndex().toList(), key = { (i, r) -> "t$i${r.username}" }) { (i, r) -> UsageCard(r, u, live = false, rank = i + 1, max = max, onOpen = { open(r.kind, r.refId) }, onCap = capAction(u, r) { cap = it }) }
                 }
                 else -> {
                     if (u.caps.isEmpty()) item(key = "caps-empty") { EmptyState(Lucide.Gauge, "لا يوجد مقيّدون") }

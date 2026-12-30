@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.components
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -43,7 +41,6 @@ import com.madixnexus.desktop.gfx.asAndroidPath
 import com.madixnexus.desktop.gfx.nativeCanvas
 import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.gfx.withSave
-import com.madixnexus.desktop.main
 import com.madixnexus.desktop.ui.theme.Glass
 import com.madixnexus.desktop.ui.theme.LocalPalette
 import com.madixnexus.desktop.ui.theme.Palette
@@ -51,14 +48,9 @@ import com.madixnexus.desktop.ui.theme.Solid
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sign
 import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 /** أنواع الأسطح: بطاقة، وزر دائري، وعنصر بارز (زر أو تبويب مختار)، ومقبض ينزلق في مجرى بين خيارات */
 enum class Pane(internal val bezel: Float, internal val bend: Float, internal val lift: Float) {

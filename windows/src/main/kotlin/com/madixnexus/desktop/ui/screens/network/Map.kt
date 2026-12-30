@@ -109,15 +109,11 @@ import com.madixnexus.desktop.ui.nav.SiteR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberParamLoader
-import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** مخزن البلاطات؛ تستبدله الاختبارات ببلاطات مولّدة */
@@ -352,10 +348,11 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     // البلاطات الظاهرة، الأقرب للوسط أولاً
     val drawn = scene != null && (scene.marks.isNotEmpty() || can?.manage == true)
     LaunchedEffect(tiles, base, stage.area, drawn, solid) {
+        stage.sharpen(base)
         if (stage.area == IntSize.Zero || !drawn) return@LaunchedEffect
         if (solid) snapshotFlow { space.cells() }.collect { cells -> tiles.want(cells.flatMap { base.layers(it.z, it.x, it.y) }) }
         snapshotFlow { Triple(cam.x, cam.y, cam.zoom) }.collect { (x, y, z) ->
-            val r = tileRange(x, y, z, stage.w, stage.h, stage.tile)
+            val r = tileRange(x, y, z + stage.extra, stage.w, stage.h, stage.tile / (1 shl stage.extra))
             val n = 1 shl r.z
             val cells = ArrayList<IntOffset>()
             for (ty in r.y0..r.y1) for (tx in r.x0..r.x1) cells += IntOffset(tx, ty)

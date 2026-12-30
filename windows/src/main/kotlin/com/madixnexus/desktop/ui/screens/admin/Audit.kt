@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -78,9 +78,8 @@ fun AuditScreen() {
         spacing = 0.dp,
     ) {
         item(key = "search") { SearchBox(f.s("q"), { pager.filter("q", it, debounce = true) }, Modifier.padding(bottom = 12.dp)) }
-        paged(st, pager::more, pager::retry, Lucide.History, "لا توجد عمليات", key = { it.id }) { row ->
+        paged(st, pager::more, pager::retry, Lucide.History, "لا توجد عمليات", key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.createdAt, top = 14.dp) }) { row ->
             Column(Modifier.padding(bottom = 10.dp)) {
-                if (row.id in heads) DayHeader(row.createdAt, top = 14.dp)
                 AuditItem(row, c)
             }
         }

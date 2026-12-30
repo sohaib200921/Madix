@@ -83,7 +83,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -142,7 +141,6 @@ import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.target
-import com.madixnexus.desktop.ui.components.until
 import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -150,10 +148,8 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.modeFor
 import java.time.Year
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.serializer
 
 /*
  * شاشة الدخول: الشعار واسم المنتج فوق الجليد، وتحتهما بطاقة زجاجية واحدة تتبدّل خطواتها بداخلها

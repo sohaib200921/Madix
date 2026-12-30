@@ -11,8 +11,6 @@ import com.sun.jna.WString
 import com.sun.jna.ptr.PointerByReference
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.add
@@ -20,7 +18,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import kotlinx.serialization.serializer
 
 sealed interface KeyResult {
     /** جواب ويندوز كما يفهمه الخادم (WebAuthn) */

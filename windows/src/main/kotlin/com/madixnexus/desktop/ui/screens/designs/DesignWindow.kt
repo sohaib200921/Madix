@@ -64,7 +64,6 @@ import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.paletteFor
 import kotlin.math.roundToInt
-import kotlinx.serialization.json.add
 
 /** إطار النافذة حول محتواها، وشريط عنوانها */
 internal val Bezel = 1.dp

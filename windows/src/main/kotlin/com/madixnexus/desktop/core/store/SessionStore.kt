@@ -11,12 +11,10 @@ import com.madixnexus.desktop.ui.components.Grid
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.serializer
 
 enum class ThemeMode { System, Light, Dark, Black }
 

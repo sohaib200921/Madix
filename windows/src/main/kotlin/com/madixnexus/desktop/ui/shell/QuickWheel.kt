@@ -81,7 +81,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.compat.BackHandler
-import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.components.AppIcon
 import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.Pane
@@ -89,7 +88,6 @@ import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.screens.more.Module
-import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlin.math.abs
 import kotlin.math.cos

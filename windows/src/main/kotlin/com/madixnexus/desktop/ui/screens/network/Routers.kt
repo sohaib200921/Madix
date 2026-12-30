@@ -31,9 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.long
@@ -41,7 +41,6 @@ import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.Diagnosis
 import com.madixnexus.desktop.data.RouterRow
 import com.madixnexus.desktop.data.SessionRow
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -97,12 +96,8 @@ import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.nav.TaskFormR
 import com.madixnexus.desktop.ui.rememberLoader
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
 @Composable
@@ -132,7 +127,7 @@ fun NetworkScreen() {
             loaded(load, { loader.refresh() }, skeletonHeight = 150.dp) { data ->
                 item(key = "summary") { Summary(data.items) }
                 if (data.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Router, "لا توجد أجهزة") }
-                data.items.forEach { r -> item(key = "r${r.id}") { RouterCard(r) { nav.navigate(routerTarget(r)) } } }
+                cells(data.items, key = { "r${it.id}" }) { r -> RouterCard(r) { nav.navigate(routerTarget(r)) } }
             }
         }
     }
@@ -161,7 +156,7 @@ fun RoutersScreen(area: Long? = null, title: String? = null) {
             val list = shown.orEmpty()
             item(key = "summary") { Summary(list) }
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Router, "لا توجد أجهزة") }
-            list.forEach { r -> item(key = "r${r.id}") { RouterCard(r) { nav.navigate(routerTarget(r)) } } }
+            cells(list, key = { "r${it.id}" }) { r -> RouterCard(r) { nav.navigate(routerTarget(r)) } }
         }
     }
     if (add) AddRouterSheet { add = false }
@@ -466,10 +461,8 @@ fun RouterScreen(id: Long) {
             }
             item(key = "sessions-title") { SectionTitle("المتصلون (${d.sessions.size})") }
             if (d.sessions.isEmpty()) item(key = "sessions-empty") { EmptyState(Lucide.Users, "لا يوجد متصلون") }
-            d.sessions.take(60).forEach { row ->
-                item(key = "s${row.id}") {
-                    SessionCard(row, onOpen = { sessionTarget(row)?.let { nav.navigate(it) } }, onDisconnect = if (d.can.disconnect) ({ disconnect = row }) else null)
-                }
+            cells(d.sessions.take(60), key = { "s${it.id}" }) { row ->
+                SessionCard(row, onOpen = { sessionTarget(row)?.let { nav.navigate(it) } }, onDisconnect = if (d.can.disconnect) ({ disconnect = row }) else null)
             }
         }
     }

@@ -21,9 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -51,8 +49,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import com.madixnexus.desktop.AppContainer
-import com.madixnexus.desktop.data.with
-import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.loaded

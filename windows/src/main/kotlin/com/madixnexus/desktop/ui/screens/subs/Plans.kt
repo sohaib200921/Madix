@@ -63,6 +63,7 @@ import com.madixnexus.desktop.ui.components.Stepper
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.UnitField
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.joinRate
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -114,7 +115,7 @@ fun PlansScreen() {
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 150.dp) { d ->
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Package, "لا توجد باقات") }
-            items(d.items, key = { it.id }) { p ->
+            cells(d.items, key = { it.id }) { p ->
                 PlanCard(
                     p, currency,
                     onSubscribers = { nav.navigate(SubscribersR(plan = p.id, title = p.name)) },

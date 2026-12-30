@@ -52,7 +52,6 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.data.CardCounts
 import com.madixnexus.desktop.data.Category
 import com.madixnexus.desktop.data.DistributorRow
-import com.madixnexus.desktop.gfx.compose
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
@@ -109,10 +108,7 @@ import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import kotlin.math.abs
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.put
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
 @Composable

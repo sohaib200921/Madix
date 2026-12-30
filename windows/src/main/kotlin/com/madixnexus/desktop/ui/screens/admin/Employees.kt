@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +67,7 @@ import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Switch
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TileShape
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.iconPlate
 import com.madixnexus.desktop.ui.components.loaded
@@ -73,6 +75,7 @@ import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.EmployeeFormR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.OptionRow
 import com.madixnexus.desktop.ui.screens.settings.Contact
@@ -82,8 +85,6 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.over
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الموظفون
@@ -104,7 +105,7 @@ fun EmployeesScreen() {
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 96.dp) { list ->
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Users, "لا يوجد موظفون") }
-            items(list, key = { it.id }) { e -> EmployeeCard(e) { nav.navigate(EmployeeFormR(e.id)) } }
+            cells(list, key = { it.id }) { e -> EmployeeCard(e) { nav.navigate(EmployeeFormR(e.id)) } }
         }
     }
 }

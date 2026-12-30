@@ -79,8 +79,6 @@ import com.madixnexus.desktop.ui.nav.UsageR
 import com.madixnexus.desktop.ui.nav.WhatIfR
 import com.madixnexus.desktop.ui.nav.WidgetsR
 import com.madixnexus.desktop.ui.screens.ops.canField
-import kotlinx.coroutines.flow.filter
-import kotlinx.serialization.json.add
 
 /**
  * صفحة في القائمة الجانبية. [badge] مفتاح عدّاد: down (أجهزة منقطعة)، online (المتصلون)،

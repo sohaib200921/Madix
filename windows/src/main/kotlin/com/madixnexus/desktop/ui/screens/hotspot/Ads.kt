@@ -50,7 +50,6 @@ import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.HsAd
 import com.madixnexus.desktop.data.PageAds
 import com.madixnexus.desktop.gfx.BitmapFactory
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
@@ -76,6 +75,7 @@ import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.ToggleRow
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -83,12 +83,12 @@ import com.madixnexus.desktop.ui.nav.AdFormR
 import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.network.CopyCode
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.over
-import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // إعلانات صفحة Hot Spot: عروض الشبكة ومحلات المنطقة على صفحة الدخول
@@ -127,7 +127,7 @@ fun HotspotAdsScreen() {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { d ->
             item(key = "figures") { AdFigures(d.items) }
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Megaphone, "لا توجد إعلانات بعد") }
-            items(d.items, key = { it.id }) { a ->
+            cells(d.items, key = { it.id }) { a ->
                 AdCard(
                     a, run,
                     onOpen = { nav.navigate(AdFormR(a.id)) },

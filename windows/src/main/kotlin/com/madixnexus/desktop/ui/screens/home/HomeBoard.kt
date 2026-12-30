@@ -72,6 +72,7 @@ import com.madixnexus.desktop.ui.components.DayWave
 import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.FloodEnd
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalOnGlass
 import com.madixnexus.desktop.ui.components.Meter
@@ -734,18 +735,18 @@ private val SlideShape = RoundedCornerShape(SlideCorner)
 @Composable
 private fun Slides(all: List<RouterRow>, tones: List<Rich>, onAll: () -> Unit, onHead: () -> Unit, onClick: (Long) -> Unit) {
     val list = remember(all) { all.sortedWith(compareBy({ !it.online }, { -(it.hotspot + it.ppp) })) }
-    val width = if (pageWiderThan(600.dp)) 178.dp else 148.dp
     val text = with(LocalDensity.current) { (20 + 42 + 24).sp.toDp() }
     Column {
         Box(Modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onHead)) {
             Head("أجهزة MikroTik", Modifier.padding(start = 5.dp, top = 2.dp, bottom = 2.dp), "عرض الكل", onAll)
         }
         Spacer(Modifier.height(5.dp))
-        LazyRow(Modifier.edgeToEdge(), contentPadding = PaddingValues(horizontal = PageSide), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            itemsIndexed(list, key = { _, r -> r.id }) { i, r ->
-                // المتوقف بلا لون: الأحمر عليه أوضح
-                Slide(r, if (r.online && tones.isNotEmpty()) tones[i % tones.size] else null, Modifier.width(width).height(text + 82.dp)) { onClick(r.id) }
-            }
+        // المتوقف بلا لون: الأحمر عليه أوضح
+        val slide: @Composable (Int, RouterRow, Modifier) -> Unit = { i, r, m -> Slide(r, if (r.online && tones.isNotEmpty()) tones[i % tones.size] else null, m.height(text + 82.dp)) { onClick(r.id) } }
+        // في النافذة العريضة كلها ظاهرة معاً بلا سحب
+        if (pageWiderThan(460.dp)) Grid(list.withIndex().toList(), columns = if (pageWiderThan(700.dp)) 4 else 3, spacing = 11) { (i, r), m -> slide(i, r, m) }
+        else LazyRow(Modifier.edgeToEdge(), contentPadding = PaddingValues(horizontal = PageSide), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            itemsIndexed(list, key = { _, r -> r.id }) { i, r -> slide(i, r, Modifier.width(148.dp)) }
         }
     }
 }

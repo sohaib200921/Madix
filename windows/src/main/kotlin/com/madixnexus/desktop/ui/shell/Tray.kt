@@ -40,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import com.madixnexus.desktop.core.os.MadixRes
-import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.ui.brand.SvgImage
 import com.madixnexus.desktop.ui.theme.Theme
 import java.awt.Dimension
@@ -55,8 +54,6 @@ import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
 import java.awt.image.BaseMultiResolutionImage
 import javax.swing.SwingUtilities
-import kotlinx.coroutines.flow.map
-import kotlinx.serialization.json.add
 
 /** ما في قائمة الأيقونة بجانب الساعة */
 internal class TrayItem(val label: String, val icon: ImageVector, val danger: Boolean = false, val onClick: () -> Unit)

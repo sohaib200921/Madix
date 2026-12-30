@@ -54,7 +54,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -68,8 +67,6 @@ import com.madixnexus.desktop.data.DashFocus
 import com.madixnexus.desktop.data.Dashboard
 import com.madixnexus.desktop.data.Kpi
 import com.madixnexus.desktop.data.RouterRow
-import com.madixnexus.desktop.data.body
-import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.LocalStill
 import com.madixnexus.desktop.ui.components.Act
@@ -93,9 +90,11 @@ import com.madixnexus.desktop.ui.components.Initial
 import com.madixnexus.desktop.ui.components.LocalMenuButton
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalPageSurface
+import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.LocalScene
 import com.madixnexus.desktop.ui.components.MenuButton
 import com.madixnexus.desktop.ui.components.OnHead
+import com.madixnexus.desktop.ui.components.PageSide
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.PulseChart
 import com.madixnexus.desktop.ui.components.RoundIcon
@@ -107,7 +106,6 @@ import com.madixnexus.desktop.ui.components.SheetTop
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
-import com.madixnexus.desktop.ui.components.black
 import com.madixnexus.desktop.ui.components.flood
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pageWiderThan
@@ -144,10 +142,6 @@ import com.madixnexus.desktop.ui.theme.modeFor
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.serialization.json.add
 
 private val SmallShape = RoundedCornerShape(24.dp)
 
@@ -238,6 +232,9 @@ fun HomeScreen() {
         // ما على الورقة لا يرى الصفحة الملوّنة خلفها
         val onSheet = remember { Scene(null) }
         if (rich != null) DeepTop()
+        val page = LocalPageWidth.current.takeIf { it != Dp.Unspecified } ?: 0.dp
+        val columns = homeColumns(page)
+        val margin = ((page - HomeMaxWidth) / 2 + PageSide).coerceAtLeast(PageSide)
         val onSearch = { nav.navigate(SearchR) }
         PullToRefreshBox(
             isRefreshing = load.refreshing,
@@ -254,7 +251,7 @@ fun HomeScreen() {
             CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { LazyColumn(
                 Modifier.fillMaxSize().then(if (sheet != null) Modifier.sheet(sheet, top + headerHeight) else if (flood != null) Modifier.flood(flood, below) else Modifier),
                 state = list,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + headerHeight + 4.dp, bottom = clearance),
+                contentPadding = PaddingValues(start = margin, end = margin, top = top + headerHeight + 4.dp, bottom = clearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!wide) item(key = "finder") { OnHead(rich) { Finder(onSearch, focus?.enabled, adapt) } }
@@ -281,20 +278,24 @@ fun HomeScreen() {
                             val numbers = if (Block.Bento in board.blocks || Block.Stock in board.blocks) BentoHeight else StripHeight
                             val acts = if (quick.isEmpty()) 0.dp else if (Block.Actions in board.blocks) 118.dp else if (Block.Duo in board.blocks) 72.dp else 0.dp
                             // الرسم في بطاقة وحده ارتفاعه ثابت، وداخل البطاقة الكبيرة يأخذ ما يبقى من الشاشة
-                            val chart = if (Block.Chart in board.blocks) 152.dp else chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp)
-                            boardHome(
-                                board, d, x, currency, down = down, chart = chart,
-                                quick = quick, week = week, open = open, go = go, between = { if (rich != null) notices() },
-                            )
-                            rest(d, x, currency, s.can("reports.view"), open, go)
+                            val chart = if (columns > 1) 176.dp else if (Block.Chart in board.blocks) 152.dp else chartHeight(room, listOf(numbers + 12.dp, acts, if (down) 80.dp else 0.dp)).coerceAtMost(164.dp)
+                            spread(columns, crown = rich != null) {
+                                boardHome(
+                                    board, d, x, currency, down = down, chart = chart,
+                                    quick = quick, week = week, open = open, go = go, between = { if (rich != null) notices() },
+                                )
+                                rest(d, x, currency, s.can("reports.view"), open, go)
+                            }
                             return@LazyColumn
                         }
                         val hero = 146.dp + (if ((x?.live?.size ?: 0) > 1) 46.dp else 0.dp)
                         val room = screen - top - clearance + OrbTuck - headerHeight - finder - hero
-                        dashboard(
-                            d, x, currency, s.can("reports.view"), quick = quick, down = down,
-                            chart = chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open, go = go,
-                        )
+                        spread(columns, crown = false) {
+                            dashboard(
+                                d, x, currency, s.can("reports.view"), quick = quick, down = down,
+                                chart = if (columns > 1) 196.dp else chartHeight(room, listOf(if (quick.isEmpty()) 0.dp else 118.dp, if (down) 80.dp else 0.dp, 92.dp, 92.dp)), open = open, go = go,
+                            )
+                        }
                     }
                     load.error != null -> {
                         item(key = if (rich != null) FloodEnd else "error") { OnHead(rich) { ErrorState(load.error ?: "", { loader.refresh() }) } }

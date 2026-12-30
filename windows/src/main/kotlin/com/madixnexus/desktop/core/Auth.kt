@@ -10,12 +10,10 @@ import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.LoginResult
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.data.Repo
-import com.madixnexus.desktop.data.body
 import javax.crypto.Cipher
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.serializer
 
 sealed interface LoginOutcome {
     data object Success : LoginOutcome

@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,8 +57,6 @@ import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Switch
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.black
-import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.friendly
@@ -83,7 +80,6 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.dayDesign
 import com.madixnexus.desktop.ui.theme.isDark
 import com.madixnexus.desktop.ui.theme.nightDesign
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 @Composable

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -97,7 +96,6 @@ import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.map
 import java.io.InterruptedIOException
 import java.time.temporal.ChronoUnit
 

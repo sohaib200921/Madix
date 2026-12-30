@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -51,10 +52,10 @@ import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlin.math.pow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.put
 
 /** صورة من بايتاتها، تُفك خارج خيط الواجهة بالحجم اللازم للعرض فقط ([edge] لأطول ضلع) */
 @Composable
@@ -79,7 +80,7 @@ class PhotoShelf : ViewModel() {
 @Composable
 fun RemotePhoto(key: String, name: String, modifier: Modifier = Modifier, load: suspend () -> ByteArray) {
     val c = Theme.c
-    val shelf: PhotoShelf = viewModel(key = "photos")
+    val shelf: PhotoShelf = viewModel(key = "photos") { PhotoShelf() }
     val shape = RoundedCornerShape(16.dp)
     var bytes by remember(key) { mutableStateOf(shelf.bytes.get(key)) }
     var failed by remember(key) { mutableStateOf(false) }
@@ -143,6 +144,20 @@ fun PhotoView(bytes: ByteArray, name: String, onDismiss: () -> Unit) {
                             }
                         },
                     )
+                }
+                // عجلة الماوس تكبّر حول المؤشر
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val e = awaitPointerEvent()
+                            val change = e.changes.firstOrNull()?.takeIf { e.type == PointerEventType.Scroll && it.scrollDelta.y != 0f } ?: continue
+                            val next = (scale * 1.18f.pow(-change.scrollDelta.y.coerceIn(-3f, 3f))).coerceIn(1f, 6f)
+                            val from = change.position - Offset(size.width / 2f, size.height / 2f)
+                            offset = bound(from - (from - offset) * (next / scale), next)
+                            scale = next
+                            change.consume()
+                        }
+                    }
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->

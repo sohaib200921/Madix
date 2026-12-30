@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.gfx
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
@@ -8,7 +7,6 @@ import androidx.compose.ui.graphics.skiaCanvas
 import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.EncodedImageFormat

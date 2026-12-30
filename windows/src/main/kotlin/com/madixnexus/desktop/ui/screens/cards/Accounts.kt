@@ -44,7 +44,6 @@ import com.madixnexus.desktop.data.AccountCounts
 import com.madixnexus.desktop.data.AccountFacts
 import com.madixnexus.desktop.data.AccountValues
 import com.madixnexus.desktop.data.SpecialAccount
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.RefreshOnReturn

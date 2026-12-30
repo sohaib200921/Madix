@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.core.os
 
-import androidx.compose.ui.graphics.vector.toPath
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -11,7 +10,6 @@ import java.nio.channels.OverlappingFileLockException
 import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
 import kotlin.concurrent.thread
-import kotlinx.coroutines.flow.first
 
 /**
  * نسخة واحدة من التطبيق: فتحه مرة ثانية (أو الضغط على إشعاره) يصل إلى النسخة المفتوحة بدل نسخة جديدة

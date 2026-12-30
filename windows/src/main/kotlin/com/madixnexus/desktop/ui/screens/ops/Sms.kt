@@ -2,7 +2,6 @@ package com.madixnexus.desktop.ui.screens.ops
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -106,8 +105,6 @@ import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------

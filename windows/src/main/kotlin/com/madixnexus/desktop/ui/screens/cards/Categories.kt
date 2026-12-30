@@ -45,7 +45,6 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.data.CategoryStat
 import com.madixnexus.desktop.data.CategoryValues
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar

@@ -500,9 +500,8 @@ fun InventoryMovesScreen(item: Long? = null) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        paged(st, pager::more, pager::retry, Lucide.ArrowLeftRight, "لا حركات في هذه الفترة", key = { it.id }) { m ->
+        paged(st, pager::more, pager::retry, Lucide.ArrowLeftRight, "لا حركات في هذه الفترة", key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.createdAt, top = 4.dp) }) { m ->
             Column {
-                if (m.id in heads) DayHeader(m.createdAt, top = 4.dp)
                 Glass(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                     MoveRow(m, showItem = itemId == 0L, timeOnly = true)
                 }

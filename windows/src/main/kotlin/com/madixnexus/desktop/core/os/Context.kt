@@ -4,7 +4,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.window.WindowState
 import java.awt.Desktop
 import java.io.File
-import kotlinx.coroutines.flow.filter
 
 /**
  * مجلدات التطبيق على الجهاز (بديل Context في الأندرويد).

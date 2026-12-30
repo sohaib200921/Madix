@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -54,8 +55,8 @@ import com.madixnexus.desktop.ui.nav.CardR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
+import com.madixnexus.desktop.ui.screens.ops.subscriberId
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // سجل الدخول: كل محاولة من صفحة Hot Spot أو من جهاز MikroTik
@@ -98,9 +99,8 @@ fun LoginLogScreen(result: String? = null, reason: String? = null, router: Long?
                 FilterChips(Results, f.s("result"), { pager.filter("result", it.ifBlank { null }) })
             }
         }
-        paged(st, pager::more, pager::retry, Lucide.LogIn, "لا توجد سجلات", key = { it.id }) { row ->
+        paged(st, pager::more, pager::retry, Lucide.LogIn, "لا توجد سجلات", key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.at, top = 10.dp) }) { row ->
             Column {
-                if (row.id in heads) DayHeader(row.at, top = 10.dp)
                 val target = when {
                     row.cardId != null && session.can("cards.view") -> CardR(row.cardId)
                     row.subscriberId != null && session.can("subscribers.view") -> SubscriberR(row.subscriberId)

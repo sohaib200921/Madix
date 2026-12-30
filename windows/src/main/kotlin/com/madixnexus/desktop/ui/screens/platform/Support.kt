@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -54,6 +55,7 @@ import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.bubble
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -94,7 +96,7 @@ fun SupportScreen() {
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 84.dp) { d ->
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.LifeBuoy, "لا توجد تذاكر") }
-            d.items.forEach { t -> item(key = "t${t.id}") { TicketRow(t) { nav.navigate(TicketR(t.id)) } } }
+            cells(d.items, key = { "t${it.id}" }) { t -> TicketRow(t) { nav.navigate(TicketR(t.id)) } }
         }
     }
 

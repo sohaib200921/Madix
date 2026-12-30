@@ -64,7 +64,6 @@ import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlinx.coroutines.flow.filter
 
 class NewSaleModel : ViewModel() {
     var ready = false

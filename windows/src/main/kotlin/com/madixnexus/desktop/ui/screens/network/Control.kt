@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +56,6 @@ import com.madixnexus.desktop.data.ControlLine
 import com.madixnexus.desktop.data.ControlLines
 import com.madixnexus.desktop.data.ControlRoom
 import com.madixnexus.desktop.data.ControlRouter
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -92,15 +90,11 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.shell.LocalFocusMode
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import com.madixnexus.desktop.ui.theme.on
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 
 // ---------------------------------------------------------------------
 // غرفة التحكم: الشبكة كلها حية في شاشة واحدة كما في الموقع.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +38,6 @@ import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.SiteLink
 import com.madixnexus.desktop.data.SiteRow
 import com.madixnexus.desktop.data.SitesList
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
@@ -66,6 +66,7 @@ import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.coord
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberCopy
@@ -147,7 +148,7 @@ fun SitesScreen() {
             }
             val rows = d.items.distinctBy { it.id }.filter { (type == "all" || it.type == type) && matches(q, it.name, it.address, it.area) }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.RadioTower, if (d.items.isEmpty()) "لا توجد مواقع" else "لا توجد نتائج") }
-            rows.forEach { s -> item(key = "s${s.id}") { SiteCard(s, label(d.types, s.type)) { nav.navigate(SiteR(s.id)) } } }
+            cells(rows, key = { "s${it.id}" }) { s -> SiteCard(s, label(d.types, s.type)) { nav.navigate(SiteR(s.id)) } }
         }
     }
 }

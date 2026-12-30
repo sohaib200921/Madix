@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.more
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,8 +76,6 @@ import com.madixnexus.desktop.ui.nav.WhatIfR
 import com.madixnexus.desktop.ui.screens.ops.canField
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.newDesigns
-import kotlinx.coroutines.flow.filter
-import kotlinx.serialization.json.add
 
 /**
  * قسم في المزيد؛ [badge] مفتاح عدّاده ([moduleBadges])، أو ai لشارة المساعد في القائمة الجانبية.

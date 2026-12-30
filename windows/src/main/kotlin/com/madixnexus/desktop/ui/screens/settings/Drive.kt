@@ -10,9 +10,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -34,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.DriveClient
 import com.madixnexus.desktop.data.DriveData
@@ -41,7 +41,6 @@ import com.madixnexus.desktop.data.DriveFile
 import com.madixnexus.desktop.data.DriveSchedule
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.SettingNotice
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
@@ -69,10 +68,12 @@ import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TimeField
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
@@ -114,7 +115,7 @@ internal fun DriveBackups(tabs: LazyListScope.() -> Unit) {
     val c = Theme.c
     val context = LocalContext.current
     val run = rememberRunner()
-    val vm: DriveModel = viewModel(key = "gdrive")
+    val vm: DriveModel = viewModel(key = "gdrive") { DriveModel() }
     val (state, loader) = rememberLoader("gdrive") { app.repo.drive() }
     val load by state
     // نتيجة الربط يعطيها الخادم مرة واحدة: تبقى ظاهرة حتى الربط التالي
@@ -167,7 +168,7 @@ internal fun DriveBackups(tabs: LazyListScope.() -> Unit) {
                 item(key = "files-title") { SectionTitle("النسخ في Google Drive") { if (d.files.isNotEmpty()) Tag(Fmt.int(d.files.size), c.primary) } }
                 d.filesError?.let { item(key = "files-error") { Banner(Lucide.TriangleAlert, it, c.danger) } }
                 if (d.files.isEmpty() && d.filesError == null) item(key = "empty") { EmptyState(Lucide.Cloud, "لا توجد نسخ في Google Drive بعد.") }
-                items(d.files, key = { it.id }) { f ->
+                cells(d.files, key = { it.id }) { f ->
                     ListRow(
                         Fmt.date(f.time), subtitle = dots(Fmt.time(f.time), Fmt.bytes(f.size)), icon = Lucide.Cloud, tint = c.info,
                         trailing = {

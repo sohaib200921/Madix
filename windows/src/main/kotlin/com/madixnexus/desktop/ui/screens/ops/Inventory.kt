@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,6 +77,7 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
@@ -261,7 +263,7 @@ fun InventoryScreen() {
                     )
                 }
             }
-            items(shown, key = { it.id }) { row ->
+            cells(shown, key = { it.id }) { row ->
                 StockRow(row, currency, Modifier.padding(bottom = 8.dp)) { nav.navigate(InventoryItemR(row.id)) }
             }
         }

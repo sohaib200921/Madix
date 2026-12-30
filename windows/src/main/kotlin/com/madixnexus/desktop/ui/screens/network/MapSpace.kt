@@ -27,16 +27,13 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -69,15 +67,15 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -104,7 +102,6 @@ import com.madixnexus.desktop.core.map.mercX
 import com.madixnexus.desktop.core.map.mercY
 import com.madixnexus.desktop.core.map.metersPerPx
 import com.madixnexus.desktop.core.map.worldPx
-import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.gfx.Paint
 import com.madixnexus.desktop.gfx.RectF
 import com.madixnexus.desktop.gfx.asBitmap
@@ -117,8 +114,10 @@ import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.components.pressable
-import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -127,11 +126,6 @@ import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 /** ميل الخريطة ثلاثية الأبعاد واتجاهها، ويبقيان عند العودة للصفحة. [open] ما اختاره المستخدم */
 @Stable
@@ -425,7 +419,9 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
     Canvas(
         modifier
             .fillMaxSize()
+            .clipToBounds()
             .onSizeChanged { stage.area = it }
+            .wheelZoom(stage) { to, at -> space.zoomTo(to, at) }
             .pointerInput(space) { grips(space, stage) }
             .pointerInput(space, scene) {
                 detectTapGestures(
@@ -508,6 +504,21 @@ private suspend fun PointerInputScope.grips(space: MapSpace, stage: MapStage) {
     awaitEachGesture {
         val _ = awaitFirstDown(requireUnconsumed = false)
         stage.stop()
+        // الزر الأيمن للماوس أو Ctrl مع السحب: تدوير يميناً ويساراً، وميل لأعلى ولأسفل
+        val keys = currentEvent
+        if (keys.buttons.isSecondaryPressed || keys.keyboardModifiers.isCtrlPressed) {
+            val hub = Offset(size.width / 2f, size.height / 2f)
+            do {
+                val e = awaitPointerEvent()
+                val by = e.calculatePan()
+                if (by != Offset.Zero) {
+                    space.pinch(hub, hub, 1f, by.x / density * 0.35f)
+                    space.tip(-by.y / density * 0.35f)
+                    e.changes.forEach { it.consume() }
+                }
+            } while (e.changes.any { it.pressed })
+            return@awaitEachGesture
+        }
         val tracker = VelocityTracker()
         var grip = Grip.None
         var fingers = 1

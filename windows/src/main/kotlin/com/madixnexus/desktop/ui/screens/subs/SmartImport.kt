@@ -87,14 +87,11 @@ import com.madixnexus.desktop.ui.components.rememberPhotoSource
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -102,7 +99,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // الاستيراد الذكي للمشتركين: قائمة ملصوقة أو صور الدفتر ← جدول يُراجَع ← الحفظ

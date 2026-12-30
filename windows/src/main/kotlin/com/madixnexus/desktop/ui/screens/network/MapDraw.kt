@@ -1,5 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
-import com.madixnexus.desktop.gfx.Bitmap
+
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.DecayAnimationSpec
@@ -24,6 +24,9 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -40,6 +43,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -57,6 +61,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.VectorPainter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -74,7 +79,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.map.HeatSpot
@@ -104,16 +108,13 @@ import com.madixnexus.desktop.data.MapReplay
 import com.madixnexus.desktop.data.MapRouter
 import com.madixnexus.desktop.data.MapSite
 import com.madixnexus.desktop.data.MapSub
-import com.madixnexus.desktop.data.with
+import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.screens.subs.tint
+import com.madixnexus.desktop.ui.notify.Links
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.hypot
@@ -121,6 +122,9 @@ import kotlin.math.log10
 import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** طبقات الخريطة كما في الموقع؛ [key] ما يُحفظ على الهاتف للمخفي منها */
 internal enum class MapLayer(val key: String, val label: String) {
@@ -327,6 +331,15 @@ internal class MapStage(val cam: MapCamera, private val scope: CoroutineScope, p
     var covered by mutableStateOf(false)
         private set
     val tile = 256 * dp
+
+    /** على شاشة عالية الدقة تُرسم صورة القمر الصناعي من بلاطات أقرب بمستوى، فتبقى حادة */
+    var extra by mutableIntStateOf(0)
+        private set
+
+    fun sharpen(base: MapBase) {
+        extra = if (base == MapBase.Satellite && dp >= 1.4f) 1 else 0
+    }
+
     val pad = 40 * dp
     private var motion: Job? = null
 
@@ -610,7 +623,10 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
     Canvas(
         modifier
             .fillMaxSize()
+            // البلاطات أكبر من الصفحة: بلا قص تُرسم فوق القائمة الجانبية
+            .clipToBounds()
             .onSizeChanged { stage.area = it }
+            .wheelZoom(stage) { to, at -> stage.zoomTo(to, at) }
             .pointerInput(stage) {
                 val slop = viewConfiguration.touchSlop
                 awaitEachGesture {
@@ -673,7 +689,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
 
         drawRect(mapBg)
         // قراءة الإصدار تعيد الرسم حين تصل بلاطة
-        if (tiles.version >= 0) drawTiles(tiles, base, cam.x, cam.y, cam.zoom, stage.tile, filter)
+        if (tiles.version >= 0) drawTiles(tiles, base, cam.x, cam.y, cam.zoom + stage.extra, stage.tile / (1 shl stage.extra), filter)
         paint.heat?.let { drawHeat(it, stage) }
         paint.here?.let { drawHere(it, stage) }
 
@@ -739,6 +755,36 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
 }
 
 /** البلاطات الظاهرة، وحيث لم تصل بعد تُرسم بلاطة أبعد مكبّرة أو أربع أقرب مصغّرة */
+/** عجلة الماوس: كل نقرة مستوى تكبير كامل حول المؤشر، وعجلة لوح اللمس تتجمع حتى تبلغ مستوى */
+internal fun Modifier.wheelZoom(stage: MapStage, zoomTo: suspend (Float, Offset) -> Unit) = pointerInput(stage) {
+    awaitPointerEventScope {
+        var target = 0f
+        var last = 0L
+        var sum = 0f
+        while (true) {
+            val e = awaitPointerEvent()
+            if (e.type != PointerEventType.Scroll) continue
+            val change = e.changes.firstOrNull { !it.isConsumed } ?: continue
+            val by = change.scrollDelta.y
+            if (by == 0f) continue
+            change.consume()
+            // نقرات متتابعة تكمل من حيث ستصل الحركة، لا من حيث هي الآن
+            if (change.uptimeMillis - last > 350) {
+                target = stage.cam.zoom.roundToInt().toFloat()
+                sum = 0f
+            }
+            last = change.uptimeMillis
+            sum += by
+            val steps = sum.toInt()
+            if (steps == 0) continue
+            sum -= steps
+            target = (target - steps.coerceIn(-2, 2)).coerceIn(MAP_MIN_ZOOM, MAP_MAX_ZOOM.toFloat())
+            val at = change.position
+            stage.move { zoomTo(target, at) }
+        }
+    }
+}
+
 private fun DrawScope.drawTiles(tiles: TileStore, base: MapBase, cx: Double, cy: Double, zoom: Float, tilePx: Float, filter: ColorFilter?) {
     val w = size.width
     val h = size.height

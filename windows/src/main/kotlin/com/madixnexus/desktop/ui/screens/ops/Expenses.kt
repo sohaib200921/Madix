@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -77,7 +78,6 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -178,9 +178,8 @@ fun ExpensesScreen() {
                 }
             }
         }
-        paged(st, pager::more, pager::retry, Lucide.Receipt, if (filtering) "لا توجد نتائج" else "لا توجد مصاريف في ${Fmt.month(month)}", key = { it.id }) { x ->
+        paged(st, pager::more, pager::retry, Lucide.Receipt, if (filtering) "لا توجد نتائج" else "لا توجد مصاريف في ${Fmt.month(month)}", key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.spentOn, top = 4.dp) }) { x ->
             Column {
-                if (x.id in heads) DayHeader(x.spentOn, top = 4.dp)
                 ExpenseItem(x, currency, Modifier.padding(bottom = 8.dp), onClick = if (meta?.can?.manage == true) ({ editing = x }) else null)
             }
         }

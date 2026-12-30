@@ -86,7 +86,6 @@ import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.BadgeRed
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.first
 
 /** نقر مع انضغاط خفيف واهتزاز لمسي */
 fun Modifier.pressable(enabled: Boolean = true, haptic: Boolean = true, scaleTo: Float = 0.975f, onClick: () -> Unit): Modifier = composed {

@@ -40,7 +40,6 @@ import com.madixnexus.desktop.data.FilterInfo
 import com.madixnexus.desktop.data.FilterPlan
 import com.madixnexus.desktop.data.FilterProvider
 import com.madixnexus.desktop.data.FilterRouter
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Button

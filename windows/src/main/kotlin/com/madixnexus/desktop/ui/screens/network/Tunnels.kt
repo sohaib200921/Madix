@@ -56,9 +56,7 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.RouterFormR
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.rememberLoader
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // الأنفاق الآمنة: ربط أجهزة MikroTik بلا عنوان IP عام

@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.theme
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -32,11 +31,8 @@ import com.madixnexus.desktop.data.AppBackdrop
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.ui.components.LocalPageSurface
 import com.madixnexus.desktop.ui.components.PageSurface
-import com.madixnexus.desktop.ui.screens.cards.bytes
-import com.madixnexus.desktop.ui.screens.subs.tint
 import kotlin.math.max
 import kotlin.math.min
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الألوان: زجاج فوق جليد أزرق. الحبر كحلي، والألوان الدلالية غامقة في الفاتح كي تُقرأ فوق الزجاج

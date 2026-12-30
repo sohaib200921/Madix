@@ -212,6 +212,8 @@ import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -308,7 +310,7 @@ internal class Tour(private val part: Int) {
                     runOnUiThread { nav.navigate(route()) { popUpTo<MainR> { inclusive = true }; restoreState = false } }
                     settle()
                     if (windows) way.split('>').drop(1).forEach(::tap) else interact(name)
-                }.onFailure { missing.note(it.toString().lineSequence().first()) }
+                }.onFailure { missing.note(it.toString().lineSequence().first()); File(dir, "$name.error").writeText(it.stackTraceToString()) }
                 if (windows && onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.note("بلا نافذة")
                 // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
                 if (source in setOf("invoice", "print", "print-filter", "designer")) {
@@ -779,7 +781,7 @@ internal class Tour(private val part: Int) {
 
     /** قائمة ملصوقة تُرتّب في جدول، ثم يُحفظ فيه خطأ أو يُفتح صف منه */
     private fun sorted(step: String) {
-        ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("مشترك تجريبي 1 0590000001\nمشترك تجريبي 2 0590000002")
+        ui.onAllNodes(hasSetTextAction() and onPage()).onFirst().performTextInput("مشترك تجريبي 1 0590000001\nمشترك تجريبي 2 0590000002")
         ui.onNodeWithText("ترتيب في جدول").performClick()
         settle()
         if (step == "edit") ui.onNodeWithText("مشترك تجريبي 2").performClick()
@@ -834,7 +836,7 @@ internal class Tour(private val part: Int) {
         val width = roots.first().size.width
         val top = roots.last().root
         val named = (hasContentDescription(label) or hasText(label, substring = part)) and SemanticsMatcher("في النافذة العليا") { it.root === top }
-        val target = named and SemanticsMatcher("ضمن عرض الشاشة") { it.positionInRoot.x in 0f..<width.toFloat() }
+        val target = named and SemanticsMatcher("ضمن عرض الشاشة") { it.positionInRoot.x in 0f..<width.toFloat() } and if (roots.size == 1) onPage() else named
         if (ui.onAllNodes(target).fetchSemanticsNodes().isEmpty()) {
             // خيار في آخر صف أفقي، أو ما لم يُبنَ بعد في أسفل الصفحة
             val beside = ui.onAllNodes(named and hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)))
@@ -868,19 +870,44 @@ internal class Tour(private val part: Int) {
         settle()
     }
 
+    /** ما في الصفحة نفسها لا في القائمة الجانبية: فيها أسماء الصفحات كلها وحقل بحث */
+    private fun onPage(): SemanticsMatcher {
+        val edge = with(ui.density) { ui.onAllNodes(isRoot()).fetchSemanticsNodes().first().size.width - 304.dp.toPx() }
+        return SemanticsMatcher("خارج القائمة الجانبية") { it.positionInRoot.x < edge || it.size.width > edge }
+    }
+
     private val Heroes = listOf("المتصلون الآن", "السرعة الآن")
 
-    /** ينتظر انتهاء طلبات الشبكة وبلاطات الخريطة ثم الحركات الأولى */
-    private fun settle() {
-        val calls = app.api.http.dispatcher
-        val end = System.currentTimeMillis() + 25_000
-        var quiet = 0
-        while (quiet < 4 && System.currentTimeMillis() < end) {
-            ui.waitForIdle()
-            Thread.sleep(80)
-            quiet = if (calls.runningCallsCount() == 0 && calls.queuedCallsCount() == 0 && tiles.pending == 0) quiet + 1 else 0
+    /** لوحة نافذة الاختبار: ما بين الحركات لا يراه أحد، فلا تُلوَّن بكسلاته */
+    private val canvas by lazy {
+        val surface = SkikoComposeUiTest::class.java.getDeclaredMethod("getSurface").apply { isAccessible = true }(ui) as Surface
+        surface.canvas
+    }
+
+    private fun unseen(block: () -> Unit) {
+        val at = ui.runOnUiThread { canvas.save().also { canvas.clipRect(Rect(0f, 0f, 0f, 0f)) } }
+        try {
+            block()
+        } finally {
+            ui.runOnUiThread { canvas.restoreToCount(at) }
         }
-        ui.mainClock.advanceTimeBy(900)
+    }
+
+    /** ينتظر انتهاء طلبات الشبكة وبلاطات الخريطة ثم الحركات الأولى، ثم يرسم الصفحة كاملة */
+    private fun settle() {
+        unseen {
+            val calls = app.api.http.dispatcher
+            val end = System.currentTimeMillis() + 25_000
+            var quiet = 0
+            while (quiet < 4 && System.currentTimeMillis() < end) {
+                ui.waitForIdle()
+                Thread.sleep(60)
+                quiet = if (calls.runningCallsCount() == 0 && calls.queuedCallsCount() == 0 && tiles.pending == 0) quiet + 1 else 0
+            }
+            ui.mainClock.advanceTimeBy(900)
+            ui.waitForIdle()
+        }
+        ui.mainClock.advanceTimeByFrame()
         ui.waitForIdle()
     }
 }

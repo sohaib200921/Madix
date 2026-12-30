@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,6 +59,7 @@ import com.madixnexus.desktop.ui.components.Sparkline
 import com.madixnexus.desktop.ui.components.StatPill
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -67,8 +69,6 @@ import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.settings.decimal
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlin.math.max
-import kotlin.math.min
 
 /** تصفية القائمة من بلاطات الأرقام: حالة الجهد، أو الحرارة فوق حدّها */
 private fun PowerRow.matches(filter: String): Boolean = when (filter) {
@@ -103,7 +103,7 @@ fun PowerScreen() {
             }
             val shown = d.items.filter { it.matches(filter) }
             if (shown.isEmpty()) item(key = "empty") { EmptyState(Lucide.BatteryCharging, if (d.items.isEmpty()) "لا توجد قراءات" else "لا توجد أجهزة بهذه الحالة") }
-            shown.forEach { r -> item(key = "p${r.id}") { PowerCard(r) { nav.navigate(PowerDetailR(r.id)) } } }
+            cells(shown, key = { "p${it.id}" }) { r -> PowerCard(r) { nav.navigate(PowerDetailR(r.id)) } }
         }
     }
 }

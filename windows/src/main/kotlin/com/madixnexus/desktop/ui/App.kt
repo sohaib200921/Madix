@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.type
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -294,7 +293,6 @@ import com.madixnexus.desktop.ui.shell.DesktopShell
 import com.madixnexus.desktop.ui.shell.desktopNav
 import com.madixnexus.desktop.ui.shell.startRoute
 import com.madixnexus.desktop.ui.widget.WidgetsScreen
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 private enum class Stage { Intro, Login, Lock, Main }

@@ -45,13 +45,14 @@ import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
 // النسخ الاحتياطية: إنشاء، تنزيل، حذف، واستعادة لمالك النظام
@@ -107,7 +108,7 @@ private fun ServerBackups(tabs: LazyListScope.() -> Unit) {
                 )
             }
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Archive, "لا توجد نسخ احتياطية") }
-            items(d.items, key = { it.name }) { b ->
+            cells(d.items, key = { it.name }) { b ->
                 BackupRow(b, d, run,
                     onShare = {
                         run.fetch(key = "dl:${b.name}", block = { app.repo.backupDownload(b.name) }) { f -> Share.file(context, f.name, f.bytes, f.mime) }

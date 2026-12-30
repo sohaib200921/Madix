@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -24,7 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -34,6 +36,8 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.arr
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.map.Spot
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.ProfileCount
@@ -82,6 +86,7 @@ import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.chip
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
@@ -96,7 +101,6 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // المنافذ
@@ -209,7 +213,7 @@ internal fun QueuesTab(id: Long, name: String?) {
             item(key = "search") { SearchBox(q, { q = it }) }
             val rows = list.filter { matches(q, it.name, it.target) }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.Gauge, if (q.isBlank()) "لا توجد قوائم سرعة" else "لا توجد نتائج") }
-            rows.forEach { r -> item(key = "q${r.name}") { QueueRow(r) } }
+            cells(rows, key = { "q${it.name}" }) { r -> QueueRow(r) }
         }
     }
 }
@@ -667,7 +671,7 @@ internal fun TasksTab(id: Long, name: String?) {
                 }
             }
             if (d.tasks.isEmpty()) item(key = "empty") { EmptyState(Lucide.ListChecks, "لا توجد مهام.") }
-            d.tasks.distinctBy { it.id }.forEach { t -> item(key = "t${t.id}") { TaskRow(t) } }
+            cells(d.tasks.distinctBy { it.id }, key = { "t${it.id}" }) { t -> TaskRow(t) }
         }
     }
     if (clear) {

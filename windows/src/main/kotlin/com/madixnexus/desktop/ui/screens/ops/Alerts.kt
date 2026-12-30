@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,7 +33,6 @@ import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.data.AlertRow
 import com.madixnexus.desktop.data.AlertType
 import com.madixnexus.desktop.data.AlertsPage
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -68,12 +66,9 @@ import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.SubscribersR
 import com.madixnexus.desktop.ui.nav.UsageR
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** التنبيهات: مجمّعة حسب اليوم، تُصفّى بالحالة والنوع، وكل تنبيه يفتح مصدره داخل التطبيق */
@@ -156,11 +151,10 @@ fun AlertsScreen() {
         paged(
             st, pager::more, pager::retry, Lucide.Bell,
             if (unreadOnly) "لا توجد تنبيهات غير مقروءة" else "لا توجد تنبيهات",
-            key = { it.id },
+            key = { it.id }, starts = { it.id in heads }, head = { DayHeader(it.createdAt, top = 14.dp) },
         ) { a ->
             val target = alertTarget(a, s)
             Column {
-                if (a.id in heads) DayHeader(a.createdAt, top = 14.dp)
                 AlertItem(
                     a, linked = target != null,
                     onOpen = {

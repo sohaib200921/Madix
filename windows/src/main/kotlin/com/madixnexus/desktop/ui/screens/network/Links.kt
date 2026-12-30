@@ -43,7 +43,6 @@ import com.madixnexus.desktop.data.LinkRow
 import com.madixnexus.desktop.data.LinksList
 import com.madixnexus.desktop.data.PickItem
 import com.madixnexus.desktop.data.PickRouter
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -95,7 +94,6 @@ import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.

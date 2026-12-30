@@ -1,10 +1,8 @@
 package com.madixnexus.desktop.ui.notify
 
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.key.type
 import com.madixnexus.desktop.core.AppJson
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Glyph
@@ -24,7 +22,6 @@ import com.madixnexus.desktop.gfx.Shader
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.ui.brand.SvgImage
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.ops.typeIcon
 import com.madixnexus.desktop.ui.theme.Design
 import java.io.File
@@ -33,12 +30,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.put
-import kotlinx.serialization.serializer
 
 /** إلى أين يفتح التطبيق من إشعار أو بطاقة: لحساب بعينه ([owner])، على تنبيه أو على صفحة */
 data class Landing(val owner: String, val item: PushItem? = null, val page: String? = null)

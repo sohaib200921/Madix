@@ -29,7 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +40,7 @@ import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.latin
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.DistStats
 import com.madixnexus.desktop.data.Distributor
 import com.madixnexus.desktop.data.DistributorDetail
@@ -47,7 +48,6 @@ import com.madixnexus.desktop.data.DistributorRow
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.QtyRow
 import com.madixnexus.desktop.data.StatementRow
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Act
@@ -79,6 +79,7 @@ import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberExporter
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -95,8 +96,6 @@ import com.madixnexus.desktop.ui.screens.cards.NotesCard
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------
@@ -127,7 +126,7 @@ fun DistributorsScreen() {
             val q = query.trim()
             val list = d.items.filter { q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.phone.orEmpty().contains(q) || it.area.orEmpty().contains(q, ignoreCase = true) }
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Store, "لا يوجد موزعون") }
-            items(list, key = { it.id }) { row -> DistributorCard(row, currency) { nav.navigate(DistributorR(row.id)) } }
+            cells(list, key = { it.id }) { row -> DistributorCard(row, currency) { nav.navigate(DistributorR(row.id)) } }
         }
     }
 }

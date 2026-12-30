@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.first
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max

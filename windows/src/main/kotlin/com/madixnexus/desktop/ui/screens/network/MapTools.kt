@@ -109,11 +109,8 @@ import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------

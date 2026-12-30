@@ -10,8 +10,6 @@ import com.madixnexus.desktop.gfx.RectF
 import com.madixnexus.desktop.gfx.Typeface
 import com.madixnexus.desktop.gfx.Layout
 import com.madixnexus.desktop.gfx.TextPaint
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.core.Fmt

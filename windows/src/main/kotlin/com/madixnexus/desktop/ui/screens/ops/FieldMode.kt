@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -35,13 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.AppContainer
 import com.madixnexus.desktop.compat.Uri
 import com.madixnexus.desktop.core.Fmt
@@ -57,7 +55,6 @@ import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.data.StockItem
 import com.madixnexus.desktop.data.Task
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -102,10 +99,7 @@ import com.madixnexus.desktop.ui.screens.settings.decimal
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
 
 /** أطول ملاحظة يقبلها الخادم */
 private const val NoteMax = 2400
@@ -185,11 +179,11 @@ fun FieldScreen() {
             else -> {
                 if (mine.isNotEmpty()) {
                     if (rest.isNotEmpty()) item(key = "mine") { SectionTitle("مهامي") { Tag(Fmt.int(mine.size), c.primary) } }
-                    items(mine, key = { it.id }) { t -> TaskItem(t, Modifier, pending = st.visits.count { it.task == t.id }) { nav.navigate(FieldTaskR(t.id)) } }
+                    cells(mine, key = { it.id }) { t -> TaskItem(t, Modifier, pending = st.visits.count { it.task == t.id }) { nav.navigate(FieldTaskR(t.id)) } }
                 }
                 if (rest.isNotEmpty()) {
                     if (mine.isNotEmpty()) item(key = "rest") { SectionTitle("باقي المهام") { Tag(Fmt.int(rest.size), c.textDim) } }
-                    items(rest, key = { it.id }) { t -> TaskItem(t, Modifier, pending = st.visits.count { it.task == t.id }) { nav.navigate(FieldTaskR(t.id)) } }
+                    cells(rest, key = { it.id }) { t -> TaskItem(t, Modifier, pending = st.visits.count { it.task == t.id }) { nav.navigate(FieldTaskR(t.id)) } }
                 }
             }
         }

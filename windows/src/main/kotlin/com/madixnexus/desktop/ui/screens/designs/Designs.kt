@@ -37,7 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,7 +65,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.ThemeMode
-import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
@@ -83,11 +81,9 @@ import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.black
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.screens.settings.Mock
 import com.madixnexus.desktop.ui.screens.settings.Section
 import com.madixnexus.desktop.ui.screens.settings.Swatch
@@ -106,7 +102,6 @@ import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------

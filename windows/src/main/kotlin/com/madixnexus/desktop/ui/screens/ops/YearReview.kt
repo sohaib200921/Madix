@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -45,7 +44,6 @@ import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.YearReview
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.gfx.asBitmap
 import com.madixnexus.desktop.gfx.createBitmap
@@ -64,7 +62,6 @@ import com.madixnexus.desktop.ui.l
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** ملخص السنة: لوحة بأرقام العام تُشارَك صورة، وتفاصيل أقوى الشهور والباقات والأبراج */

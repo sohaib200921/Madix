@@ -1,6 +1,5 @@
 package com.madixnexus.desktop
 
-import androidx.compose.runtime.remember
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -22,7 +21,6 @@ import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.Repo
-import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.notify.Landing
 import com.madixnexus.desktop.ui.notify.Notices
 import com.madixnexus.desktop.ui.notify.WindowsToaster
@@ -46,7 +44,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.json.add
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
 class AppContainer(val context: Context, vault: Vault, passkeys: Passkeys = WindowsPasskeys()) {

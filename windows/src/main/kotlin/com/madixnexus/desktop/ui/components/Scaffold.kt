@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -49,7 +48,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,11 +64,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.madixnexus.desktop.AppContainer
 import com.madixnexus.desktop.core.net.ApiException
@@ -160,6 +158,7 @@ internal fun Screen(
     if (crown != null) DeepTop()
 
     val side = pageGutter()
+    val room = LocalPageWidth.current.let { if (it == Dp.Unspecified) 0.dp else it - side * 2 }
     Backdrop(modifier) { Scenic(page) {
         val rows: @Composable () -> Unit = {
             LazyColumn(
@@ -181,7 +180,7 @@ internal fun Screen(
                         }
                     }
                 }
-                content()
+                PageRows(this, room).content()
             }
         }
         // ما على الورقة لا يرى الصفحة الملوّنة خلفها
@@ -334,6 +333,8 @@ fun <T> LazyListScope.paged(
     key: (T) -> Any,
     skeletonHeight: Dp = 78.dp,
     flat: Boolean = false,
+    starts: (T) -> Boolean = { false },
+    head: @Composable (T) -> Unit = {},
     item: @Composable LazyItemScope.(T) -> Unit,
 ) {
     if (state.initial) {
@@ -349,7 +350,7 @@ fun <T> LazyListScope.paged(
         return
     }
     val list = state.items.distinctBy(key)
-    items(list.size, key = { key(list[it]) }) { i -> item(list[i]) }
+    if (flat) items(list.size, key = { key(list[it]) }) { i -> item(list[i]) } else cells(list, key, starts, head, item)
     item(key = "__footer") {
         Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
             when {

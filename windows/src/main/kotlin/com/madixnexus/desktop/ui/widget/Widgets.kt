@@ -8,7 +8,6 @@ import com.madixnexus.desktop.core.push.pushOwner
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.data.Repo
-import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.notify.Notices
 import java.io.File
 import java.io.IOException
@@ -31,8 +30,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.put
-import kotlinx.serialization.serializer
 
 /** بطاقة على سطح المكتب: مكانها ومقاسها، و[top] فوق النوافذ */
 @Serializable

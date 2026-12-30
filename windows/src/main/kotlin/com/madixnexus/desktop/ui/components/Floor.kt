@@ -17,8 +17,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
-import kotlinx.serialization.json.add
 
 /**
  * ما تُفتح النوافذ فوقه: الصفحة كلها، أو نافذة فوقها أخرى. ما دامت فوقه نافذة يُرى من خلف زجاج بلون الخلفية

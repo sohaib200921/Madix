@@ -4,9 +4,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -26,20 +24,16 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.gfx.BitmapShader
 import com.madixnexus.desktop.gfx.Matrix
 import com.madixnexus.desktop.gfx.Shader
 import com.madixnexus.desktop.gfx.compose
-import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.ui.theme.LocalPalette
 import com.madixnexus.desktop.ui.theme.Rich
 import com.madixnexus.desktop.ui.theme.Silk
 import com.madixnexus.desktop.ui.theme.Weave
 import kotlin.random.Random
-import kotlinx.coroutines.flow.first
-import kotlinx.serialization.json.add
 
 /** بطاقة بارزة بتدرّجها وضوئها، وكل ما بداخلها بألوان تُقرأ فوقها ([Rich.palette]) */
 @Composable

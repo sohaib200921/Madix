@@ -56,7 +56,6 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import kotlin.math.max
 
 // ---------------------------------------------------------------------
 // نوافذ بطاقات لوحة التحكم كما في الموقع (2.7.0): الضغط على بطاقة يفتح تفاصيلها، وزر الصفحة الكاملة في أسفلها.

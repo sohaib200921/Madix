@@ -99,8 +99,6 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 private val TaskStates = listOf("open" to "المفتوحة", "done" to "المنتهية", "cancelled" to "الملغاة", "all" to "الكل")

@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.widget
 
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -48,20 +46,14 @@ import com.madixnexus.desktop.ui.components.flowPath
 import com.madixnexus.desktop.ui.components.haze
 import com.madixnexus.desktop.ui.components.iceKey
 import com.madixnexus.desktop.ui.components.lookOf
-import com.madixnexus.desktop.ui.components.paint
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.theme.Design
 import com.madixnexus.desktop.ui.theme.Faces
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Type
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 
 /** بطاقات الشاشة الرئيسية */
 enum class WidgetKind(val title: String) { Network("الشبكة الآن"), Sales("مبيعات اليوم"), Devices("أجهزة MikroTik") }

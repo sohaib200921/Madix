@@ -75,7 +75,6 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.network.CopyCode
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------

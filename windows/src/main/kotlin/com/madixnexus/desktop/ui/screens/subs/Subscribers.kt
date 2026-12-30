@@ -85,8 +85,6 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 
 private val States = listOf(
     "" to "الكل", "active" to "فعّالون", "expiring" to "ينتهون قريباً", "expired" to "منتهون",

@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +39,7 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.SessionRow
 import com.madixnexus.desktop.data.SubscriberDetail
@@ -74,6 +75,7 @@ import com.madixnexus.desktop.ui.components.Stepper
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.coord
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
@@ -93,8 +95,6 @@ import com.madixnexus.desktop.ui.screens.cards.PasswordSheet
 import com.madixnexus.desktop.ui.screens.network.SessionCard
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // تفاصيل المشترك
@@ -182,7 +182,7 @@ fun SubscriberScreen(id: Long) {
             if (data.sessions.isNotEmpty()) {
                 item(key = "sessions") { SectionTitle("الجلسات") }
                 val canCut = s.can("sessions.disconnect")
-                items(data.sessions, key = { "s${it.id}" }) { row: SessionRow ->
+                cells(data.sessions, key = { "s${it.id}" }) { row: SessionRow ->
                     SessionCard(row, onOpen = null, onDisconnect = if (canCut && row.stoppedAt == null) ({ cut = row.id }) else null, history = true)
                 }
             }

@@ -40,7 +40,6 @@ import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.data.AccountBlocked
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.AppIcon
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -54,7 +53,6 @@ import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
 

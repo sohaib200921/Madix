@@ -41,6 +41,7 @@ import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -77,7 +78,7 @@ fun AreasScreen() {
             if (d.items.size > 8) item(key = "search") { SearchBox(query, { query = it }) }
             val list = d.items.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.MapPin, "لا توجد مناطق") }
-            items(list, key = { it.id }) { a ->
+            cells(list, key = { it.id }) { a ->
                 val edit = if (manage) ({ editing = a.id }) else null
                 AreaCard(
                     a,

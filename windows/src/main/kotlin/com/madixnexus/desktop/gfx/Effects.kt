@@ -1,7 +1,6 @@
 package com.madixnexus.desktop.gfx
 
 import androidx.compose.ui.graphics.asComposeShader
-import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect as skiaComposeRenderEffect
 import androidx.compose.ui.graphics.asSkiaPath

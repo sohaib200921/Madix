@@ -2,7 +2,6 @@ package com.madixnexus.desktop.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,7 +68,6 @@ import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.latin
-import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.over
@@ -77,8 +75,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
 
 /** حقل رمز التحقق: خانات منفصلة للأرقام */
 @Composable

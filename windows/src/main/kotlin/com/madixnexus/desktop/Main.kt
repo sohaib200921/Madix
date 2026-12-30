@@ -1,8 +1,5 @@
 package com.madixnexus.desktop
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -44,16 +41,13 @@ import com.madixnexus.desktop.core.os.TitleBar
 import com.madixnexus.desktop.core.push.canPush
 import com.madixnexus.desktop.core.push.pushOwner
 import com.madixnexus.desktop.core.store.Session
-import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.MadixRoot
 import com.madixnexus.desktop.ui.brand.SvgPainter
 import com.madixnexus.desktop.ui.components.loaded
-import com.madixnexus.desktop.ui.components.paint
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.notify.Landing
 import com.madixnexus.desktop.ui.notify.Tap
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.shell.MadixTray
 import com.madixnexus.desktop.ui.shell.TrayItem
 import com.madixnexus.desktop.ui.shell.trayAvailable
@@ -62,7 +56,6 @@ import com.madixnexus.desktop.ui.theme.MadixTheme
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.dayDesign
 import com.madixnexus.desktop.ui.theme.nightDesign
-import com.madixnexus.desktop.ui.theme.on
 import com.madixnexus.desktop.ui.widget.CardWindows
 import java.awt.AWTEvent
 import java.awt.Dimension
@@ -78,8 +71,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.put
 
 /** مقاس النافذة وموضعها كما تركها المستخدم */
 private class WindowMemory(private val prefs: Prefs) {

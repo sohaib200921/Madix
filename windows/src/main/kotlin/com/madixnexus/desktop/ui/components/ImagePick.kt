@@ -34,9 +34,7 @@ import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.launch
 
 /**
  * صورة تُرفع مع نموذج: معاينة المختارة أو الحالية على الخادم، واختيار أخرى من الجهاز، وإزالتها.

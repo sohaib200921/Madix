@@ -63,8 +63,6 @@ import com.madixnexus.desktop.data.Info
 import com.madixnexus.desktop.ui.NoConnection
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.map
 
 /** هيكل متلألئ أثناء التحميل */
 @Composable

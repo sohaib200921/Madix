@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.map.Spot
 import com.madixnexus.desktop.data.DhcpLease
 import com.madixnexus.desktop.data.HsActive
 import com.madixnexus.desktop.data.HsHost
@@ -75,6 +74,7 @@ import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.UnitField
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -85,7 +85,6 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
-import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // أقسام جهاز MikroTik: بيانات حيّة من الجهاز مباشرة مع إجراءاتها
@@ -252,11 +251,11 @@ private fun ActiveTab(id: Long, name: String?) {
             if (seg == 0) {
                 val rows = d.hotspot.distinctBy { it.id }.filter { matches(q, it.user, it.mac, it.address, it.device) }
                 if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.WifiOff, if (q.isBlank()) "لا يوجد متصلون" else "لا توجد نتائج") }
-                rows.forEach { a -> item(key = "h${a.id}") { HotspotRow(a, d.canDisconnect, d.canBlock, onOpen = ownerRoute(a.owner, a.ownerId)?.let { r -> { nav.navigate(r) } }, onCut = { cut = "hotspot" to (a.id to a.user) }, onBlock = { block = a.mac to a.user }) } }
+                cells(rows, key = { "h${it.id}" }) { a -> HotspotRow(a, d.canDisconnect, d.canBlock, onOpen = ownerRoute(a.owner, a.ownerId)?.let { r -> { nav.navigate(r) } }, onCut = { cut = "hotspot" to (a.id to a.user) }, onBlock = { block = a.mac to a.user }) }
             } else {
                 val rows = d.ppp.distinctBy { it.id }.filter { matches(q, it.user, it.mac, it.address) }
                 if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.Cable, if (q.isBlank()) "لا يوجد متصلون" else "لا توجد نتائج") }
-                rows.forEach { p -> item(key = "p${p.id}") { PppRow(p, d.canDisconnect, onOpen = ownerRoute(p.owner, p.ownerId)?.let { r -> { nav.navigate(r) } }, onCut = { cut = "ppp" to (p.id to p.user) }) } }
+                cells(rows, key = { "p${it.id}" }) { p -> PppRow(p, d.canDisconnect, onOpen = ownerRoute(p.owner, p.ownerId)?.let { r -> { nav.navigate(r) } }, onCut = { cut = "ppp" to (p.id to p.user) }) }
             }
         }
     }
@@ -344,11 +343,11 @@ private fun HostsTab(id: Long, name: String?) {
             if (seg == 0) {
                 val rows = d.hosts.distinctBy { it.id }.filter { matches(q, it.name, it.mac, it.address) }
                 if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.Smartphone, if (q.isBlank()) "لا توجد أجهزة" else "لا توجد نتائج") }
-                rows.forEach { h -> item(key = "h${h.id}") { HostRow(h, d.canBlock) { block = h.mac to (h.name ?: h.mac) } } }
+                cells(rows, key = { "h${it.id}" }) { h -> HostRow(h, d.canBlock) { block = h.mac to (h.name ?: h.mac) } }
             } else {
                 val rows = d.leases.distinctBy { it.id }.filter { matches(q, it.name, it.mac, it.address) }
                 if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.Network, if (q.isBlank()) "لا توجد عناوين" else "لا توجد نتائج") }
-                rows.forEach { l -> item(key = "l${l.id}") { LeaseRow(l, d.canBlock) { block = l.mac to (l.name ?: l.mac) } } }
+                cells(rows, key = { "l${it.id}" }) { l -> LeaseRow(l, d.canBlock) { block = l.mac to (l.name ?: l.mac) } }
             }
         }
     }
@@ -580,7 +579,7 @@ private fun PppTab(id: Long, name: String?) {
                 }
             } else {
                 if (d.profiles.isEmpty()) item(key = "empty") { EmptyState(Lucide.Gauge, "لا توجد ملفات") }
-                d.profiles.distinctBy { it.name }.forEach { p -> item(key = "p${p.name}") { ProfileRow(p) } }
+                cells(d.profiles.distinctBy { it.name }, key = { "p${it.name}" }) { p -> ProfileRow(p) }
             }
         }
     }
@@ -659,7 +658,7 @@ private fun BindingsTab(id: Long, name: String?) {
             if (d.bindings.size > 6) item(key = "search") { SearchBox(q, { q = it }) }
             val rows = d.bindings.distinctBy { it.id }.filter { matches(q, it.mac, it.address, it.comment) }
             if (rows.isEmpty()) item(key = "empty") { EmptyState(Lucide.Link, if (q.isBlank()) "لا يوجد ربط" else "لا توجد نتائج") }
-            rows.forEach { b -> item(key = "b${b.id}") { BindingRow(b) { remove = b } } }
+            cells(rows, key = { "b${it.id}" }) { b -> BindingRow(b) { remove = b } }
         }
     }
     remove?.let { b ->
@@ -741,10 +740,10 @@ private fun WalledTab(id: Long, name: String?) {
             item(key = "seg") { Segmented(listOf("النطاقات (${d.hosts.size})", "عناوين IP (${d.ips.size})"), seg, { seg = it }) }
             if (seg == 0) {
                 if (d.hosts.isEmpty()) item(key = "empty") { EmptyState(Lucide.Shield, "لا توجد نطاقات") }
-                d.hosts.distinctBy { it.id }.forEach { h -> item(key = "h${h.id}") { WalledHostRow(h) { remove = Triple("host", h.id, h.host.orEmpty()) } } }
+                cells(d.hosts.distinctBy { it.id }, key = { "h${it.id}" }) { h -> WalledHostRow(h) { remove = Triple("host", h.id, h.host.orEmpty()) } }
             } else {
                 if (d.ips.isEmpty()) item(key = "empty") { EmptyState(Lucide.Shield, "لا توجد عناوين") }
-                d.ips.distinctBy { it.id }.forEach { w -> item(key = "i${w.id}") { WalledIpRow(w) { remove = Triple("ip", w.id, w.address ?: w.host.orEmpty()) } } }
+                cells(d.ips.distinctBy { it.id }, key = { "i${it.id}" }) { w -> WalledIpRow(w) { remove = Triple("ip", w.id, w.address ?: w.host.orEmpty()) } }
             }
         }
     }
