@@ -23,6 +23,7 @@ import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.Repo
 import com.madixnexus.desktop.ui.notify.Landing
 import com.madixnexus.desktop.ui.notify.Notices
+import com.madixnexus.desktop.ui.notify.Toaster
 import com.madixnexus.desktop.ui.notify.WindowsToaster
 import com.madixnexus.desktop.ui.opening.Opening
 import com.madixnexus.desktop.ui.theme.Looks
@@ -46,7 +47,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
-class AppContainer(val context: Context, vault: Vault, passkeys: Passkeys = WindowsPasskeys()) {
+class AppContainer internal constructor(val context: Context, vault: Vault, passkeys: Passkeys = WindowsPasskeys(), toaster: Toaster? = null) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing.immediate)
     val session = SessionStore(context, vault)
     val api = ApiClient { session.current.let { Endpoint(it.server, it.tenant, it.token) } }
@@ -94,7 +95,7 @@ class AppContainer(val context: Context, vault: Vault, passkeys: Passkeys = Wind
     /** رسالة صينية النظام حين لا تصل إشعارات ويندوز نفسها؛ تضبطها النافذة الرئيسية */
     @Volatile var trayMessage: (title: String, text: String) -> Unit = { _, _ -> }
 
-    val push = PushHub(session, repo, api, scope, Notices(context, WindowsToaster { trayMessage(it.title, it.text) }) { session.current.dayDesign }) { changed() }
+    val push = PushHub(session, repo, api, scope, Notices(context, toaster ?: WindowsToaster { trayMessage(it.title, it.text) }) { session.current.dayDesign }) { changed() }
 
     val widgets = Widgets(context, session, repo, scope, changes)
 

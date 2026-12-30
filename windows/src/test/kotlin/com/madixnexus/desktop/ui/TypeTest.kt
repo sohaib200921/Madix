@@ -2,7 +2,6 @@ package com.madixnexus.desktop.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import com.madixnexus.desktop.ui.theme.MadixTheme
 import com.madixnexus.desktop.ui.theme.Type
 import org.junit.Assert.assertEquals
@@ -10,9 +9,10 @@ import org.junit.Rule
 import org.junit.Test
 
 /** العناوين العربية القصيرة تبقى على سطر واحد بكل أنماط النص (لا تنكسر «الشبكة» إلى «الشبك» ثم «ة») */
+@Window(400, 860)
 class TypeTest {
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = WindowRule()
 
     @Test
     fun arabicWordsStayOnOneLine() {

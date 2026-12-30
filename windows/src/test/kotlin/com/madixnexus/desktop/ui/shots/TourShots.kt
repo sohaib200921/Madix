@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
@@ -327,6 +328,7 @@ internal class Tour(private val part: Int) {
                 overlaps().distinct().forEach { piled.note(it) }
                 timing.note("${(System.nanoTime() - began) / 1_000_000}")
                 if (source in Canned) moveTo(LocalServer.URL)
+                if (name == "menu-search") onAllNodes(hasSetTextAction()).onFirst().performTextClearance()
                 // نافذة بقيت مفتوحة لا تغطي الصفحة التالية
                 closeWindows()
             }
@@ -765,7 +767,7 @@ internal class Tour(private val part: Int) {
         "designs-next" to "الفيروزي", "designs-cards" to "الفيروزي>الكروت", "designs-network" to "الفيروزي>الشبكة", "designs-menu" to "الفيروزي>القائمة",
         "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-turn" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
-        "dash-online" to "المتصلون الآن", "dash-traffic" to "Mbps", "dash-routers" to "أجهزة MikroTik", "dash-subs" to "إجمالي المشتركين",
+        "dash-online" to "المتصلون الآن", "dash-traffic" to "السرعة", "dash-routers" to "أجهزة تعمل", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم|المبيعات",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة", "ops-complaint" to "تسجيل بلاغ",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
@@ -790,7 +792,7 @@ internal class Tour(private val part: Int) {
     }
 
     private fun interact(name: String) {
-        if (name.startsWith("quick")) ui.onAllNodes(hasContentDescription("إجراءات سريعة"))[0].performClick()
+        if (name.startsWith("quick")) ui.onAllNodes(hasContentDescription("اختصارات سريعة"))[0].performClick()
         if (name.startsWith("quick")) settle()
         when {
             name == "home-half" || name == "home-down" -> {

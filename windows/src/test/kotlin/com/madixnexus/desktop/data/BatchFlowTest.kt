@@ -147,9 +147,16 @@ class BatchFlowTest {
 
     @Test
     fun subscribersExportMatchesTheList() = runBlocking<Unit> {
-        val list = app.repo.subscribers(1, emptyMap())
-        val all = rows(app.repo.download("subscribers/export", mapOf("format" to "csv")))
-        assertEquals(list.total, all.size)
+        // اختبارات أخرى تضيف مشتركين وتحذفهم في الوقت نفسه: تُقارَن لحظة لم يتغيّر فيها عددهم
+        suspend fun total() = app.repo.subscribers(1, emptyMap()).total
+        var same = false
+        repeat(20) {
+            if (same) return@repeat
+            val before = total()
+            val all = rows(app.repo.download("subscribers/export", mapOf("format" to "csv")))
+            if (total() == before) { assertEquals(before, all.size); same = true }
+        }
+        assertTrue(same)
         val xlsx = app.repo.download("subscribers/export")
         assertEquals("PK", String(xlsx.bytes, 0, 2, Charsets.US_ASCII))
     }

@@ -138,6 +138,22 @@ check('signs in to the right network and user', s == 200 and d['tenant'] == NET 
 check('the same answer again is refused', enter(a['flow'], good)[0] == 422)
 a = ask()
 check('the RSA key signs in too', enter(a['flow'], rs.get(a['options']))[0] == 200)
+
+# Windows Hello: the origin is the platform's own address
+check('the server says Windows can use passkeys', 'passkeys_desktop' in info['features'])
+f = opts()[1]
+hello = Authenticator(-257)
+s, d = store(f['flow'], hello.create(f['options'], flags=0x45, origin='https://' + RP))
+check('keeps a key from Windows Hello', s == 200 and d['ok'], d)
+for name, origin in (('http', 'http://' + RP), ('a subdomain', 'https://x.' + RP), ('a longer name', 'https://' + RP + '.evil.example')):
+    a = ask()
+    check(f'refuses {name} as the origin', enter(a['flow'], hello.get(a['options'], flags=0x05, origin=origin))[0] == 422)
+a = ask()
+s, d = call('POST', '/passkey/login', None, {'flow': a['flow'], 'credential': hello.get(a['options'], flags=0x05, origin='https://' + RP), 'device': 'DESKTOP-TEST', 'platform': 'windows'}, net=False)
+check('signs in from Windows', s == 200 and d['tenant'] == NET and d['user']['username'] == 'owner1', d)
+a = ask()
+check("the phone's key works from Windows", enter(a['flow'], key.get(a['options'], origin='https://' + RP))[0] == 200)
+sql(f"DELETE FROM employee_passkeys WHERE credential_id = '{b64(hello.id)}'")
 other = Authenticator()
 other.user = key.user
 stolen = Authenticator()

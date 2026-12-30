@@ -151,7 +151,7 @@ fun SettingsScreen() {
                     },
                 )
                 Hairline(Modifier.padding(horizontal = 14.dp))
-                if (s.has("passkeys")) {
+                if (s.has("passkeys_desktop")) {
                     SettingRow(Lucide.KeyRound, "الدخول بدون كلمة مرور", tint = c.success, inset = 14.dp, onClick = { nav.navigate(PasskeysR) })
                     Hairline(Modifier.padding(horizontal = 14.dp))
                 }

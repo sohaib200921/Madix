@@ -2,6 +2,10 @@ package com.madixnexus.desktop.ui.screens.designs
 
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -158,12 +162,24 @@ private fun Modifier.shrunk(scale: Float): Modifier {
     }
 }
 
+/** ما يُظهر نفسه داخل المعاينة، كالقسم المفتوح في قائمتها، يمرّر قائمته وحدها ولا يسحب المكتبة إلى معاينته */
+private object KeepScroll : ModifierNodeElement<KeepScrollNode>() {
+    override fun create() = KeepScrollNode()
+    override fun update(node: KeepScrollNode) = Unit
+    override fun hashCode() = 1
+    override fun equals(other: Any?) = other === this
+}
+
+private class KeepScrollNode : Modifier.Node(), BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) = Unit
+}
+
 @Composable
 private fun Stage(design: Design, showing: Showing, network: NetworkInfo?) {
     MadixTheme(showing.mode, network, design) {
         // خلفية هذا التصميم وتنبيهاته له وحده
         CompositionLocalProvider(LocalScene provides null, LocalNotice provides remember { NoticeState() }) {
-            Box(Modifier.fillMaxSize().focusProperties { canFocus = false }) {
+            Box(Modifier.fillMaxSize().then(KeepScroll).focusProperties { canFocus = false }) {
                 Backdrop {
                     ShellStill(showing.page?.route) {
                         when (showing.page) {

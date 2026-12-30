@@ -352,7 +352,7 @@ fun LoginScreen() {
     }
 
     // جهاز لم يُفعّل عليه Windows Hello بعد: مفتاح المرور من حساب صاحبه يدخله بها
-    val keyUsable = !bioUsable && app.auth.keys.supported && info?.features?.contains("passkeys") == true
+    val keyUsable = !bioUsable && app.auth.keys.supported && info?.features?.contains("passkeys_desktop") == true
     var offered by rememberSaveable { mutableStateOf(false) }
 
     fun passkey(quiet: Boolean = false) {

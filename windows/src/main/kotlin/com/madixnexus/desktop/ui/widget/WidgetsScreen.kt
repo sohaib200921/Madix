@@ -6,14 +6,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -77,32 +76,45 @@ private fun Card(kind: WidgetKind, state: WidgetState, clear: Boolean, placed: P
     var wide by rememberSaveable { mutableStateOf(false) }
     val large = placed?.large ?: wide
     val size = sizeOf(kind, large)
-    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp), itemVerticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(sizeOf(WidgetKind.Network, true).width), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(size).semantics { contentDescription = spoken(kind, state) }) { painter.run { paint(kind, state) } }
-            }
-            Column(Modifier.weight(1f).widthIn(min = 260.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(kind.title, style = Theme.t.title, color = c.text, modifier = Modifier.weight(1f, fill = false))
-                    if (placed != null) {
-                        Spacer(Modifier.width(10.dp))
-                        Tag("مضافة", c.success, icon = Lucide.Check)
-                    }
+    val shown = @Composable {
+        Box(Modifier.width(sizeOf(WidgetKind.Network, true).width), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(size).semantics { contentDescription = spoken(kind, state) }) { painter.run { paint(kind, state) } }
+        }
+    }
+    val controls = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(kind.title, style = Theme.t.title, color = c.text, modifier = Modifier.weight(1f, fill = false))
+                if (placed != null) {
+                    Spacer(Modifier.width(10.dp))
+                    Tag("مضافة", c.success, icon = Lucide.Check)
                 }
-                Spacer(Modifier.height(14.dp))
-                Segmented(listOf("عادية", "كبيرة"), if (large) 1 else 0, { i ->
-                    val v = i == 1
-                    wide = v
-                    if (placed != null) app.widgets.change(kind) { it.copy(large = v) }
-                })
-                if (placed != null) SettingRow(
-                    Lucide.Pin, "فوق النوافذ", tint = c.accent,
-                    trailing = { Switch(placed.top, { v -> app.widgets.change(kind) { it.copy(top = v) } }) },
-                )
-                Spacer(Modifier.height(14.dp))
-                if (placed == null) Button("إضافة إلى سطح المكتب", { app.widgets.add(kind, wide) }, Modifier.fillMaxWidth(), icon = Lucide.Plus)
-                else Button("إزالة", { app.widgets.remove(kind) }, Modifier.fillMaxWidth(), icon = Lucide.X, tone = Tone.Neutral)
+            }
+            Spacer(Modifier.height(14.dp))
+            Segmented(listOf("عادية", "كبيرة"), if (large) 1 else 0, { i ->
+                val v = i == 1
+                wide = v
+                if (placed != null) app.widgets.change(kind) { it.copy(large = v) }
+            })
+            if (placed != null) SettingRow(
+                Lucide.Pin, "فوق النوافذ", tint = c.accent,
+                trailing = { Switch(placed.top, { v -> app.widgets.change(kind) { it.copy(top = v) } }) },
+            )
+            Spacer(Modifier.height(14.dp))
+            if (placed == null) Button("إضافة إلى سطح المكتب", { app.widgets.add(kind, wide) }, Modifier.fillMaxWidth(), icon = Lucide.Plus)
+            else Button("إزالة", { app.widgets.remove(kind) }, Modifier.fillMaxWidth(), icon = Lucide.X, tone = Tone.Neutral)
+        }
+    }
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= sizeOf(WidgetKind.Network, true).width + 282.dp) Row(verticalAlignment = Alignment.CenterVertically) {
+                shown()
+                Spacer(Modifier.width(22.dp))
+                controls(Modifier.weight(1f))
+            } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                shown()
+                Spacer(Modifier.height(16.dp))
+                controls(Modifier.fillMaxWidth())
             }
         }
     }

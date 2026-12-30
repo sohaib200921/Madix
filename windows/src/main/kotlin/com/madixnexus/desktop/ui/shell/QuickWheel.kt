@@ -214,8 +214,9 @@ fun QuickActions(open: Boolean, actions: List<Module>, from: Offset, onOpen: (Mo
     // ما يأتي من جهة نهاية السطر
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val keys = remember { FocusRequester() }
-    LaunchedEffect(open) { if (open) runCatching { keys.requestFocus() } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // من داخلها: محتواها يُركَّب متأخراً عن خارجها، وقبله لا شيء يستقبل المفاتيح
+        LaunchedEffect(open) { if (open) keys.requestFocus() }
         val k = wheelScale(maxWidth, maxHeight)
         val reach = with(density) { (Reach * k).toPx() }
         val middle = with(density) { Offset(maxWidth.toPx() / 2, maxHeight.toPx() / 2 - 10.dp.toPx()) }
@@ -239,9 +240,11 @@ fun QuickActions(open: Boolean, actions: List<Module>, from: Offset, onOpen: (Mo
                 .onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown || !open) return@onPreviewKeyEvent false
                     when (e.key) {
-                        // السهم يحرّك العجلة إلى جهته
-                        Key.DirectionLeft, Key.DirectionUp -> wheel.step(if (side < 0) -1 else 1)
-                        Key.DirectionRight, Key.DirectionDown -> wheel.step(if (side < 0) 1 else -1)
+                        // السهم يأتي بالعنصر الذي في جهته إلى الأعلى، والأسفل هو التالي كعجلة الفأرة
+                        Key.DirectionLeft -> wheel.step(if (side < 0) 1 else -1)
+                        Key.DirectionRight -> wheel.step(if (side < 0) -1 else 1)
+                        Key.DirectionDown -> wheel.step(1)
+                        Key.DirectionUp -> wheel.step(-1)
                         Key.Enter, Key.NumPadEnter -> go(wheel.focus)
                         else -> return@onPreviewKeyEvent false
                     }

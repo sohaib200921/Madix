@@ -9,6 +9,7 @@ import com.sun.jna.Pointer
 import com.sun.jna.Structure
 import com.sun.jna.WString
 import com.sun.jna.ptr.PointerByReference
+import java.lang.ref.Reference
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -103,6 +104,8 @@ class WindowsPasskeys : Passkeys {
         }
         val out = PointerByReference()
         val hr = lib.WebAuthNAuthenticatorMakeCredential(window(), rp, user, algorithms, WebAuthn.ClientData(client), opts, out)
+        // ويندوز يقرأ القائمة بعنوانها في الذاكرة: تبقى حيّة حتى ينتهي
+        Reference.reachabilityFence(exclude)
         if (hr != 0) return@withContext when (hr) {
             CANCELLED, USER_CANCELLED -> KeyResult.Cancelled
             EXISTS -> KeyResult.Error("مفتاح المرور محفوظ على هذا الجهاز من قبل.")
@@ -144,6 +147,7 @@ class WindowsPasskeys : Passkeys {
         }
         val out = PointerByReference()
         val hr = lib.WebAuthNAuthenticatorGetAssertion(window(), WString(rp), WebAuthn.ClientData(client), opts, out)
+        Reference.reachabilityFence(allow)
         if (hr != 0) return@withContext when (hr) {
             CANCELLED, USER_CANCELLED -> KeyResult.Cancelled
             NOT_FOUND -> KeyResult.None
