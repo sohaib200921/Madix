@@ -1,14 +1,18 @@
 package com.madixnexus.desktop.ui.widget
 
 import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.os.SystemClock
 import com.madixnexus.desktop.core.push.pushOwner
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.data.Repo
-import com.madixnexus.desktop.ui.Fmt
+import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.notify.Notices
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -27,9 +31,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import java.io.File
-import java.io.IOException
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.serialization.json.put
+import kotlinx.serialization.serializer
 
 /** بطاقة على سطح المكتب: مكانها ومقاسها، و[top] فوق النوافذ */
 @Serializable
@@ -157,9 +160,9 @@ class Widgets(
     val any: Boolean get() = _placed.value.isNotEmpty()
     fun has(kind: WidgetKind): Boolean = _placed.value.any { it.kind == kind }
 
-    fun add(kind: WidgetKind) {
+    fun add(kind: WidgetKind, large: Boolean = false) {
         if (has(kind)) return
-        save(_placed.value + Placed(kind))
+        save(_placed.value + Placed(kind, large = large))
         scope.launch { refresh() }
     }
 

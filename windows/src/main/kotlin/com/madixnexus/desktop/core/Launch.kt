@@ -3,10 +3,11 @@ package com.madixnexus.desktop.core
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.os.Dialogs
 import java.net.URLEncoder
+import kotlinx.coroutines.flow.filter
 
 /** فتح البرامج الخارجية: المتصفح والخرائط وواتساب، والاتصال عبر البرنامج المسجّل لروابط tel: في ويندوز */
 object Launch {
-    private fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
+    fun enc(s: String) = URLEncoder.encode(s, Charsets.UTF_8).replace("+", "%20")
 
     fun dial(@Suppress("UNUSED_PARAMETER") context: Context, phone: String): Boolean = Dialogs.browse("tel:" + phone.trim().filter { it.isDigit() || it == '+' })
 

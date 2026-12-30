@@ -46,6 +46,7 @@ import com.madixnexus.desktop.core.BioResult
 import com.madixnexus.desktop.core.Biometric
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.minimizeWindow
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.Button
@@ -53,7 +54,6 @@ import com.madixnexus.desktop.ui.components.Initial
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Stretched
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.findActivity
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide

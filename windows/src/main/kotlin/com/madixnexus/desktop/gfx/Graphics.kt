@@ -1,9 +1,15 @@
 package com.madixnexus.desktop.gfx
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.skiaCanvas
+import java.io.InputStream
+import java.io.OutputStream
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterMipmap
@@ -20,10 +26,6 @@ import org.jetbrains.skia.PathEffect as SkPathEffect
 import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect as SkRect
 import org.jetbrains.skia.SamplingMode
-import java.io.InputStream
-import java.io.OutputStream
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /*
  * رسم ثنائي الأبعاد فوق Skia بواجهة قريبة من android.graphics، فيبقى رسم الكروت والتقارير والفواتير
@@ -63,6 +65,9 @@ class Path {
 
     private fun dir(d: Direction) = if (d == Direction.CW) PathDirection.CLOCKWISE else PathDirection.COUNTER_CLOCKWISE
 
+    /** المسار بعد تحويله */
+    fun transformed(by: Matrix): Path = Path(org.jetbrains.skia.PathBuilder().addPath(sk, by.m, org.jetbrains.skia.PathAddMode.APPEND).detach())
+
     fun reset() { b = org.jetbrains.skia.PathBuilder() }
     fun moveTo(x: Float, y: Float) { b.moveTo(x, y) }
     fun lineTo(x: Float, y: Float) { b.lineTo(x, y) }
@@ -72,9 +77,18 @@ class Path {
     fun addRect(l: Float, t: Float, r: Float, bottom: Float, d: Direction) { b.addRect(l, t, r, bottom, dir(d), 0) }
     fun addRect(r: RectF, d: Direction) = addRect(r.left, r.top, r.right, r.bottom, d)
     fun addRoundRect(r: RectF, rx: Float, ry: Float, d: Direction) { b.addRRect(RRect.makeLTRB(r.left, r.top, r.right, r.bottom, rx, ry), dir(d), 0) }
+    fun addRoundRect(l: Float, t: Float, r: Float, bottom: Float, rx: Float, ry: Float, d: Direction) { b.addRRect(RRect.makeLTRB(l, t, r, bottom, rx, ry), dir(d), 0) }
     fun addCircle(x: Float, y: Float, radius: Float, d: Direction) { b.addCircle(x, y, radius, dir(d)) }
     fun addOval(r: RectF, d: Direction) { b.addOval(r.sk(), dir(d), 0) }
 }
+
+/** أصغر مستطيل يحيط بالمسار */
+fun Path.bounds(into: RectF) { sk.computeTightBounds().let { into.set(it.left, it.top, it.right, it.bottom) } }
+
+/** تحويل مستوٍ (3×3) كما تفهمه Compose */
+fun flat(v: FloatArray): androidx.compose.ui.graphics.Matrix = androidx.compose.ui.graphics.Matrix(
+    floatArrayOf(v[0], v[3], 0f, v[6], v[1], v[4], 0f, v[7], 0f, 0f, 1f, 0f, v[2], v[5], 0f, v[8]),
+)
 
 class Matrix {
     internal var m: Matrix33 = Matrix33.IDENTITY
@@ -82,7 +96,7 @@ class Matrix {
     fun reset() { m = Matrix33.IDENTITY }
     fun setScale(sx: Float, sy: Float) { m = Matrix33.makeScale(sx, sy) }
     fun set(o: Matrix) { m = o.m }
-    fun setValues(v: FloatArray) { m = Matrix33(*v) }
+    fun setValues(v: FloatArray) { m = Matrix33(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]) }
     fun getValues(v: FloatArray) { m.mat.copyInto(v) }
     fun setTranslate(dx: Float, dy: Float) { m = Matrix33.makeTranslate(dx, dy) }
     fun postScale(sx: Float, sy: Float, px: Float, py: Float) { postTranslate(-px, -py); postScale(sx, sy); postTranslate(px, py) }
@@ -399,6 +413,7 @@ class Canvas(val sk: org.jetbrains.skia.Canvas, private val target: Bitmap? = nu
     fun drawRoundRect(l: Float, t: Float, r: Float, b: Float, rx: Float, ry: Float, p: Paint) { sk.drawRRect(RRect.makeLTRB(l, t, r, b, rx, ry), p.sk()) }
     fun drawLine(x1: Float, y1: Float, x2: Float, y2: Float, p: Paint) { sk.drawLine(x1, y1, x2, y2, p.sk().also { if (p.style == Paint.Style.FILL) it.mode = PaintMode.STROKE }) }
     fun drawCircle(cx: Float, cy: Float, r: Float, p: Paint) { sk.drawCircle(cx, cy, r, p.sk()) }
+    fun drawOval(l: Float, t: Float, r: Float, b: Float, p: Paint) { sk.drawOval(SkRect.makeLTRB(l, t, r, b), p.sk()) }
     fun drawOval(r: RectF, p: Paint) { sk.drawOval(r.sk(), p.sk()) }
     fun drawArc(r: RectF, start: Float, sweep: Float, useCenter: Boolean, p: Paint) { sk.drawArc(r.left, r.top, r.right, r.bottom, start, sweep, useCenter, p.sk()) }
     fun drawPath(path: Path, p: Paint) { sk.drawPath(path.sk, p.sk()) }

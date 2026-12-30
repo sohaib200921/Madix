@@ -47,7 +47,6 @@ import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.os.LocalContext
-import com.madixnexus.desktop.data.AdsData
 import com.madixnexus.desktop.data.HsAd
 import com.madixnexus.desktop.data.PageAds
 import com.madixnexus.desktop.gfx.BitmapFactory

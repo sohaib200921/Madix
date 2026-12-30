@@ -28,16 +28,12 @@ import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
-import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.ThemeMode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import kotlin.math.hypot
 import kotlin.math.max
 

@@ -1,12 +1,7 @@
 package com.madixnexus.desktop.ui.components
 
-import com.madixnexus.desktop.gfx.BlurMaskFilter
-import com.madixnexus.desktop.gfx.ComposeShader
-import com.madixnexus.desktop.gfx.LinearGradient
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.PorterDuff
-import com.madixnexus.desktop.gfx.RuntimeShader
-import com.madixnexus.desktop.gfx.Shader
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,13 +14,11 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
-import com.madixnexus.desktop.gfx.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import com.madixnexus.desktop.gfx.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.findRootCoordinates
@@ -39,8 +32,18 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.gfx.BlurMaskFilter
+import com.madixnexus.desktop.gfx.ComposeShader
+import com.madixnexus.desktop.gfx.LinearGradient
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.PorterDuff
+import com.madixnexus.desktop.gfx.RuntimeShader
+import com.madixnexus.desktop.gfx.Shader
+import com.madixnexus.desktop.gfx.asAndroidPath
+import com.madixnexus.desktop.gfx.nativeCanvas
 import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.gfx.withSave
+import com.madixnexus.desktop.main
 import com.madixnexus.desktop.ui.theme.Glass
 import com.madixnexus.desktop.ui.theme.LocalPalette
 import com.madixnexus.desktop.ui.theme.Palette
@@ -48,9 +51,14 @@ import com.madixnexus.desktop.ui.theme.Solid
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 /** أنواع الأسطح: بطاقة، وزر دائري، وعنصر بارز (زر أو تبويب مختار)، ومقبض ينزلق في مجرى بين خيارات */
 enum class Pane(internal val bezel: Float, internal val bend: Float, internal val lift: Float) {
@@ -184,7 +192,7 @@ internal inline fun paint(block: Paint.() -> Unit): Paint = brush.apply {
     shader = null
     maskFilter = null
     style = Paint.Style.FILL
-    color = android.graphics.Color.BLACK
+    color = 0xFF000000.toInt()
     block()
 }
 

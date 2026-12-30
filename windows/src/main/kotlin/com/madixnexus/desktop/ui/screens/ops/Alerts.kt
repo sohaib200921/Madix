@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +34,7 @@ import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.data.AlertRow
 import com.madixnexus.desktop.data.AlertType
 import com.madixnexus.desktop.data.AlertsPage
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -65,9 +68,12 @@ import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.SubscribersR
 import com.madixnexus.desktop.ui.nav.UsageR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** التنبيهات: مجمّعة حسب اليوم، تُصفّى بالحالة والنوع، وكل تنبيه يفتح مصدره داخل التطبيق */
@@ -105,7 +111,7 @@ fun AlertsScreen() {
                 )
             } ?: m
         }
-        app.push.notices.read(setOf(a.id))
+        app.scope.launch { app.push.notices.read(setOf(a.id)) }
         app.scope.launch { val _ = runCatching { app.repo.alertRead(a.id) } }
     }
 
@@ -117,7 +123,7 @@ fun AlertsScreen() {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
             if (unread > 0) RoundIcon(Lucide.ListChecks, {
-                run.run("all", onDone = { pager.refresh(); app.push.notices.clearAlerts(); app.changed() }) { app.repo.alertsReadAll() }
+                run.run("all", onDone = { pager.refresh(); app.scope.launch { app.push.notices.clearAlerts() }; app.changed() }) { app.repo.alertsReadAll() }
             }, tint = c.primary, label = "قراءة الكل")
             if (read > 0) RoundIcon(Lucide.Trash2, { clearing = true }, tint = c.danger, label = "حذف")
             if (s.canPush) RoundIcon(Lucide.BellRing, { nav.navigate(NotifyR) }, label = "الإشعارات")

@@ -1,5 +1,6 @@
 package com.madixnexus.desktop
 
+import androidx.compose.runtime.remember
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -7,22 +8,24 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import com.madixnexus.desktop.core.AppLock
 import com.madixnexus.desktop.core.AuthManager
 import com.madixnexus.desktop.core.Passkeys
-import com.madixnexus.desktop.core.WindowsPasskeys
 import com.madixnexus.desktop.core.PlatformState
+import com.madixnexus.desktop.core.WindowsPasskeys
 import com.madixnexus.desktop.core.field.FieldWork
 import com.madixnexus.desktop.core.map.TileStore
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.Endpoint
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.core.store.DesktopVault
 import com.madixnexus.desktop.core.net.Reach
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.push.PushHub
+import com.madixnexus.desktop.core.store.DesktopVault
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.Repo
+import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.notify.Landing
 import com.madixnexus.desktop.ui.notify.Notices
+import com.madixnexus.desktop.ui.notify.WindowsToaster
 import com.madixnexus.desktop.ui.opening.Opening
 import com.madixnexus.desktop.ui.theme.Looks
 import com.madixnexus.desktop.ui.theme.dayDesign
@@ -43,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.add
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
 class AppContainer(val context: Context, vault: Vault, passkeys: Passkeys = WindowsPasskeys()) {
@@ -90,7 +94,10 @@ class AppContainer(val context: Context, vault: Vault, passkeys: Passkeys = Wind
     /** ما طلبه إشعار أو بطاقة من الشاشة الرئيسية: يُفتح بعد الدخول وفك القفل */
     val landing = MutableStateFlow<Landing?>(null)
 
-    val push = PushHub(context, session, repo, api, scope, Notices(context) { session.current.dayDesign }) { changed() }
+    /** رسالة صينية النظام حين لا تصل إشعارات ويندوز نفسها؛ تضبطها النافذة الرئيسية */
+    @Volatile var trayMessage: (title: String, text: String) -> Unit = { _, _ -> }
+
+    val push = PushHub(session, repo, api, scope, Notices(context, WindowsToaster { trayMessage(it.title, it.text) }) { session.current.dayDesign }) { changed() }
 
     val widgets = Widgets(context, session, repo, scope, changes)
 

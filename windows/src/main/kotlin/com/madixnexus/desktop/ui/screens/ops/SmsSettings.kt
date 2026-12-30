@@ -35,7 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,6 +49,7 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.arr
 import com.madixnexus.desktop.core.double
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.SmsCountry
@@ -90,9 +92,11 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
 
 // ---------------------------------------------------------------------
 // إعدادات الرسائل: الربط، الرسائل التلقائية، الرسالة التجريبية، القوالب

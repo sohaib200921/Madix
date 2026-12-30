@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import java.util.Random
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -11,7 +12,7 @@ plugins {
 }
 
 group = "com.madixnexus"
-version = "1.1.0"
+version = "2.0.0"
 
 // الخادم والروابط مدمجة في التطبيق كما في تطبيق الأندرويد، وتتغير عند البناء فقط
 val server = (findProperty("madix.server") as String?) ?: "https://madix.org"
@@ -56,9 +57,50 @@ val buildConfig = tasks.register("buildConfig") {
     }
 }
 
+/**
+ * خط ثمانية: رخصته تمنع نشر ملفه، والمستودع عام؛ فملفاته (ThmanyahSerifDisplay-Regular/Medium/Bold.ttf) في مجلد خارجه:
+ * -Pmadix.fonts أو MADIX_FONTS، وإلا ~/.fonts/thmanyah. تدخل التطبيق مخلوطة (تُفك في Faces.kt)، وبدونها يُبنى بخط Alexandria.
+ */
+abstract class SealFonts : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val fonts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val out: DirectoryProperty
+
+    @TaskAction
+    fun seal() {
+        val folder = out.get().asFile.resolve("faces")
+        folder.deleteRecursively()
+        val files = fonts.files.filter { it.isFile }
+        if (files.size < 3) {
+            logger.warn("Thmanyah font files not found: headings fall back to Alexandria")
+            return
+        }
+        folder.mkdirs()
+        files.forEach { f ->
+            val bytes = f.readBytes()
+            val mask = ByteArray(bytes.size).also { Random(0x4D616469784EL).nextBytes(it) }
+            val name = f.nameWithoutExtension.substringAfter('-')
+            folder.resolve("$name.bin").writeBytes(ByteArray(bytes.size) { i -> (bytes[i].toInt() xor mask[i].toInt()).toByte() })
+        }
+    }
+}
+
+val sealFonts = tasks.register<SealFonts>("sealFonts") {
+    val folder = providers.gradleProperty("madix.fonts").orElse(providers.environmentVariable("MADIX_FONTS"))
+        .orElse(providers.systemProperty("user.home").map { "$it/.fonts/thmanyah" })
+    fonts.from(listOf("Regular", "Medium", "Bold").map { w -> folder.map { "$it/ThmanyahSerifDisplay-$w.ttf" } })
+    out.set(layout.buildDirectory.dir("generated/faces"))
+}
+
 kotlin {
     jvmToolchain(21)
-    sourceSets.main { kotlin.srcDir(genDir) }
+    sourceSets.main {
+        kotlin.srcDir(genDir)
+        resources.srcDir(sealFonts)
+    }
     compilerOptions {
         optIn.addAll(
             "androidx.compose.foundation.ExperimentalFoundationApi",
@@ -124,6 +166,8 @@ compose.desktop {
 tasks.withType<Test> {
     maxHeapSize = "3g"
     systemProperty("java.awt.headless", "true")
+    // -Pforks=3: أصناف الاختبار على عدة عمليات معاً (كل عملية نحو 2GB)
+    maxParallelForks = providers.gradleProperty("forks").map(String::toInt).getOrElse(1)
 }
 
 // مسار مكتبات التشغيل في ملف: لتشغيل التطبيق مباشرة بـ java أثناء التطوير والتجربة

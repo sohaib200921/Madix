@@ -1,13 +1,20 @@
 package com.madixnexus.desktop.ui.theme
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import com.madixnexus.desktop.core.os.MadixRes
 import java.util.Random
+import kotlinx.coroutines.flow.map
 
 /** الخط الاحتياطي حين يُبنى التطبيق بلا ملفات ثمانية */
-internal val Fallback = Alexandria
+internal val Fallback = FontFamily(
+    res("alexandria_regular", FontWeight.Normal),
+    res("alexandria_medium", FontWeight.Medium),
+    res("alexandria_semibold", FontWeight.SemiBold),
+    res("alexandria_bold", FontWeight.Bold),
+)
 
 /**
  * خط ثمانية (Thmanyah Serif Display) للعناوين والأرقام. رخصته تسمح به داخل التطبيقات وتمنع نشر ملفه أو جعله سهل الاستخراج،

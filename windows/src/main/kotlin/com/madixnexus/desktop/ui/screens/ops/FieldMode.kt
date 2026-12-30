@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.ops
 
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.compat.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,6 +24,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -34,8 +33,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +43,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.AppContainer
+import com.madixnexus.desktop.compat.Uri
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.field.FieldState
@@ -51,9 +52,12 @@ import com.madixnexus.desktop.core.field.Visit
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.OfflineException
+import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.data.StockItem
 import com.madixnexus.desktop.data.Task
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -93,12 +97,15 @@ import com.madixnexus.desktop.ui.nav.FieldTaskR
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.nav.TaskR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.screens.settings.decimal
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.add
 
 /** أطول ملاحظة يقبلها الخادم */
 private const val NoteMax = 2400
@@ -337,7 +344,7 @@ internal class VisitModel(private val app: AppContainer, private val task: Long)
         if (preparing) return
         preparing = true
         app.scope.launch {
-            val r = runCatching { Picked.image(context.applicationContext, uri, "photo", PhotoEdge, PhotoMax).bytes }
+            val r = runCatching { Picked.image(context, uri, "photo", PhotoEdge, PhotoMax).bytes }
             r.onSuccess { photo(it) }
             preparing = false
             done(r.exceptionOrNull())
@@ -501,14 +508,14 @@ fun FieldTaskScreen(id: Long) {
     }
 }
 
-/** نموذج الزيارة: صورة من الكاميرا أو المعرض، وملاحظات، وقطعة من المخزون مع كميتها */
+/** نموذج الزيارة: صورة من الجهاز، وملاحظات، وقطعة من المخزون مع كميتها */
 @Composable
 private fun VisitForm(vm: VisitModel, task: Long, stock: List<StockItem>) {
     val context = LocalContext.current
     val notice = LocalNotice.current
     val c = Theme.c
     var full by rememberSaveable { mutableStateOf(false) }
-    val source = rememberPhotoSource("visit-$task") { uris, done ->
+    val source = rememberPhotoSource { uris, done ->
         vm.pick(context, uris.first()) { e ->
             done()
             if (e != null) notice.error(e.friendly())
@@ -521,8 +528,7 @@ private fun VisitForm(vm: VisitModel, task: Long, stock: List<StockItem>) {
         val shape = RoundedCornerShape(18.dp)
         if (vm.photo == null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PhotoTile(Lucide.Camera, "الكاميرا", Modifier.weight(1f), busy = vm.preparing, onClick = source.camera)
-                PhotoTile(Lucide.Images, "المعرض", Modifier.weight(1f), busy = vm.preparing, onClick = source.gallery)
+                PhotoTile(Lucide.ImagePlus, "اختيار صورة", Modifier.weight(1f), busy = vm.preparing, onClick = source)
             }
         } else {
             Box(Modifier.fillMaxWidth().height(200.dp).clip(shape).background(c.surfaceHigh).pressable { full = true }) {

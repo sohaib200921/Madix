@@ -8,22 +8,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.key.type
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -197,6 +194,7 @@ import com.madixnexus.desktop.ui.screens.cards.ShortenerScreen
 import com.madixnexus.desktop.ui.screens.cards.TemplateScreen
 import com.madixnexus.desktop.ui.screens.designs.DesignsScreen
 import com.madixnexus.desktop.ui.screens.designs.TrialPill
+import com.madixnexus.desktop.ui.screens.home.HomeScreen
 import com.madixnexus.desktop.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotScreen
@@ -292,9 +290,11 @@ import com.madixnexus.desktop.ui.screens.subs.SmartImportScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscriberFormScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscriberScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscribersScreen
-import com.madixnexus.desktop.ui.shell.MainShell
-import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.shell.DesktopShell
+import com.madixnexus.desktop.ui.shell.desktopNav
+import com.madixnexus.desktop.ui.shell.startRoute
 import com.madixnexus.desktop.ui.widget.WidgetsScreen
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 private enum class Stage { Intro, Login, Lock, Main }
@@ -316,20 +316,6 @@ fun MadixRoot() {
     }
     LaunchedEffect(Unit) {
         app.field.sent.collect { n -> notice.show("وصلت الخادم ${visitCount(n)}.") }
-    }
-
-    // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل
-    val view = LocalView.current
-    val dark = Theme.c.dark
-    val deep = app.looks.deepTop && !app.looks.covered && !app.opening.playing
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !dark && !deep
-                isAppearanceLightNavigationBars = !dark
-            }
-        }
     }
 
     CompositionLocalProvider(LocalNotice provides notice) {
@@ -373,45 +359,29 @@ private fun Stages(stage: Stage, s: Session) {
 
 /** تختفي الصفحة القديمة في [OUT] ثم تظهر الجديدة: الصفحات شفافة فوق خلفية واحدة، فلا يُقرأ نصّان فوق بعضهما */
 private const val OUT = 90
-private const val DUR = 380
+
+/** الانتقال بين الصفحات على الكمبيوتر: تلاشٍ سريع مع انزياح خفيف، والقائمة الجانبية ثابتة لا تتحرك */
+private const val DUR = 260
 
 /** منحنى الحركة المؤكَّد في Material 3: انطلاق سريع وتمهّل طويل ناعم قبل التوقف */
 private val Smooth = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-private fun appear() = fadeIn(tween(DUR - OUT - 60, delayMillis = OUT, easing = LinearEasing))
-private fun vanish() = fadeOut(tween(OUT, easing = LinearEasing))
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(from: AnimatedContentTransitionScope.SlideDirection) =
+    fadeIn(tween(DUR - OUT, delayMillis = OUT, easing = LinearEasing)) + slideIntoContainer(from, tween(DUR + 80, easing = Smooth), initialOffset = { it / 40 })
 
-/** فتح صفحة: تدخل الجديدة من جهة القراءة بانزلاق قصير، والسابقة تنزاح قليلاً وتختفي قبلها. الرجوع عكسها */
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() =
-    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), initialOffset = { it / 8 }) + appear()
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() =
-    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), targetOffset = { it / 12 }) + vanish()
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter() =
-    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), initialOffset = { it / 12 }) + appear()
-
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() =
-    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), targetOffset = { it / 8 }) + vanish()
-
-/**
- * سحب الرجوع (Predictive back): الصفحة تتبع الإصبع إلى جهة السحب وتبهت، ثم تظهر السابقة مكانها.
- * [edge] حافة الشاشة التي بدأ منها السحب.
- */
-private fun backExit(edge: Int) =
-    slideOutHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) w / 3 else -w / 3 } +
-        fadeOut(tween(DUR / 2, easing = LinearEasing))
-
-private fun backEnter(edge: Int) =
-    slideInHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) -w / 12 else w / 12 } +
-        fadeIn(tween(DUR / 2, delayMillis = DUR / 2, easing = LinearEasing))
+private fun leave() = fadeOut(tween(OUT, easing = LinearEasing))
 
 @Composable
 private fun MainNav() {
+    val app = LocalApp.current
+    val s by app.session.state.collectAsState()
     val nav = rememberNavController()
+    val groups = remember(s.user, s.features) { desktopNav(s) }
+    // أول صفحة تُحدَّد مرة عند الدخول؛ تغيّر الصلاحيات بعدها يحدّث القائمة ولا يعيد بناء التنقل
+    val start = remember { startRoute(groups) }
     CompositionLocalProvider(LocalNav provides nav) {
         Box(Modifier.fillMaxSize()) {
-            Pages(nav)
+            DesktopShell(nav, groups) { Pages(nav, start) }
             Arrivals(nav)
             PushInvite()
             // المكتبة نفسها فيها إنهاء التجربة والاعتماد
@@ -421,7 +391,7 @@ private fun MainNav() {
     }
 }
 
-/** ما فُتح من إشعار أو بطاقة على الشاشة الرئيسية، إن كان لهذا الحساب */
+/** ما فُتح من إشعار أو بطاقة على سطح المكتب، إن كان لهذا الحساب */
 @Composable
 private fun Arrivals(nav: NavHostController) {
     val app = LocalApp.current
@@ -455,18 +425,16 @@ internal fun landingRoute(to: Landing, s: Session): Any? = when (to.page) {
 }
 
 @Composable
-private fun Pages(nav: NavHostController) {
+private fun Pages(nav: NavHostController, start: Any) {
     NavHost(
         navController = nav,
-        startDestination = MainR,
-        enterTransition = { enter() },
-        exitTransition = { exit() },
-        popEnterTransition = { popEnter() },
-        popExitTransition = { popExit() },
-        predictivePopEnterTransition = { edge -> backEnter(edge) },
-        predictivePopExitTransition = { edge -> backExit(edge) },
+        startDestination = start,
+        enterTransition = { enter(AnimatedContentTransitionScope.SlideDirection.Start) },
+        exitTransition = { leave() },
+        popEnterTransition = { enter(AnimatedContentTransitionScope.SlideDirection.End) },
+        popExitTransition = { leave() },
     ) {
-        composable<MainR> { MainShell() }
+        composable<MainR> { HomeScreen() }
 
         composable<RoutersR> { val r = it.toRoute<RoutersR>(); RoutersScreen(r.area, r.title) }
         composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }

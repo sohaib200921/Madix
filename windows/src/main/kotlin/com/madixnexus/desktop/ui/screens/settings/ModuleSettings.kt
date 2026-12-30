@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -31,6 +33,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.latin
+import com.madixnexus.desktop.core.map.Spot
 import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.ModuleSettings
@@ -55,10 +58,15 @@ import com.madixnexus.desktop.ui.components.sideLine
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.SmsSettingsR
 import com.madixnexus.desktop.ui.nav.TelegramR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.on
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 
 // ---------------------------------------------------------------------
 // إعدادات يصفها الخادم: حقول مسطّحة (الكروت، المشتركون، Hot Spot)

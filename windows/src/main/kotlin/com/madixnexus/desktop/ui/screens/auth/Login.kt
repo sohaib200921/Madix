@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.auth
 
-import com.madixnexus.desktop.ui.brand.brandMark
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -79,14 +77,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -104,18 +101,21 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.BuildConfig
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.AppJson
 import com.madixnexus.desktop.core.BioResult
 import com.madixnexus.desktop.core.Biometric
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.LoginOutcome
-import com.madixnexus.desktop.core.PhonePasskeys
+import com.madixnexus.desktop.core.WindowsPasskeys
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.Endpoint
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.CodeStep
 import com.madixnexus.desktop.data.Info
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.ui.LocalApp
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ButtonShape
@@ -137,12 +137,12 @@ import com.madixnexus.desktop.ui.components.Stretched
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.codeAnswer
-import com.madixnexus.desktop.ui.components.findActivity
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.target
+import com.madixnexus.desktop.ui.components.until
 import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -150,8 +150,10 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.modeFor
 import java.time.Year
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.serializer
 
 /*
  * شاشة الدخول: الشعار واسم المنتج فوق الجليد، وتحتهما بطاقة زجاجية واحدة تتبدّل خطواتها بداخلها
@@ -202,16 +204,15 @@ internal class Copy(
             "تعذّر فتح المتصفح." to "Couldn’t open the browser.",
             "سجّل الدخول بكلمة المرور." to "Sign in with your password.",
             "حدث خطأ غير متوقع." to "Something went wrong.",
-            "لا يوجد مفتاح مرور على هذا الهاتف. سجّل الدخول بكلمة المرور." to "This phone has no passkey for your account. Sign in with your password.",
+            "لا يوجد مفتاح مرور على هذا الجهاز. سجّل الدخول بكلمة المرور." to "This device has no passkey for your account. Sign in with your password.",
             "هذا المفتاح لم يعد مرتبطاً بالحساب. سجّل الدخول بكلمة المرور." to "This passkey is no longer linked to the account. Sign in with your password.",
-            PhonePasskeys.OLD_SERVICES to "Update Google Play services on this phone, then try again.",
-            PhonePasskeys.NOT_IN to "Passkey sign-in didn’t complete.",
-            HelloChanged to "Your device fingerprints changed. Sign in with your password, then turn fingerprint sign-in on again.",
+            WindowsPasskeys.NOT_IN to "Passkey sign-in didn’t complete.",
+            HelloChanged to "Windows Hello changed on this device. Sign in with your password, then turn it on again.",
         )
     }
 }
 
-private const val HelloChanged = "تغيّرت بصمات الجهاز. سجّل الدخول بكلمة المرور ثم فعّل البصمة من جديد."
+private const val HelloChanged = "تغيّرت إعدادات Windows Hello على الجهاز. سجّل الدخول بكلمة المرور ثم فعّله من جديد."
 
 private val Arabic = Copy(
     en = false,
@@ -224,7 +225,7 @@ private val Arabic = Copy(
     chooseTitle = "اختر الشبكة", chooseIntro = "حسابك مرتبط بأكثر من شبكة", owner = "مالك", suspended = "موقوفة",
     codeTitle = "رمز التحقق", codeIntro = "الرمز المكوّن من ستة أرقام في تطبيق المصادقة", codeLabel = "الرمز", verify = "تحقق",
     back = "العودة إلى تسجيل الدخول",
-    bio = "الدخول بالبصمة", bioPrompt = "الدخول بالبصمة", bioFailed = "",
+    bio = "الدخول عبر Windows Hello", bioPrompt = "الدخول عبر Windows Hello", bioFailed = "",
 )
 
 private val English = Copy(
@@ -238,7 +239,7 @@ private val English = Copy(
     chooseTitle = "Choose a network", chooseIntro = "Your account has more than one network.", owner = "Owner", suspended = "Suspended",
     codeTitle = "Verification code", codeIntro = "The six-digit code from your authenticator app.", codeLabel = "Code", verify = "Verify",
     back = "Back to sign in",
-    bio = "Sign in with fingerprint", bioPrompt = "Sign in with fingerprint", bioFailed = "Fingerprint sign-in didn’t complete.",
+    bio = "Sign in with Windows Hello", bioPrompt = "Sign in with Windows Hello", bioFailed = "Windows Hello didn’t complete.",
 )
 
 // ---------------------------------------------------------------------
@@ -335,7 +336,6 @@ fun LoginScreen() {
     fun biometric() {
         val record = bio ?: return
         if (busy) return
-        val activity = context.findActivity() ?: return
         scope.launch {
             val cipher = app.auth.bioCipher()
             if (cipher == null) {
@@ -343,7 +343,7 @@ fun LoginScreen() {
                 fail(HelloChanged)
                 return@launch
             }
-            when (val r = Biometric.prompt(activity, copy.bioPrompt, record.name.ifBlank { record.username }, cipher)) {
+            when (val r = Biometric.prompt(copy.bioPrompt, record.name.ifBlank { record.username }, cipher)) {
                 is BioResult.Ok -> {
                     busy = true; error = null
                     handle(app.auth.biometricLogin(r.cipher ?: cipher, keep, s.loginLang))
@@ -355,16 +355,15 @@ fun LoginScreen() {
         }
     }
 
-    // هاتف لم تُفعّل عليه البصمة بعد: مفتاح المرور من حساب صاحبه يدخله بها
+    // جهاز لم يُفعّل عليه Windows Hello بعد: مفتاح المرور من حساب صاحبه يدخله بها
     val keyUsable = !bioUsable && app.auth.keys.supported && info?.features?.contains("passkeys") == true
     var offered by rememberSaveable { mutableStateOf(false) }
 
     fun passkey(quiet: Boolean = false) {
         if (busy) return
-        val activity = context.findActivity() ?: return
         scope.launch {
             if (!quiet) { focus.clearFocus(); busy = true; error = null }
-            app.auth.passkeyLogin(activity, s.server, quiet, keep, s.loginLang)?.let(::handle)
+            app.auth.passkeyLogin(s.server, quiet, keep, s.loginLang)?.let(::handle)
             if (!quiet) busy = false
         }
     }

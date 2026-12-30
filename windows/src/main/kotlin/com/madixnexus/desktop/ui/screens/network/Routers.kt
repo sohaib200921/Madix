@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
@@ -39,6 +41,7 @@ import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.Diagnosis
 import com.madixnexus.desktop.data.RouterRow
 import com.madixnexus.desktop.data.SessionRow
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -94,8 +97,12 @@ import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.nav.TaskFormR
 import com.madixnexus.desktop.ui.rememberLoader
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** تبويب الشبكة: اختصارات الأقسام ثم أجهزة MikroTik */
 @Composable
@@ -113,7 +120,7 @@ fun NetworkScreen() {
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
-        "الشبكة", back = false, refreshing = load.refreshing, onRefresh = { loader.refresh() }, bottomPadding = dockClearance(),
+        "الشبكة", back = false, refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         if (links.isNotEmpty()) item(key = "links") {

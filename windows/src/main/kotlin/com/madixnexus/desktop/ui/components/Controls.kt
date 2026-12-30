@@ -86,6 +86,7 @@ import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.BadgeRed
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.first
 
 /** نقر مع انضغاط خفيف واهتزاز لمسي */
 fun Modifier.pressable(enabled: Boolean = true, haptic: Boolean = true, scaleTo: Float = 0.975f, onClick: () -> Unit): Modifier = composed {
@@ -526,15 +527,15 @@ val ContentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, botto
 @Composable
 fun GlassSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, modifier: Modifier = Modifier) {
     val c = Theme.c
-    val state = remember(range.start, range.endInclusive) { SliderState(value, trackRange = range) }
+    val state = remember(range.start, range.endInclusive) { SliderState(value, valueRange = range) }
     // القيمة عند صاحب الشاشة، والشريط يتبعها إن تغيرت من غيره
     LaunchedEffect(state, value) { state.value = value }
     Slider(
-        state, { state.value = it; onChange(it) }, modifier,
+        value, { state.value = it; onChange(it) }, modifier, valueRange = range,
         thumb = { Box(Modifier.size(26.dp).shadow(4.dp, CircleShape).background(Color.White, CircleShape).padding(5.dp).background(c.action, CircleShape)) },
         track = { s ->
             Box(Modifier.fillMaxWidth().height(8.dp).clip(ChipShape).background(c.track)) {
-                Box(Modifier.fillMaxWidth(s.coercedValueAsFraction).fillMaxHeight().clip(ChipShape).background(c.action))
+                Box(Modifier.fillMaxWidth((if (range.endInclusive > range.start) (s.value - range.start) / (range.endInclusive - range.start) else 0f).coerceIn(0f, 1f)).fillMaxHeight().clip(ChipShape).background(c.action))
             }
         },
     )

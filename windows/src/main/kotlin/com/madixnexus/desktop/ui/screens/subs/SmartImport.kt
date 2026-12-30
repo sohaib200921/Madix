@@ -1,8 +1,5 @@
 package com.madixnexus.desktop.ui.screens.subs
 
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.compat.Uri
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,8 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboard
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +42,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.desktop.compat.BackHandler
+import com.madixnexus.desktop.compat.Uri
 import com.madixnexus.desktop.core.AppJson
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
@@ -54,6 +51,9 @@ import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.clipboardText
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.ImportRow
 import com.madixnexus.desktop.data.ImportRows
@@ -87,10 +87,14 @@ import com.madixnexus.desktop.ui.components.rememberPhotoSource
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonArray
@@ -351,14 +355,12 @@ fun SmartImportScreen() {
 @Composable
 private fun PasteBox(vm: SmartImportModel, d: SmartImportInfo) {
     val c = Theme.c
-    val context = LocalContext.current
-    val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val lines = remember(vm.text) { vm.text.lineSequence().count { it.isNotBlank() } }
     Panel(Lucide.ListChecks, "القائمة", trailing = {
         if (vm.text.isEmpty()) ActionChip("لصق", Lucide.ClipboardPaste, {
             scope.launch {
-                val pasted = clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                val pasted = clipboardText()
                 if (pasted.isNotBlank()) vm.text(pasted)
             }
         }) else MiniAction(Lucide.X, "مسح القائمة", c.textDim) { vm.text("") }
@@ -384,7 +386,7 @@ private fun PhotoBox(vm: SmartImportModel, d: SmartImportInfo) {
     val context = LocalContext.current
     val notice = LocalNotice.current
     var open by remember { mutableStateOf<Upload?>(null) }
-    val source = rememberPhotoSource("import", d.maxImages) { uris, done ->
+    val source = rememberPhotoSource(d.maxImages) { uris, done ->
         if (vm.images.size + uris.size > d.maxImages) notice.error("ثلاث صور على الأكثر.")
         vm.pick(context, uris, d.maxImages, { notice.error(it.friendly()) }, done)
     }
@@ -405,8 +407,7 @@ private fun PhotoBox(vm: SmartImportModel, d: SmartImportInfo) {
             }
             val room = d.maxImages - vm.images.size
             if (room > 0) {
-                PhotoTile(Lucide.Camera, "الكاميرا", Modifier.weight(1f), busy = vm.reading, enabled = d.ai.ok, onClick = source.camera)
-                if (room > 1) PhotoTile(Lucide.Images, "المعرض", Modifier.weight(1f), busy = vm.reading, enabled = d.ai.ok, onClick = source.gallery)
+                PhotoTile(Lucide.ImagePlus, if (room > 1) "اختيار صور" else "اختيار صورة", Modifier.weight(1f), busy = vm.reading, enabled = d.ai.ok, onClick = source)
             }
         }
     }

@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.settings
 
-import com.madixnexus.desktop.compat.Uri
-import com.madixnexus.desktop.core.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -29,10 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import com.madixnexus.desktop.core.os.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,16 +40,21 @@ import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.LoginOutcome
-import com.madixnexus.desktop.core.os.MadixRes
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.long
+import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.os.MadixRes
+import com.madixnexus.desktop.core.os.SystemClock
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.AccountTelegram
 import com.madixnexus.desktop.data.DeviceSession
 import com.madixnexus.desktop.data.NetworkItem
+import com.madixnexus.desktop.data.body
+import com.madixnexus.desktop.gfx.compose
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
@@ -80,11 +84,14 @@ import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.MainR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.rememberLoader
+import com.madixnexus.desktop.ui.screens.cards.bytes
+import com.madixnexus.desktop.ui.theme.Mono
 import com.madixnexus.desktop.ui.theme.Theme
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 // ---------------------------------------------------------------------
 // الحساب
@@ -301,7 +308,7 @@ private fun TelegramCodeSheet(code: String, until: Long, bot: String, busy: Bool
         Spacer(Modifier.height(18.dp))
         when {
             !live -> Button("رمز جديد", onNew, Modifier.fillMaxWidth(), icon = Lucide.RefreshCw, loading = busy)
-            bot.isNotBlank() -> Button("فتح البوت", { Launch.web(context, "https://t.me/${Uri.encode(bot)}?text=${Uri.encode(command)}") }, Modifier.fillMaxWidth(), icon = Lucide.Send)
+            bot.isNotBlank() -> Button("فتح البوت", { Launch.web(context, "https://t.me/${Launch.enc(bot)}?text=${Launch.enc(command)}") }, Modifier.fillMaxWidth(), icon = Lucide.Send)
         }
     }
 }

@@ -1,5 +1,8 @@
 package com.madixnexus.desktop.core
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.vector.toPath
 import com.madixnexus.desktop.compat.Uri
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.os.Context
@@ -8,13 +11,14 @@ import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.gfx.Canvas
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.scale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.madixnexus.desktop.ui.components.sheet
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** ملفات يختارها المستخدم من القرص للرفع: قراءة بحد للحجم، وتصغير الصور قبل إرسالها */
 object Picked {
@@ -126,6 +130,8 @@ object Picked {
                 if (out.size() > max) return null
             }
             out.toByteArray()
+        }
+    }.getOrElse { error("تعذّرت قراءة الملف.") }
 
     /** صورة في الذاكرة بحجم قريب من [edge] لأطول ضلع وباتجاهها الصحيح؛ null إن لم تكن صورة */
     fun preview(bytes: ByteArray, edge: Int): Bitmap? = runCatching {
@@ -141,9 +147,6 @@ object Picked {
         while (longest / (n * 2) >= edge) n *= 2
         return n
     }
-
-        }
-    }.getOrElse { error("تعذّرت قراءة الملف.") }
 
     private fun scaled(b: Bitmap, edge: Int): Bitmap {
         val m = max(b.width, b.height)

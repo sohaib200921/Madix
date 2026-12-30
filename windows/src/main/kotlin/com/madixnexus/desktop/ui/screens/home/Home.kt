@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,6 +68,8 @@ import com.madixnexus.desktop.data.DashFocus
 import com.madixnexus.desktop.data.Dashboard
 import com.madixnexus.desktop.data.Kpi
 import com.madixnexus.desktop.data.RouterRow
+import com.madixnexus.desktop.data.body
+import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.LocalStill
 import com.madixnexus.desktop.ui.components.Act
@@ -104,6 +107,7 @@ import com.madixnexus.desktop.ui.components.SheetTop
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
+import com.madixnexus.desktop.ui.components.black
 import com.madixnexus.desktop.ui.components.flood
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pageWiderThan
@@ -131,17 +135,19 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.more.Module
 import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
 import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
-import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.shell.quickActions
 import com.madixnexus.desktop.ui.theme.Block
 import com.madixnexus.desktop.ui.theme.Lead
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.Trace
 import com.madixnexus.desktop.ui.theme.modeFor
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.add
 
 private val SmallShape = RoundedCornerShape(24.dp)
 
@@ -170,7 +176,7 @@ fun HomeScreen() {
     val board = Theme.design.board
     val currency = s.network?.currency ?: "₪"
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val clearance = dockClearance()
+    val clearance = 28.dp
 
     // نوافذ تفاصيل البطاقات: تُحمَّل مع اللوحة فتُفتح فوراً وتبقى أرقامها حية
     val details = s.has("dash_details")

@@ -1,15 +1,5 @@
 package com.madixnexus.desktop.ui.screens.platform
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,14 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.Launch
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.data.AccountBlocked
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.AppIcon
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -60,11 +50,11 @@ import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.LocalNotice
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.findActivity
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
 

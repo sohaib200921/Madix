@@ -1,46 +1,14 @@
 package com.madixnexus.desktop.ui.screens.more
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.map.Spot
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.ui.LocalApp
-import com.madixnexus.desktop.ui.RefreshOnReturn
-import com.madixnexus.desktop.ui.components.AppIcon
-import com.madixnexus.desktop.ui.components.Glass
-import com.madixnexus.desktop.ui.components.Grid
-import com.madixnexus.desktop.ui.components.Initial
-import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.Screen
-import com.madixnexus.desktop.ui.components.Tag
-import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.AccountsR
 import com.madixnexus.desktop.ui.nav.AlertsR
@@ -56,6 +24,7 @@ import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
 import com.madixnexus.desktop.ui.nav.CommissionsR
 import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.DesignsR
 import com.madixnexus.desktop.ui.nav.DeviceLoginsR
 import com.madixnexus.desktop.ui.nav.DistributorsR
 import com.madixnexus.desktop.ui.nav.EmployeesR
@@ -92,8 +61,6 @@ import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.ServerR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SettingsR
-import com.madixnexus.desktop.ui.nav.DesignsR
-import com.madixnexus.desktop.ui.theme.newDesigns
 import com.madixnexus.desktop.ui.nav.ShortenerR
 import com.madixnexus.desktop.ui.nav.SitesR
 import com.madixnexus.desktop.ui.nav.SmsLogR
@@ -108,13 +75,10 @@ import com.madixnexus.desktop.ui.nav.TunnelsR
 import com.madixnexus.desktop.ui.nav.UsageR
 import com.madixnexus.desktop.ui.nav.WhatIfR
 import com.madixnexus.desktop.ui.screens.ops.canField
-import com.madixnexus.desktop.ui.screens.platform.PlatformBanners
-import com.madixnexus.desktop.ui.screens.platform.platformBannerCount
-import com.madixnexus.desktop.ui.shell.Tab
-import com.madixnexus.desktop.ui.shell.dockClearance
-import com.madixnexus.desktop.ui.theme.BadgeRed
 import com.madixnexus.desktop.ui.theme.Palette
-import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.newDesigns
+import kotlinx.coroutines.flow.filter
+import kotlinx.serialization.json.add
 
 /**
  * قسم في المزيد؛ [badge] مفتاح عدّاده ([moduleBadges])، أو ai لشارة المساعد في القائمة الجانبية.
@@ -124,11 +88,11 @@ data class Module(val label: String, val icon: ImageVector, val tint: Color, val
 data class ModuleGroup(val title: String, val items: List<Module>, val icon: ImageVector? = null)
 
 /** أقسام التطبيق المتاحة للموظف حسب صلاحياته وما يدعمه الخادم */
-fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<ModuleGroup> {
+fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
     fun f(feature: String) = s.has(feature)
     val network = buildList {
         if (s.can("dashboard.view") && f("control")) add(Module("غرفة التحكم", Lucide.Monitor, c.primary, ControlR, keys = "شاشة الحائط"))
-        if (s.can("routers.view") && Tab.Network !in tabs) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR(), keys = "راوتر مايكروتك"))
+        if (s.can("routers.view")) add(Module("أجهزة MikroTik", Lucide.Router, c.primary, RoutersR(), keys = "راوتر مايكروتك"))
         if (s.can("sessions.view")) add(Module("المتصلون", Lucide.Activity, c.success, SessionsR(), keys = "الجلسات"))
         if (s.can("lines.view") && f("lines")) add(Module("خطوط الإنترنت", Lucide.Globe, c.info, LinesR, keys = "الخط المزود"))
         if (s.can("links.view") && f("links")) add(Module("جودة الروابط", Lucide.Signal, c.accent, LinksR, keys = "الإشارة الرابط اللاسلكي"))
@@ -153,7 +117,7 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         if (s.can("devices.view") && f("net_devices")) add(Module("الأجهزة", Lucide.MonitorSmartphone, c.info, NetDevicesR))
     }
     val cards = buildList {
-        if (s.can("cards.view") && Tab.Cards !in tabs) add(Module("الكروت", Lucide.Ticket, c.primary, CardsR()))
+        if (s.can("cards.view")) add(Module("الكروت", Lucide.Ticket, c.primary, CardsR()))
         if (s.can("check.use", "cards.view")) add(Module("فحص كرت", Lucide.ScanLine, c.accent, LookupR()))
         if (s.can("cards.generate")) add(Module("توليد كروت", Lucide.WandSparkles, c.violet, GenerateR()))
         if (s.can("cards.monitor") && f("monitor")) add(Module("مراقبة الكروت", Lucide.Eye, c.success, MonitorR))
@@ -177,14 +141,14 @@ fun modulesFor(s: Session, c: Palette, tabs: List<Tab> = emptyList()): List<Modu
         }
     }
     val subs = buildList {
-        if (s.can("subscribers.view") && Tab.Subscribers !in tabs) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
+        if (s.can("subscribers.view")) add(Module("المشتركون", Lucide.Users, c.primary, SubscribersR()))
         if (s.can("plans.view", "subscribers.view") && f("plans")) add(Module("الباقات", Lucide.Package, c.violet, PlansR))
         if (s.can("subscribers.messages") && f("inbox")) add(Module("رسائل المشتركين", Lucide.Inbox, c.success, InboxR(), badge = "inbox"))
         if (s.can("subscribers.view", "areas.manage") && f("areas")) add(Module("المناطق", Lucide.MapPin, c.accent, AreasR))
         if (s.can("settings.manage") && f("module_settings")) add(Module("إعدادات المشتركين", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("subscribers")))
     }
     val money = buildList {
-        if (s.can("sales.view") && Tab.Sales !in tabs) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))
+        if (s.can("sales.view")) add(Module("المبيعات", Lucide.ShoppingCart, c.success, SalesR()))
         if (s.can("distributors.view")) add(Module("الموزعون", Lucide.Store, c.primary, DistributorsR))
         if (s.can("distributors.view") && f("commissions")) add(Module("العمولات والأهداف", Lucide.BadgePercent, c.violet, CommissionsR(), keys = "ترتيب الموزعين التسوية الهدف"))
         if (s.can("reports.view", "reports.financial", "inventory.view")) add(Module("التقارير", Lucide.ChartColumn, c.accent, ReportsR))
@@ -232,77 +196,4 @@ internal fun moduleBadges(): Map<String, Int> {
     val field by app.field.state.collectAsState()
     val s by app.session.state.collectAsState()
     return mapOf("designs" to s.newDesigns().size, "inbox" to (status?.inboxWaiting ?: 0), "support" to (status?.supportUnread ?: 0), "field" to field.visits.size)
-}
-
-@Composable
-fun MoreScreen(tabs: List<Tab>) {
-    val app = LocalApp.current
-    val nav = LocalNav.current
-    val s by app.session.state.collectAsState()
-    val c = Theme.c
-    val groups = remember(s.user, s.features, c, tabs) { modulesFor(s, c, tabs) }
-    val status by app.platform.status.collectAsState()
-    val dismissed by app.platform.dismissed.collectAsState()
-    val badges = moduleBadges()
-
-    RefreshOnReturn { app.platform.refresh() }
-
-    Screen("المزيد", back = false, bottomPadding = dockClearance()) {
-        item(key = "profile") { ProfileCard(s) { nav.navigate(SettingsR) } }
-        if (platformBannerCount(status, dismissed) > 0) item(key = "platform") { PlatformBanners() }
-        groups.forEach { g ->
-            item(key = "g-${g.title}") {
-                Column {
-                    Text(g.title, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 4.dp))
-                    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
-                        Grid(g.items, columns = 3, spacing = 6) { m, mod -> ModuleTile(m, badges[m.badge] ?: 0, mod) { nav.navigate(m.route) } }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** بطاقة الموظف: اسمه وشبكته ودوره، وتفتح الإعدادات */
-@Composable
-internal fun ProfileCard(s: Session, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    val owner = s.user?.isOwner == true
-    Glass(modifier.fillMaxWidth(), onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Initial(s.user?.name?.takeIf { it.isNotBlank() } ?: "M", 56.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(s.user?.name ?: "", style = Theme.t.title, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.network?.name ?: "", style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
-                Tag(if (owner) "المالك" else "موظف", c.primary, icon = if (owner) Lucide.Crown else Lucide.User)
-            }
-            Icon(Lucide.Settings, "الإعدادات", tint = c.textDim, modifier = Modifier.size(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun ModuleTile(m: Module, badge: Int, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).pressable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box {
-            AppIcon(m.icon, m.tint, 52.dp)
-            if (badge > 0) {
-                Text(
-                    if (badge > 99) "99+" else Fmt.int(badge), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = Color.White,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-6).dp).defaultMinSize(minWidth = 20.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(BadgeRed)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(m.label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-    }
 }

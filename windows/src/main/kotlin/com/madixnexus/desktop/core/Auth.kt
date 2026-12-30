@@ -10,10 +10,12 @@ import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.LoginResult
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.data.Repo
+import com.madixnexus.desktop.data.body
+import javax.crypto.Cipher
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
-import javax.crypto.Cipher
+import kotlinx.serialization.serializer
 
 sealed interface LoginOutcome {
     data object Success : LoginOutcome
@@ -153,24 +155,24 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     // مفاتيح المرور ------------------------------------------------------
 
     /**
-     * الدخول بمفتاح مرور على الهاتف: بلا اسم مستخدم ولا كلمة مرور، ولو كان الهاتف جديداً.
-     * null: ألغى المستخدم، أو [quiet] ولا مفتاح على الهاتف.
+     * الدخول بمفتاح مرور على الجهاز: بلا اسم مستخدم ولا كلمة مرور، ولو كان الجهاز جديداً.
+     * null: ألغى المستخدم، أو [quiet] ولا مفتاح على الجهاز.
      */
-    suspend fun passkeyLogin(activity: Activity, server: String, quiet: Boolean, remember: Boolean = session.current.remember, lang: String? = null): LoginOutcome? {
+    suspend fun passkeyLogin(server: String, quiet: Boolean, remember: Boolean = session.current.remember, lang: String? = null): LoginOutcome? {
         val root = Endpoint(server.trimEnd('/'), null, null, lang)
         var chosen = false
         return try {
             val ask = repo.passkeyRequest(root)
             val options = ask["options"].toString()
-            when (val k = keys.get(activity, options, quiet)) {
+            when (val k = keys.get(options, quiet)) {
                 KeyResult.Cancelled -> null
-                KeyResult.None -> if (quiet) null else LoginOutcome.Failure("لا يوجد مفتاح مرور على هذا الهاتف. سجّل الدخول بكلمة المرور.")
+                KeyResult.None -> if (quiet) null else LoginOutcome.Failure("لا يوجد مفتاح مرور على هذا الجهاز. سجّل الدخول بكلمة المرور.")
                 is KeyResult.Error -> if (quiet) null else LoginOutcome.Failure(k.message)
                 is KeyResult.Ok -> {
                     chosen = true
                     val credential = AppJson.parseToJsonElement(k.json)
                     val r = try {
-                        repo.passkeyLogin(root, mapOf("flow" to ask.str("flow"), "credential" to credential, "device" to deviceName, "platform" to "android"))
+                        repo.passkeyLogin(root, mapOf("flow" to ask.str("flow"), "credential" to credential, "device" to deviceName, "platform" to "windows"))
                     } catch (e: ApiException) {
                         if (e.body?.bool("gone") == true) (credential as? JsonObject)?.str("id")?.let { keys.forget(options, it) }
                         throw e
@@ -188,10 +190,10 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
         }
     }
 
-    /** مفتاح مرور جديد للحساب بعد كلمة المرور. false: ألغاه المستخدم في نافذة الهاتف */
-    suspend fun passkeyCreate(activity: Activity, password: String): Boolean {
+    /** مفتاح مرور جديد للحساب بعد كلمة المرور. false: ألغاه المستخدم في نافذة ويندوز */
+    suspend fun passkeyCreate(password: String): Boolean {
         val ask = repo.passkeyOptions(password)
-        return when (val k = keys.create(activity, ask["options"].toString())) {
+        return when (val k = keys.create(ask["options"].toString())) {
             is KeyResult.Ok -> {
                 val _ = repo.passkeyStore(ask.str("flow"), AppJson.parseToJsonElement(k.json), deviceName)
                 true

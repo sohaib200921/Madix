@@ -1,5 +1,6 @@
 package com.madixnexus.desktop.core.os
 
+import androidx.compose.ui.graphics.vector.toPath
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -10,18 +11,22 @@ import java.nio.channels.OverlappingFileLockException
 import java.nio.file.StandardOpenOption
 import java.security.SecureRandom
 import kotlin.concurrent.thread
+import kotlinx.coroutines.flow.first
 
 /**
- * نسخة واحدة من التطبيق: فتحه مرة ثانية يُظهر النافذة المفتوحة بدل نسخة جديدة
+ * نسخة واحدة من التطبيق: فتحه مرة ثانية (أو الضغط على إشعاره) يصل إلى النسخة المفتوحة بدل نسخة جديدة
  * (نسختان تكتبان نفس ملفات الإعدادات والجلسة).
  */
 object SingleInstance {
+    /** أطول ما تحمله الرسالة: رابط إشعار */
+    private const val MOST = 16_384
+
     private var channel: FileChannel? = null
     private var lock: FileLock? = null
     private var server: ServerSocket? = null
 
-    /** true إن كانت هذه أول نسخة؛ وإلا تُنبَّه النسخة المفتوحة ويُرجع false */
-    fun acquire(home: File, onActivate: () -> Unit): Boolean {
+    /** true إن كانت هذه أول نسخة؛ وإلا يصل [message] إلى المفتوحة ويُرجع false */
+    fun acquire(home: File, message: String = "", onActivate: (String) -> Unit): Boolean {
         home.mkdirs()
         val portFile = File(home, "instance.port")
         val ch = runCatching {
@@ -38,7 +43,7 @@ object SingleInstance {
         }
         if (l == null) {
             ch.close()
-            signal(portFile)
+            signal(portFile, message)
             return false
         }
         channel = ch
@@ -47,7 +52,7 @@ object SingleInstance {
         return true
     }
 
-    private fun listen(portFile: File, onActivate: () -> Unit) {
+    private fun listen(portFile: File, onActivate: (String) -> Unit) {
         val s = runCatching { ServerSocket(0, 4, InetAddress.getLoopbackAddress()) }.getOrNull() ?: return
         val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         runCatching { portFile.writeText("${s.localPort} $token") }.onFailure { s.close(); return }
@@ -58,20 +63,20 @@ object SingleInstance {
                 runCatching {
                     c.use {
                         it.soTimeout = 2000
-                        val line = it.getInputStream().bufferedReader().readLine()
-                        if (line == token) onActivate()
+                        val lines = it.getInputStream().bufferedReader()
+                        if (lines.readLine() == token) onActivate(lines.readLine().orEmpty().take(MOST))
                     }
                 }
             }
         }
     }
 
-    private fun signal(portFile: File) {
+    private fun signal(portFile: File, message: String) {
         runCatching {
             val (port, token) = portFile.readText().trim().split(" ", limit = 2)
             Socket(InetAddress.getLoopbackAddress(), port.toInt()).use {
                 it.soTimeout = 2000
-                it.getOutputStream().apply { write("$token\n".toByteArray()); flush() }
+                it.getOutputStream().apply { write("$token\n${message.lineSequence().first().take(MOST)}\n".toByteArray()); flush() }
             }
         }
     }

@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.cards
 
-import com.madixnexus.desktop.ui.brand.brandMark
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -45,17 +44,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.data.CardCounts
 import com.madixnexus.desktop.data.Category
 import com.madixnexus.desktop.data.DistributorRow
+import com.madixnexus.desktop.gfx.compose
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.Act
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.ActionChip
@@ -107,8 +108,11 @@ import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.put
 
 /** قائمة الكروت: حالات، بحث، فلاتر، وتحديد متعدد لإجراءات جماعية */
 @Composable
@@ -240,7 +244,7 @@ private fun CardsList(batch: Long?, status: String?, category: Long?, title: Str
         state = list, spacing = 0.dp, largeTitle = false, crown = crown,
         // القائمة كلها على لوح زجاج واحد
         behindRows = Modifier.glassGroup(list, "head", "__end", PageSide) { it is Long || (it is String && it.startsWith("__")) },
-        bottomPadding = if (root && !selecting) dockClearance() else 120.dp,
+        bottomPadding = 120.dp,
         actions = {
             if (selecting) {
                 RoundIcon(Lucide.ListChecks, { selected = selected + st.items.map { it.id } }, label = "تحديد الكل")

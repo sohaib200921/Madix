@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -35,12 +34,12 @@ import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
-import java.io.File
 
 /**
- * صورة تُرفع مع نموذج: معاينة المختارة أو الحالية على الخادم، واختيار أخرى من الهاتف، وإزالتها.
+ * صورة تُرفع مع نموذج: معاينة المختارة أو الحالية على الخادم، واختيار أخرى من الجهاز، وإزالتها.
  * [current] رابط الصورة الحالية، و[removed] أن المستخدم أزالها قبل الحفظ.
  */
 @Composable
@@ -98,36 +97,13 @@ fun ImagePick(
     }
 }
 
-/** مصدر صور: الكاميرا أو معرض الهاتف */
-class PhotoSource(val camera: () -> Unit, val gallery: () -> Unit)
-
-/**
- * التقاط صورة أو اختيارها ([limit] صور معاً من المعرض). [onPicked] تستدعي done بعد قراءة الصور:
- * ملف الكاميرا المؤقت (باسم [name]) يُحذف عندها.
- */
+/** اختيار صور من الجهاز ([limit] معاً). [onPicked] تستدعي done بعد قراءتها */
 @Composable
-fun rememberPhotoSource(name: String, limit: Int = 1, onPicked: (uris: List<Uri>, done: () -> Unit) -> Unit): PhotoSource {
-    val context = LocalContext.current
-    val notice = LocalNotice.current
+fun rememberPhotoSource(limit: Int = 1, onPicked: (uris: List<Uri>, done: () -> Unit) -> Unit): () -> Unit {
     val picked by rememberUpdatedState(onPicked)
-    val shot = remember(name) { File(File(context.cacheDir, "camera").apply { mkdirs() }, "$name.jpg") }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok && shot.length() > 0) picked(listOf(Uri.fromFile(shot))) { shot.delete() }
-    }
     val one = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) picked(listOf(uri)) {} }
-    val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(limit.coerceAtLeast(2))) { uris -> if (uris.isNotEmpty()) picked(uris) {} }
-    return remember(shot, limit) {
-        PhotoSource(
-            camera = {
-                val opened = runCatching { camera.launch(FileProvider.getUriForFile(context, context.packageName + ".files", shot)) }
-                if (opened.isFailure) notice.error("لا يوجد تطبيق كاميرا على هذا الجهاز.")
-            },
-            gallery = {
-                val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                if (limit > 1) many.launch(request) else one.launch(request)
-            },
-        )
-    }
+    val many = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> if (uris.isNotEmpty()) picked(uris) {} }
+    return remember(limit) { { if (limit > 1) many.launch(arrayOf("image/*")) else one.launch(PickVisualMediaRequest()) } }
 }
 
 /** زر كبير لمصدر الصورة يسهل لمسه */

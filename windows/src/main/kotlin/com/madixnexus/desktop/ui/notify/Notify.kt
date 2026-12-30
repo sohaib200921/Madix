@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.notify
 
-import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
-import com.madixnexus.desktop.compat.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,12 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,18 +27,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
+import com.madixnexus.desktop.core.os.Startup
 import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.core.push.PushState
 import com.madixnexus.desktop.core.push.canPush
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Banner
@@ -51,7 +49,6 @@ import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.GlassDialog
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.IconOrb
-import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Sheet
@@ -69,13 +66,16 @@ import com.madixnexus.desktop.ui.screens.settings.Section
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** حال الإشعارات بكلمة، في الإعدادات وصفحتها */
 internal val PushState.label: String get() = when (this) {
     PushState.Off -> "متوقفة"
-    PushState.Denied -> "يمنعها الهاتف"
+    PushState.Denied -> "يمنعها ويندوز"
     PushState.Connecting -> "جارٍ الاتصال"
     PushState.Live -> "متصلة"
     PushState.Slow -> "كل ربع ساعة"
@@ -90,22 +90,16 @@ private fun PushState.tint(c: Palette): Color = when (this) {
     PushState.Offline -> c.warning
 }
 
-/** تشغيل الإشعارات: إذن النظام أولاً، ثم العمل في الخلفية حتى تصل والتطبيق مغلق */
+/** تشغيل الإشعارات، ومعها التشغيل مع ويندوز حتى تصل بعد إعادة تشغيل الجهاز */
 @Composable
 internal fun rememberPushOn(): () -> Unit {
     val app = LocalApp.current
-    val context = LocalContext.current
-    fun on(granted: Boolean) {
+    return {
         app.scope.launch {
             app.session.setPush { it.copy(on = true, asked = true) }
             app.push.wake()
+            withContext(Dispatchers.IO) { Startup.set(true) }
         }
-        if (granted && app.session.current.push.instant && !app.push.unrestricted) Launch.background(context)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> on(ok) }
-    return {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !app.push.notices.allowed) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else on(app.push.notices.allowed)
     }
 }
 
@@ -135,12 +129,11 @@ private fun tint(group: String, c: Palette): Color = when (group) {
 private fun clock(minute: Int) = "%02d:%02d".format(Locale.US, minute / 60, minute % 60)
 private fun minute(clock: String) = clock.split(':').let { (it[0].toIntOrNull() ?: 0) * 60 + (it.getOrNull(1)?.toIntOrNull() ?: 0) }
 
-/** إعدادات الإشعارات على هذا الهاتف */
+/** إعدادات الإشعارات على هذا الجهاز */
 @Composable
 fun NotifyScreen() {
     val app = LocalApp.current
     val c = Theme.c
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val run = rememberRunner()
     val s by app.session.state.collectAsState()
@@ -149,11 +142,11 @@ fun NotifyScreen() {
     val turnOn = rememberPushOn()
     val (load, loader) = rememberLoader("push") { app.repo.pushInbox(PushPrefs(), null).groups }
     val groups by load
-    var free by remember { mutableStateOf(app.push.unrestricted) }
+    var boot by remember { mutableStateOf(false) }
+    LaunchedEffect(p.on) { boot = withContext(Dispatchers.IO) { Startup.enabled() } }
     var amount by remember { mutableStateOf(false) }
-    // العودة من إعدادات الهاتف: إذن أُعطي أو سُحب
+    // العودة من إعدادات ويندوز: إذن أُعطي أو سُحب
     RefreshOnReturn {
-        free = app.push.unrestricted
         app.push.wake()
         loader.refresh(silent = true)
     }
@@ -168,7 +161,7 @@ fun NotifyScreen() {
                     IconOrb(Lucide.BellRing, if (p.on) c.primary else c.textDim, size = 52.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("إشعارات الهاتف", style = Theme.t.heading, color = c.text)
+                        Text("إشعارات ويندوز", style = Theme.t.heading, color = c.text)
                         Spacer(Modifier.height(6.dp))
                         Tag(state.label, state.tint(c), live = state == PushState.Live)
                     }
@@ -178,17 +171,14 @@ fun NotifyScreen() {
             }
         }
         if (state == PushState.Denied) item(key = "denied") {
-            Banner(Lucide.BellRing, "إشعارات Madix Nexus ممنوعة في إعدادات الهاتف.", c.danger) {
-                Allow { Launch.notifications(context) }
+            Banner(Lucide.BellRing, "إشعارات Madix Nexus ممنوعة في إعدادات ويندوز.", c.danger) {
+                Allow { Launch.notifications() }
             }
         }
         if (p.on) item(key = "way") {
             Section("طريقة الوصول") {
                 Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Way(Lucide.Zap, "فوري", "لحظة حدوثها", p.instant, Modifier.weight(1f)) {
-                        set { it.copy(instant = true) }
-                        if (!free) Launch.background(context)
-                    }
+                    Way(Lucide.Zap, "فوري", "لحظة حدوثها", p.instant, Modifier.weight(1f)) { set { it.copy(instant = true) } }
                     Way(Lucide.Clock, "موفّر", "كل ربع ساعة", !p.instant, Modifier.weight(1f)) { set { it.copy(instant = false) } }
                 }
             }
@@ -234,29 +224,25 @@ fun NotifyScreen() {
             }
         }
         if (p.on) item(key = "device") {
-            Section("الهاتف") {
-                if (p.instant) {
+            Section("الجهاز") {
+                if (Startup.available) {
                     SettingRow(
-                        Lucide.BatteryCharging, "العمل في الخلفية", subtitle = if (free) "مسموح" else "يقيّده توفير البطارية", tint = if (free) c.success else c.warning, inset = 14.dp,
-                        onClick = if (free) null else ({ Launch.background(context) }),
+                        Lucide.Rocket, "التشغيل مع ويندوز", tint = c.info, inset = 14.dp,
                         trailing = {
-                            if (free) Icon(Lucide.Check, null, tint = c.success, modifier = Modifier.size(20.dp))
-                            else Allow { Launch.background(context) }
+                            Switch(boot, { on ->
+                                scope.launch { boot = withContext(Dispatchers.IO) { Startup.set(on); Startup.enabled() } }
+                            })
                         },
                     )
                     Hairline(Modifier.padding(horizontal = 14.dp))
-                    if (Launch.guarded) {
-                        SettingRow(Lucide.Rocket, "التشغيل التلقائي", tint = c.info, inset = 14.dp, onClick = { Launch.autostart(context) })
-                        Hairline(Modifier.padding(horizontal = 14.dp))
-                    }
                 }
-                SettingRow(Lucide.Volume2, "الأصوات والاهتزاز", tint = c.accent, inset = 14.dp, onClick = { Launch.notifications(context) })
+                SettingRow(Lucide.Volume2, "الأصوات والظهور", tint = c.accent, inset = 14.dp, onClick = { Launch.notifications() })
             }
         }
         if (p.on) item(key = "test") {
             Button("إشعار تجريبي", {
-                run.run("test", success = "أُرسل إلى هاتفك", onDone = {
-                    // الخط المفتوح يوقظ الهاتف وحده؛ وغيره يفحص الآن
+                run.run("test", success = "أُرسل إلى جهازك", onDone = {
+                    // الخط المفتوح يوقظ الجهاز وحده؛ وغيره يفحص الآن
                     if (state != PushState.Live) app.scope.launch { val _ = runCatching { app.push.check() } }
                 }) { app.repo.pushTest() }
             }, Modifier.fillMaxWidth(), icon = Lucide.Send, tone = Tone.Neutral, loading = run.isBusy("test"), enabled = state != PushState.Denied)
@@ -269,7 +255,7 @@ fun NotifyScreen() {
     }
 }
 
-/** زر صغير يفتح ما يمنعه الهاتف */
+/** زر صغير يفتح ما يمنعه ويندوز */
 @Composable
 private fun Allow(onClick: () -> Unit) = Button("السماح", onClick, Modifier.widthIn(min = 84.dp), height = 40.dp)
 
@@ -334,13 +320,9 @@ internal fun PushInvite() {
         open = false
         app.scope.launch { app.session.setPush { it.copy(asked = true) } }
     }
-    // هاتف بالعرض: الثلاثة في سطر، فيبقى الزران ظاهرين بلا تمرير
-    val low = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < 520.dp
-    GlassDialog(::close, width = if (low) 540.dp else 380.dp) {
-        if (!low) {
-            IconOrb(Lucide.BellRing, c.primary, size = 72.dp)
-            Spacer(Modifier.height(16.dp))
-        }
+    GlassDialog(::close, width = 400.dp) {
+        IconOrb(Lucide.BellRing, c.primary, size = 72.dp)
+        Spacer(Modifier.height(16.dp))
         Text("إشعارات شبكتك", style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text("تصلك لحظة حدوثها ولو كان التطبيق مغلقاً", style = Theme.t.body, color = c.textDim, textAlign = TextAlign.Center)
@@ -350,23 +332,11 @@ internal fun PushInvite() {
             Triple(Lucide.BatteryCharging, "البطاريات والطاقة", c.warning),
             Triple(Lucide.ShoppingCart, "المبيعات والاشتراكات", c.success),
         )
-        if (low) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                kinds.forEach { (icon, text, tint) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        IconOrb(icon, tint, size = 36.dp)
-                        Spacer(Modifier.height(6.dp))
-                        Text(text, style = Theme.t.bodyStrong, color = c.text, textAlign = TextAlign.Center)
-                    }
-                }
-            }
-        } else {
-            kinds.forEach { (icon, text, tint) ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconOrb(icon, tint, size = 36.dp)
-                    Spacer(Modifier.width(12.dp))
-                    Text(text, style = Theme.t.bodyStrong, color = c.text)
-                }
+        kinds.forEach { (icon, text, tint) ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconOrb(icon, tint, size = 36.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(text, style = Theme.t.bodyStrong, color = c.text)
             }
         }
         Spacer(Modifier.height(18.dp))

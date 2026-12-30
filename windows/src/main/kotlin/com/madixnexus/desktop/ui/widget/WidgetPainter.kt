@@ -1,7 +1,7 @@
 package com.madixnexus.desktop.ui.widget
 
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.gfx.Bitmap
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -9,22 +9,17 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import com.madixnexus.desktop.gfx.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import com.madixnexus.desktop.gfx.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextLayoutResult
@@ -36,7 +31,6 @@ import androidx.compose.ui.text.font.createFontFamilyResolver
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -46,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Glyph
+import com.madixnexus.desktop.gfx.nativeCanvas
 import com.madixnexus.desktop.ui.components.PageSurface
 import com.madixnexus.desktop.ui.components.RichPainter
 import com.madixnexus.desktop.ui.components.black
@@ -53,14 +48,20 @@ import com.madixnexus.desktop.ui.components.flowPath
 import com.madixnexus.desktop.ui.components.haze
 import com.madixnexus.desktop.ui.components.iceKey
 import com.madixnexus.desktop.ui.components.lookOf
+import com.madixnexus.desktop.ui.components.paint
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.theme.Design
 import com.madixnexus.desktop.ui.theme.Faces
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Type
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** بطاقات الشاشة الرئيسية */
 enum class WidgetKind(val title: String) { Network("الشبكة الآن"), Sales("مبيعات اليوم"), Devices("أجهزة MikroTik") }

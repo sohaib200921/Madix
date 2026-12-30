@@ -1,17 +1,8 @@
 package com.madixnexus.desktop.ui.components
 
-import com.madixnexus.desktop.gfx.Bitmap
-import com.madixnexus.desktop.gfx.BitmapShader
-import com.madixnexus.desktop.gfx.BlurMaskFilter
-import com.madixnexus.desktop.gfx.Canvas
-import com.madixnexus.desktop.gfx.LinearGradient
-import com.madixnexus.desktop.gfx.Matrix
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.RadialGradient
-import com.madixnexus.desktop.gfx.RectF
-import com.madixnexus.desktop.gfx.Shader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,21 +24,32 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import com.madixnexus.desktop.gfx.asAndroidPath
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.vector.toPath
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.BitmapShader
+import com.madixnexus.desktop.gfx.BlurMaskFilter
+import com.madixnexus.desktop.gfx.Canvas
+import com.madixnexus.desktop.gfx.LinearGradient
+import com.madixnexus.desktop.gfx.Matrix
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.RadialGradient
+import com.madixnexus.desktop.gfx.RectF
+import com.madixnexus.desktop.gfx.Shader
+import com.madixnexus.desktop.gfx.asAndroidPath
+import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.scale
 import com.madixnexus.desktop.gfx.withTranslation
 import com.madixnexus.desktop.ui.theme.Mist
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -55,6 +57,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * خلفية التطبيق: طيّات ضوء بلون الجليد، ثابتة والصفحات تمرّ فوقها. تُرسم مرة لكل مقاس ووضع في صورة،
@@ -370,9 +375,8 @@ private class IcePainter(private val key: IceKey) {
         val stretch = Matrix().apply { setScale(sx, sy) }
         val box = RectF()
         list.forEach { f ->
-            val path = com.madixnexus.desktop.gfx.Path().also { f.path.transform(stretch, it) }
-            @Suppress("DEPRECATION") // المعامل مهمل منذ API 35 والدالة بلا معامل جديدة عليه
-            path.computeBounds(box, true)
+            val path = f.path.transformed(stretch)
+            path.bounds(box)
             fold.shader = LinearGradient(box.left, box.top, box.right, box.bottom, shade(f.from), shade(f.to), Shader.TileMode.CLAMP)
             canvas.drawPath(path, fold)
         }

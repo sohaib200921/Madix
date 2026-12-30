@@ -69,14 +69,16 @@ import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.latin
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.over
-import kotlinx.coroutines.flow.filter
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 
 /** حقل رمز التحقق: خانات منفصلة للأرقام */
 @Composable
@@ -228,13 +230,12 @@ private fun Clock(state: TimePickerState) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         TimePicker(
             state,
-            TimePickerDefaults.shapes(timeFieldShape = RoundedCornerShape(18.dp)),
             Modifier.padding(top = 18.dp, bottom = 8.dp),
             colors = TimePickerDefaults.colors(
                 clockDialColor = c.track, selectorColor = c.primary, containerColor = Color.Transparent,
-                clockDialSelectedContentColor = over(c.primary), clockDialContentColor = c.text,
+                clockDialSelectedContentColor = over(c.primary), clockDialUnselectedContentColor = c.text,
                 timeSelectorSelectedContainerColor = c.wash(c.primary, chip = true), timeSelectorSelectedContentColor = c.text,
-                timeSelectorContainerColor = c.surfaceHigh, timeSelectorContentColor = c.textDim,
+                timeSelectorUnselectedContainerColor = c.surfaceHigh, timeSelectorUnselectedContentColor = c.textDim,
             ),
         )
     }

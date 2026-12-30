@@ -1,11 +1,16 @@
 package com.madixnexus.desktop.ui.notify
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.type
 import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.Glyph
 import com.madixnexus.desktop.core.b64
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.os.MadixRes
-import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.os.PowerShell
 import com.madixnexus.desktop.core.os.Startup
 import com.madixnexus.desktop.core.push.PushGroup
@@ -17,17 +22,23 @@ import com.madixnexus.desktop.gfx.LinearGradient
 import com.madixnexus.desktop.gfx.Paint
 import com.madixnexus.desktop.gfx.Shader
 import com.madixnexus.desktop.gfx.createBitmap
-import com.madixnexus.desktop.ui.Fmt
+import com.madixnexus.desktop.ui.brand.SvgImage
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.ops.typeIcon
 import com.madixnexus.desktop.ui.theme.Design
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.SecureRandom
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.put
+import kotlinx.serialization.serializer
 
 /** إلى أين يفتح التطبيق من إشعار أو بطاقة: لحساب بعينه ([owner])، على تنبيه أو على صفحة */
 data class Landing(val owner: String, val item: PushItem? = null, val page: String? = null)
@@ -140,7 +151,7 @@ class Notices internal constructor(private val context: Context, private val toa
     suspend fun register() = withContext(Dispatchers.IO) {
         if (!Startup.available) return@withContext
         val icon = File(context.filesDir, "notice.png")
-        val _ = runCatching { if (!icon.isFile) icon.writeBytes(MadixRes.bytes("/img/notice.png")) }
+        val _ = runCatching { if (!icon.isFile) icon.writeBytes(SvgImage.png(MadixRes.bytes("/img/brand_mark.svg"), 256)) }
         Startup.register(icon)
     }
 

@@ -1,22 +1,35 @@
 package com.madixnexus.desktop.ui.shell
 
-import com.madixnexus.desktop.compat.BackHandler
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,122 +41,107 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
-import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.compat.BackHandler
+import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.components.AppIcon
-import com.madixnexus.desktop.ui.components.LiveBlur
+import com.madixnexus.desktop.ui.components.ChipShape
+import com.madixnexus.desktop.ui.components.Pane
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.screens.more.Module
+import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
-/** بين عنصر والذي يليه على العجلة، بالدرجات */
-private const val Gap = 40f
-
-/** بُعد العنصر عن أعلى العجلة، بالدرجات: يخرج من وراء الشريط عند الأول، ويكتمل عند الثاني */
-private const val Horizon = 92f
-private const val Full = 50f
-
-/** أقل عدد يدور بلا نهاية؛ وما دونه يقف عند أوله وآخره */
-private const val Endless = 5
-
-/** ما يُسحب من عجلة لها أول وآخر بعد آخرها */
-private const val Give = 0.35f
-
-/** أسرع ما تدور، بالعناصر في الثانية: تُحسّ هزة كل عنصر وحدها */
-private const val Fastest = 16f
+/** أسرع ما تدور، بالعناصر في الثانية */
+private const val Fastest = 18f
 
 /** تدور قليلاً وهي تنفتح، فيُعرف أنها عجلة */
-private const val RollIn = 2f
+private const val RollIn = 1.5f
+
+/** نصف قطر العجلة، ومقاس دائرة العنصر، بحجمهما الكامل */
+private val Reach = 236.dp
+private val Bubble = 62.dp
 
 /** ما بين العناصر وحافة العجلة، وفيه علاماتها */
-private val Rim = 15.dp
-private val Notch = 5.dp
+private val Rim = 17.dp
+private val Hub = 84.dp
+
+/** علامات الحافة بين عنصر والذي يليه */
+private const val Notches = 5
 
 private fun rad(degrees: Float) = degrees * (Math.PI.toFloat() / 180f)
 
 private fun ramp(from: Float, to: Float, at: Float): Float = ((at - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
-/** مقاسات العجلة: مركزها الزر، ولا يبين منها إلا ما فوق الشريط. [above] ما فوق الزر من الشاشة */
-internal class WheelSize(width: Dp, above: Dp, fontScale: Float) {
-    val circle: Dp = if (width < 380.dp) 48.dp else 54.dp
-    private val edge = Rim + circle / 2
-    private val most = above - edge - 10.dp
+/** نسبة مقاسات العجلة إلى الكاملة في نافذة بهذا الحجم: أسماء العناصر السفلى تبقى داخلها */
+internal fun wheelScale(width: Dp, height: Dp): Float = minOf(1f, (width / 2 - 24.dp) / (Reach + 60.dp), (height / 2 - 14.dp) / (Reach + 92.dp)).coerceAtLeast(0.5f)
 
-    /** ارتفاع يتسع لاسم العنصر الأعلى في سطرين فوق زر التخصيص */
-    private val enough = 150.dp + 44.dp * (fontScale - 1f).coerceAtLeast(0f)
-    val rx: Dp = minOf(width / 2 - 7.dp - edge, 176.dp, most).coerceAtLeast(90.dp)
-    val ry: Dp = rx.coerceAtLeast(minOf(enough, most))
-
-    /** أوسع ما يأخذه اسم العنصر كي لا يبلغ اسم جاره */
-    val room: Dp = (rx * 0.56f).coerceAtMost(72.dp)
-
-    /** في شاشة قصيرة جداً لا مكان لزر التخصيص تحت الاسم */
-    val arranges = ry >= enough
-}
-
-/** دوران العجلة: [turn] رقم العنصر الذي في أعلاها، وكسره ما بينه وبين التالي */
+/** دوران العجلة: [turn] رقم العنصر الذي في أعلاها، وكسره ما بينه وبين التالي. لا أول لها ولا آخر */
 @Stable
 internal class Wheel(val count: Int, private val scope: CoroutineScope) {
-    private val endless = count >= Endless
-    private val home = if (endless) 0f else ((count - 1) / 2).toFloat()
     private var job: Job? = null
-
-    /** سرعة دورانها الآن، بالعناصر في الثانية */
     private var pace = 0f
+    private var goal = 0f
 
-    var turn by mutableFloatStateOf(home)
+    /** بين عنصر والذي يليه، بالدرجات */
+    val gap = 360f / count
+
+    var turn by mutableFloatStateOf(0f)
         private set
 
     val focus: Int get() = turn.roundToInt().mod(count)
 
     /** بُعد العنصر [i] عن أعلى العجلة، بعدد العناصر: السالب ما مضى والموجب ما يأتي */
     fun offset(i: Int): Float {
-        if (!endless) return i - turn
         val half = count / 2f
         return (i - turn + half).mod(count.toFloat()) - half
     }
@@ -153,11 +151,13 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
         val moving = job?.isActive == true && abs(pace) > 0.8f
         job?.cancel()
         pace = 0f
+        goal = turn
         return moving
     }
 
     fun drag(items: Float) {
-        turn = (turn + items).let { if (endless) it else it.coerceIn(-Give, count - 1 + Give) }
+        turn += items
+        goal = turn
     }
 
     /** تُترك بسرعة [speed] عنصراً في الثانية: تكمل دورانها وتقف على عنصر */
@@ -168,16 +168,20 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
 
     fun show(i: Int) = to((turn + offset(i)).roundToInt())
 
+    /** عجلة الفأرة وأسهم لوحة المفاتيح: خطوات تتراكم وهي تدور */
+    fun step(items: Int) = to(goal.roundToInt() + items, pace)
+
     fun rollIn() {
-        grab()
-        turn = home - RollIn
-        run(home, 0f, 95f)
+        job?.cancel()
+        turn = -RollIn
+        goal = 0f
+        run(0f, 0f, 110f)
     }
 
     private fun to(slot: Int, speed: Float = 0f) {
-        grab()
-        val end = (if (endless) slot else slot.coerceIn(0, count - 1)).toFloat()
-        run(end, speed, if (abs(end - turn) > 1f) 130f else 340f)
+        job?.cancel()
+        goal = slot.toFloat()
+        run(goal, speed, if (abs(goal - turn) > 1f) 170f else 340f)
     }
 
     private fun run(end: Float, speed: Float, stiffness: Float) {
@@ -191,74 +195,73 @@ internal class Wheel(val count: Int, private val scope: CoroutineScope) {
 }
 
 /**
- * الاختصارات على عجلة حول الزر تُلفّ بالإصبع: مع كل لفة يخرج عنصر من وراء الشريط ويصل آخر إلى أعلاها، ومعه هزة كهزة ضغط الزر.
- * العنصر الأعلى أكبرها، ولمس أي عنصر ظاهر يفتحه. [dockHeight] ارتفاع الشريط بتذييله من أسفل الشاشة.
+ * الاختصارات على عجلة كاملة في وسط النافذة، تخرج من زرها [from] في القائمة الجانبية: تدور بعجلة الفأرة أو بسحبها أو بالأسهم،
+ * والضغط على أي عنصر يفتحه، وEnter يفتح الأعلى. وسطها الزر نفسه يغلقها، وتحته تخصيص ما عليها.
  */
 @Composable
-fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (Module) -> Unit, onArrange: () -> Unit, onDismiss: () -> Unit) {
+fun QuickActions(open: Boolean, actions: List<Module>, from: Offset, onOpen: (Module) -> Unit, onArrange: () -> Unit, onDismiss: () -> Unit) {
     if (actions.isEmpty()) return
     val scope = rememberCoroutineScope()
     val wheel = remember(actions.size) { Wheel(actions.size, scope) }
     val out = remember { Animatable(0f) }
-    val haptic = LocalHapticFeedback.current
     LaunchedEffect(open) {
-        if (open) out.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 230f)) else if (out.value > 0f) out.animateTo(0f, tween(210))
+        if (open) out.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 210f)) else if (out.value > 0f) out.animateTo(0f, tween(220))
     }
-    LaunchedEffect(open, wheel) {
-        if (!open) return@LaunchedEffect
-        wheel.rollIn()
-        var felt = wheel.turn.roundToInt()
-        // أبعد من النصف بقليل: إصبع يقف بين عنصرين لا يهز مرتين
-        snapshotFlow { wheel.turn }.collect {
-            if (abs(it - felt) > 0.56f) {
-                felt = it.roundToInt()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
-        }
-    }
+    LaunchedEffect(open, wheel) { if (open) wheel.rollIn() }
     val shown by remember { derivedStateOf { out.value > 0.001f } }
     if (!open && !shown) return
     BackHandler(open, onDismiss)
-    // قبل قياس الشريط (لا يحدث عملياً): تقدير بلا تكبير الخط
-    val dock = if (dockHeight > 0.dp) dockHeight else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp
     val c = Theme.c
+    val density = LocalDensity.current
     // ما يأتي من جهة نهاية السطر
     val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
-    val density = LocalDensity.current
+    val keys = remember { FocusRequester() }
+    LaunchedEffect(open) { if (open) runCatching { keys.requestFocus() } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val above = maxHeight - dock + OrbSize / 2
-        val size = remember(maxWidth, above, density.fontScale) { WheelSize(maxWidth, above, density.fontScale) }
-        val rx = with(density) { size.rx.toPx() }
-        val ry = with(density) { size.ry.toPx() }
-        val center = with(density) { Offset(maxWidth.toPx() / 2, above.toPx()) }
-
-        // مكان العنصر [i] من الزر، وما ظهر منه
-        fun angle(i: Int) = wheel.offset(i) * Gap
-        fun seen(i: Int) = ramp(Horizon, Full, abs(angle(i)))
-        fun big(i: Int) = 0.4f + 0.6f * seen(i) + 0.2f * ramp(Gap, 0f, abs(angle(i)))
+        val k = wheelScale(maxWidth, maxHeight)
+        val reach = with(density) { (Reach * k).toPx() }
+        val middle = with(density) { Offset(maxWidth.toPx() / 2, maxHeight.toPx() / 2 - 10.dp.toPx()) }
+        val bubble = Bubble * k
+        fun center(): Offset = lerp(if (from.isSpecified) from else middle, middle, FastOutSlowInEasing.transform(out.value.coerceIn(0f, 1f)))
+        fun angle(i: Int) = wheel.offset(i) * wheel.gap
+        fun big(i: Int) = 1f + 0.22f * ramp(wheel.gap, 0f, abs(angle(i)))
         fun spot(i: Int): Offset {
             val a = rad(angle(i))
-            val far = 0.3f + 0.7f * out.value
-            return Offset(side * rx * far * sin(a), -ry * far * cos(a))
+            val far = reach * (0.15f + 0.85f * out.value)
+            return center() + Offset(side * far * sin(a), -far * cos(a))
+        }
+        val go = { i: Int ->
+            onDismiss()
+            onOpen(actions[i])
         }
         Box(
             Modifier
                 .fillMaxSize()
+                .focusRequester(keys)
+                .onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown || !open) return@onPreviewKeyEvent false
+                    when (e.key) {
+                        // السهم يحرّك العجلة إلى جهته
+                        Key.DirectionLeft, Key.DirectionUp -> wheel.step(if (side < 0) -1 else 1)
+                        Key.DirectionRight, Key.DirectionDown -> wheel.step(if (side < 0) 1 else -1)
+                        Key.Enter, Key.NumPadEnter -> go(wheel.focus)
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    true
+                }
+                .focusTarget()
                 .semantics {
                     contentDescription = "الاختصارات"
                     stateDescription = actions[wheel.focus].label
-                    if (actions.size > 1) {
-                        progressBarRangeInfo = ProgressBarRangeInfo(wheel.focus.toFloat(), 0f..(actions.size - 1).toFloat(), actions.size - 2)
-                        setProgress {
-                            wheel.show(it.roundToInt().coerceIn(actions.indices))
-                            true
-                        }
-                    }
                 }
-                .pointerInput(wheel, center, rx, ry, side) { turns(wheel, center, rx, ry, side) }
-                .drawBehind { dome(wheel.turn, out.value, center, rx, ry, (size.circle / 2 + Rim).toPx(), side, c.dark, c.primary, c.raised.takeIf { !LiveBlur }) },
+                .onPointerEvent(PointerEventType.Scroll) { e ->
+                    val by = e.changes.sumOf { (it.scrollDelta.y + it.scrollDelta.x).toDouble() }
+                    if (by != 0.0) wheel.step(if (by > 0) 1 else -1)
+                }
+                .pointerInput(wheel, middle, reach, side) { turns(wheel, middle, reach, side) }
+                .drawBehind { disc(wheel, out.value, center(), reach, (bubble / 2 + Rim * k).toPx(), side, c.dark, c.primary) },
         ) {
-            // الصفحة خلفها مموّهة (في MainShell)، ولمسها يغلقها
+            // الصفحة خلفها مموّهة، والضغط عليها يغلقها
             Box(
                 Modifier
                     .fillMaxSize()
@@ -266,73 +269,79 @@ fun QuickActions(open: Boolean, actions: List<Module>, dockHeight: Dp, onOpen: (
             )
             actions.forEachIndexed { i, a ->
                 key(a.label) {
-                    val here by remember(wheel, i) { derivedStateOf { abs(angle(i)) < Horizon } }
-                    if (here) {
-                        val go = {
-                            // ما لم يكتمل خروجه يأتي إلى الأعلى أولاً
-                            if (abs(wheel.offset(i)) > 1.5f) wheel.show(i)
-                            else {
-                                onDismiss()
-                                onOpen(a)
-                            }
-                        }
-                        Box(
-                            Modifier.align(AbsoluteAlignment.TopLeft).centered(center) {
-                                val at = spot(i)
-                                translationX = at.x
-                                translationY = at.y
-                                alpha = (seen(i) * 1.7f).coerceAtMost(1f) * out.value.coerceIn(0f, 1f)
-                                scaleX = big(i) * (0.4f + 0.6f * out.value)
-                                scaleY = scaleX
-                            },
-                        ) { AppIcon(a.icon, a.tint, size.circle, CircleShape, a.label, go) }
-                        // الاسم تحت دائرته، ويظهر حين تعلو عن الشريط
-                        QuickName(
-                            a.label, size.room,
-                            Modifier.align(AbsoluteAlignment.TopLeft).centered(center) {
-                                val at = spot(i)
-                                translationX = at.x
-                                translationY = at.y + size.circle.toPx() / 2 * big(i) + 5.dp.toPx() + this.size.height / 2
-                                alpha = ramp(64f, 46f, abs(angle(i))) * ramp(0.55f, 1f, out.value)
-                            }.clickable(remember { MutableInteractionSource() }, indication = null, onClick = go),
-                        )
-                    }
+                    val press = remember { MutableInteractionSource() }
+                    val over by press.collectIsHoveredAsState()
+                    val lift by animateFloatAsState(if (over) 1.1f else 1f, spring(dampingRatio = 0.6f, stiffness = 480f), label = "lift")
+                    Box(
+                        Modifier.align(AbsoluteAlignment.TopLeft).centered {
+                            val at = spot(i)
+                            translationX = at.x
+                            translationY = at.y
+                            alpha = ramp(0.1f, 0.7f, out.value)
+                            scaleX = big(i) * lift * (0.35f + 0.65f * out.value)
+                            scaleY = scaleX
+                        }.hoverable(press),
+                    ) { AppIcon(a.icon, a.tint, bubble, CircleShape, a.label) { go(i) } }
+                    QuickName(
+                        a.label, 104.dp * k.coerceAtLeast(0.8f),
+                        Modifier.align(AbsoluteAlignment.TopLeft).centered {
+                            val at = spot(i)
+                            translationX = at.x
+                            translationY = at.y + bubble.toPx() / 2 * big(i) * lift + 6.dp.toPx() + this.size.height / 2
+                            alpha = ramp(0.6f, 1f, out.value)
+                        }.clickable(remember { MutableInteractionSource() }, indication = null) { go(i) },
+                    )
                 }
             }
-            if (size.arranges) Box(
-                Modifier.align(AbsoluteAlignment.TopLeft).centered(center) {
-                    translationY = -(OrbSize / 2 + 7.dp + Arrange / 2).toPx()
-                    alpha = ramp(0.4f, 1f, out.value)
-                    scaleX = 0.6f + 0.4f * out.value
-                    scaleY = scaleX
+            Box(
+                Modifier.align(AbsoluteAlignment.TopLeft).centered {
+                    val at = center()
+                    translationX = at.x
+                    translationY = at.y - 14.dp.toPx() * out.value
                 },
-            ) { AppIcon(Lucide.SlidersHorizontal, c.primary, Arrange, CircleShape, "تخصيص", onArrange) }
+            ) { Orb(open, onDismiss, side = Hub * (OrbSize / Hub + (1f - OrbSize / Hub) * out.value.coerceIn(0f, 1f))) }
+            Box(
+                Modifier.align(AbsoluteAlignment.TopLeft).centered {
+                    val at = center()
+                    translationX = at.x
+                    translationY = at.y + (Hub / 2 + 26.dp).toPx()
+                    alpha = ramp(0.5f, 1f, out.value)
+                },
+            ) { SmallAction("تخصيص", Lucide.SlidersHorizontal, onArrange) }
         }
     }
 }
 
-private val Arrange = 36.dp
-
-/** وسط العنصر على [at] في إطار بحجم الشاشة، وما بعده في [layer] بلا إعادة ترتيب */
-private fun Modifier.centered(at: Offset, layer: GraphicsLayerScope.() -> Unit) = layout { measurable, _ ->
+/** وسط العنصر على موضع [layer]، بلا إعادة ترتيب وهو يتحرك */
+private fun Modifier.centered(layer: GraphicsLayerScope.() -> Unit) = layout { measurable, _ ->
     val p = measurable.measure(Constraints())
-    layout(p.width, p.height) { p.placeWithLayer((at.x - p.width / 2f).roundToInt(), (at.y - p.height / 2f).roundToInt(), layerBlock = layer) }
+    layout(p.width, p.height) { p.placeWithLayer(-p.width / 2, -p.height / 2, layerBlock = layer) }
 }
 
-/** الإصبع يلفّ العجلة من أي مكان فوق الشريط: ما يُحسب من حركته ما دار منها حول الزر */
-private suspend fun PointerInputScope.turns(wheel: Wheel, center: Offset, rx: Float, ry: Float, side: Float) {
+@Composable
+private fun SmallAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    val c = Theme.c
+    Row(
+        Modifier.glass(ChipShape, Pane.Round).clip(ChipShape).pressable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = c.primary, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(7.dp))
+        Text(label, style = Theme.t.label.copy(fontWeight = FontWeight.SemiBold), color = c.text, maxLines = 1)
+    }
+}
+
+/** السحب يلفّ العجلة من أي مكان: ما يُحسب من حركة الفأرة ما دار منها حول الوسط */
+private suspend fun PointerInputScope.turns(wheel: Wheel, center: Offset, reach: Float, side: Float) {
     val track = VelocityTracker()
     fun items(at: Offset, move: Offset): Float {
         val p = at - center
         val away = hypot(p.x, p.y).coerceAtLeast(1f)
         val along = (p.x * move.y - p.y * move.x) / away
-        return -side * along / away.coerceIn(minOf(rx, ry) * 0.7f, maxOf(rx, ry) * 1.25f) / rad(Gap)
+        return -side * along / away.coerceIn(reach * 0.6f, reach * 1.4f) / rad(wheel.gap)
     }
-    // قبل ما تحت الإصبع: ما بدأ على عنصر أو على الفراغ لفّة، لا لمسة تفتح أو تغلق
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-        // اللمسة التي توقفها لا تفتح شيئاً ولا تغلقها
-        if (wheel.grab()) down.consume()
         track.resetTracking()
         track.addPointerInputChange(down)
         var last = down.position
@@ -348,62 +357,56 @@ private suspend fun PointerInputScope.turns(wheel: Wheel, center: Offset, rx: Fl
             track.addPointerInputChange(change)
             last = change.position
             moved += move
-            if (!turning && moved.getDistance() > viewConfiguration.touchSlop) turning = true
+            if (!turning && moved.getDistance() > viewConfiguration.touchSlop) {
+                turning = true
+                val _ = wheel.grab()
+            }
             if (turning) {
                 wheel.drag(items(change.position, move))
                 change.consume()
             }
         }
-        val speed = if (turning) track.calculateVelocity() else Velocity.Zero
-        wheel.release(items(last, Offset(speed.x, speed.y)))
+        if (turning) {
+            val speed = track.calculateVelocity()
+            wheel.release(items(last, Offset(speed.x, speed.y)))
+        }
     }
 }
 
-/** جسم العجلة: زجاج يكبر من الزر ويذوب طرفاه عند الشريط، وعلاماتها تدور معها، وفي أعلاها مؤشر ثابت */
-private fun DrawScope.dome(turn: Float, out: Float, center: Offset, rx: Float, ry: Float, edge: Float, side: Float, dark: Boolean, accent: Color, ground: Color?) {
-    val grown = 0.4f + 0.6f * out
-    val seen = out.coerceIn(0f, 1f)
-    val wide = (rx + edge) * grown
-    val tall = (ry + edge) * grown
-    val box = Offset(center.x - wide, center.y - tall)
-    val oval = Size(wide * 2, tall * 2)
-    fun fade(top: Color) = Brush.verticalGradient(0f to top, 0.45f to top.copy(alpha = top.alpha * 0.55f), 1f to top.copy(alpha = 0f), startY = center.y - tall, endY = center.y)
-    // قبل أندرويد 12 الصفحة خلفها غير مموّهة: جسم مصمت كي لا يختلط كلامها بأسماء العناصر
-    if (ground != null) drawArc(ground, 180f, 180f, true, box, oval, alpha = seen * 0.94f)
-    drawArc(fade(Color.White.copy(alpha = if (dark) 0.07f else 0.34f)), 180f, 180f, true, box, oval, alpha = seen)
-    drawArc(fade(Color.White.copy(alpha = if (dark) 0.30f else 0.95f)), 180f, 180f, false, box, oval, alpha = seen, style = Stroke(1.3.dp.toPx()))
-    val notch = Notch.toPx()
-    val step = Gap / Notches
-    val first = floor(turn) - turn
-    for (n in -3 * Notches..3 * Notches) {
-        val a = first * Gap + n * step
-        if (abs(a) > 84f) continue
+/** جسم العجلة: حلقة زجاج تكبر من الزر، وعلاماتها تدور معها، وفي أعلاها مؤشر ثابت */
+private fun DrawScope.disc(wheel: Wheel, out: Float, center: Offset, reach: Float, edge: Float, side: Float, dark: Boolean, accent: Color) {
+    val seen = ramp(0.05f, 0.8f, out)
+    val r = reach * (0.15f + 0.85f * out) + edge
+    val white = Color.White
+    drawCircle(
+        Brush.radialGradient(
+            0f to white.copy(alpha = if (dark) 0.03f else 0.16f), 0.55f to white.copy(alpha = if (dark) 0.05f else 0.26f), 1f to white.copy(alpha = if (dark) 0.09f else 0.42f),
+            center = center, radius = r,
+        ),
+        r, center, alpha = seen,
+    )
+    drawCircle(
+        Brush.verticalGradient(0f to white.copy(alpha = if (dark) 0.36f else 1f), 0.5f to white.copy(alpha = if (dark) 0.10f else 0.45f), 1f to white.copy(alpha = if (dark) 0.22f else 0.85f), startY = center.y - r, endY = center.y + r),
+        r, center, alpha = seen, style = Stroke(1.3.dp.toPx()),
+    )
+    val step = wheel.gap / Notches
+    val shift = (floor(wheel.turn) - wheel.turn) * wheel.gap
+    val from = 4.dp.toPx()
+    for (n in 0 until wheel.count * Notches) {
+        val a = rad(shift + n * step)
         val main = n % Notches == 0
-        val x = side * sin(rad(a))
-        val y = -cos(rad(a))
-        val from = 3.dp.toPx()
-        val to = from + if (main) notch else notch * 0.55f
-        drawLine(
-            accent, Offset(center.x + x * (wide - from), center.y + y * (tall - from)), Offset(center.x + x * (wide - to), center.y + y * (tall - to)),
-            strokeWidth = 1.4.dp.toPx(), cap = StrokeCap.Round, alpha = seen * ramp(84f, 30f, abs(a)) * if (main) 0.6f else 0.3f,
-        )
+        val ray = Offset(side * sin(a), -cos(a))
+        val to = from + (if (main) 6.dp else 3.dp).toPx()
+        drawLine(accent, center + ray * (r - from), center + ray * (r - to), 1.4.dp.toPx(), StrokeCap.Round, alpha = seen * if (main) 0.55f else 0.24f)
     }
-    drawArc(accent, 270f - 6f, 12f, false, box, oval, alpha = seen, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
+    drawArc(accent, 270f - 4.5f, 9f, false, center - Offset(r, r), Size(r * 2, r * 2), alpha = seen, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
 }
 
-/** علامات الحافة بين عنصر والذي يليه */
-private const val Notches = 5
-
-/** اسم الاختصار في سطرين على الأكثر ضمن [room]؛ والكلمة الطويلة يصغر خطها بدل أن تنكسر */
+/** اسم الاختصار في سطرين على الأكثر ضمن [room] */
 @Composable
 private fun QuickName(label: String, room: Dp, modifier: Modifier) {
-    val style = Theme.t.caption.copy(fontWeight = FontWeight.Medium)
-    val measurer = rememberTextMeasurer()
-    val inside = with(LocalDensity.current) { (room - 2.dp).toPx() }
-    val fit = remember(label, style, inside) { (inside / label.split(' ').maxOf { measurer.measure(it, style).size.width }).coerceIn(0.75f, 1f) }
     Text(
-        label, style = if (fit < 1f) style.copy(fontSize = style.fontSize * fit, lineHeight = style.lineHeight * fit) else style,
-        color = Theme.c.text, maxLines = 2, textAlign = TextAlign.Center,
+        label, style = Theme.t.label.copy(fontWeight = FontWeight.SemiBold), color = Theme.c.text, maxLines = 2, textAlign = TextAlign.Center,
         // دائرته تحمل الاسم نفسه لقارئ الشاشة
         modifier = modifier.widthIn(max = room).semantics { hideFromAccessibility() },
     )

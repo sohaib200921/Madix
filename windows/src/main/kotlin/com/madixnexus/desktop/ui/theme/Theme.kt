@@ -1,5 +1,6 @@
 package com.madixnexus.desktop.ui.theme
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -17,7 +18,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -32,9 +32,11 @@ import com.madixnexus.desktop.data.AppBackdrop
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.ui.components.LocalPageSurface
 import com.madixnexus.desktop.ui.components.PageSurface
-import com.madixnexus.desktop.ui.components.pageBase
+import com.madixnexus.desktop.ui.screens.cards.bytes
+import com.madixnexus.desktop.ui.screens.subs.tint
 import kotlin.math.max
 import kotlin.math.min
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الألوان: زجاج فوق جليد أزرق. الحبر كحلي، والألوان الدلالية غامقة في الفاتح كي تُقرأ فوق الزجاج
@@ -175,7 +177,12 @@ data class Palette(
     }
 }
 
-private fun hsv(color: Color) = FloatArray(3).also { android.graphics.Color.colorToHSV(color.toArgb(), it) }
+/** درجة اللون (0..360) وتشبعه وسطوعه */
+private fun hsv(color: Color): FloatArray {
+    val argb = color.toArgb()
+    val hsb = java.awt.Color.RGBtoHSB(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF, null)
+    return floatArrayOf(hsb[0] * 360f, hsb[1], hsb[2])
+}
 
 /** لون بلا صبغة تُذكر: حبر خافت أو رمادي، يبقى كما هو */
 private fun grey(s: Float, v: Float) = s < 0.35f && v < 0.8f || s < 0.66f && v < 0.6f
@@ -286,6 +293,9 @@ val LocalPalette = staticCompositionLocalOf { LightPalette }
 // ---------------------------------------------------------------------
 // الخطوط: ثمانية (Faces) للعناوين والأسماء والأرقام، IBM Plex Sans Arabic للنصوص
 // ---------------------------------------------------------------------
+
+/** خط مضمّن في موارد التطبيق */
+internal fun res(name: String, weight: FontWeight) = Font(name, MadixRes.bytes("/font/$name.ttf"), weight)
 
 val Body = FontFamily(
     res("plex_regular", FontWeight.Normal),

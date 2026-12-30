@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,19 +39,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPlacement
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.Chime
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.map.Spot
+import com.madixnexus.desktop.core.os.KeepAwake
+import com.madixnexus.desktop.core.os.LocalWindowState
 import com.madixnexus.desktop.data.ControlAlert
 import com.madixnexus.desktop.data.ControlAlerts
 import com.madixnexus.desktop.data.ControlLine
 import com.madixnexus.desktop.data.ControlLines
 import com.madixnexus.desktop.data.ControlRoom
 import com.madixnexus.desktop.data.ControlRouter
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -71,7 +76,6 @@ import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusDot
-import com.madixnexus.desktop.ui.components.findActivity
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pageWiderThan
@@ -85,14 +89,18 @@ import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.RoutersR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.rememberLoader
+import com.madixnexus.desktop.ui.shell.LocalFocusMode
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
+import com.madixnexus.desktop.ui.theme.on
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.add
 
 // ---------------------------------------------------------------------
 // غرفة التحكم: الشبكة كلها حية في شاشة واحدة كما في الموقع.
@@ -234,22 +242,28 @@ fun ControlScreen() {
     }
 }
 
-/** ملء الشاشة بإخفاء شريطي النظام، وتبقى الشاشة مضاءة ما دامت الصفحة مفتوحة؛ يعود كل شيء كما كان عند الخروج */
+/** ملء الشاشة: النافذة كلها بلا القائمة الجانبية، ولا ينام الجهاز ما دامت الصفحة مفتوحة؛ يعود كل شيء كما كان عند الخروج */
 @Composable
 private fun rememberFullScreen(): MutableState<Boolean> {
-    val view = LocalView.current
+    val window = LocalWindowState.current
+    val focus = LocalFocusMode.current
     val full = remember { mutableStateOf(false) }
-    DisposableEffect(view) {
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
+    DisposableEffect(Unit) {
+        KeepAwake.set(true)
+        onDispose { KeepAwake.set(false) }
     }
-    DisposableEffect(view, full.value) {
-        val bars = view.context.findActivity()?.window?.let { WindowCompat.getInsetsController(it, view) }
+    DisposableEffect(window, full.value) {
+        val before = window?.placement
         if (full.value) {
-            bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            bars?.hide(WindowInsetsCompat.Type.systemBars())
+            focus.on = true
+            window?.placement = WindowPlacement.Fullscreen
         }
-        onDispose { if (full.value) bars?.show(WindowInsetsCompat.Type.systemBars()) }
+        onDispose {
+            if (full.value) {
+                focus.on = false
+                if (before != null) window.placement = before
+            }
+        }
     }
     BackHandler(enabled = full.value) { full.value = false }
     return full

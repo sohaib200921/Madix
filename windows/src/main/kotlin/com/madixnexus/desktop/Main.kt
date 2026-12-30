@@ -1,11 +1,20 @@
 package com.madixnexus.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -23,23 +32,54 @@ import com.madixnexus.desktop.compat.Shortcuts
 import com.madixnexus.desktop.core.Biometric
 import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.os.Dialogs
+import com.madixnexus.desktop.core.os.Foreground
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.LocalWindowState
 import com.madixnexus.desktop.core.os.MadixRes
+import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.os.Prefs
 import com.madixnexus.desktop.core.os.SingleInstance
+import com.madixnexus.desktop.core.os.Startup
+import com.madixnexus.desktop.core.os.TitleBar
+import com.madixnexus.desktop.core.push.canPush
+import com.madixnexus.desktop.core.push.pushOwner
+import com.madixnexus.desktop.core.store.Session
+import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.MadixRoot
 import com.madixnexus.desktop.ui.brand.SvgPainter
+import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.paint
+import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.Landing
+import com.madixnexus.desktop.ui.notify.Tap
+import com.madixnexus.desktop.ui.screens.cards.bytes
+import com.madixnexus.desktop.ui.shell.MadixTray
+import com.madixnexus.desktop.ui.shell.TrayItem
+import com.madixnexus.desktop.ui.shell.trayAvailable
+import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.MadixTheme
+import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.dayDesign
+import com.madixnexus.desktop.ui.theme.nightDesign
+import com.madixnexus.desktop.ui.theme.on
+import com.madixnexus.desktop.ui.widget.CardWindows
+import java.awt.AWTEvent
+import java.awt.Dimension
+import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
+import java.util.Locale
+import javax.swing.SwingUtilities
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
-import java.awt.Dimension
-import java.awt.event.MouseEvent
-import java.util.Locale
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.put
 
 /** مقاس النافذة وموضعها كما تركها المستخدم */
 private class WindowMemory(private val prefs: Prefs) {
@@ -69,6 +109,13 @@ private class WindowMemory(private val prefs: Prefs) {
         put("max", if (placement == WindowPlacement.Maximized) "1" else "0")
     }
 
+    /** ما يُقال مرة واحدة فقط */
+    fun once(key: String, say: () -> Unit) {
+        if (prefs[key] == "1") return
+        prefs.edit { put(key, "1") }
+        say()
+    }
+
     /** لا تُفتح النافذة خارج الشاشات إن فُصلت شاشة كانت عليها */
     private fun onScreen(x: Float, y: Float): Boolean = runCatching {
         java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.any { d ->
@@ -87,93 +134,200 @@ private class WindowMemory(private val prefs: Prefs) {
 }
 
 /** إظهار النافذة المفتوحة فوق غيرها، ولو كانت مصغّرة */
-private fun showWindow() = javax.swing.SwingUtilities.invokeLater {
+private fun raise() = SwingUtilities.invokeLater {
     val f = Dialogs.frame ?: return@invokeLater
-    if (f.extendedState and java.awt.Frame.ICONIFIED != 0) f.extendedState = f.extendedState and java.awt.Frame.ICONIFIED.inv()
-    f.isVisible = true
+    if (f.extendedState and Frame.ICONIFIED != 0) f.extendedState = f.extendedState and Frame.ICONIFIED.inv()
     f.isAlwaysOnTop = true
     f.toFront()
     f.requestFocus()
     f.isAlwaysOnTop = false
 }
 
-fun main() {
-    // الواجهة عربية دائماً، والأرقام لاتينية (تنسّقها Fmt بلغة US)
-    Locale.setDefault(Locale.forLanguageTag("ar"))
+/** النافذة الرئيسية ظاهرة أم أُغلقت والتطبيق يعمل بجانب الساعة */
+@Stable
+private class Desk(private val app: AppContainer, shown: Boolean) {
+    var shown by mutableStateOf(shown)
+        private set
 
-    val context = Context.default()
-    // التطبيق مفتوح أصلاً: تظهر نافذته وتنتهي هذه النسخة
-    if (!SingleInstance.acquire(context.home) { showWindow() }) return
+    fun open() {
+        if (!shown) {
+            if (Os.animations) app.opening.begin()
+            shown = true
+            app.scope.launch { refresh(app) }
+        }
+        raise()
+    }
 
-    val app = createApp(context)
-    val memory = WindowMemory(context.prefs("window"))
-    val back = BackDispatcher()
+    fun close() {
+        shown = false
+        app.closed()
+    }
 
-    app.scope.launch {
-        app.session.load()
-        app.lock.coldStart()
+    /** ما يبقيه يعمل بعد إغلاق نافذته: إشعارات مفعّلة، أو بطاقة على سطح المكتب */
+    fun stays(s: Session): Boolean = trayAvailable() && s.signedIn && s.remember && (s.canPush && s.push.on || app.widgets.any)
+
+    /** رسالة من نسخة ثانية: فتح عادي، أو ضغط على إشعار */
+    suspend fun reach(message: String) {
+        if (message == Startup.QUIET) return
+        when (val tap = message.takeIf { it.isNotEmpty() }?.let { app.push.notices.tap(it) }) {
+            is Tap.Open -> {
+                app.landing.value = tap.landing
+                open()
+            }
+            is Tap.Read -> app.push.read(tap.id, tap.owner)
+            null -> open()
+        }
+    }
+}
+
+/** أقسام الخادم وبيانات الموظف، مرة لكل فتح */
+private suspend fun refresh(app: AppContainer) {
+    app.boot()
+    if (!app.opened) {
+        app.opened = true
         if (app.session.current.signedIn) {
             app.auth.refreshFeatures()
             app.auth.refreshIdentity()
         }
     }
-    // فحص Windows Hello يأخذ ثوانٍ في أول مرة: يُجرى في الخلفية كي لا يتأخر زر البصمة
+}
+
+fun main(args: Array<String>) {
+    // الواجهة عربية دائماً، والأرقام لاتينية (تنسّقها Fmt بلغة US)
+    Locale.setDefault(Locale.forLanguageTag("ar"))
+
+    val context = Context.default()
+    val message = args.firstOrNull { it == Startup.QUIET || it.startsWith("${Startup.SCHEME}:") }.orEmpty()
+    val calls = Channel<String>(Channel.UNLIMITED)
+    // التطبيق مفتوح أصلاً: يصله ما طُلب وتنتهي هذه النسخة
+    Foreground.hand()
+    if (!SingleInstance.acquire(context.home, message) { calls.trySend(it) }) return
+
+    val app = createApp(context)
+    val memory = WindowMemory(context.prefs("window"))
+    val back = BackDispatcher()
+    val desk = Desk(app, shown = message.isEmpty())
+    if (desk.shown && Os.animations) app.opening.begin()
+
+    app.scope.launch { refresh(app) }
+    app.scope.launch { app.push.notices.register() }
+    // فحص Windows Hello يأخذ ثوانٍ في أول مرة: يُجرى في الخلفية كي لا يتأخر زره
     app.scope.launch(Dispatchers.IO) { Biometric.warmUp() }
 
     application {
-        val state = rememberWindowState(
-            size = remember { memory.size() },
-            position = remember { memory.position() },
-            placement = if (memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
-        )
         val session by app.session.state.collectAsState()
-        val icon = remember { SvgPainter(MadixRes.bytes("/img/brand_mark.svg")) }
+        val placed by app.widgets.placed.collectAsState()
+        val stays = remember(session, placed) { desk.stays(session) }
+        LaunchedEffect(Unit) {
+            app.boot()
+            if (message.isNotEmpty()) desk.reach(message)
+            for (call in calls) desk.reach(call)
+        }
+        // بلا نافذة ولا ما يعمل من أجله: ينتهي
+        LaunchedEffect(desk.shown, stays, session.loaded) {
+            if (desk.shown || stays || !session.loaded) return@LaunchedEffect
+            delay(1_500)
+            exitApplication()
+        }
 
-        Window(
-            onCloseRequest = {
-                memory.save(state.size, state.position, state.placement)
-                exitApplication()
-            },
-            state = state,
-            title = "Madix Nexus",
-            icon = icon,
-            onPreviewKeyEvent = { e ->
-                // Esc يرجع خطوة: يغلق ما فوق الصفحة أولاً (نافذة، بحث، تحديد) ثم يرجع للصفحة السابقة
-                when {
-                    Shortcuts.handler?.invoke(e) == true -> true
-                    e.type == KeyEventType.KeyDown && e.key == Key.Escape -> back.dispatch()
-                    else -> false
-                }
-            },
-        ) {
-            LaunchedEffect(Unit) {
-                window.minimumSize = Dimension(WindowMemory.MIN_W.toInt(), WindowMemory.MIN_H.toInt())
-                Dialogs.frame = window
-                // زر الفأرة الخلفي (الجانبي) يرجع كما في المتصفح
-                java.awt.Toolkit.getDefaultToolkit().addAWTEventListener({ ev ->
-                    val m = ev as? MouseEvent ?: return@addAWTEventListener
-                    if (m.id == MouseEvent.MOUSE_RELEASED && m.button == 4 && m.component?.let { javax.swing.SwingUtilities.getWindowAncestor(it) ?: it } == window) {
-                        back.dispatch()
+        fun quit() {
+            app.scope.launch { exitApplication() }
+        }
+
+        if (stays) MadixTray(
+            tooltip = session.network?.name?.takeIf { it.isNotBlank() }?.let { "Madix Nexus · $it" } ?: "Madix Nexus",
+            onOpen = desk::open,
+            onReady = { app.trayMessage = it },
+            items = {
+                buildList {
+                    add(TrayItem("فتح Madix Nexus", Lucide.AppWindow) { desk.open() })
+                    if (session.canPush) {
+                        val on = session.push.on
+                        add(TrayItem(if (on) "إيقاف الإشعارات" else "تشغيل الإشعارات", if (on) Lucide.BellOff else Lucide.Bell) { app.scope.launch { app.session.setPush { it.copy(on = !on) }; app.push.wake() } })
                     }
-                }, java.awt.AWTEvent.MOUSE_EVENT_MASK)
-            }
-            // القفل بعد التصغير مدة كافية، كخروج التطبيق إلى الخلفية في الهاتف
-            LaunchedEffect(state) {
-                snapshotFlow { state.isMinimized }.distinctUntilChanged().collect { min ->
-                    if (min) app.lock.onBackground() else app.lock.onForeground()
+                    add(TrayItem("خروج", Lucide.Power, danger = true) { quit() })
                 }
+            },
+            themed = { content -> CompositionLocalProvider(LocalApp provides app) { MadixTheme(session.theme, session.network, session.dayDesign, session.nightDesign, content) } },
+        )
+        CardWindows(app) { page ->
+            app.landing.value = session.pushOwner()?.let { Landing(it, page = page) }.takeIf { page != null }
+            desk.open()
+        }
+        if (desk.shown) MainWindow(app, context, memory, back) {
+            if (desk.stays(app.session.current)) {
+                desk.close()
+                memory.once("tray") { app.trayMessage("Madix Nexus", "يعمل بجانب الساعة") }
+            } else exitApplication()
+        }
+    }
+}
+
+@Composable
+private fun MainWindow(app: AppContainer, context: Context, memory: WindowMemory, back: BackDispatcher, onClose: () -> Unit) {
+    val state = rememberWindowState(
+        size = remember { memory.size() },
+        position = remember { memory.position() },
+        placement = if (memory.maximized) WindowPlacement.Maximized else WindowPlacement.Floating,
+    )
+    val session by app.session.state.collectAsState()
+    val icon = remember { SvgPainter(MadixRes.bytes("/img/brand_mark.svg")) }
+    Window(
+        onCloseRequest = {
+            memory.save(state.size, state.position, state.placement)
+            onClose()
+        },
+        state = state,
+        // تظهر بعد تحميل الجلسة، فأول ما يُرى منها بوضع المستخدم ولونه
+        visible = session.loaded,
+        title = "Madix Nexus",
+        icon = icon,
+        onPreviewKeyEvent = { e ->
+            // Esc يرجع خطوة: يغلق ما فوق الصفحة أولاً (نافذة، بحث، تحديد) ثم يرجع للصفحة السابقة
+            when {
+                Shortcuts.handler?.invoke(e) == true -> true
+                e.type == KeyEventType.KeyDown && e.key == Key.Escape -> back.dispatch()
+                else -> false
             }
-            // حفظ المقاس عند تغييره كي لا يضيع إن أُغلق التطبيق بغير زر الإغلاق
-            LaunchedEffect(state) {
-                snapshotFlow { Triple(state.size, state.position, state.placement) }.collectLatest { (s, p, pl) ->
-                    delay(600)
-                    memory.save(s, p, pl)
-                }
+        },
+    ) {
+        DisposableEffect(window) {
+            window.minimumSize = Dimension(WindowMemory.MIN_W.toInt(), WindowMemory.MIN_H.toInt())
+            Dialogs.frame = window
+            // زر الفأرة الخلفي (الجانبي) يرجع كما في المتصفح
+            val mouse = AWTEventListener { ev ->
+                val m = ev as? MouseEvent ?: return@AWTEventListener
+                if (m.id == MouseEvent.MOUSE_RELEASED && m.button == 4 && m.component?.let { SwingUtilities.getWindowAncestor(it) ?: it } == window) back.dispatch()
             }
-            CompositionLocalProvider(LocalApp provides app, LocalContext provides context, LocalBack provides back, LocalWindowState provides state) {
-                MadixTheme(session.theme, session.network) {
-                    if (session.loaded) MadixRoot()
+            Toolkit.getDefaultToolkit().addAWTEventListener(mouse, AWTEvent.MOUSE_EVENT_MASK)
+            onDispose {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(mouse)
+                Dialogs.frame = null
+            }
+        }
+        // القفل بعد التصغير مدة كافية، كخروج التطبيق إلى الخلفية في الهاتف
+        LaunchedEffect(state) {
+            snapshotFlow { state.isMinimized }.distinctUntilChanged().collect { min ->
+                if (min) app.lock.onBackground() else app.lock.onForeground()
+            }
+        }
+        // حفظ المقاس عند تغييره كي لا يضيع إن أُغلق التطبيق بغير زر الإغلاق
+        LaunchedEffect(state) {
+            snapshotFlow { Triple(state.size, state.position, state.placement) }.collectLatest { (s, p, pl) ->
+                delay(600)
+                memory.save(s, p, pl)
+            }
+        }
+        // ظهرت النافذة: لا شاشة نظام قبلها تُنتظر
+        LaunchedEffect(app.opening.ready) { if (app.opening.ready) app.opening.handOver() }
+        CompositionLocalProvider(LocalApp provides app, LocalContext provides context, LocalBack provides back, LocalWindowState provides state) {
+            Looked(session, app.looks) {
+                val c = Theme.c
+                LaunchedEffect(c.bg, c.dark, session.loaded) {
+                    window.background = java.awt.Color(c.bg.toArgb())
+                    TitleBar.paint(window, c.dark, c.bg.toArgb(), c.text.toArgb())
                 }
+                if (session.loaded) MadixRoot()
             }
         }
     }

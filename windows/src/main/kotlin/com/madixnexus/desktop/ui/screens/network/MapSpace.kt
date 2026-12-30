@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.RectF
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.DecayAnimationSpec
@@ -29,13 +27,16 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,8 +61,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import com.madixnexus.desktop.gfx.asAndroidBitmap
-import androidx.compose.ui.graphics.asAndroidColorFilter
+import androidx.compose.ui.graphics.asSkiaColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -69,8 +69,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
-import com.madixnexus.desktop.gfx.nativeCanvas
-import androidx.compose.ui.graphics.setFrom
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -78,6 +77,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +88,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.madixnexus.desktop.gfx.withSave
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.map.Ground
@@ -106,6 +105,12 @@ import com.madixnexus.desktop.core.map.mercY
 import com.madixnexus.desktop.core.map.metersPerPx
 import com.madixnexus.desktop.core.map.worldPx
 import com.madixnexus.desktop.data.with
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.RectF
+import com.madixnexus.desktop.gfx.asBitmap
+import com.madixnexus.desktop.gfx.flat
+import com.madixnexus.desktop.gfx.nativeCanvas
+import com.madixnexus.desktop.gfx.withSave
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.glass
@@ -114,9 +119,6 @@ import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -125,6 +127,11 @@ import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** ميل الخريطة ثلاثية الأبعاد واتجاهها، ويبقيان عند العودة للصفحة. [open] ما اختاره المستخدم */
 @Stable
@@ -431,7 +438,7 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
         drawRect(back)
         // قراءة الإصدار تعيد الرسم حين تصل بلاطة
         if (tiles.version >= 0) drawGround(tiles, base, v, space.cells(), filter)
-        val plane = Matrix().apply { setFrom(com.madixnexus.desktop.gfx.Matrix().apply { setValues(v.matrix()) }) }
+        val plane = flat(v.matrix())
 
         // ما يستلقي على الأرض: دقة الموقع الحالي، والروابط، وحلقات المواقع
         withTransform({ transform(plane) }) {
@@ -564,9 +571,9 @@ private fun DrawScope.drawGround(tiles: TileStore, base: MapBase, view: Tilt, ce
     val canvas = target.nativeCanvas
     // بلا تنعيم للحواف: تلتقي البلاطات المتجاورة على الخط نفسه فلا يظهر بينها خيط
     val brush = Paint(Paint.FILTER_BITMAP_FLAG)
-    val tint = filter?.asAndroidColorFilter()
+    val tint = filter?.asSkiaColorFilter()
     fun put(img: ImageBitmap, src: com.madixnexus.desktop.gfx.Rect?, left: Double, top: Double, size: Double) {
-        canvas.drawBitmap(img.asAndroidBitmap(), src, RectF((left - 0.5).toFloat(), (top - 0.5).toFloat(), (left + size + 0.5).toFloat(), (top + size + 0.5).toFloat()), brush)
+        canvas.drawBitmap(img.asBitmap(), src, RectF((left - 0.5).toFloat(), (top - 0.5).toFloat(), (left + size + 0.5).toFloat(), (top + size + 0.5).toFloat()), brush)
     }
     canvas.withSave {
         concat(com.madixnexus.desktop.gfx.Matrix().apply { setValues(view.matrix()) })

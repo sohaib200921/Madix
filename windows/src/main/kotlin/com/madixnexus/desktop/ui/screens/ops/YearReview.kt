@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.ops
 
-import com.madixnexus.desktop.ui.brand.brandMark
-import com.madixnexus.desktop.gfx.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -36,20 +34,23 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.madixnexus.desktop.core.os.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.YearReview
+import com.madixnexus.desktop.data.body
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.asBitmap
+import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.ui.LocalApp
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.Fact
 import com.madixnexus.desktop.ui.components.Facts
 import com.madixnexus.desktop.ui.components.Glass
@@ -61,7 +62,9 @@ import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.l
 import com.madixnexus.desktop.ui.rememberParamLoader
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** ملخص السنة: لوحة بأرقام العام تُشارَك صورة، وتفاصيل أقوى الشهور والباقات والأبراج */
@@ -84,7 +87,7 @@ fun YearReviewScreen(year: Int?) {
         actions = {
             if (load.data != null) RoundIcon(Lucide.ImagePlus, {
                 scope.launch {
-                    val _ = runCatching { Share.png(context, "year-${load.data?.year}", framed(layer.toImageBitmap().asAndroidBitmap(), c.bg.toArgb())) }
+                    val _ = runCatching { Share.png(context, "year-${load.data?.year}", framed(layer.toImageBitmap().asBitmap(), c.bg.toArgb()).asImageBitmap()) }
                 }
             }, tint = c.accent, label = "مشاركة الصورة")
         },

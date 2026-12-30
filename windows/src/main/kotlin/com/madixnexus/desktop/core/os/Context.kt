@@ -2,7 +2,9 @@ package com.madixnexus.desktop.core.os
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.window.WindowState
+import java.awt.Desktop
 import java.io.File
+import kotlinx.coroutines.flow.filter
 
 /**
  * مجلدات التطبيق على الجهاز (بديل Context في الأندرويد).
@@ -45,8 +47,33 @@ object Os {
             return listOf(os, host).filter { it.isNotBlank() }.distinct().joinToString(" · ").take(100)
         }
 
+    /** حركات ويندوز مفعّلة في إعدادات إمكانية الوصول (SPI_GETCLIENTAREAANIMATION) */
+    val animations: Boolean by lazy {
+        if (!windows) return@lazy true
+        try {
+            val on = com.sun.jna.ptr.IntByReference(1)
+            SystemParameters.INSTANCE.SystemParametersInfoW(0x1042, 0, on, 0)
+            on.value != 0
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    private interface SystemParameters : com.sun.jna.Library {
+        fun SystemParametersInfoW(action: Int, param: Int, value: com.sun.jna.ptr.IntByReference, change: Int): Boolean
+
+        companion object {
+            val INSTANCE: SystemParameters by lazy { com.sun.jna.Native.load("user32", SystemParameters::class.java) }
+        }
+    }
+
     fun uptimeMs(): Long = System.nanoTime() / 1_000_000
 }
+
+/** نص الحافظة، أو فارغ */
+fun clipboardText(): String = runCatching {
+    java.awt.Toolkit.getDefaultToolkit().systemClipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String
+}.getOrNull().orEmpty()
 
 /** ملفات الموارد داخل التطبيق (الخطوط والصور) */
 object MadixRes {

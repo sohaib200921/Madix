@@ -1,12 +1,13 @@
 package com.madixnexus.desktop.ui.shell
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,13 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph
@@ -37,12 +38,16 @@ import com.madixnexus.desktop.compat.LocalBack
 import com.madixnexus.desktop.compat.Shortcuts
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.LocalPageWidth
+import com.madixnexus.desktop.ui.components.hazy
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.SettingsR
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** أرقام بطاقة رأس القائمة وشاراتها، تُحدَّث كل نصف دقيقة */
 @Stable
@@ -75,15 +80,17 @@ class FocusMode {
 
 val LocalFocusMode = staticCompositionLocalOf { FocusMode() }
 
+/** أرقام القائمة، لمعاينات التصاميم */
+internal val LocalNavStats = staticCompositionLocalOf { NavStats() }
+
 /**
- * هيكل التطبيق على الكمبيوتر: القائمة الجانبية الدائمة على اليمين، والصفحة المفتوحة بجانبها.
+ * هيكل التطبيق على الكمبيوتر: القائمة الجانبية الزجاجية الدائمة على اليمين، والصفحة المفتوحة بجانبها، وعجلة الاختصارات فوقهما.
  * فتح صفحة من القائمة يبدأ سجلاً جديداً للرجوع (كتنقل الموقع)، وما يُفتح من داخلها يرجع بـ Esc أو زر الرجوع.
  */
 @Composable
 fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Composable () -> Unit) {
     val app = LocalApp.current
     val s by app.session.state.collectAsState()
-    val c = Theme.c
     val stats = remember { NavStats() }
     val stack by nav.currentBackStack.collectAsState()
     val pages = remember(stack) { stack.filter { it.destination !is NavGraph } }
@@ -98,16 +105,30 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
         }
     }
 
+    var quick by remember { mutableStateOf(false) }
+    var arranging by remember { mutableStateOf(false) }
+    val haze by animateFloatAsState(if (quick) 1f else 0f, tween(if (quick) 340 else 240), label = "haze")
+    // شريط التجربة يختفي ما دامت العجلة مفتوحة
+    LaunchedEffect(quick) { app.looks.covered = quick }
+    DisposableEffect(Unit) { onDispose { app.looks.covered = false } }
+
     // الرجوع خطوة داخل القسم المفتوح؛ ما فوق الصفحة (نافذة، تحديد، بحث) يسجّل رجوعه بعد هذا فيأخذه أولاً
     BackHandler(enabled = pages.size > 1) { nav.popBackStack() }
 
-    // اختصارات لوحة المفاتيح: Ctrl+K للبحث في القائمة، Alt+← للرجوع
+    // اختصارات لوحة المفاتيح: Ctrl+K للبحث في القائمة، وCtrl+J لعجلة الاختصارات، وAlt+← للرجوع
     val back = LocalBack.current
     DisposableEffect(nav) {
         Shortcuts.handler = { e ->
             when {
                 e.type != KeyEventType.KeyDown -> false
-                e.isCtrlPressed && e.key == Key.K -> runCatching { searchFocus.requestFocus() }.isSuccess
+                e.isCtrlPressed && e.key == Key.K -> {
+                    quick = false
+                    runCatching { searchFocus.requestFocus() }.isSuccess
+                }
+                e.isCtrlPressed && e.key == Key.J -> {
+                    quick = !quick
+                    true
+                }
                 e.isAltPressed && e.key == Key.DirectionLeft -> back.dispatch()
                 else -> false
             }
@@ -116,6 +137,8 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
     }
 
     // أرقام القائمة: المتصلون والتنبيهات من لوحة التحكم، وأجهزة MikroTik وسرعتها من قائمة الأجهزة
+    val fresh = remember { Channel<Unit>(Channel.CONFLATED) }
+    LaunchedEffect(app) { app.changes.collect { fresh.trySend(Unit) } }
     LaunchedEffect(s.user?.id, s.features) {
         while (true) {
             val dash = launch {
@@ -148,23 +171,51 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
             }
             dash.join()
             app.platform.refresh()
-            delay(30_000)
+            // بيع أو تعديل: الأرقام تلحق به ولا تنتظر دورها
+            val _ = withTimeoutOrNull(30_000) { fresh.receive() }
+            delay(600)
         }
     }
 
     val focus = remember { FocusMode() }
-    Row(Modifier.fillMaxSize().background(c.bg)) {
-        if (!focus.on) Sidebar(
-            groups = groups,
-            active = active,
-            stats = stats,
-            onOpen = { open(it.route) },
-            onAccount = { open(SettingsR) },
-            searchFocus = searchFocus,
+    var orb by remember { mutableStateOf(Offset.Unspecified) }
+    val c = Theme.c
+    val picks = remember(s.user, s.features, s.quick, c) { quickActions(s, c) }
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize().hazy(bare = true) { haze }) {
+            if (!focus.on) Sidebar(
+                groups = groups, active = active, stats = stats, searchFocus = searchFocus, orbOpen = quick,
+                actions = SidebarActions(open = { open(it.route) }, account = { open(SettingsR) }, quick = { quick = true }),
+                onOrbPlaced = { orb = it },
+            )
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                CompositionLocalProvider(LocalPageWidth provides maxWidth, LocalFocusMode provides focus, LocalNavStats provides stats) { content() }
+            }
+        }
+        QuickActions(
+            quick, picks, orb,
+            onOpen = { m -> nav.navigate(m.route) { launchSingleTop = true } },
+            onArrange = { quick = false; arranging = true },
+            onDismiss = { quick = false },
         )
-        if (!focus.on) Box(Modifier.width(1.dp).fillMaxHeight().background(c.stroke))
+        if (arranging) QuickSheet { arranging = false }
+    }
+}
+
+/** القائمة الجانبية وصفحة بجانبها بلا تنقل، لمعاينة تصميم: [route] الصفحة المضاءة فيها، وأرقامها آخر ما وصل */
+@Composable
+internal fun ShellStill(route: Any?, content: @Composable () -> Unit) {
+    val app = LocalApp.current
+    val s by app.session.state.collectAsState()
+    val groups = remember(s.user, s.features) { desktopNav(s) }
+    val active = remember(groups, route) { groups.flatMap { it.items }.firstOrNull { it.route == route } }
+    Row(Modifier.fillMaxSize()) {
+        Sidebar(
+            groups = groups, active = active, stats = LocalNavStats.current, searchFocus = remember { FocusRequester() },
+            actions = remember { SidebarActions(open = {}, account = {}, quick = {}) },
+        )
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-            CompositionLocalProvider(LocalPageWidth provides maxWidth, LocalFocusMode provides focus) { content() }
+            CompositionLocalProvider(LocalPageWidth provides maxWidth) { content() }
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.madixnexus.desktop.gfx
 
+import androidx.compose.ui.graphics.asComposeShader
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect as skiaComposeRenderEffect
 import androidx.compose.ui.graphics.asSkiaPath
@@ -41,6 +43,9 @@ abstract class Shader {
 
     internal fun sk(): SkShader = made ?: (local?.let { make().makeWithLocalMatrix(it) } ?: make()).also { made = it }
 }
+
+/** لفرشاة Compose */
+fun Shader.compose(): androidx.compose.ui.graphics.Shader = sk().asComposeShader()
 
 private fun gradient(colors: IntArray, stops: FloatArray?, tile: Shader.TileMode) = Gradient(
     Gradient.Colors(Array(colors.size) { org.jetbrains.skia.Color4f(colors[it]) }, stops, tile.sk, null),

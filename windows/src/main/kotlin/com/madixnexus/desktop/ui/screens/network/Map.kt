@@ -1,5 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
-import com.madixnexus.desktop.compat.BackHandler
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,7 +50,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDirection
@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.long
@@ -70,6 +71,7 @@ import com.madixnexus.desktop.core.map.mercX
 import com.madixnexus.desktop.core.map.mercY
 import com.madixnexus.desktop.core.map.tileRange
 import com.madixnexus.desktop.core.map.worldPx
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.MapData
 import com.madixnexus.desktop.data.MapHeat
 import com.madixnexus.desktop.data.MapLive
@@ -109,11 +111,14 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** مخزن البلاطات؛ تستبدله الاختبارات ببلاطات مولّدة */
 internal val LocalTiles = staticCompositionLocalOf<TileStore?> { null }
@@ -205,10 +210,10 @@ fun MapScreen(focus: String? = null, embedded: Boolean = false) {
     val solid = space.on && !flat
     LaunchedEffect(flat) { if (flat) space.drop() }
     var here by remember { mutableStateOf<MapHere?>(null) }
-    val locator = rememberLocator { at ->
-        here = MapHere(at.latitude, at.longitude, at.accuracy)
+    val locator = rememberLocator { lat, lng ->
+        here = MapHere(lat, lng, 0f)
         val z = maxOf(cam.zoom, 16f)
-        val (x, y) = stage.around(mercX(at.longitude), mercY(at.latitude), z, stage.middle)
+        val (x, y) = stage.around(mercX(lng), mercY(lat), z, stage.middle)
         stage.move { glide(x, y, z) }
     }
 

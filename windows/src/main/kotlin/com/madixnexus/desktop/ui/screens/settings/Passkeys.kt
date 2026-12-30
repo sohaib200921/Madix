@@ -25,38 +25,36 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.data.PasskeyItem
 import com.madixnexus.desktop.ui.LocalApp
-import com.madixnexus.desktop.ui.components.LocalNotice
 import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.ListRow
+import com.madixnexus.desktop.ui.components.LocalNotice
 import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.findActivity
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
-import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** الدخول ببصمة صاحب الحساب على أي هاتف له، بلا اسم مستخدم ولا كلمة مرور */
+/** الدخول عبر Windows Hello أو بمفتاح صاحب الحساب على أي جهاز له، بلا اسم مستخدم ولا كلمة مرور */
 @Composable
 fun PasskeysScreen() {
     val app = LocalApp.current
-    val context = LocalContext.current
     val notice = LocalNotice.current
     val scope = rememberCoroutineScope()
     val run = rememberRunner()
@@ -75,7 +73,7 @@ fun PasskeysScreen() {
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Seal(on)
                         Spacer(Modifier.height(20.dp))
-                        Text("بصمتك تفتح حسابك على أي هاتف لك", style = Theme.t.heading, color = c.text, textAlign = TextAlign.Center)
+                        Text("وجهك أو بصمتك أو رمز PIN يفتح حسابك", style = Theme.t.heading, color = c.text, textAlign = TextAlign.Center)
                         Spacer(Modifier.height(12.dp))
                         Tag(if (on) "مفعّل" else "غير مفعّل", if (on) c.success else c.textDim, icon = if (on) Lucide.Check else null)
                         if (supported) {
@@ -88,12 +86,12 @@ fun PasskeysScreen() {
                     }
                 }
             }
-            if (!supported) item(key = "old") { Banner(Lucide.Smartphone, "يحتاج هاتفاً بنظام أندرويد 9 أو أحدث.", c.warning) }
+            if (!supported) item(key = "old") { Banner(Lucide.Fingerprint, "يحتاج Windows Hello على ويندوز 10 أو 11.", c.warning) }
             if (on) item(key = "title") { SectionTitle("مفاتيح المرور") }
             keys.forEach { k ->
                 item(key = "k${k.id}") {
                     ListRow(
-                        k.name.ifBlank { "هاتف" }, icon = Lucide.KeyRound, tint = c.success,
+                        k.name.ifBlank { "جهاز" }, icon = Lucide.KeyRound, tint = c.success,
                         subtitle = k.lastUsedAt?.let { "آخر استخدام ${Fmt.ago(it)}" } ?: "أُضيف ${Fmt.date(k.createdAt)}",
                         meta = { if (k.synced) Tag("ينتقل مع حسابك", c.info, icon = Lucide.CloudCheck) },
                         trailing = { MiniAction(Lucide.Trash2, "حذف", c.danger) { delete = k } },
@@ -104,12 +102,11 @@ fun PasskeysScreen() {
     }
 
     if (asking) PasswordSheet("الدخول بدون كلمة مرور", { asking = false }) { pass, done ->
-        val activity = context.findActivity() ?: return@PasswordSheet done("تعذّر فتح نافذة الهاتف.")
         scope.launch {
             try {
-                if (app.auth.passkeyCreate(activity, pass)) {
+                if (app.auth.passkeyCreate(pass)) {
                     asking = false
-                    notice.show("تم. ادخل ببصمتك على أي هاتف لك.")
+                    notice.show("تم. ادخل عبر Windows Hello من صفحة الدخول.")
                     loader.refresh(silent = true)
                 } else done("")
             } catch (e: CancellationException) {

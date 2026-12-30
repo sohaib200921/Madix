@@ -2,19 +2,19 @@ package com.madixnexus.desktop.core.store
 
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.AppJson
-import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.UserInfo
+import com.madixnexus.desktop.ui.components.Grid
 import java.time.ZoneOffset
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 
@@ -317,7 +317,7 @@ class SessionStore(context: Context, private val vault: Vault) {
 
     /** آخر ما وصل هذا الهاتف من إشعارات الحساب [owner]، أو null إن لم يبدأ */
     suspend fun pushCursor(owner: String): String? =
-        context.prefs.data.first()[K.pushCursor]?.takeIf { it.substringBefore('\n') == owner }?.substringAfter('\n')
+        prefs[K.pushCursor]?.takeIf { it.substringBefore('\n') == owner }?.substringAfter('\n')
 
     suspend fun setPushCursor(owner: String, cursor: String) = edit { it[K.pushCursor] = "$owner\n$cursor" }
 

@@ -1,7 +1,9 @@
 package com.madixnexus.desktop.ui.shell
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.madixnexus.desktop.core.map.Spot
 import com.madixnexus.desktop.core.store.Session
+import com.madixnexus.desktop.ui.components.searchNorm
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.AccountsR
 import com.madixnexus.desktop.ui.nav.AlertsR
@@ -70,6 +72,8 @@ import com.madixnexus.desktop.ui.nav.TelegramR
 import com.madixnexus.desktop.ui.nav.TunnelsR
 import com.madixnexus.desktop.ui.nav.UsageR
 import com.madixnexus.desktop.ui.nav.WhatIfR
+import kotlinx.coroutines.flow.filter
+import kotlinx.serialization.json.add
 
 /**
  * صفحة في القائمة الجانبية. [badge] مفتاح عدّاد: down (أجهزة منقطعة)، online (المتصلون)،
@@ -225,7 +229,7 @@ fun startRoute(groups: List<NavGroup>): Any = groups.firstNotNullOfOrNull { it.i
 internal fun navFilter(groups: List<NavGroup>, words: List<String>): List<NavGroup> =
     if (words.isEmpty()) groups
     else groups.mapNotNull { g ->
-        val gn = menuNorm(g.title.orEmpty())
-        g.items.filter { m -> "${menuNorm(m.label)} ${menuNorm(m.keys)} $gn".let { hay -> words.all { it in hay } } }
+        val gn = searchNorm(g.title.orEmpty())
+        g.items.filter { m -> "${searchNorm(m.label)} ${searchNorm(m.keys)} $gn".let { hay -> words.all { it in hay } } }
             .takeIf { it.isNotEmpty() }?.let { g.copy(items = it) }
     }

@@ -31,11 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shape
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,11 +38,13 @@ import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.CardRow
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.SaleRow
 import com.madixnexus.desktop.data.SalesPage
 import com.madixnexus.desktop.data.SalesSummary
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
@@ -98,8 +95,7 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.CardItem
 import com.madixnexus.desktop.ui.screens.more.modulesFor
-import com.madixnexus.desktop.ui.theme.Brand
-import com.madixnexus.desktop.ui.shell.dockClearance
+import com.madixnexus.desktop.ui.screens.subs.tint
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import kotlinx.coroutines.flow.filter

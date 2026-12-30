@@ -3,7 +3,6 @@ package com.madixnexus.desktop.ui.screens.designs
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -16,21 +15,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
@@ -38,12 +32,12 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,11 +63,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.core.store.MenuStyle
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.ThemeMode
+import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
@@ -82,7 +75,7 @@ import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
-import com.madixnexus.desktop.ui.components.Pane
+import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Segmented
@@ -90,18 +83,16 @@ import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
-import com.madixnexus.desktop.ui.components.edgeToEdge
-import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.black
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.sideScroll
-import com.madixnexus.desktop.ui.components.trough
 import com.madixnexus.desktop.ui.icons.Lucide
-import com.madixnexus.desktop.ui.nav.MainR
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.screens.settings.Mock
 import com.madixnexus.desktop.ui.screens.settings.Section
 import com.madixnexus.desktop.ui.screens.settings.Swatch
-import com.madixnexus.desktop.ui.shell.Tab
-import com.madixnexus.desktop.ui.shell.tabsFor
+import com.madixnexus.desktop.ui.shell.desktopNav
+import com.madixnexus.desktop.ui.shell.startRoute
 import com.madixnexus.desktop.ui.theme.Design
 import com.madixnexus.desktop.ui.theme.Designs
 import com.madixnexus.desktop.ui.theme.Theme
@@ -111,17 +102,18 @@ import com.madixnexus.desktop.ui.theme.modeFor
 import com.madixnexus.desktop.ui.theme.modeWith
 import com.madixnexus.desktop.ui.theme.newDesigns
 import com.madixnexus.desktop.ui.theme.nightDesign
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
-// مكتبة التصاميم: كل تصميم على هاتف حيّ ببيانات المستخدم، وتجربته على التطبيق كله، واعتماده لوضع أو للوضعين
+// مكتبة التصاميم: كل تصميم على نافذة حيّة ببيانات المستخدم، وتجربته على التطبيق كله، واعتماده لوضع أو للوضعين
 // ---------------------------------------------------------------------
 
-/** ما بين أول الشاشة وأسفلها من غير الهاتف: الشريط العلوي، والأزرار، واسم التصميم وما حوله */
+/** ما بين أول الشاشة وأسفلها من غير المعاينة: الشريط العلوي، والأزرار، واسم التصميم وما حوله */
 private val Around = 66.dp + 96.dp + 212.dp
 
 /** المعاينة تنتظر اكتمال حركة فتح الصفحة، والمجاورة بعدها */
@@ -143,10 +135,9 @@ fun DesignsScreen() {
     val systemDark = isSystemInDarkTheme()
     val darkNow = s.theme.isDark(systemDark)
 
-    val tabs = remember(s.user) { tabsFor(s) }
-    val menu = s.menu == MenuStyle.Drawer && tabs.size > 1
-    var tabName by rememberSaveable { mutableStateOf(tabs.first().name) }
-    val tab = tabs.firstOrNull { it.name == tabName } ?: tabs.first()
+    val pages = remember(s.user) { previewPages(s) }
+    var pageName by rememberSaveable { mutableStateOf(pages.firstOrNull()?.name.orEmpty()) }
+    val page = pages.firstOrNull { it.name == pageName } ?: pages.firstOrNull()
     var dark by rememberSaveable { mutableStateOf(trial?.dark ?: darkNow) }
 
     var liked by rememberSaveable { mutableStateOf(false) }
@@ -179,9 +170,9 @@ fun DesignsScreen() {
         notice.show("تم اعتماد ${design.name}${if (both) "" else if (day) " للوضع الفاتح" else " للوضع الداكن"}.", action = "تراجع") { undo() }
     }
 
-    val phone = phoneScale()
+    val size = deskScale()
     Screen(
-        "مكتبة التصاميم", largeTitle = false, spacing = 12.dp, bottomPadding = 130.dp,
+        "مكتبة التصاميم", largeTitle = false, spacing = 14.dp, bottomPadding = 120.dp,
         actions = {
             if (favourites.isNotEmpty()) {
                 val on = liked
@@ -204,24 +195,22 @@ fun DesignsScreen() {
                         if (trying) app.looks.stop(from())
                         else {
                             app.looks.start(shown, dark, from())
-                            nav.popBackStack(MainR, inclusive = false)
+                            nav.navigate(startRoute(desktopNav(s))) { popUpTo(nav.graph.id) { inclusive = true }; launchSingleTop = true }
                         }
                     },
-                    Modifier.weight(1f), icon = if (trying) Lucide.X else Lucide.Smartphone, tone = Tone.Neutral,
+                    Modifier.weight(1f), icon = if (trying) Lucide.X else Lucide.Monitor, tone = Tone.Neutral,
                 )
             }
         },
     ) {
-        item(key = "phones") {
-            Phones(pager, list, Showing(tab, s.modeFor(dark)), tabs, menu, s, phone) { i -> scope.launch { pager.animateScrollToPage(i) } }
+        item(key = "desks") {
+            Desks(pager, list, Showing(page, s.modeFor(dark)), s, size) { i -> scope.launch { pager.animateScrollToPage(i) } }
         }
         if (list.size > 1) item(key = "strip") { Strip(list, shown, dark) { i -> scope.launch { pager.animateScrollToPage(i) } } }
         item(key = "name") {
             Name(shown, s, fresh = shown.key in fresh, trying = trial?.design == shown) { on -> scope.launch { app.session.setDesignFav(shown.key, on) } }
         }
-        item(key = "tabs") {
-            Segmented(tabs.map { if (menu && it == Tab.More) "القائمة" else it.label }, tabs.indexOf(tab), { tabName = tabs[it].name })
-        }
+        if (pages.size > 1) item(key = "pages") { Segmented(pages.map { it.label }, pages.indexOf(page), { pageName = pages[it].name }) }
         item(key = "look") {
             Section("المظهر") {
                 Segmented(
@@ -251,49 +240,60 @@ fun DesignsScreen() {
 
 private val Modes = listOf(ThemeMode.Light to "فاتح", ThemeMode.Dark to "داكن", ThemeMode.Black to "أسود", ThemeMode.System to "تلقائي")
 
-/** نسبة تصغير الشاشة: الهاتف كله وأزراره معاً في أول الصفحة */
+/** نسبة تصغير النافذة: المعاينة كلها وأزرارها معاً في أول الصفحة، وجاراها يظهر منهما طرف */
 @Composable
-private fun phoneScale(): Float {
-    val screen = LocalWindowInfo.current.containerSize
-    val bars = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+private fun deskScale(): Float {
+    val window = LocalWindowInfo.current.containerSize
+    val page = LocalPageWidth.current
     return with(LocalDensity.current) {
-        val height = screen.height.toDp()
-        minOf((height - bars - Around).coerceIn(290.dp, 640.dp) / height, 0.72f, 560.dp / screen.width.toDp())
+        val width = window.width.toDp()
+        val height = window.height.toDp()
+        minOf((height - Around).coerceAtLeast(250.dp) / height, (if (page == Dp.Unspecified) width else page).let { it - 150.dp } / width, 0.72f)
     }
 }
 
-/** الهواتف جنباً إلى جنب: المختار في الوسط بحجمه، وجاراه أصغر وأبهت */
+/** النوافذ جنباً إلى جنب: المختارة في الوسط بحجمها، وجارتاها أصغر وأبهت */
 @Composable
-private fun Phones(pager: PagerState, list: List<Design>, showing: Showing, tabs: List<Tab>, menu: Boolean, s: Session, scale: Float, onPick: (Int) -> Unit) {
-    val screen = LocalWindowInfo.current.containerSize
-    val (width, height) = with(LocalDensity.current) { screen.width.toDp() * scale + Bezel * 2 to screen.height.toDp() * scale + Bezel * 2 }
-    val side = with(LocalDensity.current) { ((screen.width.toDp() - width) / 2).coerceAtLeast(16.dp) }
+private fun Desks(pager: PagerState, list: List<Design>, showing: Showing, s: Session, scale: Float, onPick: (Int) -> Unit) {
+    val window = LocalWindowInfo.current.containerSize
+    val (width, height) = with(LocalDensity.current) { window.width.toDp() * scale + Bezel * 2 to window.height.toDp() * scale + Bezel * 2 + TitleHeight }
     val ground = Theme.c.bg
-    HorizontalPager(
-        pager, Modifier.edgeToEdge().fillMaxWidth().height(height + 28.dp),
-        contentPadding = PaddingValues(start = side, end = side, top = 4.dp), pageSize = PageSize.Fixed(width), pageSpacing = 20.dp,
-        verticalAlignment = Alignment.Top,
-        // قائمة المفضلة قد تقصر قبل أن يعلم العارض بعددها الجديد
-        key = { list.getOrNull(it)?.key ?: it },
-    ) { i ->
-        val design = list.getOrNull(i) ?: return@HorizontalPager
-        var live by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            delay(if (i == pager.currentPage) FirstLive else NextLive)
-            live = true
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val side = ((maxWidth - width) / 2).coerceAtLeast(16.dp)
+        HorizontalPager(
+            pager, Modifier.fillMaxWidth().height(height + 30.dp),
+            contentPadding = PaddingValues(start = side, end = side, top = 4.dp), pageSize = PageSize.Fixed(width), pageSpacing = 22.dp,
+            verticalAlignment = Alignment.Top,
+            // قائمة المفضلة قد تقصر قبل أن يعلم العارض بعددها الجديد
+            key = { list.getOrNull(it)?.key ?: it },
+        ) { i ->
+            val design = list.getOrNull(i) ?: return@HorizontalPager
+            var live by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                delay(if (i == pager.currentPage) FirstLive else NextLive)
+                live = true
+            }
+            val away = { ((pager.currentPage - i) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f) }
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val k = 1f - 0.09f * away()
+                        scaleX = k
+                        scaleY = k
+                    }
+                    .clickable(interactionSource = null, indication = null, enabled = i != pager.currentPage) { onPick(i) },
+            ) {
+                DesignWindow(design, showing, s.network, scale, live)
+                Box(Modifier.matchParentSize().drawBehind { drawRoundRect(ground, cornerRadius = CornerRadius(WindowCorner.toPx()), alpha = 0.42f * away()) })
+            }
         }
-        val away = { ((pager.currentPage - i) + pager.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f) }
-        Box(
-            Modifier
-                .graphicsLayer {
-                    val k = 1f - 0.09f * away()
-                    scaleX = k
-                    scaleY = k
-                }
-                .clickable(interactionSource = null, indication = null, enabled = i != pager.currentPage) { onPick(i) },
-        ) {
-            DesignPhone(design, showing, tabs, menu, s.network, scale, live)
-            Box(Modifier.matchParentSize().drawBehind { drawRoundRect(ground, cornerRadius = CornerRadius(35.dp.toPx()), alpha = 0.42f * away()) })
+        // سهمان على الطرفين: الفأرة لا تسحب
+        if (list.size > 1) {
+            val at = pager.currentPage
+            Row(Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 4.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                if (at > 0) RoundIcon(Lucide.ChevronRight, { onPick(at - 1) }, label = "السابق") else Spacer(Modifier.width(1.dp))
+                if (at < list.lastIndex) RoundIcon(Lucide.ChevronLeft, { onPick(at + 1) }, label = "التالي")
+            }
         }
     }
 }
