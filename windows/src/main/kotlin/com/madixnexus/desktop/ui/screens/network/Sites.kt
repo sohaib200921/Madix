@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +29,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.long
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.IdName
@@ -41,6 +37,7 @@ import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.SiteLink
 import com.madixnexus.desktop.data.SiteRow
 import com.madixnexus.desktop.data.SitesList
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
@@ -50,12 +47,15 @@ import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.Figures
 import com.madixnexus.desktop.ui.components.FilterChips
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.InfoRow
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocationFields
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -70,6 +70,7 @@ import com.madixnexus.desktop.ui.components.coord
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.InventoryUnitR
 import com.madixnexus.desktop.ui.nav.MapR
@@ -124,8 +125,8 @@ fun SitesScreen() {
     Screen(
         "الأبراج والمواقع", refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            RoundIcon(Lucide.Map, { nav.navigate(MapR()) })
-            if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { nav.navigate(SiteFormR()) }, tint = c.primary)
+            RoundIcon(Lucide.Map, { nav.navigate(MapR()) }, label = "الخريطة")
+            if (load.data?.canManage == true) RoundIcon(Lucide.Plus, { nav.navigate(SiteFormR()) }, tint = c.primary, label = "إضافة")
         },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 110.dp) { d ->
@@ -157,7 +158,7 @@ private fun SiteCard(s: SiteRow, typeLabel: String, onClick: () -> Unit) {
     val tint = siteTint(s.type)
     LiveRow(
         s.name, siteIcon(s.type), tint, mono = false,
-        subtitle = listOfNotNull(s.area, s.address).joinToString(" · ").ifBlank { null },
+        subtitle = listOfNotNull(s.area, s.address).dots().ifBlank { null },
         onClick = onClick,
         tags = {
             Tag(typeLabel, tint)
@@ -194,9 +195,9 @@ fun SiteScreen(id: Long) {
     val d0 = load.data
     Screen(
         d0?.site?.name ?: "الموقع",
-        subtitle = d0?.let { d -> listOfNotNull(label(d.types, d.site.type), d.site.area).joinToString(" · ") },
+        subtitle = d0?.let { d -> listOfNotNull(label(d.types, d.site.type), d.site.area).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (d0?.canManage == true) RoundIcon(Lucide.Pencil, { nav.navigate(SiteFormR(id)) }) },
+        actions = { if (d0?.canManage == true) RoundIcon(Lucide.Pencil, { nav.navigate(SiteFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 130.dp) { d ->
             val site = d.site
@@ -204,13 +205,11 @@ fun SiteScreen(id: Long) {
                 val tint = siteTint(site.type)
                 Glass(Modifier.fillMaxWidth(), tint = tint) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                            Icon(siteIcon(site.type), null, tint = tint, modifier = Modifier.size(24.dp))
-                        }
+                        IconOrb(siteIcon(site.type), tint, size = 44.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(site.name, style = Theme.t.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(label(d.types, site.type), site.area).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                            Text(listOfNotNull(label(d.types, site.type), site.area).dots(), style = Theme.t.caption, color = c.textDim)
                         }
                     }
                     Spacer(Modifier.height(12.dp))
@@ -221,7 +220,7 @@ fun SiteScreen(id: Long) {
                     if (lat != null && lng != null) {
                         InfoRow("الإحداثيات", Fmt.ltr("${coord(lat)}, ${coord(lng)}"), mono = true, onClick = { copy("${coord(lat)},${coord(lng)}") })
                         Spacer(Modifier.height(8.dp))
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (s.has("map")) ActionChip("الخريطة", Lucide.Map, { nav.navigate(MapR("site:$id")) }, tint = c.accent)
                             ActionChip("الاتجاهات", Lucide.ExternalLink, { Launch.map(context, lat, lng, site.name) }, tint = c.info)
                             if (s.can("maintenance.manage") && s.has("maintenance")) ActionChip("مهمة صيانة", Lucide.Wrench, { nav.navigate(TaskFormR(site = id)) }, tint = c.violet)
@@ -244,6 +243,7 @@ fun SiteScreen(id: Long) {
                         Triple(Lucide.Box, "القطع المركّبة", site.units to c.info),
                         Triple(Lucide.Waypoints, "الروابط", site.links to c.violet),
                     ),
+                    even = true,
                 ) { (icon, text, v), m -> StatTile(icon, text, Fmt.int(v.first), v.second, m) }
             }
             if (d.routers.isNotEmpty()) {
@@ -278,7 +278,7 @@ fun SiteScreen(id: Long) {
                         actions = if (d.canManage) ({ MiniAction(Lucide.Trash2, "حذف", c.danger) { removeLink = l } }) else null,
                         tags = {
                             Tag(label(d.linkTypes, l.type), linkTint(l.type), icon = linkIcon(l.type))
-                            l.capacity?.let { Tag(it, c.accent, icon = Lucide.Gauge) }
+                            l.capacity?.takeIf { it.isNotBlank() }?.let { Tag(Fmt.iso(it), c.accent, icon = Lucide.Gauge) }
                         },
                     )
                 }
@@ -290,7 +290,7 @@ fun SiteScreen(id: Long) {
                         val st = Status.subscriber(c, x.status)
                         LiveRow(
                             x.name, Lucide.User, st.color, mono = false,
-                            subtitle = listOfNotNull(x.phone, x.plan.ifBlank { null }).joinToString(" · "),
+                            subtitle = listOfNotNull(x.phone, x.plan.ifBlank { null }).dots(),
                             onClick = { nav.navigate(SubscriberR(x.id)) },
                             tags = {
                                 Tag(st.label, st.color)
@@ -306,7 +306,7 @@ fun SiteScreen(id: Long) {
                     item(key = "u${u.id}") {
                         LiveRow(
                             u.item, Lucide.Box, c.info, mono = false,
-                            subtitle = listOfNotNull(u.serial, u.mac).joinToString(" · "),
+                            subtitle = listOfNotNull(u.serial, u.mac).dots(),
                             onClick = { nav.navigate(InventoryUnitR(u.id)) },
                         )
                     }
@@ -327,13 +327,13 @@ fun SiteScreen(id: Long) {
     }
 
     if (delete) {
-        Confirm("حذف الموقع ${d0?.site?.name.orEmpty()}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { delete = false }) {
+        Confirm("حذف الموقع ${Fmt.iso(d0?.site?.name.orEmpty())}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { delete = false }) {
             delete = false
             run.run("delete", onDone = { app.changed(); nav.popBackStack() }) { app.repo.siteDelete(id) }
         }
     }
     removeLink?.let { l ->
-        Confirm("حذف الرابط مع ${l.other}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { removeLink = null }) {
+        Confirm("حذف الرابط مع ${Fmt.iso(l.other)}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { removeLink = null }) {
             removeLink = null
             run.run("unlink", onDone = { app.changed(); loader.refresh(silent = true) }) { app.repo.siteLinkDelete(l.id) }
         }
@@ -423,8 +423,9 @@ class SiteFormModel : ViewModel() {
 
 private data class SiteFormLoad(val list: SitesList, val site: SiteRow?)
 
+/** [lat] و[lng] مكان اختاره المستخدم على الخريطة، فيعود إليها بعد الحفظ والموقع الجديد مختار */
 @Composable
-fun SiteFormScreen(id: Long?) {
+fun SiteFormScreen(id: Long?, lat: String? = null, lng: String? = null) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val run = rememberRunner()
@@ -442,14 +443,20 @@ fun SiteFormScreen(id: Long?) {
         val d = load.data ?: return@LaunchedEffect
         if (vm.ready) return@LaunchedEffect
         vm.ready = true
-        d.site?.let { vm.fill(it) }
+        d.site?.let { vm.fill(it) } ?: run {
+            lat?.let { vm.lat = it }
+            lng?.let { vm.lng = it }
+        }
     }
 
     fun save() {
         run.run("save", onDone = { r ->
             app.changed()
             val newId = r.newId ?: r.raw.long("id")
-            if (id == null && newId != null) nav.navigate(SiteR(newId)) { popUpTo<SiteFormR> { inclusive = true } } else nav.popBackStack()
+            if (lat != null && newId != null) {
+                nav.previousBackStackEntry?.savedStateHandle?.set(MAP_PICK, "site:$newId")
+                nav.popBackStack()
+            } else if (id == null && newId != null) nav.navigate(SiteR(newId)) { popUpTo<SiteFormR> { inclusive = true } } else nav.popBackStack()
         }) { app.repo.siteSave(id, vm.body()) }
     }
 

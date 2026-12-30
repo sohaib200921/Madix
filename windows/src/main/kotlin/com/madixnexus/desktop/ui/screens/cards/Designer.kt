@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +72,7 @@ import com.madixnexus.desktop.core.CardSheet
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.CardDesign
 import com.madixnexus.desktop.data.CardElement
@@ -98,15 +98,21 @@ import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Stepper
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.serializer
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
@@ -163,20 +169,6 @@ private val TemplateSaver = Saver<PrintTemplate, String>(
     save = { AppJson.encodeToString(PrintTemplate.serializer(), it) },
     restore = { runCatching { AppJson.decodeFromString(PrintTemplate.serializer(), it) }.getOrNull() },
 )
-
-/** أرقام عربية مكتوبة من لوحة المفاتيح تُقرأ كأرقام */
-private fun latin(s: String): String = buildString {
-    s.forEach { ch ->
-        append(
-            when (ch) {
-                in '٠'..'٩' -> '0' + (ch - '٠')
-                in '۰'..'۹' -> '0' + (ch - '۰')
-                '٫', ',' -> '.'
-                else -> ch
-            },
-        )
-    }
-}
 
 private fun plain(v: Double): String = BigDecimal(v).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
 
@@ -338,10 +330,10 @@ private fun Designer(info: PrintInfo, original: PrintTemplate, title: String) {
         actions = {
             RoundIcon(Lucide.Undo2, {
                 undo.removeLastOrNull()?.let { d -> redo.add(t.design); t = t.copy(design = d) }
-            }, tint = if (undo.isEmpty()) c.textFaint else c.text)
+            }, tint = if (undo.isEmpty()) c.textFaint else c.text, label = "تراجع")
             RoundIcon(Lucide.Redo2, {
                 redo.removeLastOrNull()?.let { d -> undo.add(t.design); t = t.copy(design = d) }
-            }, tint = if (redo.isEmpty()) c.textFaint else c.text)
+            }, tint = if (redo.isEmpty()) c.textFaint else c.text, label = "إعادة")
         },
         bottomBar = {
             ActionBar {
@@ -359,7 +351,7 @@ private fun Designer(info: PrintInfo, original: PrintTemplate, title: String) {
         }
         item(key = "palette") {
             Panel(Lucide.Plus, "إضافة عنصر") {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Presets.forEach { p -> ActionChip(p.label, p.icon, { add(p) }) }
                 }
             }
@@ -573,8 +565,7 @@ private fun StageToggle(text: String, icon: ImageVector, on: Boolean, onClick: (
     val c = Theme.c
     val tint = if (on) c.primary else c.textDim
     Row(
-        Modifier.clip(ChipShape).background(if (on) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.3f) else c.stroke, ChipShape)
+        Modifier.choice(on, shape = ChipShape)
             .semantics { role = Role.Switch; toggleableState = ToggleableState(on) }
             .pressable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -601,9 +592,9 @@ private fun ElementPanel(
     val c = Theme.c
     val (icon, name) = kindOf(el)
     Panel(icon, name, trailing = {
-        RoundIcon(Lucide.CopyPlus, onDuplicate, tint = c.info, size = 36.dp)
+        RoundIcon(Lucide.CopyPlus, onDuplicate, tint = c.info, size = 36.dp, label = "تكرار")
         Spacer(Modifier.width(6.dp))
-        RoundIcon(Lucide.Trash2, onDelete, tint = c.danger, size = 36.dp)
+        RoundIcon(Lucide.Trash2, onDelete, tint = c.danger, size = 36.dp, label = "حذف")
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("الموضع الأفقي %", el.x, { onChange(el.copy(x = it)) }, Modifier.weight(1f), -50.0, 150.0)
@@ -634,7 +625,7 @@ private fun ElementPanel(
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("مقاس الكرت ${Fmt.num(t.cardWidth)} × ${Fmt.num(t.cardHeight)} مم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
+        Text("مقاس الكرت ${Fmt.size(t.cardWidth, t.cardHeight)} مم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -671,7 +662,7 @@ private fun TextProps(el: CardElement, info: PrintInfo, onChange: (CardElement) 
 /** إدراج متغير من بيانات الكرت في النص */
 @Composable
 private fun Variables(info: PrintInfo, onInsert: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         info.fields.forEach { f -> ActionChip(f.label, Lucide.Plus, { onInsert(f.key) }, tint = Theme.c.info) }
     }
 }
@@ -708,11 +699,11 @@ private fun LayersPanel(d: CardDesign, info: PrintInfo, selected: String?, onSel
                 val on = el.id == selected
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) c.primary.copy(alpha = 0.10f) else Color.Transparent)
+                        .background(if (on) c.wash(c.primary, chip = true) else Color.Transparent)
                         .pressable(haptic = false) { onSelect(el.id) }.padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(kindOf(el).first, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(17.dp))
+                    Icon(kindOf(el).first, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(layerName(el, info), style = Theme.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     LayerButton(Lucide.ArrowUp, i > 0) { onShift(el.id, true) }
@@ -744,7 +735,7 @@ private fun CardPanel(s: CardStyle, images: Map<String, Bitmap>, uploading: Bool
                 Image(bmp.asImageBitmap(), null, Modifier.size(64.dp, 40.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
             }
             Button(if (s.image == null) "اختيار صورة" else "تغيير", onPick, Modifier.weight(1f), icon = Lucide.ImagePlus, tone = Tone.Neutral, loading = uploading)
-            if (s.image != null) RoundIcon(Lucide.Trash2, { onChange(s.copy(image = null)) }, tint = c.danger, size = 54.dp)
+            if (s.image != null) RoundIcon(Lucide.Trash2, { onChange(s.copy(image = null)) }, tint = c.danger, size = 54.dp, label = "حذف الصورة")
         }
         Spacer(Modifier.height(12.dp))
         NumField("زوايا الكرت (مم)", s.radius, { onChange(s.copy(radius = it)) }, Modifier.fillMaxWidth(), 0.0, 20.0)
@@ -814,7 +805,7 @@ private fun PaperPanel(t: PrintTemplate, info: PrintInfo, onChange: (PrintTempla
         Spacer(Modifier.height(12.dp))
         val small = t.cardWidth < 10 || t.cardHeight < 8
         Text(
-            "مقاس الكرت ${Fmt.num(t.cardWidth)} × ${Fmt.num(t.cardHeight)} مم · ${Fmt.int(t.perPage)} كرت في الصفحة" + if (small) " · المقاس صغير جداً" else "",
+            "مقاس الكرت ${Fmt.size(t.cardWidth, t.cardHeight)} مم · ${Fmt.int(t.perPage)} كرت في الصفحة" + if (small) " · المقاس صغير جداً" else "",
             style = Theme.t.caption, color = if (small) c.danger else c.textDim,
         )
     }
@@ -848,11 +839,11 @@ private fun PagePreview(t: PrintTemplate, info: PrintInfo, images: Map<String, B
 @Composable
 private fun NumField(label: String, value: Double, onChange: (Double) -> Unit, modifier: Modifier = Modifier, min: Double = 0.0, max: Double = 1000.0) {
     var text by remember { mutableStateOf(plain(value)) }
-    LaunchedEffect(value) { if (latin(text).toDoubleOrNull()?.let { abs(it - value) < 1e-6 } != true) text = plain(value) }
+    LaunchedEffect(value) { if (text.toDoubleOrNull()?.let { abs(it - value) < 1e-6 } != true) text = plain(value) }
     Field(
         text,
         { v ->
-            val clean = latin(v).filter { it.isDigit() || it == '.' || it == '-' }.take(8)
+            val clean = v.latin().replace(',', '.').filter { it.isDigit() || it == '.' || it == '-' }.take(8)
             text = clean
             clean.toDoubleOrNull()?.let { onChange(it.coerceIn(min, max)) }
         },
@@ -869,7 +860,7 @@ private fun ColorPick(label: String, value: String, onChange: (String) -> Unit) 
         Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Row(
-                Modifier.weight(1f).height(54.dp).horizontalScroll(rememberScrollState()),
+                Modifier.weight(1f).height(54.dp).sideScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 InkSwatches.forEach { s ->
@@ -885,7 +876,7 @@ private fun ColorPick(label: String, value: String, onChange: (String) -> Unit) 
             Field(
                 hex,
                 { v ->
-                    val clean = "#" + latin(v).filter { it.isLetterOrDigit() }.take(6)
+                    val clean = "#" + v.latin().filter { it.isLetterOrDigit() }.take(6)
                     hex = clean
                     if (Regex("^#[0-9a-fA-F]{6}$").matches(clean)) onChange(clean.lowercase())
                 },

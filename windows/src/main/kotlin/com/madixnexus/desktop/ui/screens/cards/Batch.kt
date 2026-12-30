@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.BatchCard
 import com.madixnexus.desktop.data.BatchDetail
 import com.madixnexus.desktop.data.BatchInfo
@@ -97,11 +98,11 @@ fun BatchScreen(id: Long) {
 
     Screen(
         b?.name ?: "الدفعة",
-        subtitle = b?.let { listOfNotNull(it.category, Fmt.money(it.price, currency), it.createdAt?.let { t -> Fmt.date(t) }, it.employee).joinToString(" · ") },
+        subtitle = b?.let { listOfNotNull(it.category, Fmt.money(it.price, currency), it.createdAt?.let { t -> Fmt.date(t) }, it.employee).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (d?.can?.export == true) RoundIcon(Lucide.FileSpreadsheet, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            if (d?.can?.print == true && b != null) RoundIcon(Lucide.Printer, { nav.navigate(PrintR(batch = id, title = b.name)) }, tint = c.primary)
+            if (d?.can?.export == true) RoundIcon(Lucide.FileSpreadsheet, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (d?.can?.print == true && b != null) RoundIcon(Lucide.Printer, { nav.navigate(PrintR(batch = id, title = b.name)) }, tint = c.primary, label = "طباعة")
         },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { data ->
@@ -158,7 +159,7 @@ private fun StatsGrid(st: BatchStats) {
         Triple(Lucide.Activity, "المستخدمة", Fmt.int(st.active + st.ended)) to (c.success to "نشطة ${Fmt.int(st.active)} · منتهية ${Fmt.int(st.ended)}"),
         Triple(Lucide.Printer, "المطبوعة", Fmt.int(st.printed)) to (c.info to "أرقام مختصرة ${Fmt.int(st.shortCodes)}"),
     )
-    Grid(tiles) { (t, tone), m -> StatTile(t.first, t.second, t.third, tone.first, m, foot = tone.second) }
+    Grid(tiles, even = true) { (t, tone), m -> StatTile(t.first, t.second, t.third, tone.first, m, foot = tone.second) }
 }
 
 @Composable
@@ -170,9 +171,9 @@ private fun SamplePanel(cards: List<BatchCard>, onOpen: (Long) -> Unit) {
             val st = Status.card(c, k.status, k.disabled)
             Row(Modifier.fillMaxWidth().pressable { onOpen(k.id) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(k.username, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(Fmt.ltr(k.username), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
-                    Text(secretLine(k), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(secretLine(k), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(10.dp))
                 Tag(st.label, st.color)

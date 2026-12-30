@@ -7,9 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -49,16 +47,19 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.os.KeepAwake
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.Job
 import com.madixnexus.desktop.data.JobState
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Meter
 import com.madixnexus.desktop.ui.components.RingGauge
@@ -168,13 +169,7 @@ fun JobScreen(id: Long) {
         item(key = "hero") { JobHero(job, type?.first) }
         vm.error?.let { err ->
             item(key = "err") {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.warning.copy(alpha = 0.10f)).padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Lucide.WifiOff, null, tint = c.warning, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(err, style = Theme.t.body, color = c.warning, modifier = Modifier.weight(1f))
+                Banner(Lucide.WifiOff, err, c.warning) {
                     Text(
                         "إعادة", style = Theme.t.bodyStrong, color = c.primary,
                         modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable { vm.attempt++ }.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -223,10 +218,9 @@ private fun JobHero(job: JobState, icon: ImageVector?) {
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (job.running) StatusDot(st.color, pulse = true, size = 7.dp)
-                Tag(job.label.ifBlank { st.label }, st.color, solid = !job.running)
+                Tag(job.label.ifBlank { st.label }, st.color, icon = icon, solid = !job.running)
                 if (job.total > 0 && !job.running) Tag("${Fmt.int(job.progress)} / ${Fmt.int(job.total)}", c.textDim)
                 if (job.errors > 0) Tag("${Fmt.int(job.errors)} خطأ", c.danger, icon = Lucide.TriangleAlert)
-                if (icon != null) Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
             }
             job.message?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(12.dp))
@@ -283,7 +277,7 @@ fun JobsScreen() {
     val st by pager.state.collectAsState()
     val anyRunning = st.items.any { it.status == "pending" || it.status == "running" }
     RefreshOnReturn { pager.refresh(silent = true) }
-    LaunchedEffect(anyRunning) { while (anyRunning) { delay(5_000); pager.refresh(silent = true) } }
+    LaunchedEffect(anyRunning) { while (anyRunning) { delay(5_000); pager.tick() } }
 
     Screen("العمليات", subtitle = if (st.total > 0) "${Fmt.int(st.total)} عملية" else null, refreshing = st.refreshing, onRefresh = { pager.refresh() }) {
         paged(st, pager::more, pager::retry, Lucide.Activity, "لا توجد عمليات", key = { it.id }) { job -> JobRow(job) { nav.navigate(JobR(job.id)) } }
@@ -298,14 +292,12 @@ private fun JobRow(job: Job, onClick: () -> Unit) {
     val type = JobTypes[job.type]
     Glass(Modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(st.color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(type?.first ?: Lucide.Activity, null, tint = st.color, modifier = Modifier.size(20.dp))
-            }
+            IconOrb(type?.first ?: Lucide.Activity, st.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(job.title.ifBlank { type?.second ?: job.type }, style = Theme.t.bodyStrong, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(job.employee, Fmt.ago(job.createdAt)).joinToString(" · "),
+                    listOfNotNull(job.employee, Fmt.ago(job.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -1,25 +1,17 @@
 package com.madixnexus.desktop.ui.screens.cards
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,14 +41,18 @@ import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.PickTile
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Stepper
+import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.ToggleRow
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
-import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.BatchR
 import com.madixnexus.desktop.ui.nav.GenerateR
@@ -70,6 +62,8 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.random.Random
 
 private data class GenData(val categories: List<Category>, val options: GenerateOptions, val routers: List<RouterRow>)
@@ -193,8 +187,8 @@ fun GenerateScreen(category: Long?) {
             item(key = "categories") {
                 Column {
                     Label("الفئة")
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        d.categories.forEach { cat -> CategoryTile(cat, cat.id == vm.categoryId) { vm.categoryId = cat.id } }
+                    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        d.categories.forEach { cat -> PickTile(cat.name, Fmt.amount(cat.price), "متاح ${Fmt.int(cat.available)}", hex(cat.color), cat.id == vm.categoryId) { vm.categoryId = cat.id } }
                     }
                     run.err("category_id")?.let { ErrText(it) }
                 }
@@ -295,44 +289,16 @@ internal fun Panel(icon: ImageVector, title: String, trailing: (@Composable RowS
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(c.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = c.primary, modifier = Modifier.size(16.dp))
-            }
+            IconOrb(icon, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(title, style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
-            trailing?.invoke(this)
+            if (trailing != null) {
+                Spacer(Modifier.width(10.dp))
+                trailing()
+            }
         }
         Spacer(Modifier.height(14.dp))
         content()
-    }
-}
-
-/** فئة كتذكرة صغيرة ملونة: الاسم والسعر والمتاح */
-@Composable
-private fun CategoryTile(cat: Category, on: Boolean, onClick: () -> Unit) {
-    val color = hex(cat.color)
-    val shape = RoundedCornerShape(20.dp)
-    Box(
-        Modifier
-            .width(150.dp)
-            .height(104.dp)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(color, lerp(color, Color.Black, 0.5f))))
-            .border(if (on) 2.5.dp else 0.dp, if (on) Color.White else Color.Transparent, shape)
-            .pressable(onClick = onClick)
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxSize()) {
-            Text(cat.name, style = Theme.t.bodyStrong, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.weight(1f))
-            Text(Fmt.num(cat.price), style = Theme.t.number, color = Color.White)
-            Text("متاح ${Fmt.int(cat.available)}", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
-        }
-        if (on) {
-            Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Check, null, tint = color, modifier = Modifier.size(14.dp))
-            }
-        }
     }
 }
 
@@ -347,9 +313,8 @@ private fun Preview(vm: GenerateModel) {
     val password = remember(sample, vm.passwordMode, vm.passwordLength) {
         if (vm.passwordMode == "same") sample else (1..vm.passwordLength.coerceIn(1, 32)).joinToString("") { Random.nextInt(10).toString() }
     }
-    val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.08f)).border(1.dp, c.primary.copy(alpha = 0.25f), shape).padding(horizontal = 16.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().glass(TileShape, tint = c.primary, shade = false).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {

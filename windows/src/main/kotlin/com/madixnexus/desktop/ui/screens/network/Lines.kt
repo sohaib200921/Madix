@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,14 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.LineDetail
@@ -45,21 +45,24 @@ import com.madixnexus.desktop.data.LineOptions
 import com.madixnexus.desktop.data.LineRow
 import com.madixnexus.desktop.data.LinesList
 import com.madixnexus.desktop.data.PickRouter
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChartSeries
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldPair
+import com.madixnexus.desktop.ui.components.FoldedRows
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.InfoRow
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.Meter
 import com.madixnexus.desktop.ui.components.NoticeKind
 import com.madixnexus.desktop.ui.components.Picker
@@ -72,9 +75,12 @@ import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusStyle
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.friendly
@@ -119,9 +125,6 @@ private fun shown(l: LineRow): String? = when {
 private fun lineStyle(state: String?): StatusStyle = if (state == null) StatusStyle("موقوف", Theme.c.textFaint) else Status.line(Theme.c, state)
 
 @Composable
-private fun wide(min: Dp = 900.dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
-
-@Composable
 fun LinesScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
@@ -134,8 +137,8 @@ fun LinesScreen() {
     var settings by remember { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
     // الخطوط تُفحص كل دقيقة على الخادم
-    Every(30_000) { loader.refresh(silent = true) }
-    val columns = if (wide()) 2 else 1
+    Every(30_000) { loader.tick() }
+    val columns = if (pageWiderThan(900.dp)) 2 else 1
 
     Screen(
         "خطوط الإنترنت", refreshing = load.refreshing, onRefresh = { loader.refresh() },
@@ -147,7 +150,7 @@ fun LinesScreen() {
         },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 160.dp) { d ->
-            item(key = "stats") { LinesStats(d, currency, if (wide(720.dp)) 4 else 2) }
+            item(key = "stats") { LinesStats(d, currency, if (pageWiderThan(720.dp)) 4 else 2) }
             if (d.items.isEmpty()) {
                 item(key = "empty") {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -159,7 +162,7 @@ fun LinesScreen() {
             d.items.groupBy { it.routerId }.forEach { (rid, lines) ->
                 item(key = "g$rid") {
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.Router, null, tint = c.textDim, modifier = Modifier.size(17.dp))
+                        Icon(Lucide.Router, null, tint = c.textDim, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(lines.first().router.orEmpty(), style = Theme.t.heading, color = c.text)
                         Spacer(Modifier.width(8.dp))
@@ -197,11 +200,7 @@ private fun LinesStats(d: LinesList, currency: String, columns: Int) {
             )
         },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 @Composable
@@ -220,7 +219,7 @@ private fun LineCard(l: LineRow, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(l.provider?.takeIf { it.isNotBlank() }, Fmt.ltr(l.iface)).joinToString(" · "),
+                    listOfNotNull(l.provider?.takeIf { it.isNotBlank() }, Fmt.ltr(l.iface)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -332,8 +331,8 @@ fun LineScreen(id: Long) {
     val load by loader.state.collectAsState()
     val p by loader.params.collectAsState()
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
-    val twoColumns = wide(980.dp)
+    Every(60_000) { loader.tick() }
+    val twoColumns = pageWiderThan(980.dp)
 
     Screen(
         load.data?.line?.name ?: "خط الإنترنت", subtitle = "خطوط الإنترنت", refreshing = load.refreshing, onRefresh = { loader.refresh() },
@@ -349,10 +348,10 @@ fun LineScreen(id: Long) {
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
             val l = d.line
-            item(key = "stats") { LineStats(d, if (wide(720.dp)) 4 else 2) }
-            if (l.active && l.routerOnline && !l.error.isNullOrBlank()) item(key = "err") { Notice(Lucide.CircleAlert, l.error, c.warning) }
+            item(key = "stats") { LineStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
+            if (l.active && l.routerOnline && !l.error.isNullOrBlank()) item(key = "err") { Banner(Lucide.CircleAlert, l.error, c.warning) }
             if (l.failover && !l.applyError.isNullOrBlank()) {
-                item(key = "apply") { Notice(Lucide.TriangleAlert, "لم يُطبّق التحويل التلقائي على جهاز MikroTik: ${l.applyError}", c.danger) }
+                item(key = "apply") { Banner(Lucide.TriangleAlert, "لم يُطبّق التحويل التلقائي على جهاز MikroTik: ${l.applyError}", c.danger) }
             }
             val range = p.s("range").ifBlank { "24h" }
             val main: @Composable ColumnScope.() -> Unit = {
@@ -400,27 +399,11 @@ private fun LineStats(d: LineDetail, columns: Int) {
         { m ->
             StatTile(
                 Lucide.ChartColumn, "استهلاك الشهر", Fmt.bytes(l.month), c.violet, m,
-                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.ltr(trimNum(quota) + " GB")}" else "اليوم ${Fmt.bytes(l.today)}",
+                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.ltr(Fmt.num(quota) + " GB")}" else "اليوم ${Fmt.bytes(l.today)}",
             )
         },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
-}
-
-@Composable
-internal fun Notice(icon: ImageVector, text: String, color: Color) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = Theme.t.body, color = Theme.c.text)
-    }
+    TileRows(tiles, columns)
 }
 
 private val Ranges = listOf("24h" to "24 ساعة", "7d" to "7 أيام", "30d" to "30 يوماً")
@@ -439,7 +422,7 @@ private fun QualityPanel(d: LineDetail, range: String, onRange: (String) -> Unit
         Text("التنزيل والرفع", style = Theme.t.label, color = c.textDim)
         Spacer(Modifier.height(8.dp))
         SeriesChart(
-            listOf(ChartSeries("تنزيل", s.rx, c.primary), ChartSeries("رفع", s.tx, c.violet)),
+            listOf(ChartSeries("تنزيل", s.rx, c.down), ChartSeries("رفع", s.tx, c.up)),
             s.labels, format = { trimNum(it) + " Mbps" }, height = 190.dp,
         )
         Spacer(Modifier.height(18.dp))
@@ -460,16 +443,17 @@ private fun DailyPanel(d: LineDetail) {
             EmptyState(Lucide.ChartColumn, "لا يوجد استهلاك مسجّل بعد")
             return@Panel
         }
+        val wide = pageWiderThan(700.dp)
+        val first = if (wide) 1.2f else 0.75f
         Row(Modifier.padding(bottom = 6.dp)) {
-            Text("اليوم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1.2f))
+            Text("اليوم", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(first))
             Text("التنزيل", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f))
             Text("الرفع", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f))
             Text("المجموع", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f))
         }
-        d.daily.forEachIndexed { i, day ->
-            if (i > 0) Hairline()
+        FoldedRows(d.daily, if (wide) d.daily.size else 7) { day ->
             Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(Fmt.date(day.day), style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(1.2f))
+                Text(if (wide) Fmt.date(day.day) else Fmt.ltr(Fmt.dayMonth(day.day)), style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(first))
                 Text(Fmt.bytes(day.rx), style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
                 Text(Fmt.bytes(day.tx), style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
                 Text(Fmt.bytes(day.rx + day.tx), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
@@ -490,7 +474,7 @@ private fun InfoPanel(d: LineDetail, currency: String, onRouter: () -> Unit) {
             "السرعة المشترك بها",
             if (l.downMbps != null || l.upMbps != null) Fmt.ltr("${l.downMbps?.let { trimNum(it) } ?: "—"} / ${l.upMbps?.let { trimNum(it) } ?: "—"} Mbps") else null,
         )
-        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.ltr(trimNum(it) + " GB") } ?: "غير محدود")
+        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.ltr(Fmt.num(it) + " GB") } ?: "غير محدود")
         InfoRow("الاشتراك الشهري", l.monthlyCost?.let { Fmt.money(it, currency) })
         InfoRow("آخر فحص", l.checkedAt?.let { Fmt.ago(it) })
         if (!l.notes.isNullOrBlank()) InfoRow("ملاحظات", l.notes)
@@ -585,7 +569,7 @@ class LineFormModel : ViewModel() {
     var failover by mutableStateOf(false)
     var gateway by mutableStateOf("")
     var checkIp by mutableStateOf("")
-    var priority by mutableStateOf(1)
+    var priority by mutableIntStateOf(1)
     var found by mutableStateOf<List<LineInterface>?>(null)
 
     fun fill(l: LineRow) {
@@ -683,18 +667,20 @@ fun LineFormScreen(id: Long?) {
             val o = d.options
             item(key = "info") {
                 Panel(Lucide.Globe, "بيانات الخط") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Field(vm.name, { vm.name = it.take(100) }, "الاسم", Modifier.weight(1f), icon = Lucide.Globe, error = run.err("name"))
-                        Field(vm.provider, { vm.provider = it.take(100) }, "المزوّد", Modifier.weight(1f), icon = Lucide.Building2, error = run.err("provider"))
-                    }
+                    FieldPair(
+                        { Field(vm.name, { vm.name = it.take(100) }, "الاسم", it, icon = Lucide.Globe, error = run.err("name")) },
+                        { Field(vm.provider, { vm.provider = it.take(100) }, "المزوّد", it, icon = Lucide.Building2, error = run.err("provider")) },
+                    )
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Picker(
-                            "جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::routerText,
-                            { r -> vm.routerId = r.id; vm.found = null; vm.suggestCheck(o) }, Modifier.weight(1f), icon = Lucide.Router, error = run.err("router_id"),
-                        )
-                        Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة", Modifier.weight(1f), icon = Lucide.Cable, ltr = true, error = run.err("interface"))
-                    }
+                    FieldPair(
+                        { m ->
+                            Picker(
+                                "جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::routerText,
+                                { r -> vm.routerId = r.id; vm.found = null; vm.suggestCheck(o) }, m, icon = Lucide.Router, error = run.err("router_id"),
+                            )
+                        },
+                        { Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة", it, icon = Lucide.Cable, ltr = true, error = run.err("interface")) },
+                    )
                     Spacer(Modifier.height(10.dp))
                     Button(
                         "اكتشاف واجهات الجهاز", {
@@ -734,10 +720,10 @@ fun LineFormScreen(id: Long?) {
                 Panel(Lucide.Route, "التحويل التلقائي") {
                     ToggleRow("تحويل الشبكة إلى خط آخر عند انقطاع هذا الخط (على جهاز MikroTik)", vm.failover, { vm.failover = it }, icon = Lucide.Shuffle)
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.gateway, { vm.gateway = it.take(64) }, "البوابة", Modifier.weight(1f), icon = Lucide.Network, ltr = true, error = run.err("gateway"))
-                        Field(vm.checkIp, { vm.checkIp = it.take(45) }, "عنوان الفحص", Modifier.weight(1f), icon = Lucide.Crosshair, ltr = true, error = run.err("check_ip"))
-                    }
+                    FieldPair(
+                        { Field(vm.gateway, { vm.gateway = it.take(64) }, "البوابة", it, icon = Lucide.Network, ltr = true, error = run.err("gateway")) },
+                        { Field(vm.checkIp, { vm.checkIp = it.take(45) }, "عنوان الفحص", it, icon = Lucide.Crosshair, ltr = true, error = run.err("check_ip")) },
+                    )
                     Spacer(Modifier.height(12.dp))
                     val levels = (1..9).toList()
                     Picker(
@@ -768,8 +754,7 @@ private fun InterfaceChip(i: LineInterface, picked: Boolean, onClick: () -> Unit
     val color = if (picked) c.primary else c.text
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

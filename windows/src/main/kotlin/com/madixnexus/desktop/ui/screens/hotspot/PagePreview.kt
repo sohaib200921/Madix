@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.ReadyCard
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -341,7 +342,7 @@ private fun CardsBody(spec: PreviewSpec, color: Color, family: FontFamily) {
                         }
                     }
                     val facts = listOf(card.time, card.validity, card.data, card.speed).filter { it.isNotBlank() && it != "—" }
-                    if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = txt(family, 10.sp, color = PageDim), maxLines = 2)
+                    if (facts.isNotEmpty()) Text(facts.dots(), style = txt(family, 10.sp, color = PageDim), maxLines = 2)
                     if (card.desc.isNotBlank()) Text(card.desc, style = txt(family, 10.sp, color = PageDim), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))

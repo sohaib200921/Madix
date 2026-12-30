@@ -1,25 +1,20 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.NetDevicesPage
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
@@ -28,7 +23,9 @@ import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.FilterChips
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.ListRow
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.Sheet
@@ -36,7 +33,6 @@ import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.paged
-import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberPager
@@ -73,10 +69,10 @@ fun NetDevicesScreen() {
             extra.blocked.forEach { b ->
                 item(key = "b${b.mac}") {
                     ListRow(
-                        b.hostname ?: b.mac, subtitle = listOfNotNull(b.mac.takeIf { b.hostname != null }, b.reason).joinToString(" · ").ifBlank { null },
+                        b.hostname ?: b.mac, subtitle = listOfNotNull(b.mac.takeIf { b.hostname != null }, b.reason).dots().ifBlank { null },
                         icon = Lucide.ShieldBan, tint = c.danger,
                         meta = { Tag(Fmt.ago(b.createdAt), c.textDim, icon = Lucide.Clock); b.by?.let { Tag(it, c.textDim, icon = Lucide.User) } },
-                        trailing = if (canBlock) ({ RoundAction(Lucide.LockOpen, c.success) { unblock = b.mac } }) else null,
+                        trailing = if (canBlock) ({ MiniAction(Lucide.LockOpen, "فك الحظر", c.success) { unblock = b.mac } }) else null,
                     )
                 }
             }
@@ -84,19 +80,18 @@ fun NetDevicesScreen() {
             paged(st, pager::more, pager::retry, Lucide.MonitorSmartphone, "لا توجد أجهزة", key = { it.mac }) { d ->
                 ListRow(
                     d.hostname?.takeIf { it.isNotBlank() } ?: d.mac,
-                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip, d.router).joinToString(" · "),
+                    subtitle = listOfNotNull(d.mac.takeIf { !d.hostname.isNullOrBlank() }, d.ip).dots().ifBlank { null },
                     leading = {
-                        Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background((if (d.blocked) c.danger else c.info).copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                            Icon(if (d.blocked) Lucide.ShieldBan else Lucide.Smartphone, null, tint = if (d.blocked) c.danger else c.info, modifier = Modifier.size(20.dp))
-                        }
+                        IconOrb(if (d.blocked) Lucide.ShieldBan else Lucide.Smartphone, if (d.blocked) c.danger else c.info)
                     },
                     meta = {
                         if (d.online) { StatusDot(c.success, size = 6.dp); Tag("متصل", c.success) } else Tag(Fmt.ago(d.lastSeen), c.textDim, icon = Lucide.Clock)
                         d.lastCard?.let { Tag(it, c.primary, icon = Lucide.Ticket) }
+                        d.router?.let { Tag(it, c.textDim, icon = Lucide.Router) }
                         if (d.blocked) Tag("محظور", c.danger)
                     },
                     trailing = if (canBlock) ({
-                        if (d.blocked) RoundAction(Lucide.LockOpen, c.success) { unblock = d.mac } else RoundAction(Lucide.Ban, c.danger) { block = d.mac }
+                        if (d.blocked) MiniAction(Lucide.LockOpen, "فك الحظر", c.success) { unblock = d.mac } else MiniAction(Lucide.Ban, "حظر", c.danger) { block = d.mac }
                     }) else null,
                 )
             }
@@ -106,7 +101,7 @@ fun NetDevicesScreen() {
 
     block?.let { mac ->
         var reason by remember(mac) { mutableStateOf("") }
-        Sheet("حظر $mac", onDismiss = { block = null }) {
+        Sheet("حظر ${Fmt.ltr(mac)}", onDismiss = { block = null }) {
             Field(reason, { reason = it }, "السبب", icon = Lucide.FileText)
             Spacer(Modifier.height(16.dp))
             Button("حظر", {
@@ -115,16 +110,9 @@ fun NetDevicesScreen() {
         }
     }
     unblock?.let { mac ->
-        Confirm("فك حظر $mac؟", confirm = "فك الحظر", icon = Lucide.LockOpen, onDismiss = { unblock = null }) {
+        Confirm("فك حظر ${Fmt.ltr(mac)}؟", confirm = "فك الحظر", icon = Lucide.LockOpen, onDismiss = { unblock = null }) {
             unblock = null
             run.run(onDone = { pager.refresh() }) { app.repo.unblock(mac) }
         }
-    }
-}
-
-@Composable
-private fun RoundAction(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.12f)).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }

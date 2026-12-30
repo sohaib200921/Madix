@@ -53,9 +53,13 @@ class Path {
     enum class Direction { CW, CCW }
 
     private var b = org.jetbrains.skia.PathBuilder()
+    private var fixed: org.jetbrains.skia.Path? = null
+
+    constructor()
+    internal constructor(ready: org.jetbrains.skia.Path) { fixed = ready }
 
     /** المسار بشكله الحالي للرسم */
-    val sk: org.jetbrains.skia.Path get() = b.snapshot()
+    val sk: org.jetbrains.skia.Path get() = fixed ?: b.snapshot()
 
     private fun dir(d: Direction) = if (d == Direction.CW) PathDirection.CLOCKWISE else PathDirection.COUNTER_CLOCKWISE
 
@@ -77,6 +81,11 @@ class Matrix {
 
     fun reset() { m = Matrix33.IDENTITY }
     fun setScale(sx: Float, sy: Float) { m = Matrix33.makeScale(sx, sy) }
+    fun set(o: Matrix) { m = o.m }
+    fun setValues(v: FloatArray) { m = Matrix33(*v) }
+    fun getValues(v: FloatArray) { m.mat.copyInto(v) }
+    fun setTranslate(dx: Float, dy: Float) { m = Matrix33.makeTranslate(dx, dy) }
+    fun postScale(sx: Float, sy: Float, px: Float, py: Float) { postTranslate(-px, -py); postScale(sx, sy); postTranslate(px, py) }
     fun setRotate(deg: Float) { m = Matrix33.makeRotate(deg) }
     fun postScale(sx: Float, sy: Float) { m = Matrix33.makeScale(sx, sy).makeConcat(m) }
     fun postRotate(deg: Float) { m = Matrix33.makeRotate(deg).makeConcat(m) }
@@ -157,6 +166,7 @@ open class Paint(flags: Int = 0) {
     var strokeJoin = Join.MITER
     var isAntiAlias = flags and ANTI_ALIAS_FLAG != 0
     var isFilterBitmap = flags and FILTER_BITMAP_FLAG != 0
+    var isDither = flags and DITHER_FLAG != 0
     var pathEffect: PathEffect? = null
     var textSize = 12f
     var typeface: Typeface? = null
@@ -165,11 +175,18 @@ open class Paint(flags: Int = 0) {
     var letterSpacing = 0f
     var fontFeatureSettings: String? = null
     var isFakeBoldText = false
+    var shader: Shader? = null
+    var maskFilter: BlurMaskFilter? = null
+    var xfermode: PorterDuffXfermode? = null
+    var colorFilter: org.jetbrains.skia.ColorFilter? = null
+
+    fun reset() { set(Blank); isFakeBoldText = false }
 
     fun set(o: Paint) {
         color = o.color; style = o.style; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; strokeJoin = o.strokeJoin
         isAntiAlias = o.isAntiAlias; isFilterBitmap = o.isFilterBitmap; pathEffect = o.pathEffect; textSize = o.textSize
         typeface = o.typeface; textAlign = o.textAlign; letterSpacing = o.letterSpacing; fontFeatureSettings = o.fontFeatureSettings
+        shader = o.shader; maskFilter = o.maskFilter; xfermode = o.xfermode; colorFilter = o.colorFilter; isDither = o.isDither
     }
 
     internal fun sk(): org.jetbrains.skia.Paint = org.jetbrains.skia.Paint().also {
@@ -184,6 +201,11 @@ open class Paint(flags: Int = 0) {
         it.strokeCap = when (strokeCap) { Cap.BUTT -> PaintStrokeCap.BUTT; Cap.ROUND -> PaintStrokeCap.ROUND; Cap.SQUARE -> PaintStrokeCap.SQUARE }
         it.strokeJoin = when (strokeJoin) { Join.MITER -> PaintStrokeJoin.MITER; Join.ROUND -> PaintStrokeJoin.ROUND; Join.BEVEL -> PaintStrokeJoin.BEVEL }
         it.pathEffect = pathEffect?.sk
+        if (isDither) it.isDither = true
+        shader?.let { s -> it.shader = s.sk() }
+        maskFilter?.let { m -> it.maskFilter = m.sk }
+        xfermode?.let { x -> it.blendMode = x.mode.sk }
+        colorFilter?.let { f -> it.colorFilter = f }
     }
 
     internal fun face(): Typeface = typeface ?: Typeface.DEFAULT
@@ -207,6 +229,8 @@ open class Paint(flags: Int = 0) {
         }
 
     companion object {
+        private val Blank = Paint()
+
         const val ANTI_ALIAS_FLAG = 1
         const val FILTER_BITMAP_FLAG = 2
         const val SUBPIXEL_TEXT_FLAG = 4
@@ -268,6 +292,23 @@ class Bitmap internal constructor(val sk: org.jetbrains.skia.Bitmap) {
     fun image(): Image = Image.makeFromBitmap(sk)
 
     companion object {
+        /** صورة من نقاط ARGB جاهزة */
+        fun createBitmap(pixels: IntArray, width: Int, height: Int, @Suppress("UNUSED_PARAMETER") config: Config = Config.ARGB_8888): Bitmap {
+            val bytes = ByteArray(width * height * 4)
+            for (i in 0 until width * height) {
+                val p = pixels[i]
+                val a = p ushr 24
+                fun part(shift: Int) = (((p ushr shift) and 0xFF) * a + 127) / 255
+                bytes[i * 4] = part(0).toByte()
+                bytes[i * 4 + 1] = part(8).toByte()
+                bytes[i * 4 + 2] = part(16).toByte()
+                bytes[i * 4 + 3] = a.toByte()
+            }
+            val b = org.jetbrains.skia.Bitmap()
+            b.installPixels(ImageInfo(width, height, org.jetbrains.skia.ColorType.BGRA_8888, ColorAlphaType.PREMUL), bytes, width * 4)
+            return Bitmap(b)
+        }
+
         fun createBitmap(width: Int, height: Int, @Suppress("UNUSED_PARAMETER") config: Config = Config.ARGB_8888): Bitmap {
             val b = org.jetbrains.skia.Bitmap()
             b.allocPixels(ImageInfo.makeN32(max(1, width), max(1, height), ColorAlphaType.PREMUL))
@@ -390,6 +431,11 @@ class Canvas(val sk: org.jetbrains.skia.Canvas, private val target: Bitmap? = nu
         line.draw(sk, x + dx, y, p)
     }
 
+    fun drawPaint(p: Paint) { sk.drawPaint(p.sk()) }
+    fun concat(m: Matrix) { sk.concat(m.m) }
+    fun saveLayer(l: Float, t: Float, r: Float, b: Float, p: Paint?): Int = sk.saveLayer(SkRect.makeLTRB(l, t, r, b), p?.sk())
+    fun saveLayerAlpha(l: Float, t: Float, r: Float, b: Float, alpha: Int): Int = saveLayer(l, t, r, b, Paint().also { it.alpha = alpha })
+    fun clipOutPath(path: Path): Boolean { sk.clipPath(path.sk, org.jetbrains.skia.ClipMode.DIFFERENCE, true); return true }
     fun save(): Int = sk.save()
     fun restore() { sk.restore() }
     fun restoreToCount(n: Int) { sk.restoreToCount(n) }

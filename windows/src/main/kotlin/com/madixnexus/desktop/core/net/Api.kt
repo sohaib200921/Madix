@@ -12,6 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.serializer
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
@@ -24,6 +25,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -39,6 +41,8 @@ class ApiException(
     val twoFactor: Boolean get() = body?.bool("two_factor") == true
     val twoFactorRequired: Boolean get() = body?.bool("two_factor_required") == true
     val reset: Boolean get() = body?.bool("reset") == true
+    /** انتهت مهلة خطوات التحقق برمز: تبدأ من أولها */
+    val restart: Boolean get() = body?.bool("restart") == true
     val readonly: Boolean get() = body?.bool("readonly") == true
     val blocked: Boolean get() = status == 403 && body?.bool("blocked") == true
     val unauthorized: Boolean get() = status == 401
@@ -83,6 +87,11 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         }
         .build()
 
+    /** أوامر تطول على الخادم (نسخة احتياطية ورفعها، استعادة، تقرير PDF، رفع ملف كبير): مهلة أطول من الطلب العادي */
+    private val patient: OkHttpClient by lazy {
+        http.newBuilder().readTimeout(4, TimeUnit.MINUTES).callTimeout(6, TimeUnit.MINUTES).build()
+    }
+
     fun url(path: String, root: Boolean = false, query: Map<String, Any?> = emptyMap(), override: Endpoint? = null): HttpUrl {
         val e = override ?: endpoint()
         val base = e.server.trimEnd('/').toHttpUrlOrNull() ?: throw ApiException(0, "عنوان الخادم غير صالح.")
@@ -106,16 +115,42 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         return execute(req, authed = e.token != null)
     }
 
-    suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null): JsonObject {
+    suspend fun post(path: String, body: Map<String, Any?> = emptyMap(), root: Boolean = false, override: Endpoint? = null, long: Boolean = false): JsonObject {
         val e = override ?: endpoint()
-        val req = Request.Builder()
-            .url(url(path, root, override = e))
-            .post(jsonOf(body).toRequestBody(JSON))
-            .header("Idempotency-Key", idempotencyKey())
-            .auth(e)
-            .lang(e)
-            .build()
-        return execute(req, authed = e.token != null)
+        val json = jsonOf(body)
+        val url = url(path, root, override = e)
+        return once("$url\n$json") { key ->
+            val req = Request.Builder().url(url).post(json.toRequestBody(JSON)).header("Idempotency-Key", key).auth(e).lang(e).build()
+            execute(req, authed = e.token != null, long)
+        }
+    }
+
+    private class Unsure(val key: String, val at: Long)
+
+    /** أوامر انقطع الاتصال قبل وصول ردها: قد تكون نُفّذت على الخادم */
+    private val unsure = object : LinkedHashMap<String, Unsure>() {
+        override fun removeEldestEntry(eldest: Map.Entry<String, Unsure>) = size > 32
+    }
+
+    /**
+     * كل أمر بمفتاح جديد، إلا إعادة أمر مطابق ضاع رده قبل قليل فتُرسل بمفتاحه نفسه:
+     * يعيد الخادم نتيجة المرة الأولى بدل تنفيذه مرتين (بيع أو دفعة مكررة بعد انقطاع النت).
+     */
+    private suspend fun once(command: String, block: suspend (key: String) -> JsonObject): JsonObject {
+        // بصمة الأمر لا نصه: قد يكون فيه كلمة مرور
+        val id = MessageDigest.getInstance("SHA-256").digest(command.toByteArray()).joinToString("") { "%02x".format(it) }
+        val key = synchronized(unsure) { unsure.remove(id) }?.takeIf { System.nanoTime() - it.at < RETRY_WINDOW }?.key ?: idempotencyKey()
+        fun keep() = synchronized(unsure) { unsure[id] = Unsure(key, System.nanoTime()) }
+        try {
+            return block(key)
+        } catch (e: OfflineException) {
+            keep()
+            throw e
+        } catch (e: ApiException) {
+            // المرة الأولى ما زالت تُنفّذ على الخادم
+            if (e.body?.bool("pending") == true) keep()
+            throw e
+        }
     }
 
     /** طلب multipart: حقول نصية مع ملف اختياري */
@@ -123,7 +158,7 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         upload(path, fields.toList(), listOfNotNull(file))
 
     /** طلب multipart بحقول قد يتكرر اسمها (مثل routers[]) وعدة ملفات */
-    suspend fun upload(path: String, fields: List<Pair<String, String>>, files: List<Upload>): JsonObject {
+    suspend fun upload(path: String, fields: List<Pair<String, String>>, files: List<Upload>, long: Boolean = false): JsonObject {
         val e = endpoint()
         val body = MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             fields.forEach { (k, v) -> addFormDataPart(k, v) }
@@ -131,13 +166,10 @@ class ApiClient(private val endpoint: () -> Endpoint) {
             // طلب بلا أجزاء يرفضه OkHttp
             if (fields.isEmpty() && files.isEmpty()) addFormDataPart("_", "")
         }.build()
-        val req = Request.Builder()
-            .url(url(path, override = e))
-            .post(body)
-            .header("Idempotency-Key", idempotencyKey())
-            .auth(e)
-            .build()
-        return execute(req, authed = e.token != null)
+        val url = url(path, override = e)
+        return once("$url\n$fields\n${files.map { listOf(it.field, it.name, it.bytes.size, it.bytes.contentHashCode()) }}") { key ->
+            execute(Request.Builder().url(url).post(body).header("Idempotency-Key", key).auth(e).build(), authed = e.token != null, long)
+        }
     }
 
     suspend fun <T> get(strategy: DeserializationStrategy<T>, path: String, query: Map<String, Any?> = emptyMap()): T =
@@ -186,14 +218,14 @@ class ApiClient(private val endpoint: () -> Endpoint) {
         }
     }
 
-    private suspend fun call(request: Request): Response = try {
-        http.newCall(request).await()
+    private suspend fun call(request: Request, long: Boolean = false): Response = try {
+        (if (long) patient else http).newCall(request).await()
     } catch (e: IOException) {
         throw OfflineException(e)
     }
 
-    private suspend fun execute(request: Request, authed: Boolean): JsonObject = withContext(Dispatchers.IO) {
-        call(request).use { r -> parse(r, r.body.string(), authed) }
+    private suspend fun execute(request: Request, authed: Boolean, long: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
+        call(request, long).use { r -> parse(r, r.body.string(), authed) }
     }
 
     private fun parse(r: Response, text: String, authed: Boolean): JsonObject {
@@ -243,6 +275,9 @@ class ApiClient(private val endpoint: () -> Endpoint) {
     companion object {
         private val JSON = "application/json; charset=utf-8".toMediaType()
         private val random = SecureRandom()
+
+        /** عشر دقائق: بعدها الأمر المطابق عملية جديدة قصدها المستخدم */
+        private const val RETRY_WINDOW = 600_000_000_000L
         fun idempotencyKey(): String {
             val bytes = ByteArray(16).also { random.nextBytes(it) }
             return bytes.joinToString("") { "%02x".format(it) }

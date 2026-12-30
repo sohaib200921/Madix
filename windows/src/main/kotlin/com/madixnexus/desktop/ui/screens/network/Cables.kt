@@ -8,8 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -73,6 +71,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.CableCounter
 import com.madixnexus.desktop.data.CableFinding
 import com.madixnexus.desktop.data.CableHistory
@@ -92,12 +91,15 @@ import com.madixnexus.desktop.ui.Load
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionChip
+import com.madixnexus.desktop.ui.components.Banner
+import com.madixnexus.desktop.ui.components.Bead
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.IconOrb
@@ -110,13 +112,16 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Status
-import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.chip
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideMelt
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.CableCheckR
@@ -126,6 +131,7 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
+import com.madixnexus.desktop.ui.theme.over
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -212,7 +218,7 @@ fun CablesScreen(router: Long? = null) {
             loader.refresh()
             ports?.second?.refresh()
         },
-        actions = { if (d0 != null) RoundIcon(Lucide.Timer, { settings = true }, tint = if (d0.settings.auto) c.success else c.textDim) },
+        actions = { if (d0 != null) RoundIcon(Lucide.Timer, { settings = true }, tint = if (d0.settings.auto) c.success else c.textDim, label = "الفحص الدوري") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 120.dp) { d ->
             item(key = "stats") {
@@ -265,26 +271,20 @@ fun CablesScreen(router: Long? = null) {
 internal fun RouterStrip(routers: List<CableRouter>, current: Long?, onPick: (Long) -> Unit) {
     val c = Theme.c
     val list = rememberLazyListState(initialFirstVisibleItemIndex = routers.indexOfFirst { it.id == current }.coerceAtLeast(0))
-    LazyRow(Modifier.fillMaxWidth(), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyRow(Modifier.fillMaxWidth().sideMelt(list), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(routers, key = { it.id }) { r ->
             val on = r.id == current
             val color = if (!r.active) c.textFaint else Status.router(c, r.status).color
-            val shape = RoundedCornerShape(14.dp)
             Row(
-                Modifier
-                    .clip(shape)
-                    .background(if (on) c.primary.copy(alpha = 0.14f) else c.surface)
-                    .border(1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, shape)
-                    .pressable { onPick(r.id) }
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                Modifier.chip(on).pressable { onPick(r.id) }.padding(horizontal = 15.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                StatusDot(color, pulse = on && r.active && r.status == "online")
+                Bead(c.mark(color), on)
                 Spacer(Modifier.width(8.dp))
-                Text(r.name, style = Theme.t.bodyStrong, color = if (on) c.text else c.textDim, maxLines = 1)
+                Text(r.name, style = Theme.t.bodyStrong, color = if (on) c.skin.ink else c.textDim, maxLines = 1)
                 if (!r.active) {
                     Spacer(Modifier.width(6.dp))
-                    Text("موقوف", style = Theme.t.caption, color = c.textFaint)
+                    Text("موقوف", style = Theme.t.caption, color = if (on) c.skin.ink else c.textFaint)
                 }
             }
         }
@@ -303,7 +303,7 @@ internal fun PortsPanel(load: Load<CablePorts>, onReload: () -> Unit, onOpen: (C
         Lucide.EthernetPort, "منافذ الجهاز",
         trailing = {
             if (load.loading && d != null) CircularProgressIndicator(Modifier.size(18.dp), color = c.primary, strokeWidth = 2.dp)
-            else RoundIcon(Lucide.RefreshCw, onReload, tint = c.textDim, size = 34.dp)
+            else RoundIcon(Lucide.RefreshCw, onReload, tint = c.textDim, size = 34.dp, label = "تحديث المنافذ")
         },
     ) {
         when {
@@ -356,9 +356,8 @@ private fun PortTile(p: CablePort, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
+            .glass(shape, tint = if (last?.level == "bad") c.danger else Color.Unspecified)
             .clip(shape)
-            .background(c.surface)
-            .border(1.dp, if (last?.level == "bad") c.danger.copy(alpha = 0.45f) else c.stroke, shape)
             .pressable(onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -447,10 +446,10 @@ private fun PeerLine(peer: CablePeer?) {
         else -> Lucide.ArrowLeftRight
     }
     val text = if (peer.kind == "many") "خلفه ${Fmt.int(peer.macs)} جهازاً"
-    else listOfNotNull(peer.name, peer.remotePort.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · ")
+    else listOfNotNull(peer.name, peer.remotePort.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots()
     val tint = if (peer.remembered) c.textFaint else c.info
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(5.dp))
         Text(text, style = Theme.t.caption, color = if (peer.remembered) c.textFaint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -490,7 +489,7 @@ internal fun LinkRow(l: CableLink, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Tag(lv.label, lv.color, icon = lv.icon)
             l.pairs.forEach { PairChip(it) }
         }
@@ -504,7 +503,7 @@ internal fun LinkRow(l: CableLink, onClick: () -> Unit) {
 private fun EndText(title: String, sub: String, icon: ImageVector, tint: Color, modifier: Modifier) {
     val c = Theme.c
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        IconOrb(icon, tint, size = 34.dp, iconSize = 16.dp)
+        IconOrb(icon, tint, size = 32.dp)
         Spacer(Modifier.height(6.dp))
         Text(title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -515,13 +514,14 @@ private fun EndText(title: String, sub: String, icon: ImageVector, tint: Color, 
 @Composable
 private fun WireSpan(length: Int?, color: Color, modifier: Modifier) {
     val c = Theme.c
+    val ink = c.mark(color)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().height(10.dp)) {
             val y = size.height / 2
             val r = 3.dp.toPx()
-            drawLine(color.copy(alpha = 0.8f), Offset(r, y), Offset(size.width - r, y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
-            drawCircle(color, r, Offset(r, y))
-            drawCircle(color, r, Offset(size.width - r, y))
+            drawLine(ink.copy(alpha = 0.8f), Offset(r, y), Offset(size.width - r, y), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(ink, r, Offset(r, y))
+            drawCircle(ink, r, Offset(size.width - r, y))
         }
         Spacer(Modifier.height(4.dp))
         Text(length?.let { metres(it) } ?: "—", style = Theme.t.caption, color = if (length != null) c.text else c.textFaint, maxLines = 1)
@@ -541,7 +541,7 @@ private fun PairChip(p: CablePairLite) {
         " · $word" + if (p.m != null && p.state in setOf("short", "open")) " ${p.m}م" else ""
     }
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(tone.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).background(c.wash(tone, chip = true)).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(hex(p.hex, c.textFaint)))
@@ -556,7 +556,7 @@ internal fun HistoryRow(h: CableHistory, onClick: () -> Unit) {
     val lv = cableLevel(h.level)
     Glass(Modifier.fillMaxWidth(), onClick = onClick, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(lv.icon, lv.color, size = 38.dp, iconSize = 18.dp)
+            IconOrb(lv.icon, lv.color, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -565,7 +565,7 @@ internal fun HistoryRow(h: CableHistory, onClick: () -> Unit) {
                 }
                 Text(h.summary, style = Theme.t.caption, color = c.textDim)
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Tag(lv.label, lv.color)
                     Tag(sourceLabel(h.source), if (h.source == "deep") c.info else c.textDim)
                     h.length?.let { Tag(metres(it), c.accent, icon = Lucide.Ruler) }
@@ -582,13 +582,13 @@ internal fun AutoCard(s: CableSettings, lastScan: String?, onClick: () -> Unit) 
     val tint = if (s.auto) c.success else c.textDim
     Glass(Modifier.fillMaxWidth(), onClick = onClick, tint = if (s.auto) c.success else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Timer, tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Timer, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("الفحص الدوري", style = Theme.t.heading, color = c.text)
                 if (s.auto) {
                     Text(
-                        "كل ${intervalLabel(s.intervalHours)} · حد الأخطاء ${Fmt.int(s.errorsMin)} · حد الانقطاعات ${Fmt.int(s.downsMin)}",
+                        dots("كل ${intervalLabel(s.intervalHours)}", "حد\u00A0الأخطاء\u00A0${Fmt.int(s.errorsMin)}", "حد\u00A0الانقطاعات\u00A0${Fmt.int(s.downsMin)}"),
                         style = Theme.t.caption, color = c.textDim,
                     )
                 }
@@ -697,7 +697,7 @@ fun CableTestScreen(router: Long, port: String, name: String? = null) {
     Screen(
         "فحص المنفذ ${Fmt.ltr(port)}",
         subtitle = name ?: r?.router,
-        actions = { RoundIcon(Lucide.RefreshCw, { vm.run(app.repo, router, port, deep = false) }, tint = if (running != null) c.textFaint else c.textDim) },
+        actions = { RoundIcon(Lucide.RefreshCw, { vm.run(app.repo, router, port, deep = false) }, tint = if (running != null) c.textFaint else c.textDim, label = "فحص من جديد") },
     ) {
         when {
             running != null -> item(key = "running") { CableRunning(deep = running == "deep", port = port) }
@@ -838,14 +838,14 @@ private fun Verdict(r: CableResult, routerName: String?) {
     }
     Glass(Modifier.fillMaxWidth(), tint = lv.color) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(lv.icon, lv.color, size = 48.dp, iconSize = 24.dp)
+            IconOrb(lv.icon, lv.color, size = 44.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(lv.label, style = Theme.t.label, color = lv.color)
                 Spacer(Modifier.height(2.dp))
                 Text(r.headline, style = Theme.t.heading, color = c.text)
                 Spacer(Modifier.height(6.dp))
-                Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                Text(sub.dots(), style = Theme.t.caption, color = c.textDim)
             }
         }
     }
@@ -861,7 +861,7 @@ private fun CableRoute(r: CableResult, routerName: String?, onRouter: (Long) -> 
     Glass(Modifier.fillMaxWidth()) {
         RouteEnd(
             Lucide.Router, c.primary, r.router.ifBlank { routerName ?: "جهاز MikroTik" },
-            listOfNotNull("المنفذ ${Fmt.ltr(r.port)}", r.comment.takeIf { it.isNotBlank() }).joinToString(" · "),
+            listOfNotNull("المنفذ ${Fmt.ltr(r.port)}", r.comment.takeIf { it.isNotBlank() }).dots(),
         )
         Row(Modifier.padding(start = 17.dp).height(46.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.width(6.dp).fillMaxHeight()) {
@@ -901,7 +901,7 @@ private fun RouteEnd(icon: ImageVector, tint: Color, title: String, sub: String?
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.pressable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 40.dp, iconSize = 19.dp)
+        IconOrb(icon, tint)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = Theme.t.bodyStrong, color = if (onClick != null) c.primary else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -940,13 +940,13 @@ private fun PairsView(r: CableResult) {
     if (len != null) {
         Spacer(Modifier.height(14.dp))
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.primary.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(16.dp), tint = c.primary, shade = false).padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Lucide.Ruler, null, tint = c.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(10.dp))
             Text(if (r.length != null) "طول الكابل" else "آخر طول مقاس لهذا الكابل", style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(1f))
-            Text(metres(len), style = Theme.t.number, color = c.text)
+            FitText(metres(len), Theme.t.number, c.text)
         }
     }
 }
@@ -989,7 +989,7 @@ private fun WireBar(color: Color, fill: Float, muted: Boolean, faultAt: Float?, 
                 Modifier.align(Alignment.CenterStart).offset(x = (w * at - 12.dp).coerceIn(0.dp, w - 24.dp)).size(24.dp).clip(CircleShape).background(c.danger),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                Icon(if (short) Lucide.Zap else Lucide.Scissors, null, tint = over(c.danger), modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -1093,7 +1093,7 @@ private fun DeepCard(o: DeepOffer, onDeep: () -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = c.primary) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(Lucide.Ruler, c.primary, size = 42.dp, iconSize = 20.dp)
+            IconOrb(Lucide.Ruler, c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("قياس طول الكابل ومكان القطع أو التماس", style = Theme.t.heading, color = c.text)
@@ -1119,7 +1119,7 @@ private fun DeepBlocked(o: DeepOffer) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = c.warning) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(Lucide.ShieldCheck, c.warning, size = 42.dp, iconSize = 20.dp)
+            IconOrb(Lucide.ShieldCheck, c.warning)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("القياس العميق غير متاح على هذا المنفذ", style = Theme.t.heading, color = c.text)
@@ -1135,7 +1135,7 @@ private fun DeepBlocked(o: DeepOffer) {
 @Composable
 private fun KvRows(rows: List<Pair<String, String>>) {
     rows.forEachIndexed { i, (k, v) ->
-        InfoRow(k, if (isArabic(v)) v else Fmt.ltr(v))
+        InfoRow(k, if (isArabic(v)) v else Fmt.ltr(Fmt.device(v)))
         if (i < rows.lastIndex) Hairline()
     }
 }
@@ -1177,10 +1177,11 @@ private fun CounterRow(x: CableCounter, hot: Boolean) {
             Text(x.key, style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CounterCell("منذ التشغيل", Fmt.int(x.total), c.text, Modifier.weight(1f))
-            CounterCell("أثناء الفحص", delta(x.now), if ((x.now ?: 0) > 0 && hot) c.danger else c.textDim, Modifier.weight(1f))
-            CounterCell("منذ الفحص السابق", delta(x.since), if ((x.since ?: 0) > 0 && hot) c.danger else c.textDim, Modifier.weight(1f))
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val cell = Modifier.weight(1f).fillMaxHeight()
+            CounterCell("منذ التشغيل", Fmt.int(x.total), c.text, cell)
+            CounterCell("أثناء الفحص", delta(x.now), if ((x.now ?: 0) > 0 && hot) c.danger else c.textDim, cell)
+            CounterCell("منذ الفحص السابق", delta(x.since), if ((x.since ?: 0) > 0 && hot) c.danger else c.textDim, cell)
         }
     }
 }
@@ -1196,6 +1197,6 @@ private fun CounterCell(label: String, value: String, color: Color, modifier: Mo
     val c = Theme.c
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh).padding(horizontal = 10.dp, vertical = 8.dp)) {
         Text(value, style = Theme.t.bodyStrong, color = color, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = c.textFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = Theme.t.caption, color = c.textFaint, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

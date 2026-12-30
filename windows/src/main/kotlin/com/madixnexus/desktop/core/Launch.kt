@@ -35,4 +35,7 @@ object Launch {
         p.inputStream.readAllBytes()
         p.waitFor() == 0
     }.getOrDefault(false)
+
+    /** إعدادات الإشعارات في ويندوز */
+    fun notifications(): Boolean = Dialogs.browse("ms-settings:notifications")
 }

@@ -11,7 +11,7 @@ import java.net.URLEncoder
 // الشبكة
 @Serializable data class RoutersR(val area: Long? = null, val title: String? = null)
 @Serializable data class RouterR(val id: Long)
-@Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null)
+@Serializable data class RouterFormR(val id: Long? = null, val host: String? = null, val name: String? = null, val lat: String? = null, val lng: String? = null)
 @Serializable data class RouterConnectR(val id: Long? = null)
 @Serializable data class RouterTabR(val id: Long, val tab: String, val name: String? = null)
 @Serializable data class SessionsR(val router: Long? = null)
@@ -19,7 +19,7 @@ import java.net.URLEncoder
 @Serializable data class MapR(val focus: String? = null)
 @Serializable data object SitesR
 @Serializable data class SiteR(val id: Long)
-@Serializable data class SiteFormR(val id: Long? = null)
+@Serializable data class SiteFormR(val id: Long? = null, val lat: String? = null, val lng: String? = null)
 @Serializable data object TunnelsR
 @Serializable data class CablesR(val router: Long? = null)
 @Serializable data class CableTestR(val router: Long, val port: String, val name: String? = null)
@@ -58,11 +58,14 @@ import java.net.URLEncoder
 @Serializable data object HotspotAdsR
 @Serializable data class AdFormR(val id: Long? = null)
 @Serializable data object LoginPageR
+@Serializable data class PageFileR(val path: String)
+@Serializable data object PagePickR
 
 // المشتركون
 @Serializable data class SubscribersR(val state: String? = null, val plan: Long? = null, val area: Long? = null, val title: String? = null)
 @Serializable data class SubscriberR(val id: Long)
 @Serializable data class SubscriberFormR(val id: Long? = null)
+@Serializable data object SmartImportR
 @Serializable data object PlansR
 @Serializable data class PlanFormR(val id: Long? = null)
 @Serializable data object AreasR
@@ -83,6 +86,9 @@ import java.net.URLEncoder
 @Serializable data object TasksR
 @Serializable data class TaskR(val id: Long)
 @Serializable data class TaskFormR(val id: Long? = null, val router: Long? = null, val site: Long? = null, val subscriber: String? = null)
+/** الفني الميداني: مهامه المحفوظة على الجهاز، ومهمة منها مع نموذج الزيارة */
+@Serializable data object FieldR
+@Serializable data class FieldTaskR(val id: Long)
 @Serializable data object ExpensesR
 @Serializable data object InventoryR
 @Serializable data class InventoryItemR(val id: Long)
@@ -138,8 +144,12 @@ import java.net.URLEncoder
 
 // الإعدادات
 @Serializable data object SettingsR
+@Serializable data object DesignsR
 @Serializable data object AccountR
 @Serializable data object SecurityR
+@Serializable data object NotifyR
+@Serializable data object WidgetsR
+@Serializable data object PasskeysR
 @Serializable data object NetworksR
 @Serializable data object AboutR
 
@@ -152,7 +162,7 @@ fun routeFor(link: String): Any? {
         "employees", "jobs", "sessions", "alerts", "reports", "monitor", "batches", "categories", "plans", "areas",
         "expenses", "usage", "devices", "audit", "sms", "map", "sites", "tunnels", "cables", "shortener",
         "hotspot", "telegram", "settings", "server", "inbox", "support", "billing", "print",
-        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif",
+        "control", "lines", "links", "radius", "filter", "metro", "operations", "bills", "whatif", "field",
     )
     val query = url.substringAfter('?', "").split('&').filter { '=' in it }.associate { p ->
         p.substringBefore('=') to runCatching { java.net.URLDecoder.decode(p.substringAfter('='), "UTF-8") }.getOrDefault("")
@@ -185,13 +195,14 @@ fun routeFor(link: String): Any? {
         "check" -> path.getOrNull(2)?.toLongOrNull()?.let { CardR(it) } ?: LookupR(q)
         "subscribers" -> when {
             path.getOrNull(1) == "settings" -> ModuleSettingsR("subscribers")
+            path.getOrNull(1) == "import-smart" -> SmartImportR
             create -> SubscriberFormR()
             edit -> SubscriberFormR(id)
             id != null -> SubscriberR(id)
             else -> SubscribersR(area = query["area"]?.toLongOrNull())
         }
         "routers" -> when {
-            create -> RouterFormR()
+            create -> RouterFormR(lat = query["lat"], lng = query["lng"])
             path.getOrNull(1) == "connect" -> RouterConnectR(path.getOrNull(2)?.toLongOrNull())
             path.getOrNull(1) == "logins" -> DeviceLoginsR(query["f"]?.takeIf { it in setOf("strange", "failed") })
             edit -> RouterFormR(id)
@@ -216,6 +227,7 @@ fun routeFor(link: String): Any? {
             id != null -> TaskR(id)
             else -> TasksR
         }
+        "field" -> query["task"]?.toLongOrNull()?.let { FieldTaskR(it) } ?: FieldR
         "outages" -> when {
             path.getOrNull(1) == "settings" -> OutageSettingsR
             create -> OutageFormR()
@@ -261,9 +273,9 @@ fun routeFor(link: String): Any? {
             "settings" -> SmsSettingsR
             else -> SmsR(query["text"]?.takeIf { it.isNotBlank() })
         }
-        "map" -> MapR(query["focus"]?.takeIf { Regex("(sub|site|router):\\d+").matches(it) })
+        "map" -> MapR(query["focus"]?.takeIf { Regex("(sub|site|router|node):\\d+").matches(it) })
         "sites" -> when {
-            create -> SiteFormR()
+            create -> SiteFormR(lat = query["lat"], lng = query["lng"])
             edit -> SiteFormR(id)
             id != null -> SiteR(id)
             else -> SitesR

@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -32,7 +31,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -40,12 +42,14 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,16 +57,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.madixnexus.desktop.AppContainer
 import com.madixnexus.desktop.core.net.ApiException
@@ -80,22 +88,40 @@ import kotlinx.coroutines.launch
 
 val LocalNav = compositionLocalOf<NavHostController> { error("NavController غير متوفر") }
 
+/** يفتح القائمة الجانبية من رأس الصفحات الرئيسية، حين يختار المستخدم زرها أعلى الشاشة. لا شيء: الزر مخفي */
+val LocalMenuButton = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** زر القائمة أول الرأس، قبل العنوان أو الاسم */
+@Composable
+fun MenuButton() {
+    val open = LocalMenuButton.current ?: return
+    RoundIcon(Lucide.Menu, open, label = "فتح القائمة")
+    Spacer(Modifier.width(8.dp))
+}
+
+/** ما يذوب من المحتوى تحت الشريط العلوي قبل أن يختفي خلفه */
+private val BarFade = 16.dp
+
+/** ارتفاع الشريط العلوي تحت ساعة الهاتف */
+private val HeadBar = 62.dp
+
+/** عرض الصفحة (بلا القائمة الجانبية) يتسع لتوزيع المحتوى على أعمدة */
+@Composable
+fun pageWiderThan(min: Dp): Boolean {
+    val w = LocalPageWidth.current
+    return (if (w == Dp.Unspecified) with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } else w) >= min
+}
+
 /**
  * هيكل الشاشة: عنوان كبير يتقلّص إلى شريط علوي عند التمرير، مع سحب للتحديث.
  * المحتوى قائمة كسولة كي تبقى الشاشات الطويلة سلسة.
+ * الشاشات الرئيسية ([back] = false) وما فُتح من القائمة الجانبية عنوانها ثابت بجانب أزرارها، و[behindRows] ما يُرسم خلف صفوف القائمة.
+ * [ownHead]: أول بطاقة في الصفحة تحمل العنوان نفسه (كرت، مشترك)، فلا يتكرر فوقها، ويظهر في الشريط حين تُسحب تحته.
+ * [crown]: رأسها ملوّن كرأس الرئيسية في بعض التصاميم.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-/** فتح القائمة الجانبية: تضعه الواجهة الرئيسية لشاشات تبويباتها حين تكون القائمة الجانبية مختارة */
-val LocalMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
-
-/** زر القائمة الجانبية: ثلاث شرطات في مكان زر الرجوع */
 @Composable
-fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    RoundIcon(Lucide.Menu, onClick, modifier, size = 42.dp, label = "القائمة")
-}
-
-@Composable
-fun Screen(
+internal fun Screen(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
@@ -108,41 +134,58 @@ fun Screen(
     spacing: Dp = 12.dp,
     bottomPadding: Dp = 120.dp,
     largeTitle: Boolean = true,
+    ownHead: Boolean = false,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
+    behindRows: Modifier = Modifier,
+    crown: Crown? = null,
     content: LazyListScope.() -> Unit,
 ) {
     val c = Theme.c
     val nav = LocalNav.current
     val goBack = onBack ?: { nav.popBackStack(); Unit }
     // صفحة فُتحت من القائمة الجانبية لا رجوع منها (إلا إن أعطت الشاشة رجوعاً خاصاً بها)
-    val root = isRootPage()
-    val showBack = back && (onBack != null || !root)
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val collapsed by remember(state, largeTitle) {
-        derivedStateOf { !largeTitle || state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 60 }
+    // الشاشات الرئيسية عنوانها الكبير ثابت في الشريط بجانب أزراره، فلا يتكرر في المحتوى
+    val main = !back || (onBack == null && isRootPage())
+    val big = largeTitle && !main && !ownHead
+    val collapsed by remember(state, big, ownHead) {
+        derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > if (big || ownHead) 60 else 12 }
     }
-    val barAlpha by animateFloatAsState(if (collapsed) 1f else 0f, label = "bar")
+    val barAlpha by animateFloatAsState(if (collapsed || (!main && !big && !ownHead)) 1f else 0f, label = "bar")
 
-    Backdrop(modifier) {
-        val side = pageGutter()
-        val list: @Composable () -> Unit = {
+    // الصفحة الملوّنة خلف الرأس، وفي الداكن قد تكون صفحة التصميم نفسها فلا تُرسم ثانية
+    val sheet = if (crown != null) rememberSheet(state, crown.end) else null
+    val page = crown?.page?.takeIf { LocalPageSurface.current.black || c.skin.mist !== it }
+    val onSheet = remember { Scene(null) }
+    if (crown != null) DeepTop()
+
+    val side = pageGutter()
+    Backdrop(modifier) { Scenic(page) {
+        val rows: @Composable () -> Unit = {
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxSize().imePadding(),
+                modifier = Modifier.fillMaxSize().imePadding().then(if (sheet != null) Modifier.sheet(sheet, top + HeadBar) else Modifier).then(behindRows),
                 contentPadding = PaddingValues(start = side, end = side, top = top + 66.dp, bottom = bottomPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing),
             ) {
-                if (largeTitle) {
+                if (big) {
                     item(key = "__title") {
-                        Column(Modifier.fillMaxWidth().padding(bottom = 4.dp).graphicsLayer { alpha = 1f - barAlpha }) {
-                            Text(title, style = Theme.t.display, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (subtitle != null) Text(subtitle, style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // المسافة تحت العنوان واحدة في كل الصفحات، حتى التي تباعد عناصرها بنفسها
+                        Column(Modifier.fillMaxWidth().padding(bottom = (16.dp - spacing).coerceAtLeast(4.dp)).graphicsLayer { alpha = 1f - barAlpha }) {
+                            // السطر نسبة من حجم الخط، فيبقى تباعد السطرين متناسباً حين يصغر عنوان طويل
+                            Text(
+                                title, style = Theme.t.display.copy(lineHeight = 1.48.em), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = Theme.t.display.fontSize),
+                            )
+                            if (subtitle != null) Text(subtitle, style = Theme.t.body, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
                 content()
             }
         }
+        // ما على الورقة لا يرى الصفحة الملوّنة خلفها
+        val list: @Composable () -> Unit = { CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { rows() } }
         if (onRefresh != null) {
             val ptr = rememberPullToRefreshState()
             PullToRefreshBox(
@@ -154,42 +197,54 @@ fun Screen(
                     PullToRefreshDefaults.Indicator(
                         state = ptr, isRefreshing = refreshing,
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = top + 60.dp),
-                        containerColor = c.surfaceHigh, color = c.primary,
+                        containerColor = c.raised, color = c.primary,
                     )
                 },
             ) { list() }
         } else list()
 
-        // الشريط العلوي
-        Box(
+        // الشريط العلوي: الخلفية نفسها تغطي ما يمرّ تحته، فلا يبين نص الصفحة خلف العنوان
+        if (sheet != null) SheetBar(sheet, top + HeadBar, crown!!.page.base.first()) { barAlpha }
+        else Box(Modifier.fillMaxWidth().height(top + HeadBar + BarFade).veil(BarFade) { barAlpha })
+        OnHead(crown?.rich) { Box(
             Modifier
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0.96f * barAlpha), c.bg.copy(alpha = 0.80f * barAlpha))))
                 .statusBarsPadding()
-                .height(62.dp)
+                .height(HeadBar)
                 .padding(horizontal = (side - 4.dp).coerceAtLeast(14.dp)),
         ) {
+            val c = Theme.c
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                val menu = LocalMenu.current
-                if (showBack) {
-                    RoundIcon(Lucide.ChevronRight, goBack, size = 42.dp, label = "رجوع")
+                if (main) {
+                    Column(Modifier.weight(1f).padding(start = 6.dp, end = 10.dp)) {
+                        Text(
+                            title, style = Theme.t.display.copy(lineHeight = 40.sp), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = Theme.t.display.fontSize),
+                        )
+                        if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    RoundIcon(Lucide.ChevronRight, goBack, label = "رجوع")
                     Spacer(Modifier.width(10.dp))
-                } else if (menu != null) {
-                    MenuButton(menu)
-                    Spacer(Modifier.width(10.dp))
-                }
-                Column(Modifier.weight(1f).graphicsLayer { alpha = barAlpha }) {
-                    Text(title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (subtitle != null) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1f).graphicsLayer { alpha = barAlpha }) {
+                        // مكانهما ضيق بين زر الرجوع والأزرار: يصغران قبل أن يُقطع منهما شيء
+                        Text(
+                            title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Theme.t.heading.fontSize),
+                        )
+                        if (subtitle != null) Text(
+                            subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = Theme.t.caption.fontSize),
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
             }
-            if (barAlpha > 0.01f) Hairline(Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = barAlpha })
-        }
+        } }
         if (bottomBar != null) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding(), content = bottomBar)
         }
-    }
+    } }
 }
 
 /** أقصى عرض لمحتوى الصفحة: في النافذة العريضة يتوسط المحتوى بدل أن يمتد على الشاشة كلها */
@@ -217,13 +272,12 @@ fun isRootPage(): Boolean {
 /** شريط سفلي ثابت لأزرار الحفظ في النماذج */
 @Composable
 fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
-    val c = Theme.c
     Row(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, c.bg.copy(alpha = 0.94f), c.bg)))
+            .veil(26.dp, bottom = true)
             .navigationBarsPadding()
-            .padding(start = pageGutter(), end = pageGutter(), top = 22.dp, bottom = 14.dp),
+            .padding(start = pageGutter(), end = pageGutter(), top = 24.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -234,6 +288,25 @@ fun BoxScope.ActionBar(content: @Composable RowScope.() -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
+    }
+}
+
+/**
+ * صفحة بلا قائمة: رأس ووسط وتذييل تملأ معاً [min] على الأقل، والوسط يأخذ ما بقي منها.
+ * إن كان المحتوى أطول (هاتف بالعرض، خط كبير، رسالة خطأ) طالت الصفحة لتتمرّر؛ أما `weight` في عمود يتمرّر فيضغط الوسط على ما بقي.
+ */
+@Composable
+fun Stretched(min: Dp, modifier: Modifier = Modifier, top: @Composable () -> Unit = {}, bottom: @Composable () -> Unit = {}, middle: @Composable () -> Unit) {
+    Layout(listOf(top, middle, bottom), modifier) { (tops, middles, bottoms), constraints ->
+        val free = Constraints.fixedWidth(constraints.maxWidth)
+        val head = tops.map { it.measure(free) }
+        val foot = bottoms.map { it.measure(free) }
+        val rest = (min.roundToPx() - (head + foot).sumOf { it.height }).coerceAtLeast(0)
+        val all = head + middles.map { it.measure(free.copy(minHeight = rest)) } + foot
+        layout(constraints.maxWidth, all.sumOf { it.height }) {
+            var y = 0
+            all.forEach { it.place(0, y); y += it.height }
+        }
     }
 }
 
@@ -260,10 +333,14 @@ fun <T> LazyListScope.paged(
     emptyTitle: String,
     key: (T) -> Any,
     skeletonHeight: Dp = 78.dp,
+    flat: Boolean = false,
     item: @Composable LazyItemScope.(T) -> Unit,
 ) {
     if (state.initial) {
-        items(7, key = { "__sk$it" }) { Skeleton(height = skeletonHeight) }
+        items(7, key = { "__sk$it" }) {
+            // [flat] صفوف داخل لوح واحد: هيكلها أصغر وبهامش من داخله
+            if (flat) Skeleton(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), height = 48.dp, shape = RoundedCornerShape(16.dp)) else Skeleton(height = skeletonHeight)
+        }
         return
     }
     if (state.items.isEmpty()) {
@@ -376,7 +453,7 @@ fun BoxScope.FloatingBadge(visible: Boolean, text: String, modifier: Modifier = 
     val c = Theme.c
     AnimatedVisibility(visible, modifier.align(Alignment.TopCenter), enter = slideInVertically() + fadeIn(), exit = slideOutVertically() + fadeOut()) {
         Row(
-            Modifier.statusBarsPadding().padding(top = 70.dp).background(c.surfaceHigh, ChipShape).padding(horizontal = 14.dp, vertical = 7.dp),
+            Modifier.statusBarsPadding().padding(top = 70.dp).frost(ChipShape).padding(horizontal = 14.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)

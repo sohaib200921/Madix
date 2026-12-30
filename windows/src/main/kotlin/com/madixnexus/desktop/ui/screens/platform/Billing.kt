@@ -3,7 +3,6 @@ package com.madixnexus.desktop.ui.screens.platform
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,10 +41,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.compat.ActivityResultContracts
 import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
+import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.Picked
 import com.madixnexus.desktop.core.Share
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.Download
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.os.LocalContext
@@ -61,13 +62,16 @@ import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
-import com.madixnexus.desktop.ui.components.Constellation
+import com.madixnexus.desktop.ui.components.CardShape
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.RingGauge
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.Sheet
@@ -78,16 +82,19 @@ import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
+import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.InvoiceR
 import com.madixnexus.desktop.ui.nav.TransferR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.hotspot.CheckRow
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
-import com.madixnexus.desktop.ui.theme.Brand
+import com.madixnexus.desktop.ui.screens.subs.LifeRing
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
@@ -98,11 +105,11 @@ private const val RECEIPT_MAX = 6L * 1024 * 1024
 
 private val ReceiptTypes = arrayOf("image/jpeg", "image/png", "image/webp", "application/pdf")
 
-private fun heroColors(a: BillingAccount): List<Color> = when {
-    a.phase == "grace" -> listOf(Color(0xFF7C2D12), Color(0xFFC2410C), Color(0xFFF59E0B))
-    a.phase == "readonly" || a.phase == "blocked" -> listOf(Color(0xFF450A0A), Color(0xFFB91C1C), Color(0xFFE11D48))
-    a.trial -> listOf(Color(0xFF2E1065), Color(0xFF6D28D9), Color(0xFF2563EB))
-    else -> listOf(Color(0xFF14286E), Color(0xFF1D4ED8), Color(0xFF0E7490))
+private fun phaseColor(c: Palette, a: BillingAccount): Color = when {
+    a.phase == "grace" -> c.warning
+    a.phase == "readonly" || a.phase == "blocked" -> c.danger
+    a.trial -> c.violet
+    else -> c.primary
 }
 
 internal fun transferColor(c: Palette, status: String): Color = when (status) {
@@ -111,7 +118,7 @@ internal fun transferColor(c: Palette, status: String): Color = when (status) {
     else -> c.warning
 }
 
-private fun money(v: Double, currency: String) = Fmt.ltr(Fmt.money(v, currency))
+private fun money(v: Double, currency: String) = Fmt.money(v, currency)
 
 /** مدة الاشتراك بالأشهر بصياغة المنصة نفسها */
 internal fun monthsLabel(n: Int): String = when {
@@ -158,7 +165,7 @@ fun BillingScreen() {
                 item(key = "wa") {
                     Glass(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconOrb(Lucide.MessageCircle, Theme.c.success, size = 42.dp)
+                            IconOrb(Lucide.MessageCircle, Theme.c.success)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text("تفعيل الاشتراك وتجديده عبر واتساب", style = Theme.t.bodyStrong, color = Theme.c.text)
@@ -176,7 +183,7 @@ fun BillingScreen() {
             } else {
                 item(key = "plans") {
                     Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        Modifier.fillMaxWidth().sideScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) { d.plans.forEach { p -> PlanCard(p, d.currency) { nav.navigate(TransferR(p.id)) } } }
                 }
@@ -225,27 +232,19 @@ fun BillingScreen() {
 /** حالة الاشتراك: الباقة، المرحلة، تاريخ الانتهاء، والأيام المتبقية */
 @Composable
 private fun Hero(d: BillingData) {
+    val c = Theme.c
     val a = d.account
-    val shape = RoundedCornerShape(26.dp)
+    val tint = phaseColor(c, a)
     val current = d.plans.firstOrNull { it.current }
-    Box(Modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(heroColors(a))).border(1.dp, Color.White.copy(alpha = 0.15f), shape)) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 12, seed = 19, intensity = 0.4f)
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 19.dp, bottom = 20.dp), tint = tint) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (a.phase == "ok") Lucide.BadgeCheck else Lucide.CalendarClock, null, tint = Color.White, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        a.planName ?: if (a.trial) "الفترة التجريبية" else "اشتراك مفعّل", style = Theme.t.title, color = Color.White,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Tag(a.phaseLabel, Color.White, onHero = true)
-                    if (d.pending > 0) Tag("طلب بانتظار الموافقة", Color.White, icon = Lucide.Hourglass, onHero = true)
-                }
-                Spacer(Modifier.height(10.dp))
+                IconOrb(if (a.phase == "ok") Lucide.BadgeCheck else Lucide.CalendarClock, tint, size = 44.dp)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    a.planName ?: if (a.trial) "الفترة التجريبية" else "اشتراك مفعّل", style = Theme.t.title, color = c.text,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
                 val end = Fmt.ltr(Fmt.date(a.end))
                 val until = Fmt.ltr(Fmt.date(a.phaseEnds))
                 Text(
@@ -255,19 +254,24 @@ private fun Hero(d: BillingData) {
                         a.phase == "grace" -> "انتهى في $end · يعمل النظام كاملاً حتى $until"
                         else -> "انتهى في $end · العرض فقط حتى $until"
                     },
-                    style = Theme.t.body, color = Color.White.copy(alpha = 0.88f),
+                    style = Theme.t.body, color = c.textDim,
                 )
             }
             if (a.phase == "ok" && a.end != null && a.daysLeft != null) {
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 val span = ((current?.months ?: 1) * 30).coerceAtLeast(a.daysLeft)
-                RingGauge((a.daysLeft.toFloat() / span.coerceAtLeast(1)).coerceIn(0.02f, 1f), size = 92.dp, thickness = 8.dp, color = Color.White) {
+                LifeRing((a.daysLeft.toFloat() / span.coerceAtLeast(1)).coerceIn(0.02f, 1f), tint, size = 102.dp, thickness = 8.dp, track = c.track) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), style = Theme.t.number, color = Color.White)
-                        Text("يوم", style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f))
+                        Text(if (a.daysLeft == 0) "<1" else Fmt.int(a.daysLeft), style = Theme.t.number.copy(fontSize = 30.sp, lineHeight = 34.sp), color = c.text, maxLines = 1)
+                        Text("يوم", style = Theme.t.caption, color = c.textDim)
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(14.dp))
+        Chips {
+            Tag(a.phaseLabel, tint)
+            if (d.pending > 0) Tag("طلب بانتظار الموافقة", c.warning, icon = Lucide.Hourglass)
         }
     }
 }
@@ -275,16 +279,10 @@ private fun Hero(d: BillingData) {
 @Composable
 private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(24.dp)
-    val edge = when {
-        p.current -> c.success
-        p.featured -> c.primary
-        else -> c.stroke
-    }
-    Column(
-        Modifier.width(270.dp).clip(shape).background(c.surface)
-            .then(if (p.featured) Modifier.background(c.primary.copy(alpha = 0.05f)) else Modifier)
-            .border(if (p.featured || p.current) 1.6.dp else 1.dp, edge, shape).padding(16.dp),
+    val edge = if (p.current) c.success else if (p.featured) c.primary else null
+    Glass(
+        Modifier.width(270.dp).then(if (edge != null) Modifier.border(1.6.dp, edge.copy(alpha = 0.7f), CardShape) else Modifier),
+        padding = PaddingValues(18.dp), tint = edge,
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
@@ -298,7 +296,7 @@ private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(Fmt.num(p.price), style = Theme.t.display.copy(textDirection = TextDirection.Ltr), color = c.text)
+            FitText(Fmt.amount(p.price), Theme.t.display.copy(textDirection = TextDirection.Ltr), c.text)
             Spacer(Modifier.width(6.dp))
             Text("$currency / ${p.monthsLabel}", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
         }
@@ -319,12 +317,12 @@ private fun PlanCard(p: PlatformPlan, currency: String, onPick: () -> Unit) {
 private fun RequestRow(r: TransferRequest, busy: Boolean, onReceipt: () -> Unit) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconOrb(Lucide.Receipt, transferColor(c, r.status), size = 38.dp, iconSize = 18.dp)
+        IconOrb(Lucide.Receipt, transferColor(c, r.status), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(listOf(money(r.amount, r.currency), r.planName).filter { it.isNotBlank() }.joinToString(" · "), style = Theme.t.bodyStrong, color = c.text)
+            Text(listOf(money(r.amount, r.currency), r.planName).filter { it.isNotBlank() }.dots(), style = Theme.t.bodyStrong, color = c.text)
             Text(
-                listOfNotNull(Fmt.dateTime(r.createdAt), r.monthsLabel.takeIf { it.isNotBlank() }, r.reference?.let { "رقم العملية ${Fmt.ltr(it)}" }).joinToString(" · "),
+                listOfNotNull(Fmt.dateTime(r.createdAt), r.monthsLabel.takeIf { it.isNotBlank() }, r.reference?.let { "رقم العملية ${Fmt.ltr(it)}" }).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
             r.adminNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.danger) }
@@ -354,17 +352,17 @@ private fun PaymentRow(p: PlatformPayment, onOpen: () -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).pressable(onClick = onOpen).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(Lucide.Banknote, c.success, size = 38.dp, iconSize = 18.dp)
+        IconOrb(Lucide.Banknote, c.success, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(money(p.amount, p.currency), style = Theme.t.bodyStrong, color = c.text)
             Text(
-                listOfNotNull(Fmt.date(p.createdAt), p.paidUntil?.let { "حتى ${Fmt.ltr(Fmt.date(it))}" }, p.invoiceNo.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                listOfNotNull(Fmt.date(p.createdAt), p.paidUntil?.let { "حتى ${Fmt.ltr(Fmt.date(it))}" }, p.invoiceNo.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
         }
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.clip(RoundedCornerShape(12.dp)).background(c.wash(c.primary, chip = true)).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Lucide.FileDown, null, tint = c.primary, modifier = Modifier.size(14.dp))
@@ -382,7 +380,7 @@ private fun EmailCard(current: String, onSaved: (String) -> Unit) {
     var email by rememberSaveable(current) { mutableStateOf(current) }
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Mail, c.info, size = 36.dp, iconSize = 17.dp)
+            IconOrb(Lucide.Mail, c.info, size = 36.dp)
             Spacer(Modifier.width(10.dp))
             Text("بريد الفواتير والتنبيهات", style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
             if (current.isNotBlank()) Tag("مضبوط", c.success)
@@ -476,7 +474,7 @@ private fun TransferForm(d: BillingData, initialPlan: Long?, onSent: () -> Unit)
                 d.plans.forEach { x ->
                     CheckRow(
                         x.name, x.id == planId, { planId = x.id; touched = false },
-                        subtitle = "${Fmt.num(x.price)} ${d.currency} / ${x.monthsLabel}" + if (x.current) " · باقتك الحالية" else "",
+                        subtitle = listOfNotNull("${Fmt.money(x.price, d.currency)} / ${x.monthsLabel}", if (x.current) "باقتك الحالية" else null).dots(),
                     )
                 }
             }
@@ -484,7 +482,7 @@ private fun TransferForm(d: BillingData, initialPlan: Long?, onSent: () -> Unit)
             Stepper(periods, { periods = it }, "عدد المدد", min = 1, max = 12)
             Spacer(Modifier.height(12.dp))
             Field(
-                amount, { amount = it.take(14); touched = true }, "المبلغ المحوَّل (${d.currency})",
+                amount, { amount = amountInput(it); touched = true }, "المبلغ المحوَّل (${d.currency})",
                 icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("amount"),
             )
             Spacer(Modifier.height(8.dp))
@@ -534,7 +532,7 @@ private fun BankOption(b: BankAccount, selected: Boolean, onSelect: () -> Unit, 
     val c = Theme.c
     val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(if (selected) c.primary.copy(alpha = 0.08f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(shape).background(if (selected) c.soft(0.08f) else Color.Transparent)
             .border(if (selected) 1.6.dp else 1.dp, if (selected) c.primary else c.stroke, shape).pressable(onClick = onSelect).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -549,10 +547,7 @@ private fun BankOption(b: BankAccount, selected: Boolean, onSelect: () -> Unit, 
             Text(b.number, style = Theme.t.bodyStrong.copy(textDirection = TextDirection.Ltr), color = c.text)
             if (b.details.isNotBlank()) Text(b.details, style = Theme.t.caption, color = c.textFaint)
         }
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(c.primary.copy(alpha = 0.10f)).pressable(onClick = onCopy),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Copy, "نسخ الرقم", tint = c.primary, modifier = Modifier.size(16.dp)) }
+        MiniAction(Lucide.Copy, "نسخ الرقم", c.primary, onClick = onCopy)
     }
 }
 
@@ -564,11 +559,11 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
     Column {
         if (file == null) {
             Column(
-                Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.4.dp, if (error != null) c.danger else c.strokeStrong, shape)
+                Modifier.fillMaxWidth().well(shape, if (error != null) c.danger else c.strokeStrong, 1.4.dp)
                     .pressable(enabled = !reading, onClick = onPick).padding(vertical = 22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                IconOrb(Lucide.Upload, c.primary, size = 46.dp)
+                IconOrb(Lucide.Upload, c.primary, size = 44.dp)
                 Spacer(Modifier.height(8.dp))
                 Text(if (reading) "جارٍ تجهيز الملف" else "صورة التحويل", style = Theme.t.bodyStrong, color = c.text)
                 Text("JPG · PNG · WebP · PDF", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textFaint)
@@ -576,13 +571,13 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
         } else {
             val preview = remember(file) { if (file.mime.startsWith("image/")) BitmapFactory.decodeByteArray(file.bytes, 0, file.bytes.size) else null }
             Row(
-                Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.stroke, shape).padding(10.dp),
+                Modifier.fillMaxWidth().well(shape).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (preview != null) {
                     Image(preview.asImageBitmap(), null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
                 } else {
-                    IconOrb(Lucide.FileText, c.danger, size = 64.dp, iconSize = 26.dp)
+                    IconOrb(Lucide.FileText, c.danger, size = 64.dp)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {

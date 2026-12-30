@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -44,31 +44,38 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.AdsData
 import com.madixnexus.desktop.data.HsAd
 import com.madixnexus.desktop.data.PageAds
 import com.madixnexus.desktop.gfx.BitmapFactory
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.ActionChip
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.Figures
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.ImagePick
 import com.madixnexus.desktop.ui.components.InfoRow
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.MiniAction
+import com.madixnexus.desktop.ui.components.OrderSheet
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Runner
 import com.madixnexus.desktop.ui.components.Screen
-import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -78,11 +85,11 @@ import com.madixnexus.desktop.ui.nav.LoginPageR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.network.CopyCode
-import com.madixnexus.desktop.ui.screens.network.Figures
-import com.madixnexus.desktop.ui.screens.network.MiniAction
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.over
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // إعلانات صفحة Hot Spot: عروض الشبكة ومحلات المنطقة على صفحة الدخول
@@ -113,7 +120,7 @@ fun HotspotAdsScreen() {
         "إعلانات الصفحة",
         subtitle = load.data?.let { d -> if (d.items.isEmpty()) null else "${Fmt.int(d.items.count { it.state == "active" })} يُعرض الآن من ${Fmt.int(d.items.size)}" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if ((load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { order = true }) },
+        actions = { if ((load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { order = true }, label = "ترتيب الإعلانات") },
         bottomBar = if (load.data != null) ({
             ActionBar { Button("إعلان جديد", { nav.navigate(AdFormR()) }, Modifier.weight(1f), icon = Lucide.Plus) }
         }) else null,
@@ -146,7 +153,7 @@ fun HotspotAdsScreen() {
     }
     val data = load.data
     if (order && data != null) {
-        OrderSheet(data, run, onDismiss = { order = false }) { ids ->
+        OrderSheet("ترتيب الإعلانات", data.items, { it.id }, { it.title }, run.isBusy("order"), { order = false }) { ids ->
             run.run(key = "order", onDone = { order = false; loader.refresh(silent = true) }) { app.repo.adsOrder(ids) }
         }
     }
@@ -168,8 +175,8 @@ private fun AdFigures(items: List<HsAd>) {
         val off = items.count { it.state == "off" }
         if (scheduled + expired + off > 0 || views > 0) {
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (views > 0) Tag("نسبة الضغط ${Fmt.one(clicks * 100.0 / views)}%", c.violet, icon = Lucide.MousePointer2)
+            Chips {
+                if (views > 0) Tag("نسبة الضغط ${Fmt.percent(Fmt.one(clicks * 100.0 / views))}", c.violet, icon = Lucide.MousePointer2)
                 if (scheduled > 0) Tag("مجدول ${Fmt.int(scheduled)}", c.info)
                 if (off > 0) Tag("موقوف ${Fmt.int(off)}", c.warning)
                 if (expired > 0) Tag("انتهت مدته ${Fmt.int(expired)}", c.textFaint)
@@ -186,7 +193,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
     Glass(Modifier.fillMaxWidth(), onClick = onOpen) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.width(88.dp).height(62.dp).clip(RoundedCornerShape(14.dp)).background(c.violet.copy(alpha = 0.10f)),
+                Modifier.width(88.dp).height(62.dp).clip(RoundedCornerShape(14.dp)).background(c.wash(c.violet)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (a.image != null) AsyncImage(a.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -197,7 +204,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
                 Text(a.title, style = Theme.t.bodyStrong, color = if (a.active) c.text else c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Tag(a.stateLabel.ifBlank { a.state }, tint)
-                val sub = listOf(a.advertiser, a.body).filter { it.isNotBlank() }.joinToString(" · ")
+                val sub = listOf(a.advertiser, a.body).filter { it.isNotBlank() }.dots()
                 if (sub.isNotBlank()) {
                     Spacer(Modifier.height(4.dp))
                     Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -206,8 +213,15 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
         }
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (a.startsOn != null || a.endsOn != null) Meta(Lucide.CalendarDays, "${a.startsOn ?: "…"} → ${a.endsOn ?: "…"}", ltr = true)
-            else Meta(Lucide.CalendarDays, "بلا مدة محددة")
+            Meta(
+                Lucide.CalendarDays,
+                when {
+                    a.startsOn != null && a.endsOn != null -> "${Fmt.date(a.startsOn)} — ${Fmt.date(a.endsOn)}"
+                    a.endsOn != null -> "حتى ${Fmt.date(a.endsOn)}"
+                    a.startsOn != null -> "من ${Fmt.date(a.startsOn)}"
+                    else -> "بلا مدة محددة"
+                },
+            )
             Meta(Lucide.Router, a.routerNames.joinToString("، ").ifBlank { "كل أجهزة MikroTik" })
             if (a.phone.isNotBlank()) Meta(Lucide.Phone, a.phone, ltr = true)
             Meta(Lucide.Eye, Fmt.int(a.views))
@@ -226,7 +240,7 @@ private fun AdCard(a: HsAd, run: Runner, onOpen: () -> Unit, onToggle: () -> Uni
 private fun Meta(icon: ImageVector, text: String, ltr: Boolean = false) {
     val c = Theme.c
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, style = Theme.t.caption.let { if (ltr) it.copy(textDirection = TextDirection.Ltr) else it }, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -271,39 +285,6 @@ private fun IntervalPanel(interval: Int, run: Runner, onSave: (Int) -> Unit) {
                 enabled = n != null && n in 3..60 && n != interval && run.busy == null,
             )
         }
-    }
-}
-
-/** إعادة ترتيب الإعلانات بالأسهم: الأول يظهر أولاً */
-@Composable
-private fun OrderSheet(d: AdsData, run: Runner, onDismiss: () -> Unit, onSave: (List<Long>) -> Unit) {
-    val c = Theme.c
-    var list by remember { mutableStateOf(d.items) }
-    Sheet("ترتيب الإعلانات", onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            list.forEachIndexed { i, a ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(Fmt.int(i + 1), style = Theme.t.label, color = c.textFaint, modifier = Modifier.width(22.dp))
-                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(8.dp))
-                    MiniAction(Lucide.ArrowUp, "أعلى", c.primary, enabled = i > 0) {
-                        list = list.toMutableList().also { it.add(i - 1, it.removeAt(i)) }
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    MiniAction(Lucide.ArrowDown, "أسفل", c.primary, enabled = i < list.lastIndex) {
-                        list = list.toMutableList().also { it.add(i + 1, it.removeAt(i)) }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            "حفظ الترتيب", { onSave(list.map { it.id }) }, Modifier.fillMaxWidth(), icon = Lucide.Save,
-            loading = run.isBusy("order"), enabled = list.map { it.id } != d.items.map { it.id },
-        )
     }
 }
 
@@ -446,7 +427,7 @@ fun AdFormScreen(id: Long?) {
                 Panel(Lucide.Eye, "الأداء") {
                     InfoRow("مرات الظهور", Fmt.int(d.ad.views))
                     InfoRow("الضغطات", Fmt.int(d.ad.clicks))
-                    if (d.ad.views > 0) InfoRow("نسبة الضغط", "${Fmt.one(d.ad.clicks * 100.0 / d.ad.views)}%")
+                    if (d.ad.views > 0) InfoRow("نسبة الضغط", Fmt.percent(Fmt.one(d.ad.clicks * 100.0 / d.ad.views)))
                 }
             }
         }
@@ -458,13 +439,8 @@ fun AdFormScreen(id: Long?) {
 private fun AdPreview(vm: AdFormModel, remote: String?) {
     val c = Theme.c
     val local = remember(vm.image) { vm.image?.let { runCatching { BitmapFactory.decodeByteArray(it.bytes, 0, it.bytes.size)?.asImageBitmap() }.getOrNull() } }
-    Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(listOf(c.violet.copy(alpha = 0.16f), c.primary.copy(alpha = 0.10f))))
-            .padding(18.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.surface)) {
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(12.dp), tint = c.violet) {
+        Column(Modifier.fillMaxWidth().clip(TileShape).background(c.raised)) {
             when {
                 local != null -> Image(local, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)
                 remote != null -> AsyncImage(remote, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = ContentScale.Crop)
@@ -491,11 +467,11 @@ private fun AdPreview(vm: AdFormModel, remote: String?) {
 @Composable
 private fun PreviewButton(icon: ImageVector, text: String, color: Color, solid: Boolean) {
     Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(if (solid) color else color.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).background(if (solid) color else Theme.c.wash(color, chip = true)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = if (solid) Color.White else color, modifier = Modifier.size(15.dp))
+        Icon(icon, null, tint = if (solid) over(color) else color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, style = Theme.t.label, color = if (solid) Color.White else color)
+        Text(text, style = Theme.t.label, color = if (solid) over(color) else color)
     }
 }

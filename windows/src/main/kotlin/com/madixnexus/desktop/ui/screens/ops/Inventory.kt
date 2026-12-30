@@ -35,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.InvUnit
 import com.madixnexus.desktop.data.InventoryDetail
@@ -53,9 +55,11 @@ import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.ExportSheet
+import com.madixnexus.desktop.ui.components.Faded
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Figure
 import com.madixnexus.desktop.ui.components.FilterChips
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.Hairline
@@ -72,6 +76,7 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberExporter
@@ -163,7 +168,7 @@ internal fun unitIcon(status: String): ImageVector = when (status) {
 }
 
 /** مكان الجهاز: البرج أو المشترك أو جهاز MikroTik */
-internal fun unitPlace(u: InvUnit): String? = listOfNotNull(u.site, u.subscriber, u.router).joinToString(" · ").ifEmpty { null }
+internal fun unitPlace(u: InvUnit): String? = listOfNotNull(u.site, u.subscriber, u.router).dots().ifEmpty { null }
 
 private val StockStates = listOf("" to "النشطة", "low" to "منخفضة", "inactive" to "موقوفة")
 
@@ -202,8 +207,8 @@ fun InventoryScreen() {
         "المخزون",
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            if (data?.can?.manage == true) RoundIcon(Lucide.Plus, { creating = true }, tint = c.primary)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (data?.can?.manage == true) RoundIcon(Lucide.Plus, { creating = true }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -236,7 +241,7 @@ fun InventoryScreen() {
                 item(key = "cats") {
                     Rail(
                         listOf(KeyLabel("", "الكل")) + cats, { it.key == active },
-                        { if (it.key.isEmpty()) "الكل · ${d.items.size}" else "${it.label} · ${counts[it.key] ?: 0}" },
+                        { if (it.key.isEmpty()) "الكل · ${Fmt.int(d.items.size)}" else dots(it.label, Fmt.int(counts[it.key] ?: 0)) },
                         { category = it.key }, Modifier.padding(bottom = 12.dp),
                         icon = { if (it.key.isEmpty()) Lucide.Boxes else stockIcon(it.key) }, small = true,
                     )
@@ -296,7 +301,7 @@ private fun StockHero(
     val c = Theme.c
     Glass(modifier.fillMaxWidth(), tint = c.primary) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Warehouse, c.primary, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Warehouse, c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("قيمة المخزون", style = Theme.t.label, color = c.textDim)
@@ -306,8 +311,8 @@ private fun StockHero(
                 Row(
                     Modifier
                         .clip(CircleShape)
-                        .background(c.warning.copy(alpha = if (lowOn) 0.28f else 0.14f))
-                        .border(1.dp, c.warning.copy(alpha = if (lowOn) 0.85f else 0.3f), CircleShape)
+                        .background(c.wash(c.warning, chip = true))
+                        .border(if (lowOn) 1.5.dp else 1.dp, c.mark(c.warning).copy(alpha = if (lowOn) 1f else 0.4f), CircleShape)
                         .pressable(onClick = onLow)
                         .padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -319,7 +324,7 @@ private fun StockHero(
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(Fmt.money(sum.value, currency), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), color = c.text, maxLines = 1)
+        FitText(Fmt.money(sum.value, currency), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), c.text)
         if (serials) {
             Spacer(Modifier.height(14.dp))
             Hairline()
@@ -327,11 +332,11 @@ private fun StockHero(
             Row {
                 Figure(
                     Fmt.int(sum.installed), "أجهزة مركّبة",
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressable(haptic = false) { onUnits("installed") }, color = c.success,
+                    Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onUnits("installed") }, color = c.success,
                 )
                 Figure(
                     Fmt.int(sum.faulty), "أجهزة تالفة",
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).pressable(haptic = false) { onUnits("faulty") },
+                    Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onUnits("faulty") },
                     color = if (sum.faulty > 0) c.danger else c.textDim,
                 )
             }
@@ -344,9 +349,9 @@ private fun LinkTile(icon: ImageVector, label: String, tint: Color, modifier: Mo
     val c = Theme.c
     Glass(modifier, onClick = onClick, shape = RoundedCornerShape(18.dp), padding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 34.dp, iconSize = 17.dp)
+            IconOrb(icon, tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
-            Text(label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            FitText(label, Theme.t.bodyStrong, c.text, Modifier.weight(1f))
             Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
         }
     }
@@ -358,18 +363,18 @@ private fun StockRow(row: InventoryRow, currency: String, modifier: Modifier, on
     val c = Theme.c
     val tint = stockColor(c, row.category)
     val min = row.minQty
-    Glass(modifier.fillMaxWidth().alpha(if (row.active) 1f else 0.6f), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
+    Glass(modifier.fillMaxWidth().alpha(if (row.active) 1f else Faded), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(stockIcon(row.category), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(stockIcon(row.category), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(row.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val sub = listOfNotNull(row.categoryLabel, row.sku?.takeIf { it.isNotBlank() }, row.cost?.let { Fmt.money(it * row.qty, currency) })
-                Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(sub.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Text(Fmt.num(row.qty), style = Theme.t.number, color = if (row.low) c.warning else c.text, maxLines = 1)
+                FitText(Fmt.num(row.qty), Theme.t.number, if (row.low) c.warning else c.text)
                 Text(row.unit, style = Theme.t.caption, color = c.textDim)
             }
         }
@@ -414,9 +419,9 @@ fun InventoryItemScreen(id: Long) {
 
     Screen(
         load.data?.item?.name ?: "الصنف",
-        subtitle = load.data?.item?.let { i -> listOfNotNull(i.categoryLabel, i.sku?.takeIf { it.isNotBlank() }).joinToString(" · ") },
+        subtitle = load.data?.item?.let { i -> listOfNotNull(i.categoryLabel, i.sku?.takeIf { it.isNotBlank() }).dots() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { d ->
             val i = d.item
@@ -442,7 +447,7 @@ fun InventoryItemScreen(id: Long) {
                         val opts = listOf(KeyLabel("", "الكل")) + d.statuses.filter { (d.unitCounts[it.key] ?: 0) > 0 }
                         Rail(
                             opts, { it.key == unitFilter },
-                            { if (it.key.isEmpty()) "الكل · ${Fmt.int(total)}" else "${it.label} · ${Fmt.int(d.unitCounts[it.key] ?: 0)}" },
+                            { if (it.key.isEmpty()) "الكل · ${Fmt.int(total)}" else dots(it.label, Fmt.int(d.unitCounts[it.key] ?: 0)) },
                             { unitFilter = it.key }, small = true,
                         )
                     }
@@ -544,7 +549,7 @@ fun InventoryItemScreen(id: Long) {
     }
     if (confirmDelete) {
         Confirm(
-            "حذف ${i.name}؟", if (i.serial) "يُحذف مع أجهزته وسجل حركاته." else "يُحذف مع سجل حركاته.", confirm = "حذف", danger = true,
+            "حذف ${Fmt.iso(i.name)}؟", if (i.serial) "يُحذف مع أجهزته وسجل حركاته." else "يُحذف مع سجل حركاته.", confirm = "حذف", danger = true,
             onDismiss = { confirmDelete = false },
         ) {
             confirmDelete = false
@@ -562,12 +567,12 @@ private fun StockHead(d: InventoryDetail, currency: String) {
     val min = i.minQty
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(stockIcon(i.category), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(stockIcon(i.category), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("الرصيد", style = Theme.t.label, color = c.textDim)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(Fmt.num(i.qty), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.7f), color = if (i.low) c.warning else c.text, maxLines = 1)
+                    FitText(Fmt.num(i.qty), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.7f), if (i.low) c.warning else c.text)
                     Spacer(Modifier.width(6.dp))
                     Text(i.unit, style = Theme.t.body, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
                 }
@@ -621,18 +626,18 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
     val c = Theme.c
     val tint = unitColor(c, u.status)
     Row(Modifier.fillMaxWidth().pressable(haptic = false, onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconOrb(unitIcon(u.status), tint, size = 36.dp, iconSize = 17.dp)
+        IconOrb(unitIcon(u.status), tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(if (showItem) u.item else null, u.statusLabel.ifBlank { null }, unitPlace(u)).joinToString(" · ")
+            Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(if (showItem) u.item else null, u.statusLabel.ifBlank { null }, unitPlace(u)).dots()
             Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (onAction != null) {
             if (u.status == "stock") {
-                RoundIcon(Lucide.PackageMinus, { onAction("install") }, tint = c.primary, size = 34.dp)
+                RoundIcon(Lucide.PackageMinus, { onAction("install") }, tint = c.primary, size = 34.dp, label = "تركيب")
             } else {
-                RoundIcon(Lucide.Undo2, { onAction("return") }, tint = c.textDim, size = 34.dp)
+                RoundIcon(Lucide.Undo2, { onAction("return") }, tint = c.textDim, size = 34.dp, label = "إرجاع إلى المخزن")
             }
         }
     }
@@ -643,7 +648,7 @@ internal fun UnitLine(u: InvUnit, showItem: Boolean, onClick: () -> Unit, onActi
 internal fun MoveRow(m: Movement, showItem: Boolean, timeOnly: Boolean = false) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-        IconOrb(moveIcon(m.type), moveColor(c, m.type), size = 36.dp, iconSize = 17.dp)
+        IconOrb(moveIcon(m.type), moveColor(c, m.type), size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(if (showItem) m.item ?: m.label else m.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -652,11 +657,11 @@ internal fun MoveRow(m: Movement, showItem: Boolean, timeOnly: Boolean = false) 
                 m.serial?.let { Fmt.ltr(it) },
                 m.site, m.subscriber,
                 m.receiver?.takeIf { it.isNotBlank() }?.let { "المستلم $it" },
-            ).joinToString(" · ")
+            ).dots()
             if (where.isNotEmpty()) Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             m.notes?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             Text(
-                listOfNotNull(m.employee, if (timeOnly) Fmt.time(m.createdAt) else Fmt.dateTime(m.createdAt)).joinToString(" · "),
+                listOfNotNull(m.employee, if (timeOnly) Fmt.time(m.createdAt) else Fmt.dateTime(m.createdAt)).dots(),
                 style = Theme.t.caption, color = c.textFaint, maxLines = 1,
             )
         }
@@ -717,9 +722,7 @@ private fun ItemSheet(
             val tint = stockColor(c, cat.key)
             Column(
                 m
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
+                    .choice(on, tint, RoundedCornerShape(16.dp))
                     .pressable { category = cat.key }
                     .padding(vertical = 10.dp, horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -746,9 +749,9 @@ private fun ItemSheet(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Field(min, { min = it }, "الحد الأدنى", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("min_qty"))
+            Field(min, { min = amountInput(it) }, "الحد الأدنى", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("min_qty"))
             Field(
-                cost, { cost = it }, "تكلفة الوحدة", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
+                cost, { cost = amountInput(it) }, "تكلفة الوحدة", Modifier.weight(1f), keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
         }
@@ -761,7 +764,7 @@ private fun ItemSheet(
                 SerialCount(serials)
             } else {
                 Field(
-                    opening, { opening = it }, "الرصيد الافتتاحي", icon = Lucide.PackagePlus, keyboard = KeyboardType.Decimal, ltr = true,
+                    opening, { opening = amountInput(it) }, "الرصيد الافتتاحي", icon = Lucide.PackagePlus, keyboard = KeyboardType.Decimal, ltr = true,
                     trailing = { Text(unitName, style = Theme.t.label, color = c.textDim) },
                 )
             }
@@ -827,7 +830,7 @@ private fun MoveSheet(
 
     Sheet(moveTitle(type), onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(moveIcon(type), moveColor(c, type), size = 40.dp, iconSize = 19.dp)
+            IconOrb(moveIcon(type), moveColor(c, type))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -835,7 +838,7 @@ private fun MoveSheet(
             }
         }
         Field(
-            qty, { qty = it }, if (adjust) "الرصيد الفعلي" else "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true,
+            qty, { qty = amountInput(it) }, if (adjust) "الرصيد الفعلي" else "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true,
             error = err("qty"), trailing = { Text(item.unit, style = Theme.t.label, color = c.textDim) },
         )
         if (adjust && n != null && n >= 0 && n != item.qty) {
@@ -847,7 +850,7 @@ private fun MoveSheet(
         if (type == "in") {
             Spacer(Modifier.height(12.dp))
             Field(
-                cost, { cost = it }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
+                cost, { cost = amountInput(it) }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("unit_cost"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
         }
@@ -893,7 +896,7 @@ private fun SerialsSheet(item: InventoryRow, currency: String, busy: Boolean, er
     var notes by rememberSaveable { mutableStateOf("") }
     Sheet("إدخال أجهزة", onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.ScanBarcode, c.success, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.ScanBarcode, c.success)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -904,7 +907,7 @@ private fun SerialsSheet(item: InventoryRow, currency: String, busy: Boolean, er
         SerialCount(serials)
         Spacer(Modifier.height(12.dp))
         Field(
-            cost, { cost = it }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true,
+            cost, { cost = amountInput(it) }, "تكلفة الوحدة", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true,
             trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))
@@ -948,11 +951,11 @@ internal fun UnitActionSheet(
     val ready = !install || site != null || router != null || subText.isNotBlank() || receiver.isNotBlank()
     Sheet(title, onDismiss) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(icon, tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(u.item, u.statusLabel.ifBlank { null }).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(u.item, u.statusLabel.ifBlank { null }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
         }
         if (install) {

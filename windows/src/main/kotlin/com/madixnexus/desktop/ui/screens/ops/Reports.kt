@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,20 +40,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.CardSheet
@@ -62,10 +60,12 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.FullReport
 import com.madixnexus.desktop.data.Heatmap
 import com.madixnexus.desktop.data.ReportChart
 import com.madixnexus.desktop.data.ReportColumn
+import com.madixnexus.desktop.data.ReportNote
 import com.madixnexus.desktop.data.ReportStat
 import com.madixnexus.desktop.data.ReportTable
 import com.madixnexus.desktop.ui.LocalApp
@@ -73,8 +73,10 @@ import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.ExportSheet
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
+import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
@@ -84,16 +86,22 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.nice
+import com.madixnexus.desktop.ui.components.niceBytes
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberExporter
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.YearReviewR
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
+import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
@@ -101,8 +109,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import java.time.LocalDate
-import java.time.LocalDateTime
+import java.util.Locale
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -130,8 +139,8 @@ fun ReportsScreen() {
         subtitle = d?.let { periodText(it.from, it.to) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (d != null) RoundIcon(Lucide.Printer, { printing = true }, tint = c.text)
-            if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet)
+            if (d != null) RoundIcon(Lucide.Printer, { printing = true }, tint = c.text, label = "طباعة")
+            if (s.can("reports.view", "reports.financial")) RoundIcon(Lucide.Sparkles, { nav.navigate(YearReviewR()) }, tint = c.violet, label = "ملخص السنة")
         },
     ) {
         if (d != null) {
@@ -153,9 +162,10 @@ fun ReportsScreen() {
             val body = r.report
             if (body.stats.isNotEmpty()) {
                 item(key = "stats:${r.type}") {
-                    Box(Modifier.alpha(dim)) { Grid(body.stats, columns = 2) { st, m -> StatCard(st, m) } }
+                    Box(Modifier.alpha(dim)) { Grid(body.stats, even = true) { st, m -> StatCard(st, m) } }
                 }
             }
+            if (body.insights.isNotEmpty()) item(key = "notes:${r.type}") { NotesCard(body.insights, Modifier.alpha(dim)) }
             body.chart?.let { ch -> item(key = "chart:${r.type}") { ChartCard(ch, r.currency, Modifier.alpha(dim)) } }
             body.heatmap?.let { h -> item(key = "heat:${r.type}") { HeatCard(h, Modifier.alpha(dim)) } }
             body.tables.forEachIndexed { i, t ->
@@ -203,7 +213,7 @@ private fun PrintSheet(r: FullReport, onDismiss: () -> Unit) {
                 val logo = s.network?.logo?.takeIf { it.isNotBlank() }?.let { url ->
                     runCatching { app.repo.image(url) }.getOrNull()?.let { CardSheet.decode(it, 400) }
                 }
-                val doc = reportDoc(r, s.network?.name.orEmpty(), logo, s.user?.name, LocalDateTime.now())
+                val doc = reportDoc(r, s.network?.name.orEmpty(), logo, s.user?.name, Fmt.now())
                 val bytes = withContext(Dispatchers.Default) { reportPdf(context, r, doc) }
                 val name = "report-${r.type}-${r.from}-${r.to}.pdf"
                 when (kind) {
@@ -238,7 +248,7 @@ internal fun periodText(from: String, to: String): String =
 private fun RangeSheet(from0: String, to0: String, onDismiss: () -> Unit, onApply: (String, String) -> Unit) {
     var from by rememberSaveable { mutableStateOf(from0) }
     var to by rememberSaveable { mutableStateOf(to0) }
-    val today = LocalDate.now()
+    val today = Fmt.today()
     Sheet("فترة مخصصة", onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DateField(from, { from = it }, "من", Modifier.weight(1f))
@@ -269,17 +279,31 @@ private fun RangeSheet(from0: String, to0: String, onDismiss: () -> Unit, onAppl
 private fun StatCard(st: ReportStat, modifier: Modifier) {
     val c = Theme.c
     val tint = toneColor(c, st.tone)
-    val value = Share.plain(st.value)
     Glass(modifier, shape = TileShape, padding = PaddingValues(14.dp), tint = tint) {
-        IconOrb(lucideIcon(st.icon), tint, size = 34.dp, iconSize = 17.dp)
+        IconOrb(lucideIcon(st.icon), tint, size = 32.dp)
         Spacer(Modifier.height(12.dp))
-        Text(
-            st.value, style = if (value.length > 12) Theme.t.heading else Theme.t.number, color = c.text,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        FitText(st.value, Theme.t.number, c.text)
         Spacer(Modifier.height(2.dp))
-        Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(st.label, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (st.meta.isNotBlank()) Text(st.meta, style = Theme.t.caption, color = tint, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** ملاحظات مكتوبة من أرقام الفترة (التقارير الذكية) */
+@Composable
+private fun NotesCard(notes: List<ReportNote>, modifier: Modifier) {
+    val c = Theme.c
+    Box(modifier) {
+        Panel(Lucide.Sparkles, "ملاحظات الفترة") {
+            notes.forEachIndexed { i, n ->
+                if (i > 0) Hairline()
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconOrb(lucideIcon(n.icon), toneColor(c, n.tone), size = 32.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(n.text, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f))
+                }
+            }
+        }
     }
 }
 
@@ -293,15 +317,16 @@ private fun chartValue(format: String, v: Double, currency: String): String = wh
     else -> Fmt.num(v)
 }
 
-internal fun axisValue(format: String, v: Double): String = when (format) {
+/** قيمة على المحور؛ top أعلى المحور، فتُكتب قيمه كلها بوحدة واحدة */
+internal fun axisValue(format: String, v: Double, top: Double): String = when (format) {
     "bytes" -> Fmt.bytes(v.toLong())
-    else -> Fmt.compact(v)
+    else -> Fmt.compact(v, top)
 }
 
 @Composable
 private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
     val c = Theme.c
-    val colors = listOf(c.primary, c.violet, c.accent, c.warning, c.success, c.danger)
+    val colors = c.series
     var selected by remember(ch) { mutableStateOf<Int?>(null) }
     Glass(modifier.fillMaxWidth(), padding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +339,7 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
             ch.datasets.forEachIndexed { i, ds ->
                 val color = colors[i % colors.size]
                 Row(
-                    Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 9.dp, vertical = 5.dp),
+                    Modifier.clip(RoundedCornerShape(10.dp)).background(c.wash(color, chip = true)).padding(horizontal = 9.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (ds.line) Box(Modifier.width(12.dp).height(3.dp).clip(CircleShape).background(color))
@@ -323,7 +348,7 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
                     Text(ds.label, style = Theme.t.caption, color = c.textDim, maxLines = 1)
                     selected?.let { idx ->
                         Spacer(Modifier.width(6.dp))
-                        Text(chartValue(ch.format, ds.data.getOrElse(idx) { 0.0 }, currency), style = Theme.t.label, color = color, maxLines = 1)
+                        Text(chartValue(ch.format, ds.data.getOrElse(idx) { 0.0 }, currency), style = Theme.t.label, color = c.text, maxLines = 1)
                     }
                 }
             }
@@ -335,16 +360,26 @@ private fun ChartCard(ch: ReportChart, currency: String, modifier: Modifier) {
 
 /**
  * مقياس الرسم: الخطوط بمقياس مستقل إن اختلف مداها كثيراً عن الأعمدة (مثل المتصلين مقابل الميغابت)،
- * وإلا تشاركها المحور فيتسع لقيمها كلها، ومنها الصافي السالب تحت الصفر
+ * وإلا تشاركها المحور فيتسع لقيمها كلها، ومنها الصافي السالب تحت الصفر. وحدّاه وخطوطه (ticks) أرقام مستديرة
  */
-internal class ChartScale(bars: List<Double>, lines: List<Double>) {
+internal class ChartScale(bars: List<Double>, lines: List<Double>, bytes: Boolean = false) {
     private val barHi = max(bars.maxOrNull() ?: 0.0, 0.0)
     private val barLo = min(bars.minOrNull() ?: 0.0, 0.0)
     val lineHi = max(lines.maxOrNull() ?: 0.0, 0.0)
     val lineLo = min(lines.minOrNull() ?: 0.0, 0.0)
     val separate = bars.isNotEmpty() && lines.isNotEmpty() && barHi > 0 && lineHi > 0 && (lineHi / barHi > 4 || lineHi / barHi < 0.25)
-    val hi = if (bars.isEmpty()) lineHi else if (separate) barHi else max(barHi, lineHi)
-    val lo = if (bars.isEmpty()) lineLo else if (separate) barLo else min(barLo, lineLo)
+    private val top = if (bars.isEmpty()) lineHi else if (separate) barHi else max(barHi, lineHi)
+    private val low = if (bars.isEmpty()) lineLo else if (separate) barLo else min(barLo, lineLo)
+
+    /** قيم خطوط الإرشاد من الأدنى إلى الأعلى؛ الأعداد الصحيحة خطوتها واحد على الأقل، والفارغ خطه الصفر وحده */
+    val ticks: List<Double> = run {
+        if (top <= low) return@run listOf(0.0)
+        val whole = (bars + lines).all { it == floor(it) }
+        val step = ((top - low) / 4).let { if (bytes) niceBytes(it) else nice(it) }.let { if (whole) max(it, 1.0) else it }
+        (floor(low / step + 1e-9).toInt()..ceil(top / step - 1e-9).toInt()).map { it * step }
+    }
+    val lo = ticks.first()
+    val hi = if (ticks.size > 1) ticks.last() else 1.0
 }
 
 private fun smooth(points: List<Offset>): Path {
@@ -365,7 +400,7 @@ private fun smooth(points: List<Offset>): Path {
 private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onSelect: (Int?) -> Unit) {
     val c = Theme.c
     val t = Theme.t
-    val measurer = rememberTextMeasurer()
+    val measurer = rememberTextMeasurer(cacheSize = 32)
     val anim = remember { Animatable(0f) }
     LaunchedEffect(ch) { anim.snapTo(0f); anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
     val n = ch.labels.size
@@ -389,32 +424,32 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         if (n == 0) return@Canvas
         val left = axisW.toPx()
         val top = 6.dp.toPx()
-        val bottomPad = 22.dp.toPx()
+        // تسميات قليلة طويلة (أسماء بنود لا تواريخ): تلتف على سطرين بدل أن تُبتر
+        val named = n <= 6 && ch.labels.any { it.length > 9 }
+        val bottomPad = (if (named) 36.dp else 22.dp).toPx()
         val w = size.width - left
         val h = size.height - top - bottomPad
         val bars = ch.datasets.withIndex().filter { !it.value.line }
         val lines = ch.datasets.withIndex().filter { it.value.line }
-        val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data })
+        val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data }, ch.format == "bytes")
         val hi = scale.hi
         val lo = scale.lo
-        val range = (hi - lo).takeIf { it > 0 } ?: 1.0
-        fun y(v: Double): Float = top + ((hi - v) / range * h).toFloat()
+        fun y(v: Double): Float = top + ((hi - v) / (hi - lo) * h).toFloat()
         fun yLine(v: Double): Float = if (!scale.separate) y(v) else {
             val r = (scale.lineHi - scale.lineLo).takeIf { it > 0 } ?: 1.0
             top + ((scale.lineHi - v) / r * h).toFloat()
         }
         // خطوط الإرشاد وقيمها
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))
-        for (g in 0..3) {
-            val v = lo + range * g / 3
+        scale.ticks.forEach { v ->
             val yy = y(v)
-            drawLine(c.stroke, Offset(left, yy), Offset(size.width, yy), 1f, pathEffect = if (g == 0 && lo == 0.0) null else dash)
-            val layout = measurer.measure(axisValue(ch.format, v), t.caption.copy(color = c.textFaint))
+            drawLine(c.stroke, Offset(left, yy), Offset(size.width, yy), 1f, pathEffect = if (v == 0.0) null else dash)
+            val layout = measurer.measure(axisValue(ch.format, v, hi), t.caption.copy(color = c.textFaint))
             drawText(layout, topLeft = Offset(left - layout.size.width - 6.dp.toPx(), (yy - layout.size.height / 2f).coerceIn(0f, size.height - layout.size.height)))
         }
         if (lo < 0) drawLine(c.strokeStrong, Offset(left, y(0.0)), Offset(size.width, y(0.0)), 1.dp.toPx())
         val slot = w / n
-        selected?.let { drawRoundRect(c.primary.copy(alpha = 0.10f), Offset(left + slot * it, top), Size(slot, h), CornerRadius(8.dp.toPx())) }
+        selected?.let { drawRoundRect(c.soft(0.10f), Offset(left + slot * it, top), Size(slot, h), CornerRadius(8.dp.toPx())) }
         // الأعمدة
         if (bars.isNotEmpty()) {
             val gap = if (bars.size > 1) 2.dp.toPx() else 0f
@@ -430,10 +465,7 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
                     val hh = max(yBottom - yTop, 1.5f)
                     val color = colors[di % colors.size]
                     val active = selected == null || selected == i
-                    drawRoundRect(
-                        Brush.verticalGradient(listOf(color.copy(alpha = if (active) 1f else 0.35f), color.copy(alpha = if (active) 0.6f else 0.2f)), yTop, yTop + hh),
-                        Offset(x0 + bi * (bw + gap), yTop), Size(bw, hh), CornerRadius(min(bw / 2, hh / 2)),
-                    )
+                    drawRoundRect(color.copy(alpha = if (active) 1f else 0.35f), Offset(x0 + bi * (bw + gap), yTop), Size(bw, hh), CornerRadius(min(min(bw / 2, hh / 2), 5.dp.toPx())))
                 }
             }
         }
@@ -447,7 +479,7 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
             }
             val path = smooth(pts)
             clipRect(right = left + w * anim.value) {
-                drawPath(path, color.copy(alpha = 0.22f), style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(path, color.copy(alpha = 0.14f), style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round))
                 drawPath(path, color, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
             }
             selected?.let { i ->
@@ -457,12 +489,26 @@ private fun ComboChart(ch: ReportChart, colors: List<Color>, selected: Int?, onS
         }
         // تسميات المحور الأفقي
         val step = max(1, ceil(n / 6.0).toInt())
+        val room = (slot - 4.dp.toPx()).coerceAtLeast(1f)
+        // الكلمة الأطول تحدد حجم الخط: لا تنكسر نصفين تحت عمود ضيق
+        val word = if (named) ch.labels.flatMap { it.split(' ') }.maxOf { measurer.measure(it, t.caption).size.width } else 0
+        val tag = if (word > room) t.caption.copy(fontSize = t.caption.fontSize * (room / word * 0.98f)) else t.caption
         for (i in 0 until n step step) {
             val raw = ch.labels[i]
-            val label = if (raw.length > 9) raw.take(8) + "…" else raw
-            val layout = measurer.measure(label, t.caption.copy(color = if (selected == i) c.text else c.textFaint))
+            val label = if (!named && raw.length > 9) raw.take(8) + "…" else raw
+            val layout = measurer.measure(
+                label, tag.copy(color = if (selected == i) c.text else c.textFaint, textAlign = TextAlign.Center),
+                overflow = TextOverflow.Ellipsis, maxLines = if (named) 2 else 1,
+                constraints = if (named) Constraints(maxWidth = room.toInt()) else Constraints(),
+            )
             val cx = left + slot * i + slot / 2
-            drawText(layout, topLeft = Offset((cx - layout.size.width / 2f).coerceIn(left, size.width - layout.size.width), size.height - layout.size.height))
+            drawText(
+                layout,
+                topLeft = Offset(
+                    (cx - layout.size.width / 2f).coerceIn(left, size.width - layout.size.width),
+                    if (named) size.height - bottomPad + 5.dp.toPx() else size.height - layout.size.height,
+                ),
+            )
         }
     }
 }
@@ -479,13 +525,12 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
     val cols = hm.rows.maxOfOrNull { it.values.size } ?: 24
     val rowH = 22.dp
     fun heat(v: Double?): Color {
-        if (v == null || hm.max <= 0) return c.stroke.copy(alpha = 0.6f)
-        val f = (v / hm.max).toFloat().coerceIn(0f, 1f)
-        return if (f < 0.5f) lerp(c.primary.copy(alpha = 0.22f), c.accent, f / 0.5f) else lerp(c.accent, c.danger, (f - 0.5f) / 0.5f)
+        if (v == null || hm.max <= 0) return c.track
+        return c.heat((v / hm.max).toFloat())
     }
     Glass(modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Flame, c.danger, size = 34.dp, iconSize = 17.dp)
+            IconOrb(Lucide.Flame, c.primary, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(hm.title, style = Theme.t.heading, color = c.text)
@@ -493,7 +538,7 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                 val text = if (p != null) {
                     val row = hm.rows[p.first]
                     val v = row.values.getOrNull(p.second)
-                    "${row.label} · ${"%02d:00".format(p.second)} · " + (v?.let { "${Fmt.one(it)} متصل" } ?: "—")
+                    dots(row.label, "%02d:00".format(Locale.US, p.second), v?.let { "${Fmt.one(it)} متصل" } ?: "—")
                 } else "الأعلى ${Fmt.one(hm.max)} متصل"
                 Text(text, style = Theme.t.caption, color = if (p != null) c.accent else c.textDim)
             }
@@ -532,12 +577,12 @@ private fun HeatCard(hm: Heatmap, modifier: Modifier) {
                             drawRoundRect(
                                 heat(v), Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()),
                             )
-                            if (on) drawRoundRect(Color.White, Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()), style = Stroke(1.5.dp.toPx()))
+                            if (on) drawRoundRect(c.text, Offset(col * cw + gap / 2, r * rh + gap / 2), Size(cw - gap, rh - gap), CornerRadius(3.dp.toPx()), style = Stroke(1.5.dp.toPx()))
                         }
                     }
                     for (hour in listOf(0, 6, 12, 18, 23)) {
                         if (hour >= cols) continue
-                        val layout = measurer.measure("%02d".format(hour), t.caption.copy(color = c.textFaint))
+                        val layout = measurer.measure("%02d".format(Locale.US, hour), t.caption.copy(color = c.textFaint))
                         val cx = hour * cw + cw / 2
                         drawText(layout, topLeft = Offset((cx - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width), size.height - layout.size.height))
                     }
@@ -565,10 +610,10 @@ internal fun cellText(v: JsonElement?, kind: String, currency: String): String {
         "money" -> d?.let { Fmt.money(it, currency) }
         "bytes" -> d?.let { Fmt.bytes(it.toLong()) }
         "duration" -> d?.let { Fmt.duration(it.toLong()) }
-        "pct" -> d?.let { Fmt.one(it) + "%" }
+        "pct" -> d?.let { Fmt.percent(Fmt.one(it)) }
         "datetime" -> Fmt.dateTime(p.content)
         else -> null
-    } ?: Share.plain(p.content)
+    } ?: Fmt.prose(p.content)
     return out.ifBlank { "—" }
 }
 
@@ -589,11 +634,11 @@ private fun TableCard(t: ReportTable, r: FullReport, index: Int, exporting: Bool
     Glass(modifier.fillMaxWidth().animateContentSize(), padding = PaddingValues(top = 14.dp, bottom = 6.dp)) {
         Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(t.title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.title, style = Theme.t.heading, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${Fmt.int(t.rows.size)} سطر", style = Theme.t.caption, color = c.textDim)
             }
             if (t.rows.isNotEmpty()) {
-                RoundIcon(Lucide.FileDown, onExport, tint = if (exporting) c.textFaint else c.accent, size = 38.dp)
+                RoundIcon(Lucide.FileDown, onExport, tint = if (exporting) c.textFaint else c.accent, size = 38.dp, label = "تصدير")
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -625,7 +670,7 @@ private fun DataTable(columns: List<ReportColumn>, rows: List<List<JsonElement>>
             rows.forEachIndexed { i, row -> BodyCell(row.getOrNull(0), first, currency, colWidth(first, true), i, bold = false) }
             total?.let { BodyCell(it.getOrNull(0), first, currency, colWidth(first, true), -1, bold = true) }
         }
-        Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+        Column(Modifier.weight(1f).sideScroll(scroll)) {
             Row { rest.forEach { HeaderCell(it.label, colWidth(it, false), numeric = it.kind in NumericKinds) } }
             rows.forEachIndexed { i, row ->
                 Row { rest.forEachIndexed { j, col -> BodyCell(row.getOrNull(j + 1), col, currency, colWidth(col, false), i, bold = false) } }
@@ -653,8 +698,8 @@ private fun BodyCell(v: JsonElement?, col: ReportColumn, currency: String, width
     val text = cellText(v, col.kind, currency)
     val negative = numeric && (prim(v)?.doubleOrNull ?: 0.0) < 0 && col.kind == "money"
     val bg = when {
-        bold -> c.primary.copy(alpha = 0.10f)
-        row % 2 == 1 -> c.surfaceHigh.copy(alpha = 0.45f)
+        bold -> c.soft(0.10f)
+        row % 2 == 1 -> if (c.dark) c.surfaceHigh else c.surfaceHigh.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
     Box(

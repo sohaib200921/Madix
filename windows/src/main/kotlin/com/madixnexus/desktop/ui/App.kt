@@ -3,32 +3,171 @@ package com.madixnexus.desktop.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.madixnexus.desktop.core.push.pushOwner
+import com.madixnexus.desktop.core.store.Session
+import com.madixnexus.desktop.data.AlertRow
+import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
 import com.madixnexus.desktop.ui.components.NoticeHost
 import com.madixnexus.desktop.ui.components.NoticeKind
 import com.madixnexus.desktop.ui.components.NoticeState
-import com.madixnexus.desktop.ui.nav.*
+import com.madixnexus.desktop.ui.nav.AboutR
+import com.madixnexus.desktop.ui.nav.AccountFormR
+import com.madixnexus.desktop.ui.nav.AccountR
+import com.madixnexus.desktop.ui.nav.AccountsR
+import com.madixnexus.desktop.ui.nav.AdFormR
+import com.madixnexus.desktop.ui.nav.AlertsR
+import com.madixnexus.desktop.ui.nav.AreasR
+import com.madixnexus.desktop.ui.nav.AssistantR
+import com.madixnexus.desktop.ui.nav.AuditR
+import com.madixnexus.desktop.ui.nav.BackupsR
+import com.madixnexus.desktop.ui.nav.BatchR
+import com.madixnexus.desktop.ui.nav.BatchesR
+import com.madixnexus.desktop.ui.nav.BillingR
+import com.madixnexus.desktop.ui.nav.BillsR
+import com.madixnexus.desktop.ui.nav.CableCheckR
+import com.madixnexus.desktop.ui.nav.CableTestR
+import com.madixnexus.desktop.ui.nav.CablesR
+import com.madixnexus.desktop.ui.nav.CardR
+import com.madixnexus.desktop.ui.nav.CardsR
+import com.madixnexus.desktop.ui.nav.CategoriesR
+import com.madixnexus.desktop.ui.nav.CategoryFormR
+import com.madixnexus.desktop.ui.nav.ChatR
+import com.madixnexus.desktop.ui.nav.CommissionsR
+import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.DesignsR
+import com.madixnexus.desktop.ui.nav.DeviceLoginsR
+import com.madixnexus.desktop.ui.nav.DistributorFormR
+import com.madixnexus.desktop.ui.nav.DistributorR
+import com.madixnexus.desktop.ui.nav.DistributorsR
+import com.madixnexus.desktop.ui.nav.EmployeeFormR
+import com.madixnexus.desktop.ui.nav.EmployeesR
+import com.madixnexus.desktop.ui.nav.ExpensesR
+import com.madixnexus.desktop.ui.nav.FieldR
+import com.madixnexus.desktop.ui.nav.FieldTaskR
+import com.madixnexus.desktop.ui.nav.FilterR
+import com.madixnexus.desktop.ui.nav.GenerateR
+import com.madixnexus.desktop.ui.nav.HistoryR
+import com.madixnexus.desktop.ui.nav.HotspotAdsR
+import com.madixnexus.desktop.ui.nav.HotspotR
+import com.madixnexus.desktop.ui.nav.ImportR
+import com.madixnexus.desktop.ui.nav.InboxR
+import com.madixnexus.desktop.ui.nav.InventoryItemR
+import com.madixnexus.desktop.ui.nav.InventoryMovesR
+import com.madixnexus.desktop.ui.nav.InventoryR
+import com.madixnexus.desktop.ui.nav.InventoryUnitR
+import com.madixnexus.desktop.ui.nav.InventoryUnitsR
+import com.madixnexus.desktop.ui.nav.InvoiceR
+import com.madixnexus.desktop.ui.nav.JobR
+import com.madixnexus.desktop.ui.nav.JobsR
+import com.madixnexus.desktop.ui.nav.LineFormR
+import com.madixnexus.desktop.ui.nav.LineR
+import com.madixnexus.desktop.ui.nav.LinesR
+import com.madixnexus.desktop.ui.nav.LinkFormR
+import com.madixnexus.desktop.ui.nav.LinkR
+import com.madixnexus.desktop.ui.nav.LinksR
+import com.madixnexus.desktop.ui.nav.LoginLogR
+import com.madixnexus.desktop.ui.nav.LoginPageR
+import com.madixnexus.desktop.ui.nav.LookupR
+import com.madixnexus.desktop.ui.nav.MainR
+import com.madixnexus.desktop.ui.nav.MapR
+import com.madixnexus.desktop.ui.nav.MetroR
+import com.madixnexus.desktop.ui.nav.ModuleSettingsR
+import com.madixnexus.desktop.ui.nav.MonitorR
+import com.madixnexus.desktop.ui.nav.NetDevicesR
+import com.madixnexus.desktop.ui.nav.NetworksR
+import com.madixnexus.desktop.ui.nav.NewSaleR
+import com.madixnexus.desktop.ui.nav.NotifyR
+import com.madixnexus.desktop.ui.nav.OperationsR
+import com.madixnexus.desktop.ui.nav.OutageFormR
+import com.madixnexus.desktop.ui.nav.OutageR
+import com.madixnexus.desktop.ui.nav.OutageSettingsR
+import com.madixnexus.desktop.ui.nav.OutagesR
+import com.madixnexus.desktop.ui.nav.PageFileR
+import com.madixnexus.desktop.ui.nav.PagePickR
+import com.madixnexus.desktop.ui.nav.PasskeysR
+import com.madixnexus.desktop.ui.nav.PlanFormR
+import com.madixnexus.desktop.ui.nav.PlansR
+import com.madixnexus.desktop.ui.nav.PowerDetailR
+import com.madixnexus.desktop.ui.nav.PowerR
+import com.madixnexus.desktop.ui.nav.PrintR
+import com.madixnexus.desktop.ui.nav.RadiusR
+import com.madixnexus.desktop.ui.nav.ReportsR
+import com.madixnexus.desktop.ui.nav.RouterConnectR
+import com.madixnexus.desktop.ui.nav.RouterFormR
+import com.madixnexus.desktop.ui.nav.RouterR
+import com.madixnexus.desktop.ui.nav.RouterTabR
+import com.madixnexus.desktop.ui.nav.RoutersR
+import com.madixnexus.desktop.ui.nav.SaleR
+import com.madixnexus.desktop.ui.nav.SalesR
+import com.madixnexus.desktop.ui.nav.SearchR
+import com.madixnexus.desktop.ui.nav.SecurityR
+import com.madixnexus.desktop.ui.nav.ServerR
+import com.madixnexus.desktop.ui.nav.SessionsR
+import com.madixnexus.desktop.ui.nav.SettingsR
+import com.madixnexus.desktop.ui.nav.ShortenerR
+import com.madixnexus.desktop.ui.nav.SiteFormR
+import com.madixnexus.desktop.ui.nav.SiteR
+import com.madixnexus.desktop.ui.nav.SitesR
+import com.madixnexus.desktop.ui.nav.SmartImportR
+import com.madixnexus.desktop.ui.nav.SmsLogR
+import com.madixnexus.desktop.ui.nav.SmsMessageR
+import com.madixnexus.desktop.ui.nav.SmsR
+import com.madixnexus.desktop.ui.nav.SmsSettingsR
+import com.madixnexus.desktop.ui.nav.SubscriberFormR
+import com.madixnexus.desktop.ui.nav.SubscriberR
+import com.madixnexus.desktop.ui.nav.SubscribersR
+import com.madixnexus.desktop.ui.nav.SupportR
+import com.madixnexus.desktop.ui.nav.SystemSettingsR
+import com.madixnexus.desktop.ui.nav.TaskFormR
+import com.madixnexus.desktop.ui.nav.TaskR
+import com.madixnexus.desktop.ui.nav.TasksR
+import com.madixnexus.desktop.ui.nav.TelegramLinksR
+import com.madixnexus.desktop.ui.nav.TelegramR
+import com.madixnexus.desktop.ui.nav.TemplateR
+import com.madixnexus.desktop.ui.nav.TicketR
+import com.madixnexus.desktop.ui.nav.TransferR
+import com.madixnexus.desktop.ui.nav.TunnelsR
+import com.madixnexus.desktop.ui.nav.UsageR
+import com.madixnexus.desktop.ui.nav.WhatIfR
+import com.madixnexus.desktop.ui.nav.WidgetsR
+import com.madixnexus.desktop.ui.nav.YearReviewR
+import com.madixnexus.desktop.ui.notify.Landing
+import com.madixnexus.desktop.ui.notify.Notices
+import com.madixnexus.desktop.ui.notify.NotifyScreen
+import com.madixnexus.desktop.ui.notify.PushInvite
+import com.madixnexus.desktop.ui.opening.IntroScreen
+import com.madixnexus.desktop.ui.opening.OpeningStage
 import com.madixnexus.desktop.ui.screens.admin.AuditScreen
 import com.madixnexus.desktop.ui.screens.admin.EmployeeFormScreen
 import com.madixnexus.desktop.ui.screens.admin.EmployeesScreen
@@ -56,12 +195,15 @@ import com.madixnexus.desktop.ui.screens.cards.MonitorScreen
 import com.madixnexus.desktop.ui.screens.cards.PrintScreen
 import com.madixnexus.desktop.ui.screens.cards.ShortenerScreen
 import com.madixnexus.desktop.ui.screens.cards.TemplateScreen
-import com.madixnexus.desktop.ui.screens.home.HomeScreen
+import com.madixnexus.desktop.ui.screens.designs.DesignsScreen
+import com.madixnexus.desktop.ui.screens.designs.TrialPill
 import com.madixnexus.desktop.ui.screens.hotspot.AdFormScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotAdsScreen
 import com.madixnexus.desktop.ui.screens.hotspot.HotspotScreen
 import com.madixnexus.desktop.ui.screens.hotspot.LoginLogScreen
 import com.madixnexus.desktop.ui.screens.hotspot.LoginPageScreen
+import com.madixnexus.desktop.ui.screens.hotspot.PageFileScreen
+import com.madixnexus.desktop.ui.screens.hotspot.PagePickScreen
 import com.madixnexus.desktop.ui.screens.network.CableCheckScreen
 import com.madixnexus.desktop.ui.screens.network.CableTestScreen
 import com.madixnexus.desktop.ui.screens.network.CablesScreen
@@ -98,6 +240,8 @@ import com.madixnexus.desktop.ui.screens.network.UsageScreen
 import com.madixnexus.desktop.ui.screens.ops.AlertsScreen
 import com.madixnexus.desktop.ui.screens.ops.BillsScreen
 import com.madixnexus.desktop.ui.screens.ops.ExpensesScreen
+import com.madixnexus.desktop.ui.screens.ops.FieldScreen
+import com.madixnexus.desktop.ui.screens.ops.FieldTaskScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryItemScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryMovesScreen
 import com.madixnexus.desktop.ui.screens.ops.InventoryScreen
@@ -114,6 +258,8 @@ import com.madixnexus.desktop.ui.screens.ops.TaskScreen
 import com.madixnexus.desktop.ui.screens.ops.TasksScreen
 import com.madixnexus.desktop.ui.screens.ops.WhatIfScreen
 import com.madixnexus.desktop.ui.screens.ops.YearReviewScreen
+import com.madixnexus.desktop.ui.screens.ops.alertTarget
+import com.madixnexus.desktop.ui.screens.ops.visitCount
 import com.madixnexus.desktop.ui.screens.platform.BillingScreen
 import com.madixnexus.desktop.ui.screens.platform.BlockedScreen
 import com.madixnexus.desktop.ui.screens.platform.ChatScreen
@@ -135,20 +281,23 @@ import com.madixnexus.desktop.ui.screens.settings.BackupsScreen
 import com.madixnexus.desktop.ui.screens.settings.ModuleSettingsScreen
 import com.madixnexus.desktop.ui.screens.settings.NetworksScreen
 import com.madixnexus.desktop.ui.screens.settings.OutageSettingsScreen
+import com.madixnexus.desktop.ui.screens.settings.PasskeysScreen
 import com.madixnexus.desktop.ui.screens.settings.SecurityScreen
 import com.madixnexus.desktop.ui.screens.settings.SettingsScreen
 import com.madixnexus.desktop.ui.screens.settings.SystemSettingsScreen
 import com.madixnexus.desktop.ui.screens.subs.AreasScreen
 import com.madixnexus.desktop.ui.screens.subs.PlanFormScreen
 import com.madixnexus.desktop.ui.screens.subs.PlansScreen
+import com.madixnexus.desktop.ui.screens.subs.SmartImportScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscriberFormScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscriberScreen
 import com.madixnexus.desktop.ui.screens.subs.SubscribersScreen
-import com.madixnexus.desktop.ui.shell.DesktopShell
-import com.madixnexus.desktop.ui.shell.desktopNav
-import com.madixnexus.desktop.ui.shell.startRoute
+import com.madixnexus.desktop.ui.shell.MainShell
+import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.widget.WidgetsScreen
+import kotlinx.coroutines.launch
 
-private enum class Stage { Login, Lock, Main }
+private enum class Stage { Intro, Login, Lock, Main }
 
 /** جذر الواجهة: الدخول، أو القفل، أو التطبيق */
 @Composable
@@ -157,7 +306,7 @@ fun MadixRoot() {
     val s by app.session.state.collectAsState()
     val notice = remember { NoticeState() }
     val stage = when {
-        !s.signedIn -> Stage.Login
+        !s.signedIn -> if (s.intro) Stage.Intro else Stage.Login
         app.lock.locked -> Stage.Lock
         else -> Stage.Main
     }
@@ -165,190 +314,286 @@ fun MadixRoot() {
     LaunchedEffect(Unit) {
         app.expired.collect { notice.show("انتهت الجلسة، سجّل الدخول من جديد.", NoticeKind.Info) }
     }
+    LaunchedEffect(Unit) {
+        app.field.sent.collect { n -> notice.show("وصلت الخادم ${visitCount(n)}.") }
+    }
+
+    // لون أيقونات شريطي الحالة والتنقل يتبع الثيم، ومعه شاشتا الدخول والقفل
+    val view = LocalView.current
+    val dark = Theme.c.dark
+    val deep = app.looks.deepTop && !app.looks.covered && !app.opening.playing
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark && !deep
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
 
     CompositionLocalProvider(LocalNotice provides notice) {
-        Box(Modifier.fillMaxSize()) {
-            AnimatedContent(
-                targetState = stage,
-                transitionSpec = { (fadeIn(tween(420)) + scaleIn(tween(420), initialScale = 0.97f)) togetherWith fadeOut(tween(220)) },
-                label = "stage",
-            ) { st ->
-                when (st) {
-                    Stage.Login -> LoginScreen()
-                    Stage.Lock -> LockScreen()
-                    // إعادة بناء التنقل عند تبديل الشبكة أو المستخدم كي لا تبقى بيانات قديمة
-                    Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
-                }
-            }
-            // توقف الحساب كله على المنصة يغطي التطبيق، وتبقى التنبيهات فوقه
-            val blocked by app.platform.blocked.collectAsState()
-            AnimatedContent(
-                targetState = blocked,
-                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
-                contentKey = { it != null },
-                label = "blocked",
-            ) { b -> if (b != null) BlockedScreen(b) }
-            NoticeHost(notice)
+        // خلفية واحدة للتطبيق كله: الصفحات شفافة فوقها وتتبدل وهي ثابتة. وما يصل من تنبيهات وقت الإقلاع يظهر بعده
+        Backdrop(above = { if (!app.opening.playing) NoticeHost(notice) }) {
+            OpeningStage(app.opening) { Stages(stage, s) }
         }
     }
 }
 
-/**
- * الانتقال بين الصفحات على الكمبيوتر: تلاشٍ سريع مع انزياح خفيف، أنعم للعين من انزلاق الصفحة كاملة
- * في نافذة عريضة، والقائمة الجانبية ثابتة لا تتحرك.
- */
-private const val DUR = 220
+/** الشاشة الحالية: التعريف أول مرة، ثم الدخول أو القفل أو التطبيق */
+@Composable
+private fun Stages(stage: Stage, s: Session) {
+    val app = LocalApp.current
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = { (fadeIn(tween(360, delayMillis = OUT)) + scaleIn(tween(420, delayMillis = OUT, easing = Smooth), initialScale = 0.97f)) togetherWith fadeOut(tween(OUT)) },
+        label = "stage",
+    ) { st ->
+        when (st) {
+            Stage.Intro -> {
+                val shown by remember { derivedStateOf { app.opening.revealed } }
+                LaunchedEffect(shown) { if (shown) app.session.introShown() }
+                IntroScreen(shown) { app.scope.launch { app.session.introDone() } }
+            }
+            Stage.Login -> LoginScreen()
+            Stage.Lock -> LockScreen()
+            // إعادة بناء التنقل عند تبديل الشبكة أو المستخدم كي لا تبقى بيانات قديمة
+            Stage.Main -> key(s.tenant, s.user?.id) { MainNav() }
+        }
+    }
+    // توقف الحساب كله على المنصة يغطي التطبيق، وتبقى التنبيهات فوقه
+    val blocked by app.platform.blocked.collectAsState()
+    AnimatedContent(
+        targetState = blocked,
+        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(220)) },
+        contentKey = { it != null },
+        label = "blocked",
+    ) { b -> if (b != null) BlockedScreen(b) }
+}
+
+/** تختفي الصفحة القديمة في [OUT] ثم تظهر الجديدة: الصفحات شفافة فوق خلفية واحدة، فلا يُقرأ نصّان فوق بعضهما */
+private const val OUT = 90
+private const val DUR = 380
+
+/** منحنى الحركة المؤكَّد في Material 3: انطلاق سريع وتمهّل طويل ناعم قبل التوقف */
 private val Smooth = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() =
-    fadeIn(tween(DUR, delayMillis = 40, easing = Smooth)) + slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), initialOffset = { it / 40 })
+private fun appear() = fadeIn(tween(DUR - OUT - 60, delayMillis = OUT, easing = LinearEasing))
+private fun vanish() = fadeOut(tween(OUT, easing = LinearEasing))
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() = fadeOut(tween(DUR / 2))
+/** فتح صفحة: تدخل الجديدة من جهة القراءة بانزلاق قصير، والسابقة تنزاح قليلاً وتختفي قبلها. الرجوع عكسها */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter() =
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), initialOffset = { it / 8 }) + appear()
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exit() =
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, tween(DUR, easing = Smooth), targetOffset = { it / 12 }) + vanish()
 
 private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnter() =
-    fadeIn(tween(DUR, delayMillis = 40, easing = Smooth)) + slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), initialOffset = { it / 40 })
+    slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), initialOffset = { it / 12 }) + appear()
 
-private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() = fadeOut(tween(DUR / 2))
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExit() =
+    slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, tween(DUR, easing = Smooth), targetOffset = { it / 8 }) + vanish()
+
+/**
+ * سحب الرجوع (Predictive back): الصفحة تتبع الإصبع إلى جهة السحب وتبهت، ثم تظهر السابقة مكانها.
+ * [edge] حافة الشاشة التي بدأ منها السحب.
+ */
+private fun backExit(edge: Int) =
+    slideOutHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) w / 3 else -w / 3 } +
+        fadeOut(tween(DUR / 2, easing = LinearEasing))
+
+private fun backEnter(edge: Int) =
+    slideInHorizontally(tween(DUR, easing = LinearEasing)) { w -> if (edge == BackEventCompat.EDGE_LEFT) -w / 12 else w / 12 } +
+        fadeIn(tween(DUR / 2, delayMillis = DUR / 2, easing = LinearEasing))
 
 @Composable
 private fun MainNav() {
-    val app = LocalApp.current
-    val s by app.session.state.collectAsState()
     val nav = rememberNavController()
-    val groups = remember(s.user, s.features) { desktopNav(s) }
-    // أول صفحة تُحدَّد مرة عند الدخول؛ تغيّر الصلاحيات بعدها يحدّث القائمة ولا يعيد بناء التنقل
-    val start = remember { startRoute(groups) }
     CompositionLocalProvider(LocalNav provides nav) {
-        DesktopShell(nav, groups) {
-            NavHost(
-                navController = nav,
-                startDestination = start,
-                enterTransition = { enter() },
-                exitTransition = { exit() },
-                popEnterTransition = { popEnter() },
-                popExitTransition = { popExit() },
-            ) {
-                composable<MainR> { HomeScreen() }
-
-                composable<RoutersR> { val r = it.toRoute<RoutersR>(); RoutersScreen(r.area, r.title) }
-                composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }
-                composable<RouterFormR> { it.toRoute<RouterFormR>().let { r -> RouterFormScreen(r.id, r.host, r.name) } }
-                composable<RouterConnectR> { RouterConnectScreen(it.toRoute<RouterConnectR>().id) }
-                composable<RouterTabR> { it.toRoute<RouterTabR>().let { r -> RouterTabScreen(r.id, r.tab, r.name) } }
-                composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
-                composable<HistoryR> { HistoryScreen(it.toRoute<HistoryR>().q) }
-                composable<MapR> { MapScreen(it.toRoute<MapR>().focus) }
-                composable<SitesR> { SitesScreen() }
-                composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
-                composable<SiteFormR> { SiteFormScreen(it.toRoute<SiteFormR>().id) }
-                composable<TunnelsR> { TunnelsScreen() }
-                composable<CablesR> { CablesScreen(it.toRoute<CablesR>().router) }
-                composable<CableTestR> { it.toRoute<CableTestR>().let { r -> CableTestScreen(r.router, r.port, r.name) } }
-                composable<CableCheckR> { CableCheckScreen(it.toRoute<CableCheckR>().id) }
-                composable<PowerR> { PowerScreen() }
-                composable<ControlR> { ControlScreen() }
-                composable<LinesR> { LinesScreen() }
-                composable<LineR> { LineScreen(it.toRoute<LineR>().id) }
-                composable<LineFormR> { LineFormScreen(it.toRoute<LineFormR>().id) }
-                composable<LinksR> { LinksScreen() }
-                composable<LinkR> { LinkScreen(it.toRoute<LinkR>().id) }
-                composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
-                composable<RadiusR> { RadiusScreen() }
-                composable<FilterR> { FilterScreen() }
-                composable<MetroR> { MetroScreen(it.toRoute<MetroR>().lab) }
-                composable<OperationsR> { OperationsScreen(it.toRoute<OperationsR>().tab) }
-                composable<BillsR> { BillsScreen() }
-                composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
-                composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
-                composable<OutagesR> { OutagesScreen() }
-                composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }
-                composable<OutageFormR> { OutageFormScreen(it.toRoute<OutageFormR>().id) }
-                composable<UsageR> { UsageScreen() }
-                composable<NetDevicesR> { NetDevicesScreen() }
-
-                composable<CardsR> { val r = it.toRoute<CardsR>(); CardsScreen(batch = r.batch, status = r.status, category = r.category, title = r.title) }
-                composable<CardR> { CardScreen(it.toRoute<CardR>().id) }
-                composable<LookupR> { LookupScreen(it.toRoute<LookupR>().q) }
-                composable<GenerateR> { GenerateScreen(it.toRoute<GenerateR>().category) }
-                composable<MonitorR> { MonitorScreen() }
-                composable<BatchesR> { BatchesScreen() }
-                composable<BatchR> { BatchScreen(it.toRoute<BatchR>().id) }
-                composable<CategoriesR> { CategoriesScreen() }
-                composable<CategoryFormR> { CategoryFormScreen(it.toRoute<CategoryFormR>().id) }
-                composable<AccountsR> { AccountsScreen() }
-                composable<AccountFormR> { AccountFormScreen(it.toRoute<AccountFormR>().id) }
-                composable<PrintR> { val r = it.toRoute<PrintR>(); PrintScreen(batch = r.batch, category = r.category, sale = r.sale, ids = r.ids, filter = r.filter, title = r.title) }
-                composable<TemplateR> { TemplateScreen(it.toRoute<TemplateR>().id) }
-                composable<ImportR> { ImportScreen() }
-                composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
-                composable<ModuleSettingsR> { ModuleSettingsScreen(it.toRoute<ModuleSettingsR>().module) }
-
-                composable<HotspotR> { HotspotScreen() }
-                composable<LoginLogR> { val r = it.toRoute<LoginLogR>(); LoginLogScreen(r.result, r.reason, r.router, r.q) }
-                composable<HotspotAdsR> { HotspotAdsScreen() }
-                composable<AdFormR> { AdFormScreen(it.toRoute<AdFormR>().id) }
-                composable<LoginPageR> { LoginPageScreen() }
-
-                composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
-                composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
-                composable<SubscriberFormR> { SubscriberFormScreen(it.toRoute<SubscriberFormR>().id) }
-                composable<PlansR> { PlansScreen() }
-                composable<PlanFormR> { PlanFormScreen(it.toRoute<PlanFormR>().id) }
-                composable<AreasR> { AreasScreen() }
-
-                composable<SalesR> { SalesScreen(distributor = it.toRoute<SalesR>().distributor) }
-                composable<SaleR> { SaleScreen(it.toRoute<SaleR>().id) }
-                composable<NewSaleR> { val r = it.toRoute<NewSaleR>(); NewSaleScreen(r.distributor, r.category, r.ids, r.filter) }
-                composable<DistributorsR> { DistributorsScreen() }
-                composable<CommissionsR> { CommissionsScreen(it.toRoute<CommissionsR>().month) }
-                composable<WhatIfR> { WhatIfScreen() }
-                composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
-                composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
-
-                composable<ReportsR> { ReportsScreen() }
-                composable<YearReviewR> { YearReviewScreen(it.toRoute<YearReviewR>().year) }
-                composable<AlertsR> { AlertsScreen() }
-                composable<TasksR> { TasksScreen() }
-                composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
-                composable<TaskFormR> { val r = it.toRoute<TaskFormR>(); TaskFormScreen(r.id, r.router, r.site, r.subscriber) }
-                composable<ExpensesR> { ExpensesScreen() }
-                composable<InventoryR> { InventoryScreen() }
-                composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }
-                composable<InventoryUnitsR> { val r = it.toRoute<InventoryUnitsR>(); InventoryUnitsScreen(r.item, r.status) }
-                composable<InventoryUnitR> { InventoryUnitScreen(it.toRoute<InventoryUnitR>().id) }
-                composable<InventoryMovesR> { InventoryMovesScreen(it.toRoute<InventoryMovesR>().item) }
-                composable<SmsR> { SmsScreen(it.toRoute<SmsR>().text) }
-                composable<SmsLogR> { SmsLogScreen() }
-                composable<SmsMessageR> { SmsMessageScreen(it.toRoute<SmsMessageR>().id) }
-                composable<SmsSettingsR> { SmsSettingsScreen() }
-                composable<EmployeesR> { EmployeesScreen() }
-                composable<EmployeeFormR> { EmployeeFormScreen(it.toRoute<EmployeeFormR>().id) }
-                composable<AuditR> { AuditScreen() }
-                composable<JobsR> { JobsScreen() }
-                composable<JobR> { JobScreen(it.toRoute<JobR>().id) }
-                composable<TelegramR> { TelegramScreen() }
-                composable<TelegramLinksR> { TelegramLinksScreen() }
-                composable<OutageSettingsR> { OutageSettingsScreen() }
-                composable<SystemSettingsR> { SystemSettingsScreen(it.toRoute<SystemSettingsR>().section) }
-                composable<BackupsR> { BackupsScreen() }
-                composable<ServerR> { ServerScreen() }
-                composable<AssistantR> { AssistantScreen() }
-                composable<SearchR> { SearchScreen() }
-
-                composable<InboxR> { InboxScreen(it.toRoute<InboxR>().f) }
-                composable<ChatR> { ChatScreen(it.toRoute<ChatR>().id) }
-                composable<SupportR> { SupportScreen() }
-                composable<TicketR> { TicketScreen(it.toRoute<TicketR>().id) }
-                composable<BillingR> { BillingScreen() }
-                composable<TransferR> { TransferScreen(it.toRoute<TransferR>().plan) }
-                composable<InvoiceR> { InvoiceScreen(it.toRoute<InvoiceR>().id) }
-
-                composable<SettingsR> { SettingsScreen() }
-                composable<AccountR> { AccountScreen() }
-                composable<SecurityR> { SecurityScreen() }
-                composable<NetworksR> { NetworksScreen() }
-                composable<AboutR> { AboutScreen() }
-            }
+        Box(Modifier.fillMaxSize()) {
+            Pages(nav)
+            Arrivals(nav)
+            PushInvite()
+            // المكتبة نفسها فيها إنهاء التجربة والاعتماد
+            val here by nav.currentBackStackEntryAsState()
+            TrialPill(here?.destination?.hasRoute<DesignsR>() == false)
         }
+    }
+}
+
+/** ما فُتح من إشعار أو بطاقة على الشاشة الرئيسية، إن كان لهذا الحساب */
+@Composable
+private fun Arrivals(nav: NavHostController) {
+    val app = LocalApp.current
+    LaunchedEffect(nav) {
+        app.landing.collect { to ->
+            if (to == null) return@collect
+            app.landing.value = null
+            val s = app.session.current
+            if (to.owner != s.pushOwner()) return@collect
+            val item = to.item
+            if (item?.kind == "alert") app.scope.launch { app.push.read(item.id, to.owner) }
+            nav.navigate(landingRoute(to, s) ?: return@collect) { launchSingleTop = true }
+        }
+    }
+}
+
+/** صفحة الإشعار: مصدره نفسه، وإلا فصفحة التنبيهات */
+internal fun landingRoute(to: Landing, s: Session): Any? = when (to.page) {
+    Notices.PAGE_PUSH -> NotifyR
+    Notices.PAGE_ALERTS -> AlertsR
+    Notices.PAGE_SESSIONS -> SessionsR()
+    Notices.PAGE_SALES -> SalesR()
+    Notices.PAGE_ROUTERS -> RoutersR()
+    else -> to.item?.let { i ->
+        when (i.kind) {
+            "sale" -> SaleR(i.id)
+            "test" -> NotifyR
+            else -> alertTarget(AlertRow(id = i.id, type = i.type, level = i.level, routerId = i.routerId, ref = i.ref), s) ?: AlertsR
+        }
+    }
+}
+
+@Composable
+private fun Pages(nav: NavHostController) {
+    NavHost(
+        navController = nav,
+        startDestination = MainR,
+        enterTransition = { enter() },
+        exitTransition = { exit() },
+        popEnterTransition = { popEnter() },
+        popExitTransition = { popExit() },
+        predictivePopEnterTransition = { edge -> backEnter(edge) },
+        predictivePopExitTransition = { edge -> backExit(edge) },
+    ) {
+        composable<MainR> { MainShell() }
+
+        composable<RoutersR> { val r = it.toRoute<RoutersR>(); RoutersScreen(r.area, r.title) }
+        composable<RouterR> { RouterScreen(it.toRoute<RouterR>().id) }
+        composable<RouterFormR> { it.toRoute<RouterFormR>().let { r -> RouterFormScreen(r.id, r.host, r.name, r.lat, r.lng) } }
+        composable<RouterConnectR> { RouterConnectScreen(it.toRoute<RouterConnectR>().id) }
+        composable<RouterTabR> { it.toRoute<RouterTabR>().let { r -> RouterTabScreen(r.id, r.tab, r.name) } }
+        composable<SessionsR> { SessionsScreen(it.toRoute<SessionsR>().router) }
+        composable<HistoryR> { HistoryScreen(it.toRoute<HistoryR>().q) }
+        composable<MapR> { MapScreen(it.toRoute<MapR>().focus) }
+        composable<SitesR> { SitesScreen() }
+        composable<SiteR> { SiteScreen(it.toRoute<SiteR>().id) }
+        composable<SiteFormR> { it.toRoute<SiteFormR>().let { r -> SiteFormScreen(r.id, r.lat, r.lng) } }
+        composable<TunnelsR> { TunnelsScreen() }
+        composable<CablesR> { CablesScreen(it.toRoute<CablesR>().router) }
+        composable<CableTestR> { it.toRoute<CableTestR>().let { r -> CableTestScreen(r.router, r.port, r.name) } }
+        composable<CableCheckR> { CableCheckScreen(it.toRoute<CableCheckR>().id) }
+        composable<PowerR> { PowerScreen() }
+        composable<PowerDetailR> { PowerDetailScreen(it.toRoute<PowerDetailR>().id) }
+        composable<OutagesR> { OutagesScreen() }
+        composable<OutageR> { OutageScreen(it.toRoute<OutageR>().id) }
+        composable<OutageFormR> { OutageFormScreen(it.toRoute<OutageFormR>().id) }
+        composable<UsageR> { UsageScreen() }
+        composable<NetDevicesR> { NetDevicesScreen() }
+        composable<ControlR> { ControlScreen() }
+        composable<LinesR> { LinesScreen() }
+        composable<LineR> { LineScreen(it.toRoute<LineR>().id) }
+        composable<LineFormR> { LineFormScreen(it.toRoute<LineFormR>().id) }
+        composable<LinksR> { LinksScreen() }
+        composable<LinkR> { LinkScreen(it.toRoute<LinkR>().id) }
+        composable<LinkFormR> { LinkFormScreen(it.toRoute<LinkFormR>().id) }
+        composable<RadiusR> { RadiusScreen() }
+        composable<FilterR> { FilterScreen() }
+        composable<DeviceLoginsR> { DeviceLoginsScreen(it.toRoute<DeviceLoginsR>().f) }
+        composable<MetroR> { MetroScreen(it.toRoute<MetroR>().lab) }
+        composable<OperationsR> { OperationsScreen(it.toRoute<OperationsR>().tab) }
+
+        composable<CardsR> { val r = it.toRoute<CardsR>(); CardsScreen(batch = r.batch, status = r.status, category = r.category, title = r.title) }
+        composable<CardR> { CardScreen(it.toRoute<CardR>().id) }
+        composable<LookupR> { LookupScreen(it.toRoute<LookupR>().q) }
+        composable<GenerateR> { GenerateScreen(it.toRoute<GenerateR>().category) }
+        composable<MonitorR> { MonitorScreen() }
+        composable<BatchesR> { BatchesScreen() }
+        composable<BatchR> { BatchScreen(it.toRoute<BatchR>().id) }
+        composable<CategoriesR> { CategoriesScreen() }
+        composable<CategoryFormR> { CategoryFormScreen(it.toRoute<CategoryFormR>().id) }
+        composable<AccountsR> { AccountsScreen() }
+        composable<AccountFormR> { AccountFormScreen(it.toRoute<AccountFormR>().id) }
+        composable<PrintR> { val r = it.toRoute<PrintR>(); PrintScreen(batch = r.batch, category = r.category, sale = r.sale, ids = r.ids, filter = r.filter, title = r.title) }
+        composable<TemplateR> { TemplateScreen(it.toRoute<TemplateR>().id) }
+        composable<ImportR> { ImportScreen() }
+        composable<ShortenerR> { ShortenerScreen(it.toRoute<ShortenerR>().batch) }
+        composable<ModuleSettingsR> { ModuleSettingsScreen(it.toRoute<ModuleSettingsR>().module) }
+
+        composable<HotspotR> { HotspotScreen() }
+        composable<LoginLogR> { val r = it.toRoute<LoginLogR>(); LoginLogScreen(r.result, r.reason, r.router, r.q) }
+        composable<HotspotAdsR> { HotspotAdsScreen() }
+        composable<AdFormR> { AdFormScreen(it.toRoute<AdFormR>().id) }
+        composable<LoginPageR> { LoginPageScreen() }
+        composable<PageFileR> { PageFileScreen(it.toRoute<PageFileR>().path) }
+        composable<PagePickR> { PagePickScreen() }
+
+        composable<SubscribersR> { val r = it.toRoute<SubscribersR>(); SubscribersScreen(r.state, r.plan, r.area, r.title) }
+        composable<SubscriberR> { SubscriberScreen(it.toRoute<SubscriberR>().id) }
+        composable<SubscriberFormR> { SubscriberFormScreen(it.toRoute<SubscriberFormR>().id) }
+        composable<SmartImportR> { SmartImportScreen() }
+        composable<PlansR> { PlansScreen() }
+        composable<PlanFormR> { PlanFormScreen(it.toRoute<PlanFormR>().id) }
+        composable<AreasR> { AreasScreen() }
+
+        composable<SalesR> { SalesScreen(distributor = it.toRoute<SalesR>().distributor) }
+        composable<SaleR> { SaleScreen(it.toRoute<SaleR>().id) }
+        composable<NewSaleR> { val r = it.toRoute<NewSaleR>(); NewSaleScreen(r.distributor, r.category, r.ids, r.filter) }
+        composable<DistributorsR> { DistributorsScreen() }
+        composable<DistributorR> { DistributorScreen(it.toRoute<DistributorR>().id) }
+        composable<DistributorFormR> { DistributorFormScreen(it.toRoute<DistributorFormR>().id) }
+        composable<CommissionsR> { CommissionsScreen(it.toRoute<CommissionsR>().month) }
+
+        composable<ReportsR> { ReportsScreen() }
+        composable<YearReviewR> { YearReviewScreen(it.toRoute<YearReviewR>().year) }
+        composable<AlertsR> { AlertsScreen() }
+        composable<TasksR> { TasksScreen() }
+        composable<FieldR> { FieldScreen() }
+        composable<FieldTaskR> { FieldTaskScreen(it.toRoute<FieldTaskR>().id) }
+        composable<TaskR> { TaskScreen(it.toRoute<TaskR>().id) }
+        composable<TaskFormR> { val r = it.toRoute<TaskFormR>(); TaskFormScreen(r.id, r.router, r.site, r.subscriber) }
+        composable<ExpensesR> { ExpensesScreen() }
+        composable<BillsR> { BillsScreen() }
+        composable<WhatIfR> { WhatIfScreen() }
+        composable<InventoryR> { InventoryScreen() }
+        composable<InventoryItemR> { InventoryItemScreen(it.toRoute<InventoryItemR>().id) }
+        composable<InventoryUnitsR> { val r = it.toRoute<InventoryUnitsR>(); InventoryUnitsScreen(r.item, r.status) }
+        composable<InventoryUnitR> { InventoryUnitScreen(it.toRoute<InventoryUnitR>().id) }
+        composable<InventoryMovesR> { InventoryMovesScreen(it.toRoute<InventoryMovesR>().item) }
+        composable<SmsR> { SmsScreen(it.toRoute<SmsR>().text) }
+        composable<SmsLogR> { SmsLogScreen() }
+        composable<SmsMessageR> { SmsMessageScreen(it.toRoute<SmsMessageR>().id) }
+        composable<SmsSettingsR> { SmsSettingsScreen() }
+        composable<EmployeesR> { EmployeesScreen() }
+        composable<EmployeeFormR> { EmployeeFormScreen(it.toRoute<EmployeeFormR>().id) }
+        composable<AuditR> { AuditScreen() }
+        composable<JobsR> { JobsScreen() }
+        composable<JobR> { JobScreen(it.toRoute<JobR>().id) }
+        composable<TelegramR> { TelegramScreen() }
+        composable<TelegramLinksR> { TelegramLinksScreen() }
+        composable<OutageSettingsR> { OutageSettingsScreen() }
+        composable<SystemSettingsR> { SystemSettingsScreen(it.toRoute<SystemSettingsR>().section) }
+        composable<BackupsR> { BackupsScreen() }
+        composable<ServerR> { ServerScreen() }
+        composable<AssistantR> { AssistantScreen() }
+        composable<SearchR> { SearchScreen() }
+
+        composable<InboxR> { InboxScreen(it.toRoute<InboxR>().f) }
+        composable<ChatR> { ChatScreen(it.toRoute<ChatR>().id) }
+        composable<SupportR> { SupportScreen() }
+        composable<TicketR> { TicketScreen(it.toRoute<TicketR>().id) }
+        composable<BillingR> { BillingScreen() }
+        composable<TransferR> { TransferScreen(it.toRoute<TransferR>().plan) }
+        composable<InvoiceR> { InvoiceScreen(it.toRoute<InvoiceR>().id) }
+
+        composable<SettingsR> { SettingsScreen() }
+        composable<DesignsR> { DesignsScreen() }
+        composable<AccountR> { AccountScreen() }
+        composable<SecurityR> { SecurityScreen() }
+        composable<NotifyR> { NotifyScreen() }
+        composable<WidgetsR> { WidgetsScreen() }
+        composable<PasskeysR> { PasskeysScreen() }
+        composable<NetworksR> { NetworksScreen() }
+        composable<AboutR> { AboutScreen() }
     }
 }

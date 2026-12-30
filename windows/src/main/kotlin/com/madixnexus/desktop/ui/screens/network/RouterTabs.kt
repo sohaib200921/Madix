@@ -1,8 +1,6 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,10 +29,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.DhcpLease
 import com.madixnexus.desktop.data.HsActive
 import com.madixnexus.desktop.data.HsHost
@@ -59,9 +59,12 @@ import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.Figures
 import com.madixnexus.desktop.ui.components.FilterChips
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -82,6 +85,7 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // أقسام جهاز MikroTik: بيانات حيّة من الجهاز مباشرة مع إجراءاتها
@@ -155,15 +159,14 @@ internal fun LiveRow(
     val c = Theme.c
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(tint.copy(alpha = if (dim) 0.07f else 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = if (dim) c.textFaint else tint, modifier = Modifier.size(19.dp))
-            }
+            IconOrb(icon, tint, dim = dim)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    title,
-                    style = if (mono) Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily, textDirection = TextDirection.Ltr) else Theme.t.bodyStrong,
-                    color = if (dim) c.textDim else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    if (mono) Fmt.path(title) else title,
+                    // اللاتيني من اليسار، وسطراه على جهة الأيقونة كبقية الصف
+                    style = if (mono) Theme.t.bodyStrong.copy(fontFamily = Theme.t.mono.fontFamily, textDirection = TextDirection.Ltr, textAlign = TextAlign.End) else Theme.t.bodyStrong,
+                    color = if (dim) c.textDim else c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 if (!subtitle.isNullOrBlank()) Text(subtitle, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -175,29 +178,6 @@ internal fun LiveRow(
         if (tags != null) {
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { tags() }
-        }
-    }
-}
-
-/** زر إجراء صغير مربّع بجانب الصف */
-@Composable
-internal fun MiniAction(icon: ImageVector, label: String, tint: Color, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = if (enabled) 0.11f else 0.05f))
-            .pressable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, label, tint = if (enabled) tint else Theme.c.textFaint, modifier = Modifier.size(17.dp)) }
-}
-
-/** شريط أرقام موجز أعلى القسم */
-@Composable
-internal fun Figures(vararg items: Triple<String, String, Color>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { (value, label, color) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Text(value, style = Theme.t.number, color = color, maxLines = 1)
-                Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
-            }
         }
     }
 }
@@ -256,7 +236,7 @@ private fun ActiveTab(id: Long, name: String?) {
     var q by remember { mutableStateOf("") }
     var cut by remember { mutableStateOf<Pair<String, Pair<String, String>>?>(null) }
     var block by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Every(15_000) { loader.refresh(silent = true) }
+    Every(15_000) { loader.tick() }
 
     Screen(sectionTitle("active"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 110.dp) { d ->
@@ -282,7 +262,7 @@ private fun ActiveTab(id: Long, name: String?) {
     }
 
     cut?.let { (type, ref) ->
-        Confirm("قطع اتصال ${ref.second}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { cut = null }) {
+        Confirm("قطع اتصال ${Fmt.ltr(ref.second)}؟", confirm = "قطع", danger = true, icon = Lucide.Unplug, onDismiss = { cut = null }) {
             cut = null
             run.run("cut", onDone = {
                 loader.patch { d -> if (type == "ppp") d.copy(ppp = d.ppp.filterNot { it.id == ref.first }) else d.copy(hotspot = d.hotspot.filterNot { it.id == ref.first }) }
@@ -302,7 +282,7 @@ private fun HotspotRow(a: HsActive, canCut: Boolean, canBlock: Boolean, onOpen: 
     val c = Theme.c
     LiveRow(
         a.user, Lucide.Wifi, c.accent,
-        subtitle = listOfNotNull(a.device, a.address.ifBlank { null }, a.mac.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(a.device, a.address.ifBlank { null }, a.mac.ifBlank { null }).dots(),
         onClick = onOpen,
         actions = if (canCut || (canBlock && a.mac.isNotBlank())) ({
             if (canBlock && a.mac.isNotBlank()) MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock)
@@ -324,7 +304,7 @@ private fun PppRow(p: PppActive, canCut: Boolean, onOpen: (() -> Unit)?, onCut: 
     val c = Theme.c
     LiveRow(
         p.user, Lucide.Cable, c.violet,
-        subtitle = listOfNotNull(p.address.ifBlank { null }, p.mac.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(p.address.ifBlank { null }, p.mac.ifBlank { null }).dots(),
         onClick = onOpen,
         actions = if (canCut) ({ MiniAction(Lucide.Unplug, "قطع", c.danger, onClick = onCut) }) else null,
         tags = {
@@ -348,7 +328,7 @@ private fun HostsTab(id: Long, name: String?) {
     var seg by remember { mutableIntStateOf(0) }
     var q by remember { mutableStateOf("") }
     var block by remember { mutableStateOf<Pair<String, String>?>(null) }
-    Every(20_000) { loader.refresh(silent = true) }
+    Every(20_000) { loader.tick() }
 
     Screen(sectionTitle("hosts"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->
@@ -390,7 +370,7 @@ private fun HostRow(h: HsHost, canBlock: Boolean, onBlock: () -> Unit) {
     }
     LiveRow(
         h.name ?: h.mac, Lucide.Smartphone, color, mono = h.name == null,
-        subtitle = listOfNotNull(h.address.ifBlank { null }, h.mac.takeIf { h.name != null }).joinToString(" · "),
+        subtitle = listOfNotNull(h.address.ifBlank { null }, h.mac.takeIf { h.name != null }).dots(),
         actions = if (canBlock && h.mac.isNotBlank()) ({ MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock) }) else null,
         tags = {
             Tag(label, color)
@@ -408,7 +388,7 @@ private fun LeaseRow(l: DhcpLease, canBlock: Boolean, onBlock: () -> Unit) {
     val bound = l.status == "bound"
     LiveRow(
         l.name ?: l.mac, Lucide.Network, if (bound) c.info else c.textDim, mono = l.name == null, dim = !bound,
-        subtitle = listOfNotNull(l.address.ifBlank { null }, l.mac.takeIf { l.name != null }).joinToString(" · "),
+        subtitle = listOfNotNull(l.address.ifBlank { null }, l.mac.takeIf { l.name != null }).dots(),
         actions = if (canBlock && l.mac.isNotBlank()) ({ MiniAction(Lucide.Ban, "حظر", c.warning, onClick = onBlock) }) else null,
         tags = {
             Tag(if (bound) "مرتبط" else l.status.ifBlank { "—" }, if (bound) c.success else c.warning)
@@ -449,7 +429,7 @@ private fun UsersTab(id: Long, name: String?) {
 
     Screen(
         sectionTitle("users"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->
             item(key = "figures") {
@@ -479,7 +459,7 @@ private fun UsersTab(id: Long, name: String?) {
     }
 
     menu?.let { u ->
-        Sheet(u.name, { menu = null }) {
+        Sheet(Fmt.ltr(u.name), { menu = null }) {
             Button(
                 if (u.disabled) "تفعيل" else "إيقاف", { menu = null; op("user_toggle", mapOf("ref" to u.id, "disable" to !u.disabled)) },
                 Modifier.fillMaxWidth(), icon = if (u.disabled) Lucide.Play else Lucide.Pause, tone = Tone.Neutral,
@@ -491,7 +471,7 @@ private fun UsersTab(id: Long, name: String?) {
         }
     }
     remove?.let { u ->
-        Confirm("حذف المستخدم ${u.name} من جهاز MikroTik؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف المستخدم ${Fmt.ltr(u.name)} من جهاز MikroTik؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             op("user_remove", mapOf("ref" to u.id)) { loader.patch { d -> d.copy(users = d.users.filterNot { it.id == u.id }, total = d.total - 1, matched = d.matched - 1) } }
         }
@@ -507,7 +487,7 @@ private fun UserRow(u: LocalUser, onClick: () -> Unit) {
     val c = Theme.c
     LiveRow(
         u.name, if (u.managed) Lucide.Ticket else Lucide.User, if (u.managed) c.violet else c.accent, dim = u.disabled,
-        subtitle = listOfNotNull(u.comment.ifBlank { null }, u.mac).joinToString(" · "),
+        subtitle = listOfNotNull(u.comment.ifBlank { null }, u.mac).dots(),
         onClick = onClick,
         tags = {
             OwnerTag(u.owner, u.ownerId)
@@ -545,7 +525,7 @@ private fun AddUserSheet(id: Long, profiles: List<String>, onDismiss: () -> Unit
                 time, { v -> time = v.filter { it.isDigit() }.take(5) }, "مدة الاستخدام",
                 listOf("m" to "دقيقة", "h" to "ساعة", "d" to "يوم", "w" to "أسبوع"), unit, { unit = it }, Modifier.weight(1f), icon = Lucide.Clock,
             )
-            Field(gb, { v -> gb = v.filter { it.isDigit() || it == '.' }.take(7) }, "الحجم (GB)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
+            Field(gb, { v -> gb = amountInput(v, 7) }, "الحجم (GB)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
         }
         Spacer(Modifier.height(12.dp))
         Field(mac, { v -> mac = v.uppercase().filter { it.isLetterOrDigit() || it == ':' || it == '-' }.take(17) }, "عنوان MAC", icon = Lucide.Binary, ltr = true)
@@ -605,7 +585,7 @@ private fun PppTab(id: Long, name: String?) {
         }
     }
     toggle?.let { sct ->
-        Confirm(if (sct.disabled) "تفعيل الحساب ${sct.name}؟" else "تعطيل الحساب ${sct.name}؟", confirm = if (sct.disabled) "تفعيل" else "تعطيل", danger = !sct.disabled, icon = Lucide.Power, onDismiss = { toggle = null }) {
+        Confirm(if (sct.disabled) "تفعيل الحساب ${Fmt.ltr(sct.name)}؟" else "تعطيل الحساب ${Fmt.ltr(sct.name)}؟", confirm = if (sct.disabled) "تفعيل" else "تعطيل", danger = !sct.disabled, icon = Lucide.Power, onDismiss = { toggle = null }) {
             toggle = null
             run.run("toggle", onDone = {
                 loader.patch { d -> d.copy(secrets = d.secrets.map { if (it.id == sct.id) it.copy(disabled = !sct.disabled) else it }) }
@@ -619,7 +599,7 @@ private fun SecretRow(s: PppSecret, onOpen: (() -> Unit)?, onToggle: () -> Unit)
     val c = Theme.c
     LiveRow(
         s.name, Lucide.Cable, c.violet, dim = s.disabled,
-        subtitle = listOfNotNull(s.remoteAddress, s.callerId).joinToString(" · "),
+        subtitle = listOfNotNull(s.remoteAddress, s.callerId).dots(),
         onClick = onOpen,
         actions = { MiniAction(Lucide.Power, if (s.disabled) "تفعيل" else "تعطيل", if (s.disabled) c.success else c.danger, onClick = onToggle) },
         tags = {
@@ -627,7 +607,8 @@ private fun SecretRow(s: PppSecret, onOpen: (() -> Unit)?, onToggle: () -> Unit)
             if (s.disabled) Tag("معطّل", c.danger)
             if (s.profile.isNotBlank()) Tag(s.profile, c.info, icon = Lucide.Gauge)
             if (s.service.isNotBlank()) Tag(s.service, c.textDim)
-            s.lastLogout?.takeIf { it.isNotBlank() }?.let { Tag("آخر خروج $it", c.textDim, icon = Lucide.LogOut) }
+            // تاريخ 1970 يعني أنه لم يخرج بعد
+            s.lastLogout?.takeIf { it.isNotBlank() && "1970" !in it }?.let { Tag("آخر خروج ${Fmt.device(it)}", c.textDim, icon = Lucide.LogOut) }
         },
     )
 }
@@ -637,7 +618,7 @@ private fun ProfileRow(p: PppProfile) {
     val c = Theme.c
     LiveRow(
         p.name, Lucide.Gauge, c.info,
-        subtitle = listOfNotNull(p.local?.let { "المحلي $it" }, p.remote?.let { "البعيد $it" }).joinToString(" · "),
+        subtitle = listOfNotNull(p.local?.let { "المحلي $it" }, p.remote?.let { "البعيد $it" }).dots(),
         tags = {
             p.rate?.takeIf { it.isNotBlank() }?.let { Tag(it, c.accent, icon = Lucide.Gauge) }
             p.dns?.takeIf { it.isNotBlank() }?.let { Tag("DNS $it", c.textDim) }
@@ -665,7 +646,7 @@ private fun BindingsTab(id: Long, name: String?) {
 
     Screen(
         sectionTitle("bindings"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 90.dp) { d ->
             item(key = "figures") {
@@ -682,7 +663,7 @@ private fun BindingsTab(id: Long, name: String?) {
         }
     }
     remove?.let { b ->
-        Confirm("حذف ربط ${b.mac ?: b.address.orEmpty()}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف ربط ${Fmt.ltr(b.mac ?: b.address.orEmpty())}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             run.run("remove", onDone = { loader.patch { d -> d.copy(bindings = d.bindings.filterNot { it.id == b.id }) } }) {
                 app.repo.routerAction(id, "binding_remove", mapOf("ref" to b.id, "tab" to "bindings"))
@@ -705,7 +686,7 @@ private fun BindingRow(b: IpBinding, onRemove: () -> Unit) {
     }
     LiveRow(
         b.mac ?: b.address ?: "—", if (b.type == "blocked") Lucide.Ban else Lucide.Link, color, dim = b.disabled,
-        subtitle = listOfNotNull(b.address.takeIf { b.mac != null }, b.comment.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(b.address.takeIf { b.mac != null }, b.comment.ifBlank { null }).dots(),
         actions = { MiniAction(Lucide.Trash2, "حذف", c.danger, onClick = onRemove) },
         tags = {
             Tag(label, color)
@@ -754,7 +735,7 @@ private fun WalledTab(id: Long, name: String?) {
 
     Screen(
         sectionTitle("walled"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.Plus, { add = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 80.dp) { d ->
             item(key = "seg") { Segmented(listOf("النطاقات (${d.hosts.size})", "عناوين IP (${d.ips.size})"), seg, { seg = it }) }
@@ -768,7 +749,7 @@ private fun WalledTab(id: Long, name: String?) {
         }
     }
     remove?.let { (kind, ref, label) ->
-        Confirm("حذف $label؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف ${Fmt.ltr(label)}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             run.run("remove", onDone = {
                 loader.patch { d -> if (kind == "ip") d.copy(ips = d.ips.filterNot { it.id == ref }) else d.copy(hosts = d.hosts.filterNot { it.id == ref }) }
@@ -813,7 +794,7 @@ private fun WalledIpRow(w: WalledIp, onRemove: () -> Unit) {
     val allow = w.action == "accept"
     LiveRow(
         w.address ?: w.host ?: "—", Lucide.Network, if (allow) c.success else c.danger,
-        subtitle = listOfNotNull(w.host.takeIf { w.address != null }, w.comment.ifBlank { null }).joinToString(" · "),
+        subtitle = listOfNotNull(w.host.takeIf { w.address != null }, w.comment.ifBlank { null }).dots(),
         actions = { MiniAction(Lucide.Trash2, "حذف", c.danger, onClick = onRemove) },
         tags = { Tag(if (allow) "مسموح" else "محظور", if (allow) c.success else c.danger) },
     )

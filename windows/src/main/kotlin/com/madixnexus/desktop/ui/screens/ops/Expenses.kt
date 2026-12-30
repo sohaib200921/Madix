@@ -3,7 +3,6 @@ package com.madixnexus.desktop.ui.screens.ops
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.Expense
 import com.madixnexus.desktop.data.ExpensesPage
 import com.madixnexus.desktop.data.IdName
@@ -52,6 +53,7 @@ import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.DayHeader
 import com.madixnexus.desktop.ui.components.ExportSheet
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
 import com.madixnexus.desktop.ui.components.Hairline
@@ -64,6 +66,7 @@ import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.dayHeads
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
@@ -74,7 +77,7 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
-import java.time.LocalDate
+import kotlinx.coroutines.flow.filter
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -119,7 +122,7 @@ fun ExpensesScreen() {
     val st by pager.state.collectAsState()
     val f by pager.filters.collectAsState()
     val meta = st.extra as? ExpensesPage
-    val month = meta?.month ?: YearMonth.now().toString()
+    val month = meta?.month ?: YearMonth.from(Fmt.today()).toString()
     val category = f.s("category")
     val filtering = category.isNotBlank() || f.s("q").isNotBlank()
     val heads = remember(st.items) { dayHeads(st.items, { it.id }) { it.spentOn } }
@@ -134,8 +137,8 @@ fun ExpensesScreen() {
         "المصاريف والأرباح",
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { editing = Expense(category = "", spentOn = LocalDate.now().toString()) }, tint = c.primary)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { editing = Expense(category = "", spentOn = Fmt.today().toString()) }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -154,7 +157,7 @@ fun ExpensesScreen() {
                 item(key = "partners-title") {
                     val used = m.partners.sumOf { it.share }
                     SectionTitle("حصص الشركاء") {
-                        if (m.can.partners && used < 100) RoundIcon(Lucide.Plus, { partner = Partner() }, tint = c.primary, size = 34.dp)
+                        if (m.can.partners && used < 100) RoundIcon(Lucide.Plus, { partner = Partner() }, tint = c.primary, size = 34.dp, label = "إضافة")
                     }
                 }
                 item(key = "partners") { Partners(m, currency, Modifier.padding(bottom = 12.dp)) { p -> if (m.can.partners) partner = p } }
@@ -187,7 +190,7 @@ fun ExpensesScreen() {
         ExpenseSheet(
             x, meta, currency, run.isBusy("save"), run.isBusy("delete"), run::err,
             onDismiss = { editing = null },
-            onCopy = { editing = x.copy(id = 0, spentOn = LocalDate.now().toString()) },
+            onCopy = { editing = x.copy(id = 0, spentOn = Fmt.today().toString()) },
             onDelete = {
                 run.run("delete", onDone = { editing = null; pager.refresh() }) { app.repo.expenseDelete(x.id) }
             },
@@ -221,7 +224,7 @@ fun ExpensesScreen() {
 private fun MonthBar(month: String, prev: String?, next: String?, modifier: Modifier, onPick: () -> Unit, onGo: (String) -> Unit) {
     val c = Theme.c
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        RoundIcon(Lucide.ChevronRight, { prev?.let(onGo) }, tint = if (prev != null) c.text else c.textFaint)
+        RoundIcon(Lucide.ChevronRight, { prev?.let(onGo) }, tint = if (prev != null) c.text else c.textFaint, label = "الشهر السابق")
         Row(
             Modifier
                 .weight(1f)
@@ -236,7 +239,7 @@ private fun MonthBar(month: String, prev: String?, next: String?, modifier: Modi
             Spacer(Modifier.width(8.dp))
             Text(Fmt.month(month), style = Theme.t.heading, color = c.text)
         }
-        RoundIcon(Lucide.ChevronLeft, { next?.let(onGo) }, tint = if (next != null) c.text else c.textFaint)
+        RoundIcon(Lucide.ChevronLeft, { next?.let(onGo) }, tint = if (next != null) c.text else c.textFaint, label = "الشهر التالي")
     }
 }
 
@@ -248,7 +251,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
     val profit = m.profit
     Glass(modifier.fillMaxWidth(), tint = c.danger) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Receipt, c.danger, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Receipt, c.danger)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("المصاريف", style = Theme.t.label, color = c.textDim)
@@ -260,7 +263,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(Fmt.money(m.spent, currency), style = Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), color = c.text, maxLines = 1)
+        FitText(Fmt.money(m.spent, currency), Theme.t.hero.copy(fontSize = Theme.t.hero.fontSize * 0.78f), c.text)
         if (profit != null) {
             Spacer(Modifier.height(14.dp))
             Balance(profit.income, m.spent)
@@ -273,7 +276,7 @@ private fun Ledger(m: ExpensesPage, currency: String, modifier: Modifier) {
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(if (profit.net >= 0) "صافي الربح" else "صافي الخسارة", style = Theme.t.caption, color = c.textDim)
                     Text(Fmt.money(abs(profit.net), currency), style = Theme.t.bodyStrong, color = if (profit.net >= 0) c.success else c.danger, maxLines = 1)
-                    if (profit.income > 0) Text("هامش ${(profit.net / profit.income * 100).roundToInt()}%", style = Theme.t.caption, color = c.textFaint)
+                    if (profit.income > 0) Text("هامش ${Fmt.percent((profit.net / profit.income * 100).roundToInt())}", style = Theme.t.caption, color = c.textFaint)
                 }
             }
         }
@@ -286,8 +289,8 @@ private fun Balance(income: Double, spent: Double) {
     val c = Theme.c
     val target = if (income <= 0) (if (spent > 0) 1f else 0f) else (spent / income).toFloat().coerceIn(0f, 1f)
     val part by animateFloatAsState(target, tween(900), label = "balance")
-    Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(c.success.copy(alpha = if (income > 0) 0.85f else 0.15f))) {
-        if (part > 0f) Box(Modifier.fillMaxHeight().weight(part.coerceAtLeast(0.001f)).background(c.danger))
+    Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(if (income > 0) c.mark(c.success) else c.track)) {
+        if (part > 0f) Box(Modifier.fillMaxHeight().weight(part.coerceAtLeast(0.001f)).background(c.mark(c.danger)))
         if (part < 1f) Spacer(Modifier.weight((1f - part).coerceAtLeast(0.001f)))
     }
 }
@@ -310,17 +313,17 @@ private fun Categories(m: ExpensesPage, selected: String, currency: String, modi
                     .padding(vertical = 10.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconOrb(categoryIcon(cat.category), tint, size = 32.dp, iconSize = 15.dp)
+                    IconOrb(categoryIcon(cat.category), tint, size = 32.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(cat.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${Fmt.int(cat.count)} مصروف · ${share.roundToInt()}%", style = Theme.t.caption, color = c.textDim)
+                        Text("${Fmt.int(cat.count)} مصروف · ${Fmt.percent(share.roundToInt())}", style = Theme.t.caption, color = c.textDim)
                     }
                     Text(Fmt.money(cat.total, currency), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
                 }
                 Spacer(Modifier.height(8.dp))
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.surfaceHigh)) {
-                    Box(Modifier.fillMaxWidth((cat.total / top).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(tint))
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(c.stroke)) {
+                    Box(Modifier.fillMaxWidth((cat.total / top).toFloat().coerceIn(0.02f, 1f)).fillMaxHeight().clip(CircleShape).background(c.mark(tint)))
                 }
             }
             if (i < m.byCategory.lastIndex) Hairline()
@@ -360,7 +363,7 @@ private fun ShareRow(share: String, name: String, amount: String, amountColor: C
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(chip.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 8.dp),
+            Modifier.widthIn(min = 52.dp).clip(RoundedCornerShape(12.dp)).background(c.wash(chip, chip = true)).padding(horizontal = 8.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) { Text(share, style = Theme.t.label, color = chip, maxLines = 1) }
         Spacer(Modifier.width(12.dp))
@@ -376,12 +379,12 @@ private fun ExpenseItem(x: Expense, currency: String, modifier: Modifier, onClic
     val tint = categoryColor(c, x.category)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(categoryIcon(x.category), tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(categoryIcon(x.category), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(x.description?.takeIf { it.isNotBlank() } ?: x.categoryLabel, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(x.categoryLabel.takeIf { !x.description.isNullOrBlank() }, x.site, x.by).joinToString(" · ").ifBlank { Fmt.date(x.spentOn) },
+                    listOfNotNull(x.categoryLabel.takeIf { !x.description.isNullOrBlank() }, x.site, x.by).dots().ifBlank { Fmt.date(x.spentOn) },
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -412,7 +415,7 @@ private fun ExpenseSheet(
     val key = "${x.id}:${x.spentOn}:${x.amount}"
     var category by rememberSaveable(key) { mutableStateOf(x.category.ifBlank { categories.firstOrNull()?.key ?: "other" }) }
     var amount by rememberSaveable(key) { mutableStateOf(if (x.amount > 0) Fmt.plain(x.amount) else "") }
-    var day by rememberSaveable(key) { mutableStateOf(x.spentOn ?: LocalDate.now().toString()) }
+    var day by rememberSaveable(key) { mutableStateOf(x.spentOn ?: Fmt.today().toString()) }
     var description by rememberSaveable(key) { mutableStateOf(x.description.orEmpty()) }
     var site by rememberSaveable(key) { mutableStateOf(x.siteId) }
     val editing = x.id > 0
@@ -421,7 +424,7 @@ private fun ExpenseSheet(
         CategoryGrid(categories, category, { category = it }, err("category"))
         Spacer(Modifier.height(14.dp))
         Field(
-            amount, { amount = it }, "المبلغ", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
+            amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
             trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))
@@ -465,9 +468,7 @@ internal fun CategoryGrid(categories: List<KeyLabel>, selected: String, onSelect
         val tint = categoryColor(c, cat.key)
         Column(
             m
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (on) tint.copy(alpha = 0.16f) else c.surfaceHigh)
-                .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(16.dp))
+                .choice(on, tint, RoundedCornerShape(16.dp))
                 .pressable { onSelect(cat.key) }
                 .padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -501,8 +502,8 @@ private fun PartnerSheet(
         Field(name, { name = it.take(120) }, "اسم الشريك", icon = Lucide.User, error = err("name"))
         Spacer(Modifier.height(12.dp))
         Field(
-            share, { share = it }, "النسبة", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = err("share"),
-            trailing = { Text("من ${pct(available)}%", style = Theme.t.label, color = c.textDim) },
+            share, { share = amountInput(it, 6) }, "النسبة", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = err("share"),
+            trailing = { Text("من ${Fmt.percent(pct(available))}", style = Theme.t.label, color = c.textDim) },
         )
         Spacer(Modifier.height(12.dp))
         Field(phone, { phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone"))
@@ -524,7 +525,7 @@ private fun PartnerSheet(
 @Composable
 private fun MonthSheet(month: String, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val c = Theme.c
-    val now = YearMonth.now()
+    val now = YearMonth.from(Fmt.today())
     val current = runCatching { YearMonth.parse(month) }.getOrDefault(now)
     var year by remember { mutableIntStateOf(current.year) }
     val years = (now.year - 6..now.year).toList()
@@ -537,9 +538,7 @@ private fun MonthSheet(month: String, onDismiss: () -> Unit, onPick: (String) ->
             val on = ym == current
             Box(
                 mod
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                    .border(1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, RoundedCornerShape(14.dp))
+                    .choice(on)
                     .alpha(if (enabled) 1f else 0.35f)
                     .pressable(enabled = enabled) { onPick(ym.toString()) }
                     .padding(vertical = 14.dp),

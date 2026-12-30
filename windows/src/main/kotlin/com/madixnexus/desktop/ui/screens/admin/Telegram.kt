@@ -3,7 +3,6 @@ package com.madixnexus.desktop.ui.screens.admin
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -23,12 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,22 +33,30 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.TelegramData
 import com.madixnexus.desktop.data.TgChat
 import com.madixnexus.desktop.data.TgLink
+import com.madixnexus.desktop.data.TgStaff
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.ActionChip
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.ListRow
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.PickerChip
 import com.madixnexus.desktop.ui.components.Runner
+import com.madixnexus.desktop.ui.components.SavedSecret
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.Switch
@@ -59,6 +64,7 @@ import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TimeField
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
@@ -70,10 +76,10 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.Panel
-import com.madixnexus.desktop.ui.screens.network.MiniAction
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
-import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // بوت تيليجرام: الإدارة والتقارير المجدولة وخدمة الزبائن
@@ -83,12 +89,28 @@ import com.madixnexus.desktop.ui.theme.Theme
 class TelegramModel : ViewModel() {
     var ready = false
     val values = mutableStateMapOf<String, String>()
+
+    fun fill(d: TelegramData) {
+        ready = true
+        RemoveToken.values.forEach { values.remove(it) }
+        values.putAll(d.values)
+    }
+
+    /** النموذج كاملاً كما في الموقع، ومعه إزالة رمز محفوظ إن طُلبت ولم يُكتب مكانه رمز جديد */
+    fun body(d: TelegramData): Map<String, String> {
+        val form = d.values.keys.associateWith { k -> (values[k] ?: "").trim() }
+        return form + RemoveToken.filter { (token, flag) -> form[token].isNullOrEmpty() && values[flag] == "1" }.values.associateWith { "1" }
+    }
 }
 
 private const val Enabled = "notify__telegram_enabled"
 private const val Token = "notify__telegram_token"
 private const val Chat = "notify__telegram_chat"
 private const val CustomerToken = "telegram__customer_token"
+private const val Actions = "telegram__actions"
+
+/** حقل الرمز، وخيار إزالته في نموذج الموقع */
+private val RemoveToken = mapOf(Token to "remove_token", CustomerToken to "remove_customer_token")
 
 @Composable
 fun TelegramScreen() {
@@ -101,12 +123,12 @@ fun TelegramScreen() {
     val load by state
     val data = load.data
     var chats by remember { mutableStateOf<List<TgChat>>(emptyList()) }
+    var month by rememberSaveable { mutableStateOf("") }
+    var unlink by remember { mutableStateOf<TgStaff?>(null) }
 
     LaunchedEffect(data) {
         val d = data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.values.putAll(d.values)
+        if (!vm.ready) vm.fill(d)
     }
     val v = vm.values
     fun set(key: String, value: String) { v[key] = value }
@@ -117,8 +139,8 @@ fun TelegramScreen() {
         bottomBar = if (data != null) ({
             ActionBar {
                 Button("حفظ", {
-                    val body = data.values.keys.associateWith { k -> (v[k] ?: "").trim() }
-                    run.run(key = "save", onDone = { vm.ready = false; loader.refresh(silent = true) }) { app.repo.telegramSave(body) }
+                    val body = vm.body(data)
+                    run.run(key = "save", onDone = { loader.refresh(silent = true) { vm.fill(it) } }) { app.repo.telegramSave(body) }
                 }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"))
             }
         }) else null,
@@ -135,7 +157,7 @@ fun TelegramScreen() {
                 Panel(Lucide.Bot, "البوت") {
                     ToggleRow("تفعيل البوت والتنبيهات", flag(Enabled), { set(Enabled, if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[Token].orEmpty(), { set(Token, it.trim()) }, "رمز البوت (Bot Token)", icon = Lucide.Key, password = true, ltr = true, error = run.err(Token))
+                    TokenField(Token, "رمز البوت (Bot Token)", "123456789:AA...", d, v, ::set, run.err(Token))
                     Spacer(Modifier.height(12.dp))
                     Field(v[Chat].orEmpty(), { set(Chat, it) }, "معرّفات المحادثات (Chat ID)", icon = Lucide.MessageCircle, ltr = true, error = run.err(Chat))
                     Spacer(Modifier.height(8.dp))
@@ -157,6 +179,10 @@ fun TelegramScreen() {
                     }
                     Spacer(Modifier.height(12.dp))
                     ToggleRow("الرد على الأوامر (التقارير، أجهزة MikroTik، فحص الكروت، المشتركين...)", flag("telegram__commands"), { set("telegram__commands", if (it) "1" else "0") })
+                    if (Actions in d.values) {
+                        Spacer(Modifier.height(12.dp))
+                        ToggleRow("أوامر التنفيذ للموظفين المربوطين (توليد كروت مع PDF، إيقاف كرت، تجديد اشتراك، إعادة تشغيل جهاز MikroTik)", flag(Actions), { set(Actions, if (it) "1" else "0") })
+                    }
                 }
             }
             item(key = "reports") {
@@ -190,13 +216,28 @@ fun TelegramScreen() {
                         Spacer(Modifier.width(8.dp))
                         TimeField(v["telegram__monthly_time"].orEmpty(), { set("telegram__monthly_time", it) }, error = run.err("telegram__monthly_time") != null)
                     }
+                    d.monthlyPdf?.let { pdf ->
+                        // الشهر المرسل الآن: السابق الكامل ما لم يُختر غيره
+                        val picked = pdf.months.firstOrNull { it.key == month } ?: pdf.months.getOrNull(1) ?: pdf.months.firstOrNull()
+                        Spacer(Modifier.height(10.dp))
+                        Schedule("التقرير الشهري PDF", "telegram__monthly_pdf", v, ::set, run, "monthly_pdf", { app.repo.telegramReport(it, picked?.key.orEmpty()) }, enabled = pdf.available && picked != null) {
+                            PickerChip("الشهر", pdf.months, picked, { it.label }, { month = it.key }, icon = Lucide.CalendarDays)
+                        }
+                        if (!pdf.available) {
+                            Spacer(Modifier.height(10.dp))
+                            Banner(Lucide.TriangleAlert, "إنشاء التقرير الشهري غير متاح على هذا الخادم. تحقّق من دعم GD وFreeType وJPEG وخطوط Cairo.", c.warning)
+                        } else if (pdf.retryAt != null) {
+                            Spacer(Modifier.height(10.dp))
+                            Banner(Lucide.TriangleAlert, "لم يكتمل إرسال التقرير الشهري. موعد إعادة المحاولة بعد ${Fmt.dateTime(pdf.retryAt)}", c.warning)
+                        }
+                    }
                 }
             }
             item(key = "customers") {
-                Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag("@${d.customerBot}", c.info) }) {
+                Panel(Lucide.Users, "بوت الزبائن", trailing = { if (d.customerBot.isNotBlank()) Tag(Fmt.ltr("@${d.customerBot}"), c.info) }) {
                     ToggleRow("خدمة الزبائن عبر تيليجرام (رصيد الكروت، حالة الاشتراك، ربط الحساب)", flag("telegram__customers"), { set("telegram__customers", if (it) "1" else "0") })
                     Spacer(Modifier.height(12.dp))
-                    Field(v[CustomerToken].orEmpty(), { set(CustomerToken, it.trim()) }, "رمز بوت منفصل للزبائن (فارغ: نفس بوت الإدارة)", icon = Lucide.Key, password = true, ltr = true, error = run.err(CustomerToken))
+                    TokenField(CustomerToken, "رمز بوت منفصل للزبائن", "نفس بوت الإدارة", d, v, ::set, run.err(CustomerToken))
                     Spacer(Modifier.height(8.dp))
                     ActionChip("اختبار الرمز", Lucide.Send, {
                         run.run(key = "ctest") { app.repo.telegramCustomerTest(v[CustomerToken].orEmpty().trim()) }
@@ -211,7 +252,65 @@ fun TelegramScreen() {
                     ToggleRow("إرسال تذكير الانتهاء وإشعار التجديد للمشتركين المرتبطين", flag("telegram__remind"), { set("telegram__remind", if (it) "1" else "0") })
                 }
             }
+            val staff = d.staff
+            if (staff != null && (staff.isNotEmpty() || d.values[Actions] == "1")) {
+                item(key = "staff") {
+                    Panel(Lucide.UserRoundCheck, "الموظفون المربوطون", trailing = { if (staff.isNotEmpty()) Tag(Fmt.int(staff.size), c.primary) }) {
+                        if (staff.isEmpty()) Text("لم يربط أي موظف حسابه بعد. يربط كل موظف حسابه من صفحة «الحساب».", style = Theme.t.body, color = c.textDim)
+                        staff.forEachIndexed { i, m ->
+                            if (i > 0) Hairline()
+                            StaffRow(m, enabled = run.busy == null) { unlink = m }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    unlink?.let { m ->
+        Confirm("إلغاء ربط تيليجرام لهذا الموظف؟", m.name, "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
+            unlink = null
+            run.run(key = "staff:${m.id}", onDone = { loader.patch { d -> d.copy(staff = d.staff?.filterNot { it.id == m.id }) } }) { app.repo.telegramStaffUnlink(m.id) }
+        }
+    }
+}
+
+/** رمز بوت: المحفوظ منه نقاط في حقل فارغ، ومعه خيار إزالته ما لم يُكتب رمز جديد */
+@Composable
+private fun TokenField(key: String, label: String, hint: String, d: TelegramData, v: Map<String, String>, set: (String, String) -> Unit, error: String?) {
+    val stored = d.saved[key] == true
+    val flag = RemoveToken.getValue(key)
+    Field(
+        v[key].orEmpty(), { set(key, it.trim()) }, label, icon = Lucide.KeyRound, password = true, ltr = true, error = error,
+        placeholder = if (stored) SavedSecret else hint,
+    )
+    AnimatedVisibility(stored && v[key].isNullOrEmpty()) {
+        ToggleRow("إزالة الرمز", v[flag] == "1", { set(flag, if (it) "1" else "0") }, Modifier.padding(top = 12.dp), icon = Lucide.Trash2)
+    }
+}
+
+/** موظف ربط حسابه: اسمه وحسابه في تيليجرام، ومتى ربطه وآخر أمر نفّذه */
+@Composable
+private fun StaffRow(m: TgStaff, enabled: Boolean, onUnlink: () -> Unit) {
+    val c = Theme.c
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(m.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (!m.active) {
+                    Spacer(Modifier.width(8.dp))
+                    Tag("غير فعّال", c.warning)
+                }
+            }
+            if (m.tgName.isNotBlank()) Text(Fmt.ltr(m.tgName), style = Theme.t.label, color = c.info, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "تاريخ الربط ${Fmt.date(m.linkedAt)}" + (m.lastUsedAt?.let { " · آخر أمر ${Fmt.ago(it)}" } ?: ""),
+                style = Theme.t.caption, color = c.textDim, maxLines = 2,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        MiniAction(Lucide.Link2Off, "إلغاء الربط", c.danger, enabled = enabled, onClick = onUnlink)
     }
 }
 
@@ -221,10 +320,7 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
     val c = Theme.c
     Glass(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(54.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF2AABEE), Color(0xFF229ED9), Brand.Electric))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.Send, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+            IconOrb(Lucide.Send, c.info, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -232,7 +328,7 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Chips {
                     if (d.enabled) Tag("مفعّل", c.success, icon = Lucide.CircleCheck) else Tag("غير مفعّل", c.textFaint)
                     when (d.mode) {
                         "webhook" -> Tag("Webhook", c.info)
@@ -268,19 +364,20 @@ private fun StatusCard(d: TelegramData, enabled: Boolean, run: Runner, onConnect
 @Composable
 private fun Schedule(
     title: String, key: String, v: Map<String, String>, set: (String, String) -> Unit, run: Runner, type: String,
-    send: suspend (String) -> com.madixnexus.desktop.data.ActionResult, time: @Composable () -> Unit,
+    send: suspend (String) -> ActionResult, enabled: Boolean = true, time: @Composable () -> Unit,
 ) {
     val c = Theme.c
     val on = v[key] == "1"
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.surfaceHigh.copy(alpha = 0.6f)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), shade = false).padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
             Switch(on, { set(key, if (it) "1" else "0") })
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { time() }
-            MiniAction(Lucide.Send, "إرسال الآن", c.primary, enabled = run.busy == null) {
+            MiniAction(Lucide.Send, "إرسال الآن", c.primary, enabled = enabled && run.busy == null) {
                 run.run(key = "report:$type") { send(type) }
             }
         }
@@ -319,7 +416,7 @@ fun TelegramLinksScreen() {
                 else -> c.info
             }
             ListRow(
-                l.name, subtitle = listOf(l.username, l.plan).filter { it.isNotBlank() }.joinToString(" · "),
+                l.name, subtitle = listOf(l.username, l.plan).filter { it.isNotBlank() }.dots(),
                 icon = Lucide.User, tint = tint, onClick = { nav.navigate(SubscriberR(l.subscriberId)) },
                 meta = {
                     Tag(l.stateLabel.ifBlank { l.state }, tint)
@@ -331,7 +428,7 @@ fun TelegramLinksScreen() {
     }
 
     unlink?.let { l ->
-        Confirm("إلغاء ربط ${l.name}؟", "لن تصله رسائل البوت حتى يربط حسابه من جديد.", "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
+        Confirm("إلغاء ربط ${Fmt.iso(l.name)}؟", "لن تصله رسائل البوت حتى يربط حسابه من جديد.", "إلغاء الربط", danger = true, icon = Lucide.Link2Off, onDismiss = { unlink = null }) {
             unlink = null
             run.run(key = "unlink:${l.id}", onDone = { pager.patch { list -> list.filterNot { it.id == l.id } } }) { app.repo.telegramUnlink(l.id) }
         }

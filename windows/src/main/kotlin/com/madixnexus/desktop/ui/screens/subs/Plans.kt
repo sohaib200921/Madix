@@ -3,7 +3,6 @@ package com.madixnexus.desktop.ui.screens.subs
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -28,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.data.Plan
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
@@ -49,8 +48,12 @@ import com.madixnexus.desktop.ui.components.DataUnits
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldPair
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.OrderSheet
 import com.madixnexus.desktop.ui.components.RateUnits
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -70,7 +73,6 @@ import com.madixnexus.desktop.ui.nav.PlanFormR
 import com.madixnexus.desktop.ui.nav.SubscribersR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
-import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 
 private const val GiB = 1_073_741_824L
@@ -97,13 +99,18 @@ fun PlansScreen() {
     val (state, loader) = rememberLoader("plans") { app.repo.plans() }
     val load by state
     val manage = load.data?.can?.manage == true
+    val run = rememberRunner()
+    var ordering by rememberSaveable { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
         "باقات الاشتراك",
         subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} باقة" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (manage) RoundIcon(Lucide.Plus, { nav.navigate(PlanFormR()) }, tint = c.primary) },
+        actions = {
+            if (load.data?.can?.order == true && (load.data?.items?.size ?: 0) > 1) RoundIcon(Lucide.ArrowUpDown, { ordering = true }, label = "ترتيب الباقات")
+            if (manage) RoundIcon(Lucide.Plus, { nav.navigate(PlanFormR()) }, tint = c.primary, label = "باقة جديدة")
+        },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 150.dp) { d ->
             if (d.items.isEmpty()) item(key = "empty") { EmptyState(Lucide.Package, "لا توجد باقات") }
@@ -116,6 +123,13 @@ fun PlansScreen() {
             }
         }
     }
+
+    val data = load.data
+    if (ordering && data != null) {
+        OrderSheet("ترتيب الباقات", data.items, Plan::id, Plan::name, run.isBusy("order"), { ordering = false }) { ids ->
+            run.run(key = "order", onDone = { ordering = false; loader.refresh(silent = true) }) { app.repo.plansOrder(ids) }
+        }
+    }
 }
 
 @Composable
@@ -123,35 +137,30 @@ private fun PlanCard(p: Plan, currency: String, onSubscribers: () -> Unit, onEdi
     val c = Theme.c
     val ppp = p.service == "ppp" || p.service == "pppoe"
     val tint = if (ppp) c.violet else c.primary
-    Glass(Modifier.fillMaxWidth(), onClick = onSubscribers, padding = PaddingValues(0.dp)) {
-        Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(if (p.active) listOf(tint, Brand.Cyan) else listOf(c.stroke, c.stroke))))
-        Column(Modifier.padding(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Icon(if (ppp) Lucide.Cable else Lucide.Wifi, null, tint = tint, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(p.name, style = Theme.t.heading, color = if (p.active) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(Status.service(p.service) + if (!p.active) "  ·  موقوفة" else "", style = Theme.t.caption, color = c.textFaint)
-                }
-                if (onEdit != null) RoundIcon(Lucide.Pencil, onEdit, tint = c.textDim, size = 38.dp)
+    Glass(Modifier.fillMaxWidth(), onClick = onSubscribers, padding = PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 15.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(if (ppp) Lucide.Cable else Lucide.Wifi, tint, dim = !p.active)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(p.name, style = Theme.t.heading, color = if (p.active) c.text else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Status.service(p.service) + if (!p.active) "  ·  موقوفة" else "", style = Theme.t.caption, color = c.textFaint)
             }
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(Fmt.money(p.price, currency), style = Theme.t.number, color = c.text)
-                Spacer(Modifier.width(6.dp))
-                Text("/ ${Fmt.int(p.days)} ${daysWord(p.days)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
-                Spacer(Modifier.weight(1f))
-                Tag("${Fmt.int(p.subscribers)} مشترك", c.info, icon = Lucide.Users)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rateText(p.rateDown)?.let { Spec(Lucide.ArrowDown, it, c.accent) }
-                rateText(p.rateUp)?.let { Spec(Lucide.ArrowUp, it, c.violet) }
-                Spec(Lucide.Database, p.dataLimit?.let { Fmt.bytes(it) } ?: "∞", c.warning)
-                p.sharedUsers?.let { Spec(Lucide.MonitorSmartphone, if (it == 0) "∞" else Fmt.int(it), c.success) }
-            }
+            if (onEdit != null) RoundIcon(Lucide.Pencil, onEdit, tint = c.textDim, size = 38.dp, label = "تعديل")
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            FitText(Fmt.money(p.price, currency), Theme.t.number, c.text)
+            Spacer(Modifier.width(6.dp))
+            Text("/ ${dayCount(p.days)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(bottom = 2.dp))
+            Spacer(Modifier.weight(1f))
+            Tag("${Fmt.int(p.subscribers)} مشترك", c.info, icon = Lucide.Users)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            rateText(p.rateDown)?.let { Spec(Lucide.ArrowDown, it, c.accent) }
+            rateText(p.rateUp)?.let { Spec(Lucide.ArrowUp, it, c.violet) }
+            Spec(Lucide.Database, p.dataLimit?.let { Fmt.bytes(it) } ?: "∞", c.warning)
+            p.sharedUsers?.let { Spec(Lucide.MonitorSmartphone, if (it == 0) "∞" else Fmt.int(it), c.success) }
         }
     }
 }
@@ -159,10 +168,10 @@ private fun PlanCard(p: Plan, currency: String, onSubscribers: () -> Unit, onEdi
 @Composable
 private fun Spec(icon: ImageVector, text: String, color: Color) {
     Row(
-        Modifier.clip(RoundedCornerShape(10.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 8.dp, vertical = 5.dp),
+        Modifier.clip(RoundedCornerShape(10.dp)).background(Theme.c.wash(color, chip = true)).padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, tint = color, modifier = Modifier.size(13.dp))
+        Icon(icon, null, tint = color, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(text, style = Theme.t.label.copy(textDirection = TextDirection.Ltr), color = color, maxLines = 1)
     }
@@ -319,20 +328,20 @@ fun PlanFormScreen(id: Long?) {
                     ChoiceRow("نوع الخدمة", listOf("hotspot", "ppp"), vm.service, { Status.service(it) }, { vm.service = it }, color = { if (it == "ppp") c.violet else c.primary })
                     run.err("service")?.let { ErrLine(it) }
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.price, { vm.price = digitsOnly(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
+                    Field(vm.price, { vm.price = amountInput(it) }, "السعر ($currency)", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("price"))
                     Spacer(Modifier.height(12.dp))
                     Stepper(vm.days, { vm.days = it }, "مدة الاشتراك بالأيام", min = 1, max = 3650)
                     Spacer(Modifier.height(10.dp))
-                    ChoiceRow(null, listOf(7, 30, 90, 180, 365), vm.days, { "${Fmt.int(it)} ${daysWord(it)}" }, { vm.days = it })
+                    ChoiceRow(null, listOf(7, 30, 90, 180, 365), vm.days, ::dayCount, { vm.days = it })
                     run.err("duration_days")?.let { ErrLine(it) }
                 }
             }
             item(key = "speed") {
                 Panel(Lucide.Gauge, "السرعة") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        UnitField(vm.down, { vm.down = it }, "التنزيل", RateUnits, vm.downUnit, { vm.downUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowDown, error = run.err("rate_down"))
-                        UnitField(vm.up, { vm.up = it }, "الرفع", RateUnits, vm.upUnit, { vm.upUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowUp, error = run.err("rate_up"))
-                    }
+                    FieldPair(
+                        { m -> UnitField(vm.down, { vm.down = it }, "التنزيل", RateUnits, vm.downUnit, { vm.downUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("rate_down")) },
+                        { m -> UnitField(vm.up, { vm.up = it }, "الرفع", RateUnits, vm.upUnit, { vm.upUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("rate_up")) },
+                    )
                     Spacer(Modifier.height(12.dp))
                     Stepper(vm.shared, { vm.shared = it }, "عدد الأجهزة", min = 0, max = 100)
                     run.err("shared_users")?.let { ErrLine(it) }
@@ -344,10 +353,10 @@ fun PlanFormScreen(id: Long?) {
                     AnimatedVisibility(vm.data.isNotBlank()) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.fupDown, { vm.fupDown = it }, "التنزيل بعد النفاد", RateUnits, vm.fupDownUnit, { vm.fupDownUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowDown, error = run.err("fup_rate_down"))
-                                UnitField(vm.fupUp, { vm.fupUp = it }, "الرفع بعد النفاد", RateUnits, vm.fupUpUnit, { vm.fupUpUnit = it }, Modifier.weight(1f), icon = Lucide.ArrowUp, error = run.err("fup_rate_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.fupDown, { vm.fupDown = it }, "التنزيل بعد النفاد", RateUnits, vm.fupDownUnit, { vm.fupDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("fup_rate_down")) },
+                                { m -> UnitField(vm.fupUp, { vm.fupUp = it }, "الرفع بعد النفاد", RateUnits, vm.fupUpUnit, { vm.fupUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("fup_rate_up")) },
+                            )
                         }
                     }
                 }
@@ -358,15 +367,15 @@ fun PlanFormScreen(id: Long?) {
                     AnimatedVisibility(vm.burst) {
                         Column {
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", RateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_down"))
-                                UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", RateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, Modifier.weight(1f), error = run.err("burst_rate_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.burstDown, { vm.burstDown = it }, "دفعة التنزيل", RateUnits, vm.burstDownUnit, { vm.burstDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_rate_down")) },
+                                { m -> UnitField(vm.burstUp, { vm.burstUp = it }, "دفعة الرفع", RateUnits, vm.burstUpUnit, { vm.burstUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_rate_up")) },
+                            )
                             Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", RateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_down"))
-                                UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", RateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, Modifier.weight(1f), error = run.err("burst_threshold_up"))
-                            }
+                            FieldPair(
+                                { m -> UnitField(vm.thresholdDown, { vm.thresholdDown = it }, "عتبة التنزيل", RateUnits, vm.thresholdDownUnit, { vm.thresholdDownUnit = it }, m, icon = Lucide.ArrowDown, error = run.err("burst_threshold_down")) },
+                                { m -> UnitField(vm.thresholdUp, { vm.thresholdUp = it }, "عتبة الرفع", RateUnits, vm.thresholdUpUnit, { vm.thresholdUpUnit = it }, m, icon = Lucide.ArrowUp, error = run.err("burst_threshold_up")) },
+                            )
                             Spacer(Modifier.height(12.dp))
                             Field(vm.burstTime, { v -> vm.burstTime = v.filter { it.isDigit() }.take(4) }, "زمن الدفعة (ثانية)", icon = Lucide.Timer, keyboard = KeyboardType.Number, ltr = true, error = run.err("burst_time"))
                         }
@@ -392,7 +401,7 @@ fun PlanFormScreen(id: Long?) {
                 }
             }
             if (p != null) item(key = "danger") {
-                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp)) {
+                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp, horizontal = 16.dp)) {
                     SettingRow(Lucide.Trash2, "حذف الباقة", tint = c.danger, onClick = { delete = true })
                 }
             }
@@ -400,7 +409,7 @@ fun PlanFormScreen(id: Long?) {
     }
 
     if (delete && plan != null) {
-        Confirm("حذف ${plan.name}؟", confirm = "حذف", danger = true, onDismiss = { delete = false }) {
+        Confirm("حذف ${Fmt.iso(plan.name)}؟", confirm = "حذف", danger = true, onDismiss = { delete = false }) {
             delete = false
             run.run(key = "delete", onDone = { nav.popBackStack() }) { app.repo.planDelete(plan.id) }
         }

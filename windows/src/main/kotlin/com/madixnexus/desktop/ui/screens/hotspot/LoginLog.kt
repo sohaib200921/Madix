@@ -2,6 +2,7 @@ package com.madixnexus.desktop.ui.screens.hotspot
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.LoginAttempt
@@ -30,6 +32,7 @@ import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.DayHeader
 import com.madixnexus.desktop.ui.components.FilterChips
@@ -52,6 +55,7 @@ import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
 
 // ---------------------------------------------------------------------
 // سجل الدخول: كل محاولة من صفحة Hot Spot أو من جهاز MikroTik
@@ -84,7 +88,7 @@ fun LoginLogScreen(result: String? = null, reason: String? = null, router: Long?
     Screen(
         "سجل الدخول", subtitle = if (st.total > 0) "${Fmt.int(st.total)} محاولة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { f.s(it).isNotBlank() }) },
+        actions = { RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { f.s(it).isNotBlank() }, label = "تصفية") },
         spacing = 0.dp,
     ) {
         item(key = "search") {
@@ -120,7 +124,7 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
     }
     Glass(modifier.fillMaxWidth(), onClick = onClick) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(icon, tint, size = 38.dp, iconSize = 18.dp)
+            IconOrb(icon, tint, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -138,24 +142,15 @@ private fun AttemptRow(a: LoginAttempt, modifier: Modifier, onClick: (() -> Unit
                     Text(it.trimEnd('.'), style = Theme.t.label, color = if (a.result == "reject") c.danger else c.textDim)
                 }
                 Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Chips {
                     Tag(label, tint)
                     Tag(Events[a.event] ?: a.event, c.textDim)
                     a.router?.let { Tag(it, c.primary, icon = Lucide.Router) }
                 }
-                val device = listOfNotNull(a.hostname?.takeIf { it.isNotBlank() }, a.mac?.takeIf { it.isNotBlank() }, a.ip?.takeIf { it.isNotBlank() })
-                if (device.isNotEmpty() || a.source.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (device.isNotEmpty()) {
-                            Text(
-                                device.joinToString(" · "), style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(Sources[a.source] ?: a.source, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
-                    }
+                // الجهاز ومصدر المحاولة، ثم عنوانا الجهاز: كل زوج في سطره حين يضيق العرض
+                val lines = listOf(listOf(a.hostname, Sources[a.source] ?: a.source), listOf(a.mac, a.ip)).map { part -> part.filterNot { it.isNullOrBlank() }.filterNotNull().dots() }.filter { it.isNotEmpty() }
+                if (lines.isNotEmpty()) FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    lines.forEach { Text(it, style = Theme.t.caption, color = c.textDim) }
                 }
             }
         }

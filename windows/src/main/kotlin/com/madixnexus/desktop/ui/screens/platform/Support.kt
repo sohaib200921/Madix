@@ -1,7 +1,6 @@
 package com.madixnexus.desktop.ui.screens.platform
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +31,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.Ticket
 import com.madixnexus.desktop.data.TicketMessage
@@ -40,6 +40,7 @@ import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Composer
 import com.madixnexus.desktop.ui.components.Confirm
@@ -52,6 +53,7 @@ import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.bubble
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -111,15 +113,15 @@ private fun TicketRow(t: Ticket, onClick: () -> Unit) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), onClick = onClick, tint = if (t.unread) c.success else null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.MessageCircle, if (t.unread) c.success else c.primary, size = 42.dp)
+            IconOrb(Lucide.MessageCircle, if (t.unread) c.success else c.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.subject, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOf(t.categoryLabel, Fmt.ago(t.lastMessageAt)).filter { it.isNotBlank() }.joinToString(" · "),
+                    listOf(t.categoryLabel, Fmt.ago(t.lastMessageAt)).filter { it.isNotBlank() }.dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
+                Chips(Modifier.padding(top = 6.dp)) {
                     if (t.unread) Tag("رد جديد", c.info, solid = true)
                     Tag(t.statusLabel, ticketColor(c, t.status))
                 }
@@ -168,7 +170,7 @@ fun TicketScreen(id: Long) {
     val open = d != null && d.ticket.status != "closed"
 
     // رد الدعم يظهر دون مغادرة الشاشة
-    Every(30_000, key = id, enabled = d != null) { loader.refresh(silent = true) }
+    Every(30_000, key = id, enabled = d != null) { loader.tick() }
     LaunchedEffect(d?.messages?.size) {
         val n = list.layoutInfo.totalItemsCount
         if (n > 0) list.animateScrollToItem(n - 1)
@@ -179,7 +181,7 @@ fun TicketScreen(id: Long) {
         subtitle = d?.ticket?.let { "#${it.id} · ${it.categoryLabel}" },
         state = list,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (open) RoundIcon(Lucide.CircleCheck, { closing = true }) },
+        actions = { if (open) RoundIcon(Lucide.CircleCheck, { closing = true }, label = "إغلاق التذكرة") },
         spacing = 12.dp,
         bottomPadding = if (open) 110.dp else 40.dp,
         bottomBar = if (open) ({
@@ -221,8 +223,6 @@ fun TicketScreen(id: Long) {
 @Composable
 private fun ThreadMessage(m: TicketMessage) {
     val c = Theme.c
-    val shape = if (m.mine) RoundedCornerShape(topStart = 20.dp, topEnd = 6.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
-    else RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.mine) Arrangement.End else Arrangement.Start) {
         Column(
             Modifier.padding(start = if (m.mine) 40.dp else 0.dp, end = if (m.mine) 0.dp else 40.dp),
@@ -230,16 +230,12 @@ private fun ThreadMessage(m: TicketMessage) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
                 if (!m.mine) {
-                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.success))
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(c.live))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text("${m.sender} · ${Fmt.dateTime(m.at)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                Text(dots(m.sender, Fmt.dateTime(m.at)), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
-            Box(
-                Modifier.widthIn(max = 330.dp).clip(shape).background(if (m.mine) c.primary else c.surface)
-                    .then(if (m.mine) Modifier else Modifier.border(1.dp, c.stroke, shape))
-                    .padding(horizontal = 15.dp, vertical = 12.dp),
-            ) {
+            Box(Modifier.widthIn(max = 330.dp).bubble(m.mine).padding(horizontal = 15.dp, vertical = 12.dp)) {
                 SelectionContainer {
                     Text(m.body, style = Theme.t.body.copy(textDirection = TextDirection.Content), color = if (m.mine) Color.White else c.text)
                 }

@@ -8,13 +8,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.ui.theme.Theme
-import java.time.LocalDate
 
 /** فاصل يوم في القوائم الزمنية: اليوم، أمس، أو التاريخ */
 @Composable
 fun DayHeader(at: String?, modifier: Modifier = Modifier, top: Dp = 6.dp) {
     val day = Fmt.parse(at)?.toLocalDate()
-    val today = LocalDate.now()
+    val today = Fmt.today()
     val label = when (day) {
         null -> "—"
         today -> "اليوم"

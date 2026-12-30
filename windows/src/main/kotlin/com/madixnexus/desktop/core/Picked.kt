@@ -85,7 +85,8 @@ object Picked {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) error("الملف المختار ليس صورة.")
-        if (type in Accepted && size in 1..max.toLong() && max(bounds.outWidth, bounds.outHeight) <= edge && raw.isNotEmpty()) {
+        // صورة مقلوبة الاتجاه (وسم EXIF) تُعاد كتابتها: الخادم لا يقرأ الوسم
+        if (type in Accepted && size in 1..max.toLong() && max(bounds.outWidth, bounds.outHeight) <= edge && raw.isNotEmpty() && Exif.orientation(raw) == 1) {
             return@withContext Upload(field, name ?: "$base.${Ext[type]}", type, raw)
         }
         var sample = 1
@@ -125,6 +126,22 @@ object Picked {
                 if (out.size() > max) return null
             }
             out.toByteArray()
+
+    /** صورة في الذاكرة بحجم قريب من [edge] لأطول ضلع وباتجاهها الصحيح؛ null إن لم تكن صورة */
+    fun preview(bytes: ByteArray, edge: Int): Bitmap? = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample(max(bounds.outWidth, bounds.outHeight), edge) }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.let { Exif.apply(it, Exif.orientation(bytes)) }
+    }.getOrNull()
+
+    /** أكبر تصغير (من قوى 2) يبقى معه الضلع الأطول فوق المطلوب */
+    private fun sample(longest: Int, edge: Int): Int {
+        var n = 1
+        while (longest / (n * 2) >= edge) n *= 2
+        return n
+    }
+
         }
     }.getOrElse { error("تعذّرت قراءة الملف.") }
 

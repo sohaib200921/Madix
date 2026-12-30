@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.double
 import com.madixnexus.desktop.core.long
 import com.madixnexus.desktop.core.str
@@ -67,12 +68,15 @@ import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.DateTimeField
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldShape
 import com.madixnexus.desktop.ui.components.FilterChips
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Meter
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.PickerChip
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -83,10 +87,13 @@ import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.SmsLogR
 import com.madixnexus.desktop.ui.nav.SmsMessageR
@@ -99,8 +106,8 @@ import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.LocalDateTime
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
 
 // ---------------------------------------------------------------------
@@ -148,7 +155,7 @@ internal fun smsPreview(text: String, network: String, currency: String): String
     .replace("{الاسم}", "أحمد خالد")
     .replace("{اسم_المستخدم}", "ahmad")
     .replace("{الباقة}", "باقة 20M")
-    .replace("{تاريخ_الانتهاء}", LocalDate.now().plusDays(3).toString())
+    .replace("{تاريخ_الانتهاء}", Fmt.today().plusDays(3).toString())
     .replace("{الأيام_المتبقية}", "3")
     .replace("{المستحق}", "50 $currency")
     .replace("{الشبكة}", network)
@@ -296,8 +303,8 @@ fun SmsScreen(text: String? = null) {
         subtitle = d?.sender?.takeIf { it.isNotBlank() },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
-            if (d?.can?.log == true) RoundIcon(Lucide.History, { nav.navigate(SmsLogR) })
-            if (d?.can?.manage == true) RoundIcon(Lucide.Settings, { nav.navigate(SmsSettingsR) })
+            if (d?.can?.log == true) RoundIcon(Lucide.History, { nav.navigate(SmsLogR) }, label = "سجل الرسائل")
+            if (d?.can?.manage == true) RoundIcon(Lucide.Settings, { nav.navigate(SmsSettingsR) }, label = "إعدادات الرسائل")
         },
         spacing = 0.dp,
     ) {
@@ -362,7 +369,7 @@ fun SmsScreen(text: String? = null) {
                         listOfNotNull(
                             n.subscribers.takeIf { it > 0 }?.let { "${Fmt.int(it)} مشترك" },
                             n.numbers.takeIf { it > 0 }?.let { "${Fmt.int(it)} رقم" },
-                        ).joinToString(" · "),
+                        ).dots(),
                         style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 8.dp),
                     )
                 }
@@ -405,15 +412,15 @@ fun SmsScreen(text: String? = null) {
                 }
             }
             item(key = "options") {
-                Glass(Modifier.fillMaxWidth().padding(bottom = 14.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                     ToggleRow("إرسال في موعد لاحق", later, { later = it }, icon = Lucide.CalendarClock)
                     AnimatedVisibility(later) {
-                        DateTimeField(at, { at = it }, "الموعد", Modifier.padding(top = 4.dp, bottom = 10.dp), error = run.err("date"))
+                        DateTimeField(at, { at = it }, "الموعد", Modifier.padding(top = 10.dp), error = run.err("date"))
                     }
-                    Hairline()
+                    Spacer(Modifier.height(10.dp))
                     ToggleRow("حفظ النص كقالب", keep, { keep = it }, icon = Lucide.Save)
                     AnimatedVisibility(keep) {
-                        Field(keepName, { keepName = it.take(80) }, "اسم القالب", Modifier.padding(top = 4.dp, bottom = 10.dp), icon = Lucide.FileText)
+                        Field(keepName, { keepName = it.take(80) }, "اسم القالب", Modifier.padding(top = 10.dp), icon = Lucide.FileText)
                     }
                 }
             }
@@ -452,7 +459,7 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
     if (!info.configured) {
         Glass(modifier.fillMaxWidth(), tint = c.warning) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconOrb(Lucide.Unplug, c.warning, size = 40.dp, iconSize = 19.dp)
+                IconOrb(Lucide.Unplug, c.warning)
                 Spacer(Modifier.width(12.dp))
                 Text("خدمة الرسائل غير مهيّأة", style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
                 if (info.can.manage) Button("الإعدادات", onSettings, icon = Lucide.Settings, tone = Tone.Neutral, height = 40.dp)
@@ -462,16 +469,16 @@ private fun SmsStatus(info: SmsInfo, balance: String?, modifier: Modifier, onSet
     }
     Glass(modifier.fillMaxWidth(), tint = c.success) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(Lucide.Banknote, c.success, size = 40.dp, iconSize = 19.dp)
+            IconOrb(Lucide.Banknote, c.success)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("رصيد الرسائل", style = Theme.t.label, color = c.textDim)
-                Text(balance ?: "…", style = Theme.t.number, color = c.text, maxLines = 1)
+                FitText(balance ?: "…", Theme.t.number, c.text)
             }
             if (info.sender.isNotBlank()) {
                 Column(horizontalAlignment = Alignment.End) {
                     Text("المرسل", style = Theme.t.caption, color = c.textDim)
-                    Text(info.sender, style = Theme.t.mono, color = c.text, maxLines = 1)
+                    Text(Fmt.iso(info.sender), style = Theme.t.mono, color = c.text, maxLines = 1)
                 }
             }
         }
@@ -501,9 +508,7 @@ private fun PickBox(picked: List<PickedSub>, modifier: Modifier, onAdd: (PickedS
                 Modifier
                     .padding(top = 6.dp)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(c.surfaceHigh)
-                    .border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+                    .well(),
             ) {
                 val shown = results.take(8)
                 shown.forEachIndexed { i, r ->
@@ -519,7 +524,7 @@ private fun PickBox(picked: List<PickedSub>, modifier: Modifier, onAdd: (PickedS
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(r.label, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOf(r.sub, r.phone).filter { it.isNotBlank() }.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                            Text(listOf(r.sub, r.phone).filter { it.isNotBlank() }.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1)
                         }
                     }
                     if (i < shown.lastIndex) Hairline()
@@ -564,9 +569,7 @@ internal fun SmsEditor(value: TextFieldValue, onChange: (TextFieldValue) -> Unit
             visualTransformation = highlight,
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.surfaceHigh)
-                .border(if (focused) 1.5.dp else 1.dp, border, RoundedCornerShape(16.dp))
+                .well(FieldShape, border, if (focused) 1.5.dp else 1.dp)
                 .onFocusChanged { focused = it.isFocused }
                 .padding(14.dp),
         )
@@ -579,13 +582,12 @@ internal fun SmsTokenChip(token: String, onClick: () -> Unit) {
     val c = Theme.c
     Box(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(c.primary.copy(alpha = 0.10f))
-            .border(1.dp, c.primary.copy(alpha = 0.25f), RoundedCornerShape(10.dp))
+            .glass(RoundedCornerShape(12.dp), Pane.Round, shade = false)
+            .clip(RoundedCornerShape(12.dp))
             .pressable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Text(token.trim('{', '}').replace('_', ' '), style = Theme.t.caption, color = c.primary, maxLines = 1)
+        Text(token.trim('{', '}').replace('_', ' '), style = Theme.t.caption, color = c.primaryDeep, maxLines = 1)
     }
 }
 
@@ -598,11 +600,10 @@ internal fun SmsBubble(text: String, modifier: Modifier = Modifier, label: Strin
         Box(
             Modifier
                 .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 6.dp, bottomEnd = 20.dp))
-                .background(c.brandBrush)
+                .gleam(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 22.dp), glow = 6.dp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(text, style = Theme.t.body, color = Color.White)
+            Text(text, style = Theme.t.body, color = c.skin.ink)
         }
     }
 }
@@ -639,7 +640,7 @@ fun SmsLogScreen() {
                         launchSingleTop = true
                         popUpTo<SmsR>()
                     }
-                }, tint = c.primary)
+                }, tint = c.primary, label = "إرسال رسالة")
             }
         },
         spacing = 0.dp,
@@ -665,7 +666,7 @@ fun SmsLogScreen() {
 }
 
 /** موعد الإرسال المجدول ما زال قادماً */
-private fun upcoming(at: String?): Boolean = Fmt.parse(at)?.isAfter(LocalDateTime.now()) == true
+private fun upcoming(at: String?): Boolean = Fmt.parse(at)?.isAfter(Fmt.now()) == true
 
 @Composable
 private fun SmsCard(m: SmsRow, modifier: Modifier, onClick: () -> Unit) {
@@ -674,12 +675,12 @@ private fun SmsCard(m: SmsRow, modifier: Modifier, onClick: () -> Unit) {
     val scheduled = m.status == "queued" && upcoming(m.scheduled)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(kindIcon(m.kind), status.color, size = 40.dp, iconSize = 19.dp)
+            IconOrb(kindIcon(m.kind), status.color)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(m.audience?.takeIf { it.isNotBlank() } ?: kindLabel(m.kind), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).joinToString(" · "),
+                    listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -741,7 +742,7 @@ fun SmsMessageScreen(id: Long) {
     }
 
     Screen(
-        "رسالة #$id",
+        "رسالة ${Fmt.id(id)}",
         subtitle = m?.audience,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
     ) {
@@ -794,7 +795,7 @@ fun SmsMessageScreen(id: Long) {
                                     .padding(vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(tint))
+                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(c.mark(tint)))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(r.name?.takeIf { it.isNotBlank() } ?: Fmt.ltr(r.phone), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -839,12 +840,12 @@ private fun MessageHead(d: SmsDetail) {
     val tint = if (scheduled) c.violet else status.color
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(if (scheduled) Lucide.CalendarClock else kindIcon(m.kind), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(if (scheduled) Lucide.CalendarClock else kindIcon(m.kind), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(if (scheduled) "مجدولة" else status.label, style = Theme.t.title, color = tint)
                 Text(
-                    if (scheduled) Fmt.dateTime(m.scheduled) else listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).joinToString(" · "),
+                    if (scheduled) Fmt.dateTime(m.scheduled) else listOfNotNull(kindLabel(m.kind), m.employee, Fmt.ago(m.createdAt)).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -859,19 +860,19 @@ private fun MessageHead(d: SmsDetail) {
         Spacer(Modifier.height(12.dp))
         Row {
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.recipients), style = Theme.t.number, color = c.text)
+                FitText(Fmt.int(m.recipients), Theme.t.number, c.text)
                 Text("مستلم", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.sent), style = Theme.t.number, color = if (m.sent > 0) c.success else c.textDim)
+                FitText(Fmt.int(m.sent), Theme.t.number, if (m.sent > 0) c.success else c.textDim)
                 Text("أُرسلت", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(m.failed), style = Theme.t.number, color = if (m.failed > 0) c.danger else c.textDim)
+                FitText(Fmt.int(m.failed), Theme.t.number, if (m.failed > 0) c.danger else c.textDim)
                 Text("فشلت", style = Theme.t.caption, color = c.textDim)
             }
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(d.segments), style = Theme.t.number, color = c.text)
+                FitText(Fmt.int(d.segments), Theme.t.number, c.text)
                 Text(if (d.segments == 1) "مقطع" else "مقاطع", style = Theme.t.caption, color = c.textDim)
             }
         }

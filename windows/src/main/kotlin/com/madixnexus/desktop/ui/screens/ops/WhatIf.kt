@@ -1,18 +1,13 @@
 package com.madixnexus.desktop.ui.screens.ops
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,9 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.data.WhatIfData
 import com.madixnexus.desktop.data.WhatIfInput
 import com.madixnexus.desktop.data.WhatIfPriceRow
@@ -38,14 +33,15 @@ import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.ReportsR
 import com.madixnexus.desktop.ui.rememberParamLoader
@@ -53,6 +49,8 @@ import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.YearMonth
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -67,24 +65,14 @@ private val ScenarioIcons = mapOf("price" to Lucide.Tag, "tower" to Lucide.Radio
 
 private val DefaultScenarios = listOf("price" to "سعر الكرت", "tower" to "برج جديد", "cost" to "مصروف شهري")
 
-@Composable
-private fun wideCalc(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
-
 /** نسبة بلا كسور إن كانت قريبة من عدد صحيح: 12% أو 12.5% */
 private fun pct(x: Double): String {
     val whole = abs(x - Math.round(x)) < 0.05
     return Fmt.ltr((if (whole) Fmt.int(Math.round(x)) else Fmt.one(x)) + "%")
 }
 
-/** مبلغ بإشارته: ‎+85.19 ₪ أو ‎-12 ₪ */
-private fun signed(x: Double, currency: String): String {
-    val sign = when {
-        x >= 0.005 -> "+"
-        x <= -0.005 -> "-"
-        else -> ""
-    }
-    return Fmt.ltr(sign + Fmt.money(abs(x), currency))
-}
+/** مبلغ بإشارته، والأقل من نصف قرش صفر */
+private fun signed(x: Double, currency: String): String = Fmt.signedMoney(if (abs(x) < 0.005) 0.0 else x, currency)
 
 private fun tone(c: Palette, x: Double): Color = when {
     x >= 0.005 -> c.success
@@ -162,7 +150,8 @@ fun WhatIfScreen() {
                 }
             }
             if (data.q != want) {
-                item(key = "wait") { Skeleton(Modifier.fillMaxWidth(), height = 260.dp) }
+                // عند الفشل يكفي الشريط فوقها، وفيه زر الإعادة
+                if (load.error == null) item(key = "wait") { Skeleton(Modifier.fillMaxWidth(), height = 260.dp) }
                 return@loaded
             }
             item(key = "form") {
@@ -199,7 +188,7 @@ private fun AskPanel(
     onCalc: () -> Unit,
 ) {
     val c = Theme.c
-    val wide = wideCalc(760.dp)
+    val wide = pageWiderThan(760.dp)
     val money: @Composable () -> Unit = { Text(currency, style = Theme.t.label, color = c.textDim) }
     Panel(ScenarioIcons[q] ?: Lucide.Calculator, d.scenarios.firstOrNull { it.key == q }?.label ?: "حاسبة «لو»") {
         val periodPicker: @Composable (Modifier) -> Unit = { m ->
@@ -223,7 +212,7 @@ private fun AskPanel(
                         "سعر الكرت", listOf("up" to "رفع السعر", "down" to "تخفيض السعر"), form.dir, { v -> onEdit("amount") { f -> f.copy(dir = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.amount, { v -> onEdit("amount") { f -> f.copy(amount = v) } }, "", fm,
+                            form.amount, { v -> onEdit("amount") { f -> f.copy(amount = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["amount"], trailing = money, placeholder = "0",
                         )
                     }
@@ -232,7 +221,7 @@ private fun AskPanel(
                         "المبيعات المتوقعة بعد التغيير", listOf("down" to "تنقص", "up" to "تزيد"), form.sdir, { v -> onEdit("change") { f -> f.copy(sdir = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.change, { v -> onEdit("change") { f -> f.copy(change = v) } }, "", fm,
+                            form.change, { v -> onEdit("change") { f -> f.copy(change = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["change"], placeholder = "0",
                             trailing = { Text("%", style = Theme.t.label, color = c.textDim) },
                         )
@@ -242,25 +231,25 @@ private fun AskPanel(
             "tower" -> {
                 Pair2(wide, { m -> periodPicker(m) }) { m ->
                     Field(
-                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = v) } }, "كلفة البرج", m,
+                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = amountInput(v)) } }, "كلفة البرج", m,
                         icon = Lucide.RadioTower, keyboard = KeyboardType.Decimal, ltr = true, error = errors["setup"], trailing = money,
                     )
                 }
                 Spacer(Modifier.height(14.dp))
                 Pair2(wide, { m ->
                     Field(
-                        form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = v) } }, "مصروفه الشهري", m,
+                        form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = amountInput(v)) } }, "مصروفه الشهري", m,
                         icon = Lucide.Receipt, keyboard = KeyboardType.Decimal, ltr = true, error = errors["monthly"], trailing = money,
                     )
                 }) { m ->
                     Column(m) {
                         Field(
-                            form.income, { v -> onEdit("income") { f -> f.copy(income = v) } }, "دخله الشهري المتوقع",
+                            form.income, { v -> onEdit("income") { f -> f.copy(income = amountInput(v)) } }, "دخله الشهري المتوقع",
                             icon = Lucide.Banknote, keyboard = KeyboardType.Decimal, ltr = true, error = errors["income"], trailing = money,
                         )
                         if (d.base.towers > 0) {
                             Text(
-                                "متوسط دخل البرج عندك ${Fmt.ltr(Fmt.money(d.base.towerIncome, currency))}",
+                                "متوسط دخل البرج عندك ${Fmt.money(d.base.towerIncome, currency)}",
                                 style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                             )
                         }
@@ -273,7 +262,7 @@ private fun AskPanel(
                         "المصروف الشهري", listOf("add" to "زيادة", "save" to "توفير"), form.kind, { v -> onEdit("monthly") { f -> f.copy(kind = v) } }, m,
                     ) { fm ->
                         Field(
-                            form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = v) } }, "", fm,
+                            form.monthly, { v -> onEdit("monthly") { f -> f.copy(monthly = amountInput(v)) } }, "", fm,
                             keyboard = KeyboardType.Decimal, ltr = true, error = errors["monthly"], trailing = money,
                         )
                     }
@@ -281,7 +270,7 @@ private fun AskPanel(
                 Spacer(Modifier.height(14.dp))
                 Pair2(wide, { m ->
                     Field(
-                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = v) } }, "كلفة مرة واحدة", m,
+                        form.setup, { v -> onEdit("setup") { f -> f.copy(setup = amountInput(v)) } }, "كلفة مرة واحدة", m,
                         icon = Lucide.Wallet, keyboard = KeyboardType.Decimal, ltr = true, error = errors["setup"], trailing = money,
                     )
                 }) { m -> Spacer(m) }
@@ -289,7 +278,7 @@ private fun AskPanel(
         }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Button("احسب", onCalc, Modifier.width(180.dp), icon = Lucide.ChartLine, loading = busy, height = 48.dp)
+            Button("احسب", onCalc, if (wide) Modifier.width(180.dp) else Modifier.fillMaxWidth(), icon = Lucide.ChartLine, loading = busy, height = 48.dp)
         }
     }
 }
@@ -326,7 +315,7 @@ private fun Chooser(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Segmented(
                 options.map { it.second }, options.indexOfFirst { it.first == selected }.coerceAtLeast(0),
-                { onSelect(options[it].first) }, Modifier.weight(1f).height(54.dp),
+                { onSelect(options[it].first) }, Modifier.weight(1.4f).height(54.dp),
             )
             field(Modifier.weight(1f))
         }
@@ -336,18 +325,11 @@ private fun Chooser(
 @Composable
 private fun Tiles(tiles: List<@Composable (Modifier) -> Unit>) {
     val columns = when {
-        wideCalc(980.dp) -> minOf(tiles.size, 5)
-        wideCalc(640.dp) -> if (tiles.size == 4) 2 else minOf(tiles.size, 3)
+        pageWiderThan(980.dp) -> minOf(tiles.size, 5)
+        pageWiderThan(640.dp) -> if (tiles.size == 4) 2 else minOf(tiles.size, 3)
         else -> 2
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 @Composable
@@ -371,11 +353,13 @@ private fun BasePanel(d: WhatIfData, currency: String) {
                         foot = if (b.billsN > 0) "منها فواتير دورية ${Fmt.money(b.bills, currency)}" else null,
                     )
                 },
-                { m -> StatTile(Lucide.TrendingUp, "الربح الشهري الآن", Fmt.money(b.profit, currency), tone(c, b.profit), m) },
+                { m -> StatTile(trend(b.profit), "الربح الشهري الآن", Fmt.money(b.profit, currency), tone(c, b.profit), m) },
             ),
         )
     }
 }
+
+private fun trend(v: Double) = if (v < 0) Lucide.TrendingDown else Lucide.TrendingUp
 
 @Composable
 private fun ResultPanel(d: WhatIfData, currency: String) {
@@ -386,10 +370,10 @@ private fun ResultPanel(d: WhatIfData, currency: String) {
     val after = Math.round((profit + delta) * 100) / 100.0
     val setup = r.setup ?: 0.0
     val tiles = buildList<@Composable (Modifier) -> Unit> {
-        add { m -> StatTile(Lucide.TrendingUp, "الربح الشهري المتوقع", Fmt.money(after, currency), tone(c, after), m) }
+        add { m -> StatTile(trend(after), "الربح الشهري المتوقع", Fmt.money(after, currency), tone(c, after), m) }
         add { m ->
             StatTile(
-                if (delta < 0) Lucide.TrendingDown else Lucide.TrendingUp, "الفرق بالشهر", signed(delta, currency), tone(c, delta), m,
+                trend(delta), "الفرق بالشهر", signed(delta, currency), tone(c, delta), m,
                 foot = if (abs(profit) >= 0.01 && abs(delta) >= 0.01) pct(delta / abs(profit) * 100) else null,
             )
         }
@@ -404,7 +388,7 @@ private fun ResultPanel(d: WhatIfData, currency: String) {
             add { m ->
                 if (back != null) {
                     val whole = abs(back - Math.round(back)) < 0.05
-                    val month = YearMonth.now().plusMonths(ceil(back).toLong()).toString()
+                    val month = YearMonth.from(Fmt.today()).plusMonths(ceil(back).toLong()).toString()
                     StatTile(
                         Lucide.Hourglass, "استرداد الكلفة بالأشهر", Fmt.ltr(if (whole) Fmt.int(Math.round(back)) else Fmt.one(back)), c.info, m,
                         foot = "تقريباً في ${Fmt.ltr(month)}",
@@ -452,7 +436,7 @@ private fun RowsPanel(all: List<WhatIfPriceRow>, before: Double?, after: Double?
         } else {
             null
         }
-        if (wideCalc(900.dp)) {
+        if (pageWiderThan(900.dp)) {
             Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RowCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
             }
@@ -465,15 +449,13 @@ private fun RowsPanel(all: List<WhatIfPriceRow>, before: Double?, after: Double?
                 TableLine("الإجمالي", total, bold = true)
             }
         } else {
-            Column(Modifier.horizontalScroll(rememberScrollState())) {
-                rows.forEachIndexed { i, r ->
-                    if (i > 0) Hairline()
-                    RowCard(r.name, cells(r))
-                }
-                if (total != null) {
-                    Hairline()
-                    RowCard("الإجمالي", total)
-                }
+            rows.forEachIndexed { i, r ->
+                if (i > 0) Hairline()
+                RowCard(r.name, cells(r))
+            }
+            if (total != null) {
+                Hairline()
+                RowCard("الإجمالي", total)
             }
         }
     }
@@ -491,21 +473,24 @@ private fun TableLine(name: String, values: List<String>, bold: Boolean) {
     }
 }
 
+/** الباقة على الهاتف: كل رقم الآن وبجانبه المتوقع */
 @Composable
 private fun RowCard(name: String, values: List<String>) {
     val c = Theme.c
-    Column(Modifier.padding(vertical = 10.dp)) {
-        Text(name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
-        Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            values.forEachIndexed { i, v ->
-                if (v.isEmpty()) return@forEachIndexed
-                Box {
-                    Column {
-                        Text(RowCols[i + 1].first, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
-                        Text(v, style = Theme.t.body, color = c.text, maxLines = 1)
-                    }
-                }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(name, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1.1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("الآن", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f))
+            Text("المتوقع", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f))
+        }
+        listOf("السعر", "الكروت بالشهر", "الدخل بالشهر").forEachIndexed { i, label ->
+            val now = values[i * 2]
+            val then = values[i * 2 + 1]
+            if (now.isEmpty() && then.isEmpty()) return@forEachIndexed
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label, style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1.1f), maxLines = 1)
+                Text(now, style = Theme.t.body, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 1)
+                Text(then, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
             }
         }
     }

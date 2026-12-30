@@ -1,25 +1,30 @@
 package com.madixnexus.desktop.ui.screens.ops
 
+import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.Canvas
+import com.madixnexus.desktop.gfx.DashPathEffect
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.Path
+import com.madixnexus.desktop.gfx.RectF
+import com.madixnexus.desktop.gfx.Typeface
+import com.madixnexus.desktop.gfx.Layout
+import com.madixnexus.desktop.gfx.TextPaint
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.PdfCanvas
 import com.madixnexus.desktop.core.PdfFonts
-import com.madixnexus.desktop.core.os.Context
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.FullReport
 import com.madixnexus.desktop.data.ReportChart
 import com.madixnexus.desktop.data.ReportColumn
+import com.madixnexus.desktop.data.ReportNote
 import com.madixnexus.desktop.data.ReportStat
 import com.madixnexus.desktop.data.ReportTable
-import com.madixnexus.desktop.gfx.Bitmap
-import com.madixnexus.desktop.gfx.Canvas
-import com.madixnexus.desktop.gfx.DashPathEffect
-import com.madixnexus.desktop.gfx.Layout
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.Path
-import com.madixnexus.desktop.gfx.RectF
-import com.madixnexus.desktop.gfx.TextPaint
-import com.madixnexus.desktop.gfx.Typeface
-import com.madixnexus.desktop.gfx.withClip
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -43,7 +48,7 @@ internal fun reportDoc(r: FullReport, network: String, logo: Bitmap?, user: Stri
         network = network.ifBlank { "Madix Nexus" },
         logo = logo,
         title = "تقرير " + (r.types.firstOrNull { it.key == r.type }?.label ?: ""),
-        period = listOfNotNull(periodText(r.from, r.to).takeIf { it.isNotBlank() }, preset).joinToString(" · "),
+        period = listOfNotNull(periodText(r.from, r.to).takeIf { it.isNotBlank() }, preset).dots(),
         prepared = "أُعدّ في " + Fmt.ltr(now.format(PreparedFmt)) + (user?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""),
     )
 }
@@ -217,6 +222,7 @@ private class ReportLayout(private val m: PdfCanvas, private val r: FullReport, 
     fun build(): List<List<Op>> {
         val body = r.report
         if (body.stats.isNotEmpty()) stats(body.stats)
+        if (body.insights.isNotEmpty()) notes(body.insights)
         body.chart?.takeIf { hasData(it) }?.let { chart(it) }
         val tables = body.tables.filter { it.rows.isNotEmpty() && it.columns.isNotEmpty() }
         if (tables.isEmpty()) empty() else tables.forEach { table(it) }
@@ -264,6 +270,26 @@ private class ReportLayout(private val m: PdfCanvas, private val r: FullReport, 
             y += h + gap
         }
         y += SECTION_GAP - gap
+    }
+
+    // ملاحظات الفترة: نقاط تحت عنوانها
+    private fun notes(notes: List<ReportNote>) {
+        val inner = WIDTH - 12f
+        val heights = notes.map { m.height(it.text, inner, 8.6f) }
+        val h = TITLE_H + heights.sumOf { it.toDouble() }.toFloat() + 4f * notes.size
+        if (!fits(h)) next()
+        val top = y
+        add {
+            rect(RIGHT - 3f, top + 2f, RIGHT, top + 13.25f, PRIMARY, 1.5f)
+            text("ملاحظات الفترة", LEFT, top, WIDTH - 9f, 9.75f, INK, fonts.bold, maxLines = 1)
+            var ty = top + TITLE_H
+            notes.forEachIndexed { i, n ->
+                rect(RIGHT - 5.5f, ty + 4.4f, RIGHT - 2f, ty + 7.9f, PRIMARY, 1.75f)
+                text(n.text, LEFT, ty, inner, 8.6f, TEXT2)
+                ty += heights[i] + 4f
+            }
+        }
+        y += h + SECTION_GAP
     }
 
     // الرسم في إطار، ووسيلة الإيضاح فوقه
@@ -513,11 +539,10 @@ private fun PdfCanvas.plot(ch: ReportChart, left0: Float, right: Float, top: Flo
     val w = right - left
     val bars = ch.datasets.withIndex().filter { !it.value.line }
     val lines = ch.datasets.withIndex().filter { it.value.line }
-    val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data })
+    val scale = ChartScale(bars.flatMap { it.value.data }, lines.flatMap { it.value.data }, ch.format == "bytes")
     val hi = scale.hi
     val lo = scale.lo
-    val range = (hi - lo).takeIf { it > 0 } ?: 1.0
-    fun y(v: Double): Float = top + ((hi - v) / range * h).toFloat()
+    fun y(v: Double): Float = top + ((hi - v) / (hi - lo) * h).toFloat()
     fun yLine(v: Double): Float = if (!scale.separate) y(v) else top + ((scale.lineHi - v) / ((scale.lineHi - scale.lineLo).takeIf { it > 0 } ?: 1.0) * h).toFloat()
 
     val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -526,11 +551,10 @@ private fun PdfCanvas.plot(ch: ReportChart, left0: Float, right: Float, top: Flo
         color = LINE
         pathEffect = DashPathEffect(floatArrayOf(3f, 3f), 0f)
     }
-    for (g in 0..3) {
-        val v = lo + range * g / 3
+    scale.ticks.forEach { v ->
         val yy = y(v)
-        if (g == 0 && lo == 0.0) line(left, yy, right, yy, LINE_STRONG, 0.6f) else canvas.drawLine(left, yy, right, yy, dash)
-        text(axisValue(ch.format, v), left0, yy - 4.5f, axisW - 5f, 6.5f, FAINT, align = Layout.Alignment.ALIGN_OPPOSITE, rtl = false, maxLines = 1)
+        if (v == 0.0) line(left, yy, right, yy, LINE_STRONG, 0.6f) else canvas.drawLine(left, yy, right, yy, dash)
+        text(axisValue(ch.format, v, hi), left0, yy - 4.5f, axisW - 5f, 6.5f, FAINT, align = Layout.Alignment.ALIGN_OPPOSITE, rtl = false, maxLines = 1)
     }
     if (lo < 0) line(left, y(0.0), right, y(0.0), LINE_STRONG, 0.75f)
     val slot = w / n

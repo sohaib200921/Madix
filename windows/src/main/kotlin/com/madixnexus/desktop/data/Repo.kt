@@ -1,14 +1,21 @@
 package com.madixnexus.desktop.data
 
 import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.field.Visit
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.Download
 import com.madixnexus.desktop.core.net.Endpoint
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.net.formFields
+import com.madixnexus.desktop.core.push.PushInbox
+import com.madixnexus.desktop.core.push.PushOpen
+import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.core.str
+import com.madixnexus.desktop.ui.widget.WidgetData
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.serializer
 
@@ -25,14 +32,15 @@ class Repo(private val api: ApiClient) {
     private suspend fun <T> load(s: KSerializer<T>, path: String, query: Map<String, Any?> = emptyMap()): T = api.get(s, path, query)
     private suspend inline fun <reified T> get(path: String, query: Map<String, Any?> = emptyMap()): T = load(serializer<T>(), path, query)
 
-    suspend fun act(path: String, body: Map<String, Any?> = emptyMap()): ActionResult {
-        val r = api.post(path, body)
+    /** long: أمر يطول على الخادم فينتظره التطبيق دقائق */
+    suspend fun act(path: String, body: Map<String, Any?> = emptyMap(), long: Boolean = false): ActionResult {
+        val r = api.post(path, body, long = long)
         return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
     }
 
     /** أمر بملفات مرفقة (multipart) بالحقول نفسها التي يرسلها act */
-    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>): ActionResult {
-        val r = api.upload(path, formFields(body), files)
+    suspend fun send(path: String, body: Map<String, Any?>, files: List<Upload>, long: Boolean = false): ActionResult {
+        val r = api.upload(path, formFields(body), files, long)
         return ActionResult(r.str("message"), r.str("undo"), r.str("redirect"), r)
     }
 
@@ -45,15 +53,36 @@ class Repo(private val api: ApiClient) {
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("login/biometric", body, override = endpoint))
     suspend fun biometricEnroll(password: String, device: String): JsonObject = api.post("biometric/enroll", mapOf("password" to password, "device" to device, "platform" to "windows"))
     suspend fun biometricRevoke(deviceId: Long) = act("biometric/revoke", mapOf("device_id" to deviceId))
+    /** مفتاح مرور: طلب الدخول به من جذر الخادم، وإنشاؤه وحفظه وحذفه من حساب الموظف */
+    suspend fun passkeyRequest(endpoint: Endpoint): JsonObject = api.post("passkey/request", root = true, override = endpoint)
+    suspend fun passkeyLogin(endpoint: Endpoint, body: Map<String, Any?>): LoginResult =
+        AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("passkey/login", body, root = true, override = endpoint))
+    suspend fun passkeyOptions(password: String): JsonObject = api.post("account/passkeys/options", mapOf("password" to password))
+    suspend fun passkeyStore(flow: String?, credential: JsonElement, device: String) = act("account/passkeys", mapOf("flow" to flow, "credential" to credential, "device" to device))
+    suspend fun passkeyDelete(id: Long) = act("account/passkeys/$id/delete")
+    /** استعادة كلمة المرور بلا جلسة: null تبدأ، ثم resend وverify وpassword */
+    suspend fun forgot(endpoint: Endpoint, body: Map<String, Any?>, step: String? = null): CodeStep =
+        AppJson.decodeFromJsonElement(CodeStep.serializer(), api.post(if (step == null) "forgot" else "forgot/$step", body, root = true, override = endpoint))
     suspend fun logout() = runCatching { api.post("logout") }
     suspend fun me(): Me = get("me")
     suspend fun account(): Account = get("account")
     suspend fun accountUpdate(body: Map<String, Any?>) = act("account", body)
+    /** تغيير رقم الهاتف أو البريد برموز التحقق: null تبدأ، ثم verify وresend */
+    suspend fun contact(body: Map<String, Any?>, step: String? = null): CodeStep =
+        AppJson.decodeFromJsonElement(CodeStep.serializer(), api.post(if (step == null) "account/contact" else "account/contact/$step", body))
     suspend fun revokeSession(id: Long) = act("account/sessions/$id/revoke")
     suspend fun revokeTrusted(id: Long) = act("account/trusted/$id/revoke")
+    /** رمز ربط الحساب ببوت تيليجرام: code وseconds */
+    suspend fun accountTelegramCode(): JsonObject = api.post("account/telegram/code")
+    suspend fun accountTelegramUnlink() = act("account/telegram/unlink")
     suspend fun networks(): NetworksList = get("networks")
     suspend fun switchNetwork(id: Long, code: String? = null): LoginResult =
         AppJson.decodeFromJsonElement(LoginResult.serializer(), api.post("networks/$id/switch", mapOf("code" to code)))
+    /** إشعارات هذا الهاتف: عنوان الخط المفتوح وبطاقته، وما استجد بعد المؤشر، وتجربة */
+    suspend fun pushOpen(prefs: PushPrefs): PushOpen = AppJson.decodeFromJsonElement(PushOpen.serializer(), api.post("push/open", prefs.query))
+    suspend fun pushInbox(prefs: PushPrefs, cursor: String?): PushInbox = get("push/inbox", prefs.query + ("cursor" to cursor))
+    suspend fun pushTest() = act("push/test")
+    suspend fun widget(): WidgetData = get("widget")
     suspend fun undo(token: String) = act("undo/$token")
     suspend fun search(q: String): SearchResult = get("search", mapOf("q" to q))
     suspend fun searchActions(): SearchResult = get("search", mapOf("q" to "", "actions" to 1))
@@ -128,11 +157,30 @@ class Repo(private val api: ApiClient) {
     suspend fun yearReview(year: Int?): YearReview = get("reports/year", mapOf("year" to year))
     suspend fun power(): PowerList = get("power")
     suspend fun powerDetail(id: Long, range: String): PowerDetail = get("power/$id", mapOf("range" to range))
-    suspend fun powerUpdate(id: Long, warn: String, crit: String) = act("power/$id", mapOf("voltage_warn" to warn, "voltage_crit" to crit))
+    suspend fun powerUpdate(id: Long, body: Map<String, Any?>) = act("power/$id", body)
     suspend fun map(): MapData = get("map")
+    suspend fun mapOptions(): MapOptions = get("map/options")
+    suspend fun mapLive(): List<MapLive> = get<MapLiveList>("map/live").routers
+    suspend fun mapHeat(): MapHeat = MapHeat.of(api.get("map/heat"))
+    suspend fun mapReplay(date: String?): MapReplay = MapReplay.of(api.get("map/replay", mapOf("date" to date)))
+    /** [type]: site أو router أو subscriber أو node */
+    suspend fun mapMove(type: String, id: Long, lat: Double, lng: Double) = act("map/position", mapOf("type" to type, "id" to id, "lat" to lat, "lng" to lng))
+    suspend fun mapSaveView(lat: Double, lng: Double, zoom: Int) = act("map/view", mapOf("lat" to lat, "lng" to lng, "zoom" to zoom))
+    suspend fun mapRouterPlace(id: Long, name: String, lat: Double, lng: Double) =
+        act("map/router", mapOf("id" to id, "name" to name, "lat" to "$lat", "lng" to "$lng"))
+    suspend fun mapRouterRemove(id: Long) = act("map/router/$id/remove")
+    /** إضافة راوتر بمكانه، أو تعديل اسم موجود */
+    suspend fun mapNodeSave(id: Long?, name: String, lat: Double? = null, lng: Double? = null) =
+        act(if (id == null) "map/nodes" else "map/nodes/$id", mapOf("name" to name, "lat" to lat?.toString(), "lng" to lng?.toString()))
+    suspend fun mapNodeDelete(id: Long) = act("map/nodes/$id/delete")
+    suspend fun mapLinkAdd(a: String, b: String, type: String, capacity: String, label: String) =
+        act("map/links", mapOf("a" to a, "b" to b, "type" to type, "capacity" to capacity, "label" to label))
+    /** رابط بين موقعين برقمه، وغيره بصيغة "m3" */
+    suspend fun mapLinkDelete(id: String) = act(if (id.startsWith("m")) "map/links/${id.drop(1)}/delete" else "sites/links/$id/delete")
     suspend fun usage(days: Int): Usage = get("usage", mapOf("days" to days))
     suspend fun cap(body: Map<String, Any?>) = act("usage/cap", body)
     suspend fun uncap(kind: String, refId: Long) = act("usage/uncap", mapOf("kind" to kind, "ref_id" to refId))
+    suspend fun usageSettings(body: Map<String, Any?>) = act("usage/settings", body)
     suspend fun netDevices(page: Int, q: String = "", blocked: Boolean = false): NetDevicesPage =
         get("net-devices", mapOf("page" to page, "q" to q, "show" to if (blocked) "blocked" else null))
     suspend fun block(mac: String, reason: String) = act("net-devices/block", mapOf("mac" to mac, "reason" to reason))
@@ -191,8 +239,7 @@ class Repo(private val api: ApiClient) {
     suspend fun adsInterval(seconds: Int) = act("hotspot/ads/settings", mapOf("interval" to seconds))
     suspend fun loginPage(): LoginPageData = get("hotspot/page")
     suspend fun readySave(body: Map<String, Any?>, files: List<Upload>) = send("hotspot/page/ready", body, files)
-    /** رفع ملفات «صفحتي» على دفعات: الدفعة الأخيرة تعيد رسالة النتيجة */
-    /** دفعة من ملفات «صفحتي»: paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
+    /** دفعة من ملفات «صفحتي» (الأخيرة تعيد رسالة النتيجة): paths مسار كل ملف داخل المجلد المختار، بترتيبه في الدفعة */
     suspend fun customUpload(files: List<Upload>, batch: Int = 1, batches: Int = 1, paths: Map<Int, String> = emptyMap()) =
         send("hotspot/page/custom", mapOf("batch" to batch, "batches" to batches, "paths" to paths), files)
     suspend fun customRead(routerId: Long) = act("hotspot/page/custom/read", mapOf("router" to routerId))
@@ -202,6 +249,8 @@ class Repo(private val api: ApiClient) {
     suspend fun customZip(which: String) = download("hotspot/page/custom/zip/$which")
     suspend fun customLogin(which: String) = download("hotspot/page/custom/download/$which")
     suspend fun customFile(id: Long) = download("hotspot/page/custom/file/$id")
+    suspend fun customView(path: String): PageFileView = get("hotspot/page/custom/preview", mapOf("path" to path))
+    suspend fun customSource(): PageSource = get("hotspot/page/custom/source")
     suspend fun pageDeploy(mode: String, routers: List<Long>) = act("hotspot/page/deploy", mapOf("mode" to mode, "routers" to routers))
     suspend fun pageRestore(routers: List<Long>) = act("hotspot/page/restore", mapOf("routers" to routers))
 
@@ -260,21 +309,31 @@ class Repo(private val api: ApiClient) {
     suspend fun telegramDetect(token: String): TgDetect = AppJson.decodeFromJsonElement(TgDetect.serializer(), api.post("telegram/detect", mapOf("token" to token)))
     suspend fun telegramCustomerTest(token: String) = act("telegram/customer-test", mapOf("token" to token))
     suspend fun telegramConnect() = act("telegram/connect")
-    suspend fun telegramReport(type: String) = act("telegram/report", mapOf("type" to type))
+    suspend fun telegramReport(type: String, month: String? = null) = act("telegram/report", mapOf("type" to type, "month" to month), long = month != null)
+    suspend fun telegramStaffUnlink(id: Long) = act("telegram/staff/$id/unlink")
     suspend fun telegramLinks(page: Int, q: String): TgLinksPage = get("telegram/links", mapOf("page" to page, "q" to q))
     suspend fun telegramUnlink(id: Long) = act("telegram/links/$id/delete")
 
     // إعدادات الانقطاعات والنظام، النسخ الاحتياطي، والخادم
-    suspend fun outageSettings(): ModuleSettings = get("outages/settings")
+    suspend fun outageSettings(): ModuleSettings = get("outages/settings", mapOf("alerts" to 1))
     suspend fun outageSettingsSave(body: Map<String, Any?>) = act("outages/settings", body)
     suspend fun systemSettings(): SystemSettings = get("settings/system")
     suspend fun systemSave(section: String, body: Map<String, Any?>, files: List<Upload> = emptyList()) =
         if (files.isEmpty()) act("settings", body + ("section" to section)) else send("settings", body + ("section" to section), files)
     suspend fun backups(): BackupsData = get("settings/backups")
-    suspend fun backupCreate() = act("settings/backup")
+    suspend fun backupCreate() = act("settings/backup", long = true)
     suspend fun backupDownload(name: String) = download("settings/backup/download", mapOf("file" to name))
     suspend fun backupDelete(name: String) = act("settings/backup/delete", mapOf("file" to name))
-    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files)
+    suspend fun backupRestore(body: Map<String, Any?>, files: List<Upload>) = send("settings/backup/restore", body, files, long = true)
+    suspend fun drive(): DriveData = get("settings/gdrive")
+    /** رابط موافقة Google، يُفتح في متصفح الهاتف */
+    suspend fun driveConnect(): JsonObject = api.post("settings/gdrive/connect")
+    suspend fun driveSave(body: Map<String, Any?>) = act("settings/gdrive", body)
+    suspend fun driveNow() = act("settings/gdrive/now", long = true)
+    suspend fun driveDelete(id: String) = act("settings/gdrive/delete", mapOf("id" to id))
+    suspend fun driveRestore(id: String, confirm: String) = act("settings/gdrive/restore", mapOf("id" to id, "confirm" to confirm), long = true)
+    suspend fun driveDisconnect() = act("settings/gdrive/disconnect")
+    suspend fun driveClient(id: String, secret: String) = act("settings/gdrive/client", mapOf("client_id" to id, "client_secret" to secret))
     suspend fun server(): ServerStatus = get("server")
     suspend fun serverBackup() = act("server/backup")
     suspend fun serverSettings(body: Map<String, Any?>) = act("server/settings", body)
@@ -294,10 +353,19 @@ class Repo(private val api: ApiClient) {
     suspend fun subscriberTransaction(id: Long, body: Map<String, Any?>) = act("subscribers/$id/transaction", body)
     suspend fun subscriberStatus(id: Long, status: String, reason: String = "") = act("subscribers/$id/status", mapOf("status" to status, "reason" to reason))
     suspend fun subscriberAction(id: Long, action: String, extra: Map<String, Any?> = emptyMap()) = act("subscribers/$id/action", extra + ("action" to action))
+    suspend fun importInfo(): SmartImportInfo = get("subscribers/import")
+    /** ترتيب القائمة أو الصور في صفوف؛ قراءة الصور قد تأخذ دقيقتين */
+    suspend fun importParse(text: String, images: List<Upload>): ImportRows =
+        AppJson.decodeFromJsonElement(ImportRows.serializer(), api.upload("subscribers/import/parse", listOf("text" to text), images, long = true))
+    suspend fun importSave(rows: List<ImportRow>, plan: Long?, router: Long?) = act(
+        "subscribers/import/save",
+        mapOf("rows" to AppJson.encodeToJsonElement(ListSerializer(ImportRow.serializer()), rows), "plan_id" to plan, "router_id" to router), long = true,
+    )
     suspend fun plans(): PlansList = get("plans")
     suspend fun areas(): AreasList = get("areas")
     suspend fun planSave(id: Long?, body: Map<String, Any?>) = act(if (id == null) "plans" else "plans/$id", body)
     suspend fun planDelete(id: Long) = act("plans/$id/delete")
+    suspend fun plansOrder(ids: List<Long>) = act("plans/order", mapOf("ids" to ids))
     suspend fun areaSave(id: Long?, name: String, notes: String?) = act("areas", mapOf("id" to id, "name" to name, "notes" to notes))
     suspend fun areaDelete(id: Long) = act("areas/$id/delete")
 
@@ -358,6 +426,18 @@ class Repo(private val api: ApiClient) {
     suspend fun taskAddPart(id: Long, itemId: Long, qty: String) = act("maintenance/$id/parts", mapOf("item_id" to itemId, "qty" to qty))
     suspend fun taskRemovePart(id: Long, partId: Long) = act("maintenance/$id/parts/$partId/delete")
     suspend fun taskDelete(id: Long) = act("maintenance/$id/delete")
+
+    // العمل الميداني
+    suspend fun fieldTasks(): FieldTasks = get("field/tasks")
+
+    /** إرسال زيارة سُجّلت على الجهاز. الرد يحمل رقمها نفسه، وإلا فلم تُسجّل */
+    suspend fun fieldVisit(v: Visit, photo: ByteArray?) {
+        val fields = listOf("actor" to v.actor, "receipt" to v.receipt, "note" to v.note, "item" to v.item.toString(), "qty" to v.qty)
+        // الشبكة في الميدان بطيئة غالباً: مهلة أطول من الطلب العادي
+        val r = api.upload("field/sync/${v.task}", fields, listOfNotNull(photo?.let { Upload("photo", "visit.jpg", "image/jpeg", it) }), long = true)
+        if (r.str("receipt") != v.receipt) throw ApiException(200, "رد غير متوقع من الخادم.")
+    }
+    suspend fun fieldPhoto(task: Long, report: Long): Download = api.download("field/photo/$task/$report")
     suspend fun expenses(month: String?, page: Int, category: String = "", q: String = ""): ExpensesPage = get("expenses", mapOf("month" to month, "page" to page, "category" to category, "q" to q))
     suspend fun download(path: String, query: Map<String, Any?> = emptyMap(), body: Map<String, Any?>? = null): Download = api.download(path, query, body)
     suspend fun expenseSave(body: Map<String, Any?>) = act("expenses", body)

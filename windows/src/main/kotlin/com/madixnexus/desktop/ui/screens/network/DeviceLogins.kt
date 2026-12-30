@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -31,9 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.DeviceLogin
 import com.madixnexus.desktop.data.DeviceLoginsPage
 import com.madixnexus.desktop.data.KnownAddress
@@ -49,16 +50,20 @@ import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.FilterChips
 import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
+import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -76,9 +81,6 @@ import com.madixnexus.desktop.ui.theme.Theme
 private val LoginTabs = listOf("all" to "الكل", "strange" to "غير معتاد", "failed" to "محاولات فاشلة")
 
 @Composable
-private fun wideLogins(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
-
-@Composable
 fun DeviceLoginsScreen(initial: String?) {
     val app = LocalApp.current
     val run = rememberRunner()
@@ -91,7 +93,7 @@ fun DeviceLoginsScreen(initial: String?) {
     val f by pager.filters.collectAsState()
     val d = st.extra as? DeviceLoginsPage
     RefreshOnReturn { pager.refresh(silent = true) }
-    val twoColumns = wideLogins(1000.dp)
+    val twoColumns = pageWiderThan(1000.dp)
     var settings by remember { mutableStateOf(false) }
     var drop by remember { mutableStateOf<KnownAddress?>(null) }
 
@@ -108,7 +110,7 @@ fun DeviceLoginsScreen(initial: String?) {
             st.initial || (d == null && st.loading) -> items(3) { Skeleton(height = 150.dp) }
             d == null -> item(key = "error") { ErrorState(st.error ?: "", pager::retry) }
             else -> {
-                item(key = "stats") { LoginStats(d, if (wideLogins(720.dp)) 4 else 2) }
+                item(key = "stats") { LoginStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
                 val main: @Composable ColumnScope.() -> Unit = {
                     LoginsPanel(
                         st, d, f.s("f").ifBlank { "all" }, f.l("router"),
@@ -157,11 +159,7 @@ private fun LoginStats(d: DeviceLoginsPage, columns: Int) {
         { m -> StatTile(Lucide.Ban, "محاولات فاشلة", Fmt.int(day.failed), if (day.failed > 0) c.warning else c.success, m, foot = "خلال 24 ساعة") },
         { m -> StatTile(Lucide.ShieldCheck, "عناوين معروفة", Fmt.int(d.known.size), c.violet, m) },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 private val LoginCols = listOf("الوقت" to 0.8f, "الجهاز" to 1.1f, "المستخدم" to 0.95f, "العنوان" to 1.3f, "عبر" to 0.9f, "النتيجة" to 1f)
@@ -184,10 +182,19 @@ private fun LoginsPanel(
 ) {
     val c = Theme.c
     Panel(Lucide.LogIn, "سجل الدخول") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilterChips(LoginTabs, tab, onTab, Modifier.weight(1f))
+        val wide = pageWiderThan(700.dp)
+        if (wide) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChips(LoginTabs, tab, onTab, Modifier.weight(1f))
+                if (d.routers.size > 1) {
+                    Spacer(Modifier.width(10.dp))
+                    RouterMenu(d, router, onRouter)
+                }
+            }
+        } else {
+            Segmented(LoginTabs.map { it.second }, LoginTabs.indexOfFirst { it.first == tab }.coerceAtLeast(0), { onTab(LoginTabs[it].first) })
             if (d.routers.size > 1) {
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.height(10.dp))
                 RouterMenu(d, router, onRouter)
             }
         }
@@ -213,13 +220,15 @@ private fun LoginsPanel(
             }
             return@Panel
         }
-        Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LoginCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
-            Spacer(Modifier.width(KnownWidth))
+        if (wide) {
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LoginCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
+                Spacer(Modifier.width(KnownWidth))
+            }
         }
         rows.forEachIndexed { i, r ->
             if (i > 0) Hairline()
-            LoginRow(r, busy(r.id)) { onKnown(r) }
+            if (wide) LoginRow(r, busy(r.id)) { onKnown(r) } else LoginCard(r, busy(r.id)) { onKnown(r) }
         }
         Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
             when {
@@ -235,8 +244,8 @@ private fun LoginsPanel(
 private fun LoginRow(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
     val c = Theme.c
     val tint = when {
-        r.strange -> c.danger.copy(alpha = 0.07f)
-        !r.ok -> c.warning.copy(alpha = 0.07f)
+        r.strange -> c.wash(c.danger)
+        !r.ok -> c.wash(c.warning)
         else -> Color.Transparent
     }
     Row(
@@ -250,33 +259,73 @@ private fun LoginRow(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
             Text(Fmt.date(r.at), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
         }
         Text(r.router.orEmpty(), style = Theme.t.body, color = c.text, modifier = cell(1), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(r.user, style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = cell(2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(Fmt.ltr(r.user), style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = c.text, modifier = cell(2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(r.address?.let { Fmt.ltr(it) } ?: "—", style = Theme.t.body, color = if (r.address == null) c.textFaint else c.text, modifier = cell(3), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(cell(4)) { if (r.via != null) Tag(r.via, c.textDim) else Text("—", style = Theme.t.body, color = c.textFaint) }
-        Box(cell(5)) {
-            when {
-                !r.ok -> Tag("فشل · ${Fmt.int(r.attempts)}", c.warning)
-                r.strange && !r.known -> Tag("غير معتاد", c.danger)
-                r.strange -> Tag("أصبح معروفاً", c.textDim)
-                else -> Tag("معروف", c.success)
+        Box(cell(5)) { LoginResultTag(r) }
+        Box(Modifier.width(KnownWidth), contentAlignment = Alignment.CenterEnd) { if (r.canTrust) KnownButton("معروف", busy, onKnown) }
+    }
+}
+
+/** عنوان دخل فعلاً ولم يُحفظ بعد مع العناوين المعروفة */
+private val DeviceLogin.canTrust: Boolean get() = address != null && ok && !known
+
+@Composable
+private fun LoginResultTag(r: DeviceLogin) {
+    val c = Theme.c
+    when {
+        !r.ok -> Tag("فشل · ${Fmt.int(r.attempts)}", c.warning)
+        r.strange && !r.known -> Tag("غير معتاد", c.danger)
+        r.strange -> Tag("أصبح معروفاً", c.textDim)
+        else -> Tag("معروف", c.success)
+    }
+}
+
+@Composable
+private fun KnownButton(text: String, busy: Boolean, onClick: () -> Unit) {
+    val color = if (busy) Theme.c.textFaint else Theme.c.primary
+    Row(
+        Modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(Theme.c.wash(color, chip = true))
+            .pressable(enabled = !busy, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lucide.ShieldCheck, null, tint = color, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(text, style = Theme.t.label, color = color, maxLines = 1)
+    }
+}
+
+/** الدخول على الهاتف: المستخدم والنتيجة، ثم الجهاز، ثم العنوان والوقت */
+@Composable
+private fun LoginCard(r: DeviceLogin, busy: Boolean, onKnown: () -> Unit) {
+    val c = Theme.c
+    val (icon, tint) = when {
+        !r.ok -> Lucide.Ban to c.warning
+        r.strange && !r.known -> Lucide.ShieldAlert to c.danger
+        else -> Lucide.LogIn to c.success
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        IconOrb(icon, tint, size = 36.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(Fmt.ltr(r.user), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                LoginResultTag(r)
             }
-        }
-        Box(Modifier.width(KnownWidth), contentAlignment = Alignment.CenterEnd) {
-            if (r.address != null && r.ok && !r.known) {
-                val color = if (busy) c.textFaint else c.primary
-                Row(
-                    Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(color.copy(alpha = 0.12f))
-                        .pressable(enabled = !busy, onClick = onKnown)
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Lucide.ShieldCheck, null, tint = color, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("معروف", style = Theme.t.label, color = color, maxLines = 1)
-                }
+            Text(listOfNotNull(r.router, r.via?.let { Fmt.ltr(it) }).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(r.address?.let { Fmt.ltr(it) } ?: "—", style = Theme.t.body, color = if (r.address == null) c.textFaint else c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.width(8.dp))
+                Text(Fmt.stamp(r.at), style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+            }
+            if (r.canTrust) {
+                Spacer(Modifier.height(5.dp))
+                KnownButton("إضافة إلى المعروفة", busy, onKnown)
             }
         }
     }
@@ -291,8 +340,7 @@ private fun RouterMenu(d: DeviceLoginsPage, router: Long?, onRouter: (Long?) -> 
     Box {
         Row(
             Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (router != null) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+                .choice(router != null)
                 .pressable { open = true }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -303,7 +351,7 @@ private fun RouterMenu(d: DeviceLoginsPage, router: Long?, onRouter: (Long?) -> 
             Spacer(Modifier.width(4.dp))
             Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
         }
-        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.surfaceHigh, border = BorderStroke(1.dp, c.stroke)) {
+        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(16.dp), containerColor = c.raised, border = BorderStroke(1.dp, c.stroke)) {
             (listOf<Pair<Long?, String>>(null to "كل الأجهزة") + d.routers.map { it.id to it.name }).forEach { (id, label) ->
                 DropdownMenuItem(
                     text = { Text(label, style = Theme.t.body, color = if (id == router) c.primary else c.text) },

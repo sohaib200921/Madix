@@ -1,7 +1,6 @@
 package com.madixnexus.desktop.ui.screens.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,16 +26,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.DashDetails
 import com.madixnexus.desktop.data.Dashboard
 import com.madixnexus.desktop.ui.components.BarChart
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.EmptyState
+import com.madixnexus.desktop.ui.components.ErrorState
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.CardsR
@@ -48,13 +52,11 @@ import com.madixnexus.desktop.ui.nav.SalesR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.nav.SubscribersR
-import com.madixnexus.desktop.ui.shell.rate
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.math.max
 
 // ---------------------------------------------------------------------
 // نوافذ بطاقات لوحة التحكم كما في الموقع (2.7.0): الضغط على بطاقة يفتح تفاصيلها، وزر الصفحة الكاملة في أسفلها.
@@ -71,7 +73,7 @@ internal enum class DashPop(val title: String, val icon: ImageVector) {
 }
 
 /** السرعة نصاً واحداً: 465 Mbps */
-private fun speed(bps: Long?): String = rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
+private fun speed(bps: Long?): String = Fmt.rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
 
 private class Kpi(val label: String, val value: String, val color: Color? = null, val foot: String? = null, val onClick: (() -> Unit)? = null)
 
@@ -80,12 +82,15 @@ internal fun DashPopSheet(
     pop: DashPop,
     d: Dashboard,
     x: DashDetails?,
+    error: String?,
+    onRetry: () -> Unit,
     currency: String,
     can: (String) -> Boolean,
     onGo: (Any) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val c = Theme.c
+    val loading: @Composable () -> Unit = { if (error == null) Loading() else ErrorState(error, onRetry) }
     fun go(route: Any) {
         onDismiss()
         onGo(route)
@@ -108,10 +113,10 @@ internal fun DashPopSheet(
             }
             DashPop.Traffic -> {
                 if (x == null) {
-                    Loading()
+                    loading()
                     return@Sheet
                 }
-                val now = LocalTime.now()
+                val now = Fmt.now().toLocalTime()
                 val hm = DateTimeFormatter.ofPattern("HH:mm")
                 val rows = x.live
                 Kpis(
@@ -129,7 +134,7 @@ internal fun DashPopSheet(
                         busiest.forEachIndexed { i, r ->
                             if (i > 0) Hairline()
                             Line(dot = c.success, name = r.name, sub = null, onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null) {
-                                Text(Fmt.ltr("↓ ${rate(r.rx).let { (v, u) -> "$v $u" }}   ↑ ${rate(r.tx).let { (v, u) -> "$v $u" }}"), style = Theme.t.label, color = c.textDim, maxLines = 1)
+                                Text(Fmt.ltr("↓ ${Fmt.rate(r.rx).let { (v, u) -> "$v $u" }}   ↑ ${Fmt.rate(r.tx).let { (v, u) -> "$v $u" }}"), style = Theme.t.label, color = c.textDim, maxLines = 1)
                             }
                         }
                     }
@@ -138,7 +143,7 @@ internal fun DashPopSheet(
             }
             DashPop.Routers -> {
                 if (x == null) {
-                    Loading()
+                    loading()
                     return@Sheet
                 }
                 val online = x.routers.count { it.status == "online" }
@@ -159,7 +164,7 @@ internal fun DashPopSheet(
                         val state = if (up) r.cpu?.let { "CPU ${Fmt.ltr("$it%")}" } else "منقطع ${Fmt.ago(r.lastSeen)}"
                         Line(
                             dot = if (up) c.success else c.danger, name = r.name,
-                            sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).joinToString(" · "),
+                            sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).dots(),
                             onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null,
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,14 +188,14 @@ internal fun DashPopSheet(
                 )
                 Section("اشتراكات تنتهي قريباً") {
                     when {
-                        x == null -> Loading()
+                        x == null -> loading()
                         x.expiring.isEmpty() -> EmptyState(Lucide.CalendarClock, "لا توجد بيانات")
                         else -> x.expiring.forEachIndexed { i, s ->
                             if (i > 0) Hairline()
-                            val left = Fmt.parse(s.expiresAt)?.let { ChronoUnit.SECONDS.between(LocalDateTime.now(), it) }
+                            val left = Fmt.parse(s.expiresAt)?.let { ChronoUnit.SECONDS.between(Fmt.now(), it) }
                             Line(
                                 dot = null, name = s.name,
-                                sub = listOfNotNull(s.plan?.takeIf { it.isNotBlank() }, s.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                                sub = listOfNotNull(s.plan?.takeIf { it.isNotBlank() }, s.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                                 onClick = { go(SubscriberR(s.id)) },
                             ) {
                                 if (left == null || left <= 0) Tag("منتهي", c.danger) else Tag(Fmt.duration(left), c.warning)
@@ -211,7 +216,7 @@ internal fun DashPopSheet(
                 )
                 val stock = x?.stock.orEmpty()
                 if (x == null) {
-                    Section("مخزون الباقات") { Loading() }
+                    Section("مخزون الباقات") { loading() }
                 } else if (stock.isNotEmpty()) {
                     Section("مخزون الباقات") {
                         stock.forEachIndexed { i, s ->
@@ -250,9 +255,9 @@ internal fun DashPopSheet(
                 )
                 Section("مبيعات آخر أسبوعين") {
                     when {
-                        x == null -> Loading()
+                        x == null -> loading()
                         m == null -> EmptyState(Lucide.ChartColumn, "لا توجد بيانات")
-                        else -> Bars(m.days.map { it.value }, m.days.map { it.date.takeLast(5) }) { Fmt.money(it, currency) }
+                        else -> Bars(m.days.map { it.value }, m.days.map { Fmt.dayMonth(it.date) }) { Fmt.money(it, currency) }
                     }
                 }
                 Foot(listOfNotNull(if (can("sales.view")) Triple("المبيعات", Lucide.Wallet, SalesR()) else null), ::go)
@@ -261,30 +266,42 @@ internal fun DashPopSheet(
     }
 }
 
-/** صف أرقام النافذة: الأول بارز، والقابل للضغط يفتح القائمة المصفّاة */
+/** أرقام النافذة: الأول بارز بعرض كامل على الهاتف والبقية في صف تحته، والقابل للضغط يفتح القائمة المصفّاة */
 @Composable
 private fun Kpis(items: List<Kpi>) {
-    val c = Theme.c
+    if (pageWiderThan(600.dp)) {
+        KpiRow(items, first = true)
+        return
+    }
+    KpiCell(items.first(), main = true, Modifier.fillMaxWidth(), big = true)
+    if (items.size > 1) {
+        Spacer(Modifier.height(8.dp))
+        KpiRow(items.drop(1), first = false)
+    }
+}
+
+@Composable
+private fun KpiRow(items: List<Kpi>, first: Boolean) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEachIndexed { i, k ->
-            val main = i == 0
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(shape)
-                    .background(if (main) c.primary.copy(alpha = 0.10f) else c.surfaceHigh)
-                    .border(1.dp, if (main) c.primary.copy(alpha = 0.30f) else c.stroke, shape)
-                    .then(if (k.onClick != null) Modifier.pressable(onClick = k.onClick) else Modifier)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            ) {
-                Text(k.label, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-                Text(k.value, style = Theme.t.heading, color = k.color ?: c.text, maxLines = 1)
-                if (k.foot != null) Text(k.foot, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
-            }
-        }
+        items.forEachIndexed { i, k -> KpiCell(k, main = first && i == 0, Modifier.weight(1f).fillMaxHeight()) }
+    }
+}
+
+@Composable
+private fun KpiCell(k: Kpi, main: Boolean, modifier: Modifier, big: Boolean = false) {
+    val c = Theme.c
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier
+            .glass(shape, tint = if (main) c.primary else Color.Unspecified, shade = false)
+            .clip(shape)
+            .then(if (k.onClick != null) Modifier.pressable(onClick = k.onClick) else Modifier)
+            .padding(horizontal = if (big) 16.dp else 12.dp, vertical = if (big) 12.dp else 10.dp),
+    ) {
+        Text(k.label, style = if (big) Theme.t.label else Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(4.dp))
+        FitText(k.value, if (big) Theme.t.display else Theme.t.heading, k.color ?: c.text)
+        if (k.foot != null) Text(k.foot, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
     }
 }
 
@@ -314,7 +331,7 @@ private fun Line(dot: Color?, name: String, sub: String?, onClick: (() -> Unit)?
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(dot))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(Theme.c.mark(dot)))
             Spacer(Modifier.width(10.dp))
         }
         Column(Modifier.weight(1f)) {

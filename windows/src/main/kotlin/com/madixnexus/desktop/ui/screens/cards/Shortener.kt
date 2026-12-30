@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,12 +39,15 @@ import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.ShortBatch
 import com.madixnexus.desktop.data.ShortLookup
 import com.madixnexus.desktop.data.ShortenerData
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Meter
@@ -52,8 +56,10 @@ import com.madixnexus.desktop.ui.components.RingGauge
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberCopy
@@ -223,8 +229,8 @@ fun ShortenerScreen(batch: Long? = null) {
 
     if (clear) {
         val scope = when (vm.source) {
-            "batch" -> data?.batches?.firstOrNull { it.id == vm.batch }?.name?.let { "الدفعة $it" }
-            "category" -> data?.categories?.firstOrNull { it.id == vm.category }?.name?.let { "الفئة $it" }
+            "batch" -> data?.batches?.firstOrNull { it.id == vm.batch }?.name?.let { "الدفعة ${Fmt.iso(it)}" }
+            "category" -> data?.categories?.firstOrNull { it.id == vm.category }?.name?.let { "الفئة ${Fmt.iso(it)}" }
             else -> "كل الكروت"
         } ?: "النطاق"
         Confirm(
@@ -245,11 +251,11 @@ private fun Coverage(d: ShortenerData) {
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RingGauge(fraction, size = 96.dp, thickness = 9.dp, color = c.accent) {
-                Text("${(fraction * 100).toInt()}٪", style = Theme.t.title, color = c.text)
+                Text("${(fraction * 100).toInt()}%", style = Theme.t.title, color = c.text)
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text(Fmt.int(d.withShort), style = Theme.t.display, color = c.text, maxLines = 1)
+                FitText(Fmt.int(d.withShort), Theme.t.display, c.text)
                 Text("كرت له رقم مختصر", style = Theme.t.label, color = c.textDim)
                 Spacer(Modifier.height(4.dp))
                 Text("${Fmt.int(d.total - d.withShort)} بدون", style = Theme.t.caption, color = c.textFaint)
@@ -268,34 +274,23 @@ private fun Coverage(d: ShortenerData) {
 @Composable
 private fun LookupResult(l: ShortLookup, onOpen: (() -> Unit)?, onCopy: (String) -> Unit) {
     val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
     if (!l.found) {
-        Row(
-            Modifier.fillMaxWidth().clip(shape).background(c.danger.copy(alpha = 0.08f)).padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Lucide.CircleX, null, tint = c.danger, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text("لا يوجد كرت بهذا الرقم", style = Theme.t.body, color = c.text)
-        }
+        Banner(Lucide.CircleX, "لا يوجد كرت بهذا الرقم", c.danger)
         return
     }
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(c.primary.copy(alpha = 0.07f)).border(1.dp, c.primary.copy(alpha = 0.3f), shape)
+        Modifier.fillMaxWidth().glass(TileShape, tint = c.primary, shade = false).clip(TileShape)
             .then(if (onOpen != null) Modifier.pressable(onClick = onOpen) else Modifier).padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("الرقم المختصر", style = Theme.t.caption, color = c.textDim)
-                Text(
-                    l.shortCode ?: "—", style = Theme.t.number.copy(textDirection = TextDirection.Ltr), color = c.text,
-                    modifier = Modifier.pressable(haptic = false) { l.shortCode?.let(onCopy) },
-                )
+                FitText(l.shortCode ?: "—", Theme.t.number.copy(textDirection = TextDirection.Ltr), c.text, Modifier.pressable(haptic = false) { l.shortCode?.let(onCopy) })
             }
             l.shortPassword?.let { pw ->
                 Column(horizontalAlignment = Alignment.End) {
                     Text("كلمة المرور", style = Theme.t.caption, color = c.textDim)
-                    Text(pw, style = Theme.t.number.copy(textDirection = TextDirection.Ltr), color = c.violet)
+                    FitText(pw, Theme.t.number.copy(textDirection = TextDirection.Ltr), c.violet)
                 }
             }
         }
@@ -316,16 +311,16 @@ private fun LookupResult(l: ShortLookup, onOpen: (() -> Unit)?, onCopy: (String)
 private fun BatchCoverage(b: ShortBatch, on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     val fraction = if (b.total > 0) b.withShort.toFloat() / b.total else 0f
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(if (on) c.primary.copy(alpha = 0.08f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.5f) else c.stroke, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().glass(shape, tint = if (on) c.primary else Color.Unspecified, shade = false).clip(shape)
+            .then(if (on) Modifier.border(1.5.dp, c.primary, shape) else Modifier)
             .pressable(haptic = false, onClick = onClick)
             .padding(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(b.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Box(Modifier.clip(ChipShape).background(c.surface).padding(horizontal = 8.dp, vertical = 2.dp)) {
+            Box(Modifier.clip(ChipShape).background(c.track).padding(horizontal = 9.dp, vertical = 2.dp)) {
                 Text("${Fmt.int(b.withShort)}/${Fmt.int(b.total)}", style = Theme.t.label, color = c.textDim)
             }
         }

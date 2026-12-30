@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.os.WindowsLocation
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
@@ -36,7 +38,7 @@ fun coord(v: Double?): String = v?.let { String.format(Locale.US, "%.7f", it).tr
 
 /** إدخال الإحداثية: أرقام وإشارة سالب ونقطة واحدة (الأرقام العربية تُحوَّل) */
 fun coordInput(raw: String): String {
-    val latin = raw.map { ch -> if (ch in '٠'..'٩') '0' + (ch - '٠') else if (ch == '٫') '.' else ch }.joinToString("")
+    val latin = raw.latin()
     val sb = StringBuilder()
     latin.forEachIndexed { i, ch ->
         when {
@@ -64,26 +66,12 @@ fun LocationFields(
     error: String? = null,
 ) {
     val context = LocalContext.current
-    val notice = LocalNotice.current
-    val scope = rememberCoroutineScope()
     val c = Theme.c
-    var locating by remember { mutableStateOf(false) }
-
-    fun locate() {
-        locating = true
-        scope.launch {
-            val r = WindowsLocation.current()
-            locating = false
-            when (r) {
-                is WindowsLocation.Result.Ok -> {
-                    onLat(coord(r.lat))
-                    onLng(coord(r.lng))
-                }
-                WindowsLocation.Result.Denied -> notice.error("خدمة الموقع متوقفة أو غير مسموحة في إعدادات ويندوز.")
-                WindowsLocation.Result.Failed -> notice.error("تعذّر تحديد الموقع الحالي.")
-            }
-        }
+    val locator = rememberLocator { lat, lng ->
+        onLat(coord(lat))
+        onLng(coord(lng))
     }
+    val locating = locator.busy
 
     Column(modifier) {
         if (sites != null) {
@@ -99,7 +87,7 @@ fun LocationFields(
         }
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (WindowsLocation.supported) ActionChip("موقعي الحالي", Lucide.Signal, { locate() }, enabled = !locating)
+            if (WindowsLocation.supported) ActionChip("موقعي الحالي", Lucide.LocateFixed, locator.find, enabled = !locating)
             if (locating) {
                 Box(Modifier.size(28.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = c.primary, strokeWidth = 2.dp)
@@ -115,6 +103,29 @@ fun LocationFields(
                     Lucide.X, "مسح", tint = c.textFaint,
                     modifier = Modifier.size(34.dp).clip(CircleShape).pressable { onLat(""); onLng("") }.padding(8.dp),
                 )
+            }
+        }
+    }
+}
+
+/** طلب مكان الجهاز من ويندوز: [busy] أثناء البحث، و[find] يبدأه */
+class Locator(val busy: Boolean, val find: () -> Unit)
+
+@Composable
+fun rememberLocator(onFound: (lat: Double, lng: Double) -> Unit): Locator {
+    val notice = LocalNotice.current
+    val scope = rememberCoroutineScope()
+    val found by rememberUpdatedState(onFound)
+    var busy by remember { mutableStateOf(false) }
+    return Locator(busy) {
+        if (busy) return@Locator
+        busy = true
+        scope.launch {
+            val r = try { WindowsLocation.current() } finally { busy = false }
+            when (r) {
+                is WindowsLocation.Result.Ok -> found(r.lat, r.lng)
+                WindowsLocation.Result.Denied -> notice.error("خدمة الموقع متوقفة أو غير مسموحة في إعدادات ويندوز.")
+                WindowsLocation.Result.Failed -> notice.error("تعذّر تحديد الموقع الحالي.")
             }
         }
     }

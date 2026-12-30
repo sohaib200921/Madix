@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,12 +19,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.CompRow
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.KeyLabel
@@ -41,8 +39,11 @@ import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.DateTimeField
+import com.madixnexus.desktop.ui.components.ErrorState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.Figures
 import com.madixnexus.desktop.ui.components.FilterChips
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.InfoCard
@@ -52,6 +53,7 @@ import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SectionTitle
+import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.loaded
@@ -65,7 +67,6 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Theme
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -102,17 +103,17 @@ fun OutagesScreen() {
     Screen(
         "الانقطاعات", refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            if (s.can("settings.manage") && s.has("system_settings")) RoundIcon(Lucide.SlidersHorizontal, { nav.navigate(OutageSettingsR) })
-            if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary)
+            if (s.can("settings.manage") && s.has("system_settings")) RoundIcon(Lucide.SlidersHorizontal, { nav.navigate(OutageSettingsR) }, label = "إعدادات الانقطاعات")
+            if (extra?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(OutageFormR()) }, tint = c.primary, label = "إضافة")
         },
     ) {
         extra?.let { e ->
             item(key = "stats") {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Stat(Fmt.int(e.stats.open), "جارية", if (e.stats.open > 0) c.danger else c.success, Modifier.weight(1f))
-                    Stat(Fmt.int(e.stats.month), "هذا الشهر", c.primary, Modifier.weight(1f))
-                    Stat(Fmt.duration(e.stats.seconds), "مدة الانقطاع", c.warning, Modifier.weight(1f))
-                }
+                Figures(
+                    Triple(Fmt.int(e.stats.open), "جارية", if (e.stats.open > 0) c.danger else c.success),
+                    Triple(Fmt.int(e.stats.month), "هذا الشهر", c.primary),
+                    Triple(Fmt.duration(e.stats.seconds), "مدة الانقطاع", c.warning),
+                )
             }
         }
         item(key = "filters") {
@@ -131,21 +132,13 @@ fun OutagesScreen() {
 }
 
 @Composable
-private fun Stat(value: String, label: String, color: Color, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.10f)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Text(value, style = Theme.t.heading, color = color, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
-    }
-}
-
-@Composable
 private fun OutageCard(o: Outage, onClick: () -> Unit) {
     val c = Theme.c
     val open = o.endedAt == null
     val tint = causeColor(c, o.cause)
     ListRow(
         o.title.ifBlank { o.causeLabel },
-        subtitle = listOfNotNull(o.router, o.area).joinToString(" · ").ifBlank { null },
+        subtitle = listOfNotNull(o.router, o.area).dots().ifBlank { null },
         icon = causeIcon(o.cause), tint = tint,
         accent = if (open) c.danger else null,
         meta = {
@@ -177,7 +170,7 @@ fun OutageScreen(id: Long) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (open) "انقطاع جارٍ" else "انقطاع منتهٍ", style = Theme.t.label, color = if (open) c.danger else c.textDim)
-                            Text(Fmt.duration(o.duration), style = Theme.t.hero, color = c.text)
+                            FitText(Fmt.duration(o.duration), Theme.t.hero, c.text)
                         }
                         Tag(o.causeLabel, causeColor(c, o.cause), icon = causeIcon(o.cause))
                     }
@@ -211,7 +204,7 @@ fun OutageScreen(id: Long) {
                         when {
                             o.compensated -> {
                                 Text("تم التعويض ${o.compensatedDays ?: 0} يوم لـ ${o.compensatedCount ?: 0} مشترك", style = Theme.t.bodyStrong, color = c.success)
-                                Text(listOfNotNull(Fmt.dateTime(o.compensatedAt), o.compensator, if (o.compensatedAuto) "تلقائي" else null).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                                Text(listOfNotNull(Fmt.dateTime(o.compensatedAt), o.compensator, if (o.compensatedAuto) "تلقائي" else null).dots(), style = Theme.t.caption, color = c.textDim)
                             }
                             p == null -> Text("القاعدة: ${Fmt.num(d.rule.minHours)} ساعات فأكثر، يوم لكل ${Fmt.num(d.rule.hoursPerDay)} ساعة، حتى ${d.rule.maxDays} أيام", style = Theme.t.body, color = c.textDim)
                             !p.eligible -> Text(p.reason ?: "غير مستحق", style = Theme.t.body, color = c.textDim)
@@ -253,7 +246,7 @@ private fun CompList(rows: List<CompRow>) {
             Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(r.username, style = Theme.t.caption, color = c.textFaint)
+                    Text(Fmt.iso(r.username), style = Theme.t.caption, color = c.textFaint)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${Fmt.signed(r.days)} يوم", style = Theme.t.label, color = c.success)
@@ -272,7 +265,7 @@ fun OutageFormScreen(id: Long?) {
     val run = rememberRunner()
     val (meta, metaLoader) = rememberLoader("outage-meta") { app.repo.outages(1) }
     val m by meta
-    val (detail, _) = rememberLoader("outage-form:$id") { id?.let { app.repo.outage(it) } }
+    val (detail, detailLoader) = rememberLoader("outage-form:$id") { id?.let { app.repo.outage(it) } }
     val d by detail
     val fmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US) }
 
@@ -280,7 +273,7 @@ fun OutageFormScreen(id: Long?) {
     var cause by rememberSaveable { mutableStateOf("power") }
     var router by rememberSaveable { mutableStateOf<Long?>(null) }
     var area by rememberSaveable { mutableStateOf<Long?>(null) }
-    var started by rememberSaveable { mutableStateOf(LocalDateTime.now().format(fmt)) }
+    var started by rememberSaveable { mutableStateOf(Fmt.now().format(fmt)) }
     var ended by rememberSaveable { mutableStateOf("") }
     var affected by rememberSaveable { mutableStateOf("") }
     var notes by rememberSaveable { mutableStateOf("") }
@@ -315,11 +308,20 @@ fun OutageFormScreen(id: Long?) {
                             ),
                         )
                     }
-                }, Modifier.weight(1f), icon = Lucide.Save, loading = run.busy != null)
+                }, Modifier.weight(1f), icon = Lucide.Save, loading = run.busy != null, enabled = filled && m.data != null)
             }
         },
     ) {
-        if (m.data == null && m.error != null) item(key = "err") { com.madixnexus.desktop.ui.components.ErrorState(m.error ?: "", { metaLoader.refresh() }) }
+        // لا نموذج فارغ قبل وصول بيانات الانقطاع: حفظه يمسحها
+        val ready = filled && m.data != null
+        if (!ready) {
+            when {
+                m.data == null && m.error != null -> item(key = "err") { ErrorState(m.error.orEmpty(), { metaLoader.refresh() }) }
+                !filled && d.error != null -> item(key = "err") { ErrorState(d.error.orEmpty(), { detailLoader.refresh() }) }
+                else -> item(key = "wait") { Skeleton(height = 420.dp) }
+            }
+            return@Screen
+        }
         item(key = "form") {
             Glass(Modifier.fillMaxWidth()) {
                 Field(title, { title = it }, "العنوان", icon = Lucide.Type, error = run.err("title"))

@@ -28,18 +28,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
@@ -50,10 +51,12 @@ import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FitLine
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.RoundIcon
@@ -62,6 +65,9 @@ import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Switch
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileShape
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.iconPlate
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
@@ -69,10 +75,15 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.EmployeeFormR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.OptionRow
-import com.madixnexus.desktop.ui.theme.Brand
+import com.madixnexus.desktop.ui.screens.settings.Contact
+import com.madixnexus.desktop.ui.screens.settings.ContactBox
+import com.madixnexus.desktop.ui.screens.settings.ContactDialog
 import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.over
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // الموظفون
@@ -89,7 +100,7 @@ fun EmployeesScreen() {
     Screen(
         "الموظفون", subtitle = load.data?.let { "${Fmt.int(it.size)} موظف" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(EmployeeFormR()) }, tint = c.primary) },
+        actions = { RoundIcon(Lucide.UserPlus, { nav.navigate(EmployeeFormR()) }, tint = c.primary, label = "إضافة موظف") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 96.dp) { list ->
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.Users, "لا يوجد موظفون") }
@@ -102,11 +113,12 @@ fun EmployeesScreen() {
 internal fun initials(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1) }.ifBlank { "؟" }
 
+/** الحرفان على قرص زجاج أزرق، وللمالك بلون التاج */
 @Composable
 fun Avatar(name: String, owner: Boolean = false, size: Dp = 46.dp) {
-    val colors = if (owner) listOf(Brand.Amber, Brand.Coral) else Brand.Gradient
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(colors)), contentAlignment = Alignment.Center) {
-        Text(initials(name), style = Theme.t.heading, color = Color.White, maxLines = 1)
+    val tint = if (owner) Theme.c.warning else Theme.c.primary
+    Box(Modifier.size(size).iconPlate(tint, CircleShape), contentAlignment = Alignment.Center) {
+        FitLine(initials(name), Theme.t.heading.copy(fontSize = (size.value * 0.36f).sp, lineHeight = (size.value * 0.5f).sp), tint)
     }
 }
 
@@ -120,9 +132,9 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
                 Avatar(e.name, e.isOwner)
                 if (e.isOwner) {
                     Box(
-                        Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(c.surface).padding(2.dp),
+                        Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(c.raised).padding(2.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Icon(Lucide.Crown, null, tint = Brand.Amber, modifier = Modifier.size(12.dp)) }
+                    ) { Icon(Lucide.Crown, null, tint = c.warning, modifier = Modifier.size(12.dp)) }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -134,17 +146,17 @@ private fun EmployeeCard(e: Employee, onClick: () -> Unit) {
                         Tag("أنت", c.primary)
                     }
                 }
-                Text("@${e.username}", style = Theme.t.caption, color = c.textDim, maxLines = 1)
+                Text(Fmt.ltr("@${e.username}"), style = Theme.t.caption, color = c.textDim, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
-                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) Brand.Amber else c.info)
+                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) c.warning else c.info)
                 Spacer(Modifier.height(4.dp))
                 Text(e.lastLoginAt?.let { Fmt.ago(it) } ?: "لم يدخل بعد", style = Theme.t.caption, color = c.textFaint)
             }
         }
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             if (disabled) Tag("موقوف", c.danger, icon = Lucide.Ban)
             if (!e.isOwner) Tag("${Fmt.int(e.permCount)} صلاحية", c.textDim, icon = Lucide.KeyRound)
             if (e.routerScope == "selected") Tag("${Fmt.int(e.routerCount)} جهاز", c.textDim, icon = Lucide.Router)
@@ -191,6 +203,7 @@ fun EmployeeFormScreen(id: Long?) {
     }
     val load by state
     var danger by rememberSaveable { mutableStateOf<String?>(null) }
+    var contact by remember { mutableStateOf<Contact?>(null) }
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
@@ -217,8 +230,11 @@ fun EmployeeFormScreen(id: Long?) {
         val body = buildMap<String, Any?> {
             put("name", vm.name.trim())
             put("username", vm.username.trim())
-            put("phone", vm.phone.trim().ifBlank { null })
-            put("email", vm.email.trim().ifBlank { null })
+            // رقم المستخدم نفسه وبريده يتغيّران برموز التحقق لا مع الحفظ
+            if (emp?.contactLocked != true) {
+                put("phone", vm.phone.trim().ifBlank { null })
+                put("email", vm.email.trim().ifBlank { null })
+            }
             put("status", vm.status)
             put("role_preset", vm.preset)
             put("router_scope", vm.scope)
@@ -234,7 +250,7 @@ fun EmployeeFormScreen(id: Long?) {
 
     Screen(
         if (id == null) "موظف جديد" else emp?.name ?: "الموظف",
-        subtitle = emp?.let { "@${it.username}" },
+        subtitle = emp?.let { Fmt.ltr("@${it.username}") },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         bottomBar = if (load.data != null) ({
             ActionBar {
@@ -253,9 +269,15 @@ fun EmployeeFormScreen(id: Long?) {
                     Spacer(Modifier.height(12.dp))
                     Field(vm.username, { v -> vm.username = v.filterNot { it.isWhitespace() }.take(60) }, "اسم الدخول", icon = Lucide.UserCog, ltr = true, error = run.err("username"))
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.phone, { vm.phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
-                    Spacer(Modifier.height(12.dp))
-                    Field(vm.email, { vm.email = it.trim().take(120) }, "البريد", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    if (emp?.contactLocked == true) {
+                        ContactBox(Contact.Phone, vm.phone) { contact = Contact.Phone }
+                        Spacer(Modifier.height(12.dp))
+                        ContactBox(Contact.Email, vm.email) { contact = Contact.Email }
+                    } else {
+                        Field(vm.phone, { vm.phone = it.take(30) }, "الهاتف", icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = run.err("phone"))
+                        Spacer(Modifier.height(12.dp))
+                        Field(vm.email, { vm.email = it.trim().take(120) }, "البريد", icon = Lucide.Mail, keyboard = KeyboardType.Email, ltr = true, error = run.err("email"))
+                    }
                 }
             }
             item(key = "password") {
@@ -311,7 +333,7 @@ fun EmployeeFormScreen(id: Long?) {
                 }
             }
             if (emp != null && !self && !owner) item(key = "danger") {
-                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp)) {
+                Glass(Modifier.fillMaxWidth(), padding = PaddingValues(vertical = 6.dp, horizontal = 16.dp)) {
                     SettingRow(Lucide.LogOut, "إنهاء كل الجلسات", tint = c.warning, onClick = { danger = "logout" })
                     if (emp.twoFactor) SettingRow(Lucide.ShieldAlert, "إلغاء التحقق بخطوتين", tint = c.warning, onClick = { danger = "2fa" })
                     SettingRow(Lucide.Trash2, "حذف الموظف", tint = c.danger, onClick = { danger = "delete" })
@@ -320,6 +342,9 @@ fun EmployeeFormScreen(id: Long?) {
         }
     }
 
+    contact?.let { kind ->
+        ContactDialog(kind, onDismiss = { contact = null }) { if (kind == Contact.Phone) vm.phone = it else vm.email = it }
+    }
     val e = emp ?: return
     danger?.let { op ->
         val (question, verb) = when (op) {
@@ -347,8 +372,8 @@ private fun Header(e: Employee) {
         Avatar(e.name, e.isOwner, size = 58.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) Brand.Amber else c.info, icon = if (e.isOwner) Lucide.Crown else null)
+            Chips {
+                Tag(e.role.ifBlank { "صلاحيات مخصصة" }, if (e.isOwner) c.warning else c.info, icon = if (e.isOwner) Lucide.Crown else null)
                 if (e.twoFactor) Tag("تحقق بخطوتين", c.success, icon = Lucide.ShieldCheck)
             }
             Spacer(Modifier.height(6.dp))
@@ -366,13 +391,14 @@ private fun PermissionGroup(g: PermGroup, selected: Set<String>, onChange: (Set<
     val count = keys.count { it in selected }
     val all = count == keys.size && keys.isNotEmpty()
     val arrow by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
-    val shape = RoundedCornerShape(20.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, if (count > 0) c.primary.copy(alpha = 0.35f) else c.stroke, shape)) {
+    val shape = TileShape
+    Column(Modifier.fillMaxWidth().glass(shape, tint = if (count > 0) c.primary else Color.Unspecified, shade = false).clip(shape)) {
         Row(Modifier.fillMaxWidth().pressable(haptic = false) { open = !open }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(g.label, style = Theme.t.bodyStrong, color = c.text)
                 Text("${Fmt.int(count)} من ${Fmt.int(keys.size)}", style = Theme.t.caption, color = if (count > 0) c.primary else c.textFaint)
             }
+            Spacer(Modifier.width(10.dp))
             Switch(all, { on -> onChange(if (on) selected + keys else selected - keys.toSet()) })
             Spacer(Modifier.width(8.dp))
             Icon(Lucide.ChevronDown, null, tint = c.textFaint, modifier = Modifier.size(18.dp).rotate(arrow))
@@ -390,7 +416,7 @@ private fun PermissionGroup(g: PermGroup, selected: Set<String>, onChange: (Set<
                         Box(
                             Modifier.size(20.dp).clip(mark).background(if (on) c.primary else Color.Transparent).border(1.5.dp, if (on) c.primary else c.strokeStrong, mark),
                             contentAlignment = Alignment.Center,
-                        ) { if (on) Icon(Lucide.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
+                        ) { if (on) Icon(Lucide.Check, null, tint = over(c.primary), modifier = Modifier.size(14.dp)) }
                         Spacer(Modifier.width(12.dp))
                         Text(p.label, style = Theme.t.body, color = if (on) c.text else c.textDim)
                     }

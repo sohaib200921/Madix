@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.push.canPush
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.data.AlertRow
 import com.madixnexus.desktop.data.AlertType
@@ -56,6 +58,7 @@ import com.madixnexus.desktop.ui.nav.InventoryR
 import com.madixnexus.desktop.ui.nav.JobR
 import com.madixnexus.desktop.ui.nav.LineR
 import com.madixnexus.desktop.ui.nav.LinkR
+import com.madixnexus.desktop.ui.nav.NotifyR
 import com.madixnexus.desktop.ui.nav.OutagesR
 import com.madixnexus.desktop.ui.nav.PowerDetailR
 import com.madixnexus.desktop.ui.nav.RouterR
@@ -84,6 +87,8 @@ fun AlertsScreen() {
     val f by pager.filters.collectAsState()
     val meta = st.extra as? AlertsPage
     val unreadOnly = f["unread"] == true
+    // ما قُرئ من الموقع أو من هاتف آخر يختفي إشعاره
+    LaunchedEffect(st.items) { app.push.notices.read(st.items.filter { it.read }.map { it.id }.toSet()) }
     val heads = remember(st.items) { dayHeads(st.items, { it.id }) { it.createdAt } }
     var clearing by remember { mutableStateOf(false) }
     RefreshOnReturn { pager.refresh(silent = true) }
@@ -100,6 +105,7 @@ fun AlertsScreen() {
                 )
             } ?: m
         }
+        app.push.notices.read(setOf(a.id))
         app.scope.launch { val _ = runCatching { app.repo.alertRead(a.id) } }
     }
 
@@ -111,9 +117,10 @@ fun AlertsScreen() {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
             if (unread > 0) RoundIcon(Lucide.ListChecks, {
-                run.run("all", onDone = { pager.refresh(); app.changed() }) { app.repo.alertsReadAll() }
-            }, tint = c.primary)
-            if (read > 0) RoundIcon(Lucide.Trash2, { clearing = true }, tint = c.danger)
+                run.run("all", onDone = { pager.refresh(); app.push.notices.clearAlerts(); app.changed() }) { app.repo.alertsReadAll() }
+            }, tint = c.primary, label = "قراءة الكل")
+            if (read > 0) RoundIcon(Lucide.Trash2, { clearing = true }, tint = c.danger, label = "حذف")
+            if (s.canPush) RoundIcon(Lucide.BellRing, { nav.navigate(NotifyR) }, label = "الإشعارات")
         },
         spacing = 0.dp,
     ) {
@@ -180,14 +187,14 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
     val c = Theme.c
     val tint = Status.level(c, a.level)
     Glass(
-        Modifier.fillMaxWidth().alpha(if (a.read) 0.8f else 1f),
+        Modifier.fillMaxWidth().alpha(if (a.read) Theme.c.skin.past else 1f),
         onClick = onOpen,
         shape = RoundedCornerShape(20.dp),
         padding = PaddingValues(14.dp),
         tint = if (a.read) null else tint,
     ) {
         Row(verticalAlignment = Alignment.Top) {
-            IconOrb(typeIcon(a.type), tint, size = 40.dp, iconSize = 19.dp)
+            IconOrb(typeIcon(a.type), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Top) {
@@ -211,7 +218,7 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
                         }
                     }
                     when {
-                        !a.read -> RoundIcon(Lucide.Check, onRead, tint = c.primary, size = 32.dp)
+                        !a.read -> RoundIcon(Lucide.Check, onRead, tint = c.primary, size = 32.dp, label = "تمت القراءة")
                         linked -> Icon(Lucide.ChevronLeft, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
                     }
                 }
@@ -221,9 +228,12 @@ private fun AlertItem(a: AlertRow, linked: Boolean, onOpen: () -> Unit, onRead: 
 }
 
 /** أيقونة نوع التنبيه */
-private fun typeIcon(type: String): ImageVector = when (type) {
-    "router_down" -> Lucide.WifiOff
-    "router_up" -> Lucide.Wifi
+internal fun typeIcon(type: String): ImageVector = when (type) {
+    "router_down", "radius_down" -> Lucide.WifiOff
+    "router_up", "radius_up" -> Lucide.Wifi
+    "lines" -> Lucide.Globe
+    "link_quality" -> Lucide.RadioTower
+    "bills" -> Lucide.ReceiptText
     "router_cpu" -> Lucide.Cpu
     "router_mem" -> Lucide.MemoryStick
     "power" -> Lucide.BatteryCharging

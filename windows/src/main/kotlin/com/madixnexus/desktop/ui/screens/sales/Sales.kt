@@ -1,8 +1,6 @@
 package com.madixnexus.desktop.ui.screens.sales
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,26 +30,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
-import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.CardRow
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.SaleRow
@@ -66,27 +56,35 @@ import com.madixnexus.desktop.ui.components.ActionChip
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
-import com.madixnexus.desktop.ui.components.Constellation
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.DayHeader
 import com.madixnexus.desktop.ui.components.ExportSheet
+import com.madixnexus.desktop.ui.components.Faded
 import com.madixnexus.desktop.ui.components.FilterChips
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.HeroShape
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.Sheet
+import com.madixnexus.desktop.ui.components.StatusDot
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.dayHeads
+import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberCopy
 import com.madixnexus.desktop.ui.components.rememberExporter
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.l
 import com.madixnexus.desktop.ui.nav.CardR
@@ -101,10 +99,10 @@ import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.CardItem
 import com.madixnexus.desktop.ui.screens.more.modulesFor
 import com.madixnexus.desktop.ui.theme.Brand
+import com.madixnexus.desktop.ui.shell.dockClearance
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
-import kotlin.math.max
-import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filter
 
 private val Types = listOf("" to "الكل", "direct" to "مباشر", "distributor" to "لموزعين")
 private val SheetFilters = listOf("from", "to", "status", "category", "employee", "distributor")
@@ -151,12 +149,12 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         bottomPadding = if (root) 40.dp else 120.dp,
         actions = {
-            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { k -> f.s(k).isNotBlank() && !(k == "distributor" && distributor != null) })
-            if (canSell) RoundIcon(Lucide.Plus, { nav.navigate(NewSaleR(distributor)) }, tint = c.primary)
+            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = SheetFilters.count { k -> f.s(k).isNotBlank() && !(k == "distributor" && distributor != null) }, label = "تصفية")
+            if (canSell) RoundIcon(Lucide.Plus, { nav.navigate(NewSaleR(distributor)) }, tint = c.primary, label = "إضافة")
         },
     ) {
         if (links.isNotEmpty()) item(key = "links") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 links.forEach { m -> ActionChip(m.label, m.icon, { nav.navigate(m.route) }, tint = m.tint) }
             }
         }
@@ -176,37 +174,23 @@ fun SalesScreen(distributor: Long? = null, root: Boolean = false) {
     if (filters) SalesFilters(f, lists, distributor == null, { filters = false }) { k, v -> pager.filter(k, v) }
 }
 
+/** مبيعات اليوم رقماً كبيراً، وزر البيع بجانبه */
 @Composable
 private fun Today(total: Double, qty: Int, currency: String, onSell: (() -> Unit)?) {
-    val shape = RoundedCornerShape(26.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF065F46), Color(0xFF059669), Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
-    ) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 12, seed = 7, intensity = 0.4f)
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 21.dp, end = 21.dp, top = 17.dp, bottom = 19.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("مبيعات اليوم", style = Theme.t.label, color = Color.White.copy(alpha = 0.82f))
-                Spacer(Modifier.height(4.dp))
-                Text(Fmt.money(total, currency), style = Theme.t.display, color = Color.White, maxLines = 1)
+                Text("مبيعات اليوم", style = Theme.t.body, color = c.textDim)
+                FitText(Fmt.money(total, currency), Theme.t.hero, c.text)
                 Spacer(Modifier.height(6.dp))
-                Row(
-                    Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Lucide.Ticket, null, tint = Color.White, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("${Fmt.int(qty)} كرت", style = Theme.t.label, color = Color.White)
-                }
+                Tag("${Fmt.int(qty)} كرت", c.info, icon = Lucide.Ticket)
             }
             if (onSell != null) {
-                Box(
-                    Modifier.size(58.dp).clip(CircleShape).background(Color.White).pressable(onClick = onSell),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Lucide.ShoppingCart, null, tint = Color(0xFF047857), modifier = Modifier.size(24.dp)) }
+                Spacer(Modifier.width(14.dp))
+                Box(Modifier.size(62.dp).gleam(CircleShape).pressable(scaleTo = 0.92f, onClick = onSell), contentAlignment = Alignment.Center) {
+                    Icon(Lucide.ShoppingCart, "بيع", tint = c.skin.ink, modifier = Modifier.size(24.dp))
+                }
             }
         }
     }
@@ -222,13 +206,12 @@ private fun Summary(m: SalesSummary, currency: String) {
             Divider()
             Cell(Fmt.int(m.cards), "كرت", Modifier.weight(1f))
             Divider()
-            Cell(Fmt.compact(m.total), "الإجمالي", Modifier.weight(1f), c.success)
+            Cell(Fmt.shortMoney(m.total, currency), "الإجمالي", Modifier.weight(1.4f), c.success)
             if (unpaid > 0.004) {
                 Divider()
-                Cell(Fmt.compact(unpaid), "غير مدفوع", Modifier.weight(1f), c.violet)
+                Cell(Fmt.shortMoney(unpaid, currency), "غير مدفوع", Modifier.weight(1.4f), c.violet)
             }
         }
-        Text(currency, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.align(Alignment.End).padding(end = 12.dp))
     }
 }
 
@@ -239,8 +222,8 @@ private fun Divider() {
 
 @Composable
 private fun Cell(value: String, label: String, modifier: Modifier, color: Color = Theme.c.text) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = Theme.t.number.copy(fontSize = 19.sp), color = color, maxLines = 1)
+    Column(modifier.padding(horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        FitText(value, Theme.t.number.copy(fontSize = 19.sp), color)
         Spacer(Modifier.height(4.dp))
         Text(label, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1)
     }
@@ -249,28 +232,27 @@ private fun Cell(value: String, label: String, modifier: Modifier, color: Color 
 @Composable
 private fun SaleItem(row: SaleRow, currency: String, onClick: () -> Unit) {
     val c = Theme.c
-    val color = hex(row.color)
     val cancelled = row.status == "cancelled"
     val unpaid = (row.total - row.paid).coerceAtLeast(0.0)
     Glass(
-        Modifier.fillMaxWidth().alpha(if (cancelled) 0.6f else 1f), onClick = onClick, shape = RoundedCornerShape(20.dp),
-        padding = PaddingValues(start = 0.dp, end = 14.dp, top = 0.dp, bottom = 0.dp),
+        Modifier.fillMaxWidth().alpha(if (cancelled) Faded else 1f), onClick = onClick, shape = TileShape,
+        padding = PaddingValues(start = 12.dp, end = 14.dp, top = 11.dp, bottom = 11.dp),
     ) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(color))
-            Spacer(Modifier.width(13.dp))
-            Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(Lucide.Ticket, hex(row.color), size = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(row.category, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(6.dp))
-                    Text("× ${Fmt.int(row.quantity)}", style = Theme.t.bodyStrong, color = color)
+                    Text(Fmt.ltr("× ${Fmt.int(row.quantity)}"), style = Theme.t.label, color = c.textDim)
                 }
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (row.type == "distributor") Lucide.Store else Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                    Icon(if (row.type == "distributor") Lucide.Store else Lucide.User, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        listOfNotNull(row.distributor ?: row.customer ?: saleType(row.type), Fmt.time(row.createdAt)).joinToString(" · "),
+                        listOfNotNull(row.distributor ?: row.customer ?: saleType(row.type), Fmt.time(row.createdAt)).dots(),
                         style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -284,7 +266,7 @@ private fun SaleItem(row: SaleRow, currency: String, onClick: () -> Unit) {
                 when {
                     cancelled -> Tag("ملغاة", c.danger)
                     unpaid > 0.004 -> Text("متبقي ${Fmt.money(unpaid, currency)}", style = Theme.t.caption, color = c.violet, maxLines = 1)
-                    row.discount > 0 -> Text("خصم ${Fmt.num(row.discount)}%", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                    row.discount > 0 -> Text("خصم ${Fmt.percent(row.discount)}", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                 }
             }
         }
@@ -320,36 +302,8 @@ private fun SalesFilters(f: Params, lists: SalesPage?, showDistributor: Boolean,
 }
 
 // ---------------------------------------------------------------------
-// تفاصيل عملية البيع: إيصال بحافة مسننة، ثم الكروت المباعة
+// تفاصيل عملية البيع: ملخصها، ثم الكروت المباعة
 // ---------------------------------------------------------------------
-
-/** شكل الإيصال: زوايا علوية مستديرة وحافة سفلية مسننة */
-private class ReceiptShape(private val tooth: Dp = 9.dp, private val radius: Dp = 26.dp) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val t = with(density) { tooth.toPx() }
-        val r = with(density) { radius.toPx() }
-        val n = max(1, (size.width / (t * 2.2f)).roundToInt())
-        val step = size.width / n
-        val path = Path().apply {
-            moveTo(0f, r)
-            quadraticTo(0f, 0f, r, 0f)
-            lineTo(size.width - r, 0f)
-            quadraticTo(size.width, 0f, size.width, r)
-            lineTo(size.width, size.height - t)
-            var x = size.width
-            repeat(n) {
-                lineTo(x - step / 2, size.height)
-                lineTo(x - step, size.height - t)
-                x -= step
-            }
-            close()
-        }
-        return Outline.Generic(path)
-    }
-
-    override fun equals(other: Any?) = other is ReceiptShape && other.tooth == tooth && other.radius == radius
-    override fun hashCode() = tooth.hashCode() * 31 + radius.hashCode()
-}
 
 @Composable
 fun SaleScreen(id: Long) {
@@ -376,7 +330,7 @@ fun SaleScreen(id: Long) {
     }.trimEnd()
 
     Screen(
-        "عملية #$id",
+        "عملية ${Fmt.id(id)}",
         subtitle = load.data?.sale?.let { Fmt.dateTime(it.createdAt) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
     ) {
@@ -384,12 +338,12 @@ fun SaleScreen(id: Long) {
             val sale = d.sale
             item(key = "receipt") { Receipt(sale, currency) }
             item(key = "acts") {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val dist = sale.distributorId
                     if (dist != null && s.can("distributors.view")) ActionChip(sale.distributor ?: "الموزع", Lucide.Store, { nav.navigate(DistributorR(dist)) }, tint = c.violet)
                     if (d.cards.isNotEmpty()) {
                         // كصفحة البيع في الموقع: طباعة كروت العملية وتصديرها
-                        if (s.can("cards.print")) ActionChip("طباعة", Lucide.Printer, { nav.navigate(PrintR(sale = id, title = "كروت العملية #$id")) }, tint = c.primary)
+                        if (s.can("cards.print")) ActionChip("طباعة", Lucide.Printer, { nav.navigate(PrintR(sale = id, title = "كروت العملية ${Fmt.id(id)}")) }, tint = c.primary)
                         if (s.can("cards.export")) ActionChip("تصدير", Lucide.Download, { exporting = true }, tint = c.success, enabled = !exporter.busy)
                         ActionChip("نسخ الكروت", Lucide.ClipboardCopy, { copy(text(sale, d.cards)) }, tint = c.primary)
                         ActionChip("حفظ كملف نصي", Lucide.FileText, {
@@ -419,46 +373,36 @@ fun SaleScreen(id: Long) {
     }
 }
 
+/** ملخص العملية: الباقة والمبلغ والحالة، وتحت الخط تفاصيلها */
 @Composable
 private fun Receipt(sale: SaleRow, currency: String) {
     val c = Theme.c
-    val color = hex(sale.color)
-    val shape = remember { ReceiptShape() }
+    val color = hex(sale.color, c.primary)
     val cancelled = sale.status == "cancelled"
     val unpaid = (sale.total - sale.paid).coerceAtLeast(0.0)
-    val perforation = c.strokeStrong
-    Column(Modifier.fillMaxWidth().clip(shape).background(c.surface).border(1.dp, c.stroke, shape)) {
-        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(color.copy(alpha = 0.30f), Color.Transparent)))) {
-            Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).clip(CircleShape).background(color))
-                    Spacer(Modifier.width(8.dp))
-                    Text(sale.category, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    Fmt.money(sale.total, currency),
-                    style = Theme.t.display.copy(fontSize = 34.sp, lineHeight = 40.sp, textDecoration = if (cancelled) TextDecoration.LineThrough else null),
-                    color = if (cancelled) c.textDim else c.text, maxLines = 1,
-                )
-                Spacer(Modifier.height(8.dp))
-                Tag(if (cancelled) "ملغاة" else "مكتملة", if (cancelled) c.danger else c.success, icon = if (cancelled) Lucide.CircleX else Lucide.CircleCheck)
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 21.dp, end = 21.dp, top = 18.dp, bottom = 20.dp), tint = color) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(color, size = 9.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(sale.category, style = Theme.t.body, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.height(4.dp))
+            FitText(Fmt.money(sale.total, currency), Theme.t.hero.copy(textDecoration = if (cancelled) TextDecoration.LineThrough else null), if (cancelled) c.textDim else c.text)
+            Spacer(Modifier.height(8.dp))
+            Tag(if (cancelled) "ملغاة" else "مكتملة", if (cancelled) c.danger else c.success, icon = if (cancelled) Lucide.CircleX else Lucide.CircleCheck)
         }
-        Box(
-            Modifier.fillMaxWidth().height(1.dp).drawBehind {
-                val inset = 20.dp.toPx()
-                drawLine(perforation, Offset(inset, 0f), Offset(size.width - inset, 0f), strokeWidth = 1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx())))
-            },
-        )
-        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Spacer(Modifier.height(16.dp))
+        Hairline()
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Line("النوع", saleType(sale.type))
             sale.distributor?.let { Line("الموزع", it) }
             sale.customer?.takeIf { it.isNotBlank() }?.let { Line("الزبون", it) }
             Line("الكمية", Fmt.int(sale.quantity))
             Line("سعر الوحدة", Fmt.money(sale.unitPrice, currency))
             if (sale.discount > 0) {
-                Line("الخصم", "${Fmt.num(sale.discount)}%")
+                Line("الخصم", Fmt.percent(sale.discount))
                 Line("بعد الخصم", Fmt.money(net(sale.unitPrice, sale.discount), currency))
             }
             Line("المدفوع", Fmt.money(sale.paid, currency), c.success)

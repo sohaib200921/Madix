@@ -1,8 +1,6 @@
 package com.madixnexus.desktop.ui.screens.sales
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,15 +32,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
-import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.data.DistStats
 import com.madixnexus.desktop.data.Distributor
 import com.madixnexus.desktop.data.DistributorDetail
@@ -51,6 +50,7 @@ import com.madixnexus.desktop.data.DistributorRow
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.QtyRow
 import com.madixnexus.desktop.data.StatementRow
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Act
@@ -58,13 +58,17 @@ import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.ActionChip
 import com.madixnexus.desktop.ui.components.ActionGrid
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
-import com.madixnexus.desktop.ui.components.Constellation
 import com.madixnexus.desktop.ui.components.EmptyState
+import com.madixnexus.desktop.ui.components.ExportSheet
+import com.madixnexus.desktop.ui.components.Faded
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FitText
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Grid
+import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Meter
@@ -79,7 +83,9 @@ import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.rememberExporter
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.DistributorFormR
 import com.madixnexus.desktop.ui.nav.DistributorR
@@ -90,10 +96,10 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.admin.Avatar
 import com.madixnexus.desktop.ui.screens.cards.NotesCard
 import com.madixnexus.desktop.ui.screens.cards.Panel
-import com.madixnexus.desktop.ui.screens.subs.digitsOnly
-import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.hex
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
 // ---------------------------------------------------------------------
@@ -116,7 +122,7 @@ fun DistributorsScreen() {
         "الموزعون",
         subtitle = load.data?.items?.size?.takeIf { it > 0 }?.let { "${Fmt.int(it)} موزع" },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(DistributorFormR()) }, tint = c.primary) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(DistributorFormR()) }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 5, skeletonHeight = 80.dp) { d ->
             if (d.items.isNotEmpty()) item(key = "owed") { Owed(d.items, currency) }
@@ -141,12 +147,12 @@ private fun Owed(items: List<DistributorRow>, currency: String) {
             Column(Modifier.weight(1f)) {
                 Text("مستحق على الموزعين", style = Theme.t.label, color = c.textDim)
                 Spacer(Modifier.height(4.dp))
-                Text(Fmt.money(owed, currency), style = Theme.t.display, color = if (owed > 0) c.violet else c.text, maxLines = 1)
+                FitText(Fmt.money(owed, currency), Theme.t.display, if (owed > 0) c.violet else c.text)
             }
-            IconOrb(Lucide.HandCoins, c.violet, size = 52.dp, iconSize = 24.dp)
+            IconOrb(Lucide.HandCoins, c.violet, size = 52.dp)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Chips {
             Tag("${Fmt.int(debtors)} عليهم مستحقات", c.violet, icon = Lucide.Users)
             if (credit > 0.004) Tag("لهم ${Fmt.money(credit, currency)}", c.success, icon = Lucide.Wallet)
             Tag("${Fmt.int(items.sumOf { it.sold })} كرت", c.info, icon = Lucide.Ticket)
@@ -157,7 +163,7 @@ private fun Owed(items: List<DistributorRow>, currency: String) {
 @Composable
 private fun DistributorCard(row: DistributorRow, currency: String, onClick: () -> Unit) {
     val c = Theme.c
-    Glass(Modifier.fillMaxWidth().alpha(if (row.active) 1f else 0.6f), onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
+    Glass(Modifier.fillMaxWidth().alpha(if (row.active) 1f else Faded), onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(row.name)
             Spacer(Modifier.width(12.dp))
@@ -170,7 +176,7 @@ private fun DistributorCard(row: DistributorRow, currency: String, onClick: () -
                     }
                 }
                 Text(
-                    listOfNotNull(row.area, row.phone).joinToString(" · ").ifBlank { "${Fmt.int(row.sold)} كرت" },
+                    listOfNotNull(row.area, row.phone).dots().ifBlank { "${Fmt.int(row.sold)} كرت" },
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -200,20 +206,21 @@ fun DistributorScreen(id: Long) {
     val load by state
     var op by rememberSaveable { mutableStateOf<String?>(null) }
     var allRows by rememberSaveable { mutableStateOf(false) }
+    val exporter = rememberExporter()
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
         load.data?.distributor?.name ?: "الموزع",
         subtitle = load.data?.distributor?.area,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(DistributorFormR(id)) }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(DistributorFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 180.dp) { d ->
             val dist = d.distributor
-            item(key = "hero") { Hero(dist, currency) }
+            item(key = "hero") { Account(dist, currency) }
             dist.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                 item(key = "contact") {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ActionChip("اتصال", Lucide.Phone, { Launch.dial(ctx, phone) }, tint = c.success)
                         ActionChip("رسالة", Lucide.MessageSquare, { Launch.sms(ctx, phone) }, tint = c.info)
                     }
@@ -239,7 +246,11 @@ fun DistributorScreen(id: Long) {
             }
             dist.notes?.takeIf { it.isNotBlank() }?.let { notes -> item(key = "notes") { NotesCard(notes) } }
             if (d.statement.isNotEmpty()) {
-                item(key = "st-title") { SectionTitle("كشف الحساب") }
+                item(key = "st-title") {
+                    SectionTitle("كشف الحساب") {
+                        if (d.can.export) ActionChip("تصدير", Lucide.Download, { op = "export" }, tint = c.success, enabled = !exporter.busy)
+                    }
+                }
                 val shown = if (allRows) d.statement else d.statement.take(8)
                 itemsIndexed(shown, key = { i, _ -> "st$i" }) { _, row ->
                     StatementItem(row, currency, onOpen = if ((row.type == "sale" || row.type == "sale_paid") && s.can("sales.view")) ({ nav.navigate(SaleR(row.ref)) }) else null)
@@ -259,67 +270,44 @@ fun DistributorScreen(id: Long) {
         "payment" -> PaymentSheet(d, currency, run.busy != null, run::err, { op = null }) { amount, method, notes ->
             run.run(key = "payment", onDone = { op = null; loader.refresh(silent = true) }) { app.repo.distributorPayment(id, amount, method, notes) }
         }
-        "delete" -> Confirm("حذف ${d.distributor.name}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
+        "export" -> ExportSheet("كشف حساب ${Fmt.iso(d.distributor.name)}", { op = null }) { csv ->
+            op = null
+            exporter.export("distributors/$id/statement", emptyMap(), csv)
+        }
+        "delete" -> Confirm("حذف ${Fmt.iso(d.distributor.name)}؟", confirm = "حذف", danger = true, onDismiss = { op = null }) {
             op = null
             run.run(key = "delete", onDone = { nav.popBackStack() }) { app.repo.distributorDelete(id) }
         }
     }
 }
 
+/** الموزع: اسمه ومنطقته، وما عليه أو له رقماً كبيراً، ثم شروطه */
 @Composable
-private fun Hero(d: Distributor, currency: String) {
-    val shape = RoundedCornerShape(26.dp)
+private fun Account(d: Distributor, currency: String) {
+    val c = Theme.c
     val owes = d.balance > 0.004
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF312E81), Color(0xFF6D28D9), Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
-    ) {
-        Constellation(Modifier.matchParentSize(), color = Color.White, accent = Brand.Ice, count = 14, seed = d.id.toInt(), intensity = 0.45f)
-        Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.Store, null, tint = Color.White, modifier = Modifier.size(24.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(d.name, style = Theme.t.title, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(d.area, d.address).joinToString(" · ").ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.caption, color = Color.White.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-            Spacer(Modifier.height(20.dp))
-            Text(
-                when {
-                    owes -> "عليه"
-                    d.balance < -0.004 -> "له"
-                    else -> "الرصيد"
-                },
-                style = Theme.t.label, color = Color.White.copy(alpha = 0.8f),
-            )
-            Text(
-                if (owes || d.balance < -0.004) Fmt.money(abs(d.balance), currency) else "مسدّد",
-                style = Theme.t.display.copy(fontSize = 32.sp, lineHeight = 38.sp), color = Color.White, maxLines = 1,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (d.discountPercent > 0) HeroPill("خصم ${Fmt.num(d.discountPercent)}%", Lucide.Percent)
-                HeroPill(if (d.isActive) "نشط" else "موقوف", if (d.isActive) Lucide.CircleCheck else Lucide.Pause)
+    val credit = d.balance < -0.004
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(Lucide.Store, c.primary, size = 52.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(d.name, style = Theme.t.title, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(d.area, d.address).dots().ifBlank { Fmt.date(d.createdAt) }, style = Theme.t.label, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-    }
-}
-
-@Composable
-private fun HeroPill(text: String, icon: ImageVector) {
-    Row(
-        Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(12.dp))
-        Spacer(Modifier.width(5.dp))
-        Text(text, style = Theme.t.label, color = Color.White)
+        Spacer(Modifier.height(16.dp))
+        Text(if (owes) "عليه" else if (credit) "له" else "الرصيد", style = Theme.t.body, color = c.textDim)
+        FitText(if (owes || credit) Fmt.money(abs(d.balance), currency) else "مسدّد", Theme.t.hero, if (owes) c.violet else if (credit) c.success else c.text)
+        Spacer(Modifier.height(12.dp))
+        Chips {
+            Tag(if (d.isActive) "نشط" else "موقوف", if (d.isActive) c.success else c.textFaint, icon = if (d.isActive) Lucide.CircleCheck else Lucide.Pause)
+            if (d.discountPercent > 0) Tag("خصم ${Fmt.percent(d.discountPercent)}", c.info, icon = Lucide.Percent)
+            when {
+                d.commissionOff -> Tag("بلا عمولة", c.textFaint, icon = Lucide.BadgePercent)
+                (d.targetCards ?: 0) > 0 -> Tag("الهدف ${Fmt.int(d.targetCards)} كرت", c.warning, icon = Lucide.Target)
+            }
+        }
     }
 }
 
@@ -332,7 +320,7 @@ private fun Stats(st: DistStats, currency: String) {
         Triple(Lucide.Receipt, "العمليات", Fmt.int(st.ops)) to c.accent,
         Triple(Lucide.Banknote, "المدفوع", Fmt.money(st.paid, currency)) to c.success,
     )
-    Grid(tiles, columns = 2) { (t, tint), m -> StatTile(t.first, t.second, t.third, tint, m) }
+    Grid(tiles, even = true) { (t, tint), m -> StatTile(t.first, t.second, t.third, tint, m) }
 }
 
 /** حصة كل باقة من مبيعات الموزع بأشرطة ملونة */
@@ -391,15 +379,16 @@ private fun StatementItem(row: StatementRow, currency: String, onOpen: (() -> Un
     val (icon, tint) = when (row.type) {
         "sale" -> Lucide.ShoppingCart to c.primary
         "payment", "sale_paid" -> Lucide.Banknote to c.success
+        "commission" -> Lucide.BadgePercent to c.warning
         "cancel", "sale_cancel" -> Lucide.Undo2 to c.danger
         else -> Lucide.Receipt to c.textDim
     }
     Glass(Modifier.fillMaxWidth(), onClick = onOpen, shape = RoundedCornerShape(18.dp), padding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 36.dp, iconSize = 17.dp)
+            IconOrb(icon, tint, size = 36.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(row.description, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(row.description, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(Fmt.dateTime(row.date), style = Theme.t.caption, color = c.textFaint)
             }
             Spacer(Modifier.width(10.dp))
@@ -422,8 +411,8 @@ private fun PaymentSheet(d: DistributorDetail, currency: String, busy: Boolean, 
     var method by rememberSaveable { mutableStateOf(d.methods.firstOrNull()?.key ?: "cash") }
     var notes by rememberSaveable { mutableStateOf("") }
     val value = Fmt.toDouble(amount) ?: 0.0
-    Sheet("دفعة من ${d.distributor.name}", onDismiss) {
-        Field(amount, { amount = digitsOnly(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
+    Sheet("دفعة من ${Fmt.iso(d.distributor.name)}", onDismiss) {
+        Field(amount, { amount = amountInput(it) }, "المبلغ", icon = Lucide.Coins, keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"))
         if (d.methods.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             ChoiceRow("طريقة الدفع", d.methods.map { it.key }, method, { k -> d.methods.firstOrNull { it.key == k }?.label ?: k }, { method = it })
@@ -451,11 +440,32 @@ class DistributorFormModel : ViewModel() {
     var address by mutableStateOf("")
     var areaId by mutableStateOf<Long?>(null)
     var discount by mutableStateOf("0")
+    var target by mutableStateOf("")
+    var commissionOff by mutableStateOf(false)
     var active by mutableStateOf(true)
     var notes by mutableStateOf("")
+
+    fun fill(x: Distributor) {
+        name = x.name
+        phone = x.phone.orEmpty()
+        address = x.address.orEmpty()
+        areaId = x.areaId
+        discount = Fmt.plain(x.discountPercent)
+        target = x.targetCards?.toString().orEmpty()
+        commissionOff = x.commissionOff
+        active = x.isActive
+        notes = x.notes.orEmpty()
+    }
+
+    /** الهدف والإعفاء من العمولة يُرسلان لخادم يعرضهما فقط: إرسالهما ناقصين يمسح المحفوظ */
+    fun body(commission: Boolean): Map<String, Any?> = mapOf(
+        "name" to name.trim(), "phone" to phone.trim(), "address" to address.trim(), "area_id" to areaId,
+        "discount_percent" to discount.ifBlank { "0" }, "is_active" to active, "notes" to notes.trim(),
+    ) + if (commission) mapOf("target_cards" to target, "commission_off" to commissionOff) else emptyMap()
 }
 
-private data class DistForm(val distributor: Distributor?, val areas: List<IdName>)
+/** [defaultTarget] فارغ من خادم لا يعرض هدف الموزع */
+private data class DistForm(val distributor: Distributor?, val areas: List<IdName>, val defaultTarget: Int?)
 
 @Composable
 fun DistributorFormScreen(id: Long?) {
@@ -464,7 +474,8 @@ fun DistributorFormScreen(id: Long?) {
     val run = rememberRunner()
     val vm: DistributorFormModel = viewModel(key = "dist-form:$id") { DistributorFormModel() }
     val (state, loader) = rememberLoader("dist-form:$id") {
-        if (id == null) DistForm(null, app.repo.distributors().areas) else app.repo.distributor(id).let { DistForm(it.distributor, it.areas) }
+        if (id == null) app.repo.distributors().let { DistForm(null, it.areas, it.defaultTarget) }
+        else app.repo.distributor(id).let { DistForm(it.distributor, it.areas, it.defaultTarget) }
     }
     val load by state
 
@@ -472,22 +483,11 @@ fun DistributorFormScreen(id: Long?) {
         val d = load.data ?: return@LaunchedEffect
         if (vm.ready) return@LaunchedEffect
         vm.ready = true
-        d.distributor?.let { x ->
-            vm.name = x.name
-            vm.phone = x.phone.orEmpty()
-            vm.address = x.address.orEmpty()
-            vm.areaId = x.areaId
-            vm.discount = Fmt.plain(x.discountPercent)
-            vm.active = x.isActive
-            vm.notes = x.notes.orEmpty()
-        }
+        d.distributor?.let(vm::fill)
     }
 
     fun save() {
-        val body = mapOf(
-            "name" to vm.name.trim(), "phone" to vm.phone.trim(), "address" to vm.address.trim(), "area_id" to vm.areaId,
-            "discount_percent" to vm.discount.ifBlank { "0" }, "is_active" to vm.active, "notes" to vm.notes.trim(),
-        )
+        val body = vm.body(commission = load.data?.defaultTarget != null)
         run.run(key = "save", onDone = { r ->
             val newId = r.newId
             if (id == null && newId != null) nav.navigate(DistributorR(newId)) { popUpTo<DistributorFormR> { inclusive = true } } else nav.popBackStack()
@@ -517,10 +517,19 @@ fun DistributorFormScreen(id: Long?) {
             }
             item(key = "terms") {
                 Panel(Lucide.Percent, "التعامل") {
-                    Field(vm.discount, { vm.discount = digitsOnly(it, 6) }, "نسبة الخصم %", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount_percent"))
+                    Field(vm.discount, { vm.discount = amountInput(it, 6) }, "نسبة الخصم %", icon = Lucide.Percent, keyboard = KeyboardType.Decimal, ltr = true, error = run.err("discount_percent"))
                     Spacer(Modifier.height(10.dp))
                     ChoiceRow(null, listOf("0", "5", "10", "15", "20"), vm.discount, { "$it%" }, { vm.discount = it })
                     Spacer(Modifier.height(12.dp))
+                    if (d.defaultTarget != null) {
+                        Field(
+                            vm.target, { vm.target = it.latin().filter(Char::isDigit).take(7) }, "هدف الشهر (كروت)", icon = Lucide.Target, keyboard = KeyboardType.Number,
+                            ltr = true, error = run.err("target_cards"), placeholder = d.defaultTarget.takeIf { it > 0 }?.toString(), enabled = !vm.commissionOff,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        ToggleRow("بلا عمولة", vm.commissionOff, { vm.commissionOff = it }, icon = Lucide.BadgePercent)
+                        Spacer(Modifier.height(10.dp))
+                    }
                     ToggleRow("نشط", vm.active, { vm.active = it }, icon = Lucide.CircleCheck)
                 }
             }

@@ -1,7 +1,6 @@
 package com.madixnexus.desktop.ui.screens.ops
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.StockItem
@@ -47,6 +49,7 @@ import com.madixnexus.desktop.data.TaskDetail
 import com.madixnexus.desktop.data.TaskPart
 import com.madixnexus.desktop.data.TaskStats
 import com.madixnexus.desktop.data.TasksPage
+import com.madixnexus.desktop.data.VisitReport
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.PageResult
 import com.madixnexus.desktop.ui.Params
@@ -58,6 +61,7 @@ import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.ErrorState
+import com.madixnexus.desktop.ui.components.Faded
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.FilterChips
 import com.madixnexus.desktop.ui.components.Glass
@@ -66,21 +70,26 @@ import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.InfoCard
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Picker
+import com.madixnexus.desktop.ui.components.RemotePhoto
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.SectionTitle
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Skeleton
+import com.madixnexus.desktop.ui.components.StatPill
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.l
+import com.madixnexus.desktop.ui.nav.FieldR
+import com.madixnexus.desktop.ui.nav.FieldTaskR
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.nav.SubscriberR
 import com.madixnexus.desktop.ui.nav.TaskFormR
@@ -90,6 +99,8 @@ import com.madixnexus.desktop.ui.rememberPager
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 private val TaskStates = listOf("open" to "المفتوحة", "done" to "المنتهية", "cancelled" to "الملغاة", "all" to "الكل")
@@ -103,12 +114,12 @@ internal fun taskIcon(type: String): ImageVector = when (type) {
     else -> Lucide.ListTodo
 }
 
-private fun isOpen(t: Task) = t.status == "new" || t.status == "in_progress"
+internal fun isOpen(t: Task) = t.status == "new" || t.status == "in_progress"
 
 /** موعد المهمة بصيغة قريبة: اليوم، غداً، أمس، أو التاريخ */
-private fun dueText(due: String?): String {
+internal fun dueText(due: String?): String {
     val d = runCatching { LocalDate.parse(due?.take(10)) }.getOrNull() ?: return Fmt.date(due)
-    val today = LocalDate.now()
+    val today = Fmt.today()
     return when (d) {
         today -> "اليوم"
         today.plusDays(1) -> "غداً"
@@ -120,7 +131,7 @@ private fun dueText(due: String?): String {
 /** أين تُنفَّذ المهمة: البرج، الجهاز، المشترك، وصف المكان */
 private fun whereText(t: Task): String = listOfNotNull(
     t.site, t.router?.let { "جهاز $it" }, t.subscriber?.let { "المشترك $it" }, t.location,
-).filter { it.isNotBlank() }.joinToString(" · ")
+).filter { it.isNotBlank() }.dots()
 
 // ---------------------------------------------------------------------
 // قائمة المهام
@@ -140,6 +151,8 @@ fun TasksScreen() {
     val f by pager.filters.collectAsState()
     val meta = st.extra as? TasksPage
     val state = f.s("state").ifBlank { "open" }
+    val session by app.session.state.collectAsState()
+    val field by app.field.state.collectAsState()
     var filters by rememberSaveable { mutableStateOf(false) }
     RefreshOnReturn { pager.refresh(silent = true) }
 
@@ -148,8 +161,9 @@ fun TasksScreen() {
         subtitle = if (st.total > 0) "${Fmt.int(st.total)} مهمة" else null,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = TaskFilters.count { f.s(it).isNotBlank() })
-            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(TaskFormR()) }, tint = c.primary)
+            if (canField(session)) RoundIcon(Lucide.MapPinCheck, { nav.navigate(FieldR) }, badge = field.visits.size, label = "الفني الميداني")
+            RoundIcon(Lucide.SlidersHorizontal, { filters = true }, badge = TaskFilters.count { f.s(it).isNotBlank() }, label = "تصفية")
+            if (meta?.can?.manage == true) RoundIcon(Lucide.Plus, { nav.navigate(TaskFormR()) }, tint = c.primary, label = "إضافة")
         },
         spacing = 0.dp,
     ) {
@@ -180,69 +194,43 @@ private fun TaskStatsRow(st: TaskStats, state: String, modifier: Modifier, onPic
     }
 }
 
+/** [pending] زيارات لها على هذا الجهاز لم تصل الخادم */
 @Composable
-private fun StatPill(icon: ImageVector, value: String, label: String, tint: Color, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.c
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier
-            .clip(shape)
-            .background(c.surface)
-            .background(tint.copy(alpha = if (on) 0.20f else if (c.dark) 0.08f else 0.06f))
-            .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.7f) else c.stroke, shape)
-            .pressable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-    ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.height(8.dp))
-        Text(value, style = Theme.t.number, color = c.text, maxLines = 1)
-        Text(label, style = Theme.t.caption, color = if (on) tint else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun TaskItem(t: Task, modifier: Modifier, onClick: () -> Unit) {
+internal fun TaskItem(t: Task, modifier: Modifier, pending: Int = 0, onClick: () -> Unit) {
     val c = Theme.c
     val status = Status.task(c, t.status)
     val open = isOpen(t)
-    val accent = when {
-        !open -> Color.Transparent
-        t.priority == "urgent" -> c.danger
-        t.priority == "high" -> c.warning
-        else -> Color.Transparent
-    }
     val where = whereText(t)
     Glass(
-        modifier.fillMaxWidth().alpha(if (t.status == "cancelled") 0.6f else 1f),
-        onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(0.dp),
+        modifier.fillMaxWidth().alpha(if (t.status == "cancelled") Faded else 1f),
+        // العاجلة المفتوحة وحدها ملوّنة: تُرى من أول نظرة، وباقي الأولويات في وسومها
+        onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp), tint = if (open && t.priority == "urgent") c.danger else null,
     ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(accent))
-            Row(Modifier.weight(1f).padding(start = 10.dp, end = 14.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
-                IconOrb(taskIcon(t.type), status.color, size = 40.dp, iconSize = 19.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Top) {
-                        Text(t.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Text("#${t.id}", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 3.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            IconOrb(taskIcon(t.type), status.color)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(t.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Text(Fmt.id(t.id), style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 3.dp))
+                }
+                if (where.isNotEmpty()) {
+                    Spacer(Modifier.height(3.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    if (where.isNotEmpty()) {
-                        Spacer(Modifier.height(3.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(where, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Spacer(Modifier.height(9.dp))
-                    Chips {
-                        Tag(status.label, status.color)
-                        if (open && t.priority != "normal") Status.priority(c, t.priority).let { Tag(it.label, it.color) }
-                        if (t.dueOn != null && t.status != "cancelled") Tag(dueText(t.dueOn), if (t.late) c.danger else c.textDim, icon = Lucide.CalendarClock)
-                        Tag(t.assignee ?: "غير مسندة", if (t.assignee != null) c.textDim else c.textFaint, icon = Lucide.UserRoundCheck)
-                        if (t.parts > 0) Tag("${Fmt.int(t.parts)} قطعة", c.textDim, icon = Lucide.Package)
-                    }
+                }
+                Spacer(Modifier.height(9.dp))
+                Chips {
+                    Tag(status.label, status.color)
+                    if (open && t.priority != "normal") Status.priority(c, t.priority).let { Tag(it.label, it.color) }
+                    if (t.dueOn != null && t.status != "cancelled") Tag(dueText(t.dueOn), if (t.late) c.danger else c.textDim, icon = Lucide.CalendarClock)
+                    Tag(t.assignee ?: "غير مسندة", if (t.assignee != null) c.textDim else c.textFaint, icon = Lucide.UserRoundCheck)
+                    if (t.parts > 0) Tag("${Fmt.int(t.parts)} قطعة", c.textDim, icon = Lucide.Package)
+                    if (pending > 0) Tag("${visitCount(pending)} بانتظار المزامنة", c.warning, icon = Lucide.CloudUpload)
                 }
             }
         }
@@ -295,7 +283,7 @@ fun TaskScreen(id: Long) {
         load.data?.task?.title ?: "المهمة",
         subtitle = load.data?.let { d -> "#${d.task.id} · " + (d.types.firstOrNull { it.key == d.task.type }?.label ?: d.task.type) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(TaskFormR(id)) }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { nav.navigate(TaskFormR(id)) }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 4, skeletonHeight = 120.dp) { d ->
             val t = d.task
@@ -309,6 +297,7 @@ fun TaskScreen(id: Long) {
                                 if (t.status == "new") Button("بدء التنفيذ", { status("in_progress") }, Modifier.weight(1f), icon = Lucide.CirclePlay, loading = run.isBusy("in_progress"))
                                 Button("إنهاء المهمة", { sheet = "done" }, Modifier.weight(1f), icon = Lucide.CircleCheck, tone = Tone.Success)
                             }
+                            if (s.has("field")) Button("تسجيل زيارة", { nav.navigate(FieldTaskR(id)) }, Modifier.fillMaxWidth(), icon = Lucide.MapPinCheck, tone = Tone.Neutral, height = 48.dp)
                             if (d.can.manage) Button("إلغاء المهمة", { confirm = "cancel" }, Modifier.fillMaxWidth(), icon = Lucide.CircleStop, tone = Tone.Danger, loading = run.isBusy("cancelled"), height = 48.dp)
                         } else {
                             Button("إعادة فتح", { status("new") }, Modifier.fillMaxWidth(), icon = Lucide.RotateCcw, tone = Tone.Neutral, loading = run.isBusy("new"))
@@ -323,7 +312,7 @@ fun TaskScreen(id: Long) {
                         "الموعد" to t.dueOn?.let { Fmt.date(it) + if (t.late) " · متأخرة" else "" },
                         "بدأت" to t.startedAt?.let { Fmt.dateTime(it) },
                         "انتهت" to t.doneAt?.let { Fmt.dateTime(it) },
-                        "أنشأها" to listOfNotNull(t.creator, Fmt.dateTime(t.createdAt)).joinToString(" · "),
+                        "أنشأها" to listOfNotNull(t.creator, Fmt.dateTime(t.createdAt)).dots(),
                     ).filter { !it.second.isNullOrBlank() },
                 )
             }
@@ -351,6 +340,10 @@ fun TaskScreen(id: Long) {
                     }
                 }
             }
+            if (d.reports.isNotEmpty()) {
+                item(key = "visits-title") { SectionTitle("الزيارات الميدانية") { Tag(Fmt.int(d.reports.size), c.primary) } }
+                item(key = "visits") { VisitReports(id, d.reports) }
+            }
             item(key = "parts-title") {
                 val cost = d.parts.sumOf { it.qty * (it.unitCost ?: 0.0) }
                 SectionTitle("القطع المصروفة") { if (cost > 0) Tag(Fmt.money(cost, currency), c.info) }
@@ -376,17 +369,17 @@ fun TaskScreen(id: Long) {
         }
     }
     giveBack?.let { p ->
-        Confirm("إرجاع ${p.name} إلى المخزون؟", "${Fmt.num(p.qty)} ${unitLabel(p.unit)}", confirm = "إرجاع", icon = Lucide.Undo2, onDismiss = { giveBack = null }) {
+        Confirm("إرجاع ${Fmt.iso(p.name)} إلى المخزون؟", "${Fmt.num(p.qty)} ${unitLabel(p.unit)}", confirm = "إرجاع", icon = Lucide.Undo2, onDismiss = { giveBack = null }) {
             giveBack = null
             run.run("return", onDone = { loader.refresh(silent = true) }) { app.repo.taskRemovePart(id, p.id) }
         }
     }
     when (confirm) {
-        "cancel" -> Confirm("إلغاء المهمة #$id؟", confirm = "إلغاء المهمة", danger = true, onDismiss = { confirm = null }) {
+        "cancel" -> Confirm("إلغاء المهمة ${Fmt.id(id)}؟", confirm = "إلغاء المهمة", danger = true, onDismiss = { confirm = null }) {
             confirm = null
             status("cancelled")
         }
-        "delete" -> Confirm("حذف المهمة #$id نهائياً؟", "القطع المصروفة لها تعود إلى المخزون.", confirm = "حذف", danger = true, onDismiss = { confirm = null }) {
+        "delete" -> Confirm("حذف المهمة ${Fmt.id(id)} نهائياً؟", "القطع المصروفة لها تعود إلى المخزون.", confirm = "حذف", danger = true, onDismiss = { confirm = null }) {
             confirm = null
             run.run("delete", onDone = { nav.popBackStack() }) { app.repo.taskDelete(id) }
         }
@@ -399,7 +392,7 @@ private fun TaskHead(t: Task) {
     val status = Status.task(c, t.status)
     Glass(Modifier.fillMaxWidth(), tint = status.color) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(taskIcon(t.type), status.color, size = 52.dp, iconSize = 24.dp)
+            IconOrb(taskIcon(t.type), status.color, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(status.label, style = Theme.t.title, color = status.color)
@@ -424,26 +417,26 @@ private fun TaskHead(t: Task) {
     }
 }
 
-/** الفنّي والمشترك والجهاز والمكان، مع الاتصال والخريطة */
+/** الفنّي (إلا إن كان صاحب الهاتف نفسه) والمشترك والجهاز والمكان، مع الاتصال والخريطة */
 @Composable
-private fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, onSubscriber: (Long) -> Unit, onRouter: (Long) -> Unit) {
+internal fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, tech: Boolean = true, onSubscriber: (Long) -> Unit, onRouter: (Long) -> Unit) {
     val c = Theme.c
     val ctx = LocalContext.current
     val techPhone = t.assigneePhone?.takeIf { it.isNotBlank() }
     val subPhone = t.subscriberPhone?.takeIf { it.isNotBlank() }
     val rows = buildList<@Composable () -> Unit> {
-        add {
+        if (tech) add {
             Party(
                 Lucide.UserRoundCheck, c.primary, "الفنّي", t.assignee ?: "غير مسندة", techPhone,
                 dim = t.assignee == null,
-                trailing = if (techPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, techPhone) }, tint = c.success, size = 38.dp) }) else null,
+                trailing = if (techPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, techPhone) }, tint = c.success, size = 38.dp, label = "اتصال") }) else null,
             )
         }
         if (t.subscriber != null) add {
             Party(
-                Lucide.User, c.violet, "المشترك", t.subscriber, listOfNotNull(t.subscriberUsername, subPhone).joinToString(" · ").ifBlank { null },
+                Lucide.User, c.violet, "المشترك", t.subscriber, listOfNotNull(t.subscriberUsername, subPhone).dots().ifBlank { null },
                 onClick = t.subscriberId?.takeIf { canSub }?.let { sid -> { onSubscriber(sid) } },
-                trailing = if (subPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, subPhone) }, tint = c.success, size = 38.dp) }) else null,
+                trailing = if (subPhone != null) ({ RoundIcon(Lucide.Phone, { Launch.dial(ctx, subPhone) }, tint = c.success, size = 38.dp, label = "اتصال") }) else null,
             )
         }
         if (t.router != null) add {
@@ -451,14 +444,21 @@ private fun TaskPeople(t: Task, canSub: Boolean, canRouter: Boolean, onSubscribe
         }
         val lat = t.lat
         val lng = t.lng
-        if (t.site != null || !t.location.isNullOrBlank() || (lat != null && lng != null)) add {
+        val url = t.mapUrl?.takeIf { it.isNotBlank() }
+        val map: (() -> Unit)? = when {
+            lat != null && lng != null -> ({ Launch.map(ctx, lat, lng, t.site ?: t.title) })
+            url != null -> ({ Launch.web(ctx, url) })
+            else -> null
+        }
+        if (t.site != null || !t.location.isNullOrBlank() || map != null) add {
             Party(
                 Lucide.MapPin, c.accent, if (t.site != null) "البرج أو الموقع" else "المكان",
-                t.site ?: t.location ?: "على الخريطة", if (t.site != null) t.location else null,
-                trailing = if (lat != null && lng != null) ({ RoundIcon(Lucide.Map, { Launch.map(ctx, lat, lng, t.site ?: t.title) }, tint = c.accent, size = 38.dp) }) else null,
+                t.site ?: t.location?.ifBlank { null } ?: "على الخريطة", if (t.site != null) t.location else null,
+                trailing = if (map != null) ({ RoundIcon(Lucide.Map, map, tint = c.accent, size = 38.dp, label = "الخريطة") }) else null,
             )
         }
     }
+    if (rows.isEmpty()) return
     Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, row ->
             row()
@@ -486,7 +486,7 @@ private fun Party(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(icon, tint, size = 38.dp, iconSize = 18.dp)
+        IconOrb(icon, tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = Theme.t.caption, color = c.textDim)
@@ -502,6 +502,40 @@ private fun Party(
     }
 }
 
+/** ما سجّله الفنيون من الموقع: الملاحظة والقطعة والصورة، الأحدث أولاً */
+@Composable
+private fun VisitReports(task: Long, reports: List<VisitReport>) {
+    val app = LocalApp.current
+    val c = Theme.c
+    Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+        reports.forEachIndexed { i, r ->
+            if (i > 0) Hairline()
+            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconOrb(Lucide.MapPinCheck, c.accent, size = 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.by ?: "موظف محذوف", style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(Fmt.ago(r.createdAt), style = Theme.t.caption, color = c.textDim)
+                    }
+                }
+                if (r.note.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(r.note, style = Theme.t.body, color = c.text)
+                }
+                r.item?.let {
+                    Spacer(Modifier.height(10.dp))
+                    PartLine(it, "${Fmt.num(r.qty)} ${unitLabel(r.unit)}")
+                }
+                if (r.photo) {
+                    Spacer(Modifier.height(10.dp))
+                    RemotePhoto("$task/${r.id}", "visit-$task-${r.id}.jpg", Modifier.fillMaxWidth().height(180.dp)) { app.repo.fieldPhoto(task, r.id).bytes }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn: (TaskPart) -> Unit) {
     val c = Theme.c
@@ -511,16 +545,16 @@ private fun PartsCard(d: TaskDetail, open: Boolean, onGive: () -> Unit, onReturn
             Glass(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                 d.parts.forEachIndexed { i, p ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconOrb(Lucide.PackageMinus, c.info, size = 36.dp, iconSize = 17.dp)
+                        IconOrb(Lucide.PackageMinus, c.info, size = 36.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                listOfNotNull("${Fmt.num(p.qty)} ${unitLabel(p.unit)}", p.by, Fmt.ago(p.createdAt)).joinToString(" · "),
+                                listOfNotNull("${Fmt.num(p.qty)} ${unitLabel(p.unit)}", p.by, Fmt.ago(p.createdAt)).dots(),
                                 style = Theme.t.caption, color = c.textDim, maxLines = 1,
                             )
                         }
-                        if (work) RoundIcon(Lucide.Undo2, { onReturn(p) }, tint = c.textDim, size = 34.dp)
+                        if (work) RoundIcon(Lucide.Undo2, { onReturn(p) }, tint = c.textDim, size = 34.dp, label = "إرجاع القطعة")
                     }
                     if (i < d.parts.lastIndex) Hairline()
                 }
@@ -550,7 +584,7 @@ private fun HistoryCard(d: TaskDetail) {
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     Text(h.summary, style = Theme.t.body, color = c.text)
-                    Text(listOfNotNull(h.name, Fmt.ago(h.createdAt)).joinToString(" · "), style = Theme.t.caption, color = c.textDim)
+                    Text(listOfNotNull(h.name, Fmt.ago(h.createdAt)).dots(), style = Theme.t.caption, color = c.textDim)
                 }
             }
         }
@@ -573,10 +607,10 @@ private fun PartSheet(items: List<StockItem>, busy: Boolean, error: String?, onD
     var qty by rememberSaveable { mutableStateOf("1") }
     val item = picked
     Sheet("صرف من المخزون", onDismiss) {
-        Picker("الصنف", items, item, { "${it.name} · ${Fmt.num(it.quantity)} ${unitLabel(it.unit)}" }, { picked = it }, icon = Lucide.Package)
+        Picker("الصنف", items, item, { dots(it.name, "${Fmt.num(it.quantity)} ${unitLabel(it.unit)}") }, { picked = it }, icon = Lucide.Package)
         Spacer(Modifier.height(12.dp))
         Field(
-            qty, { qty = it }, "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true, error = error,
+            qty, { qty = amountInput(it) }, "الكمية", icon = Lucide.Hash, keyboard = KeyboardType.Decimal, ltr = true, error = error,
             trailing = if (item != null) ({ Text(unitLabel(item.unit), style = Theme.t.label, color = Theme.c.textDim) }) else null,
         )
         Spacer(Modifier.height(16.dp))
@@ -642,7 +676,7 @@ fun TaskFormScreen(id: Long?, router: Long? = null, site: Long? = null, subscrib
     }
 
     Screen(
-        if (id == null) "مهمة جديدة" else "تعديل المهمة #$id",
+        if (id == null) "مهمة جديدة" else "تعديل المهمة ${Fmt.id(id)}",
         bottomBar = {
             ActionBar {
                 Button(if (id == null) "إنشاء المهمة" else "حفظ", { save() }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"), enabled = filled && m != null)
@@ -705,13 +739,10 @@ private fun TypeTiles(types: List<KeyLabel>, selected: String, onSelect: (String
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             types.forEach { t ->
                 val on = t.key == selected
-                val shape = RoundedCornerShape(16.dp)
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(shape)
-                        .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                        .border(if (on) 1.5.dp else 1.dp, if (on) c.primary.copy(alpha = 0.7f) else c.stroke, shape)
+                        .choice(on, shape = RoundedCornerShape(16.dp))
                         .pressable { onSelect(t.key) }
                         .padding(vertical = 12.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

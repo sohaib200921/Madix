@@ -5,48 +5,56 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.KeyLabel
 import com.madixnexus.desktop.data.ModuleSettings
 import com.madixnexus.desktop.data.SettingField
 import com.madixnexus.desktop.ui.LocalApp
+import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.ActionChip
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
+import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideLine
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.nav.SmsSettingsR
+import com.madixnexus.desktop.ui.nav.TelegramR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
@@ -62,6 +70,11 @@ private val ModuleTitles = mapOf("cards" to "إعدادات الكروت", "subs
 class SettingsFormModel : ViewModel() {
     var ready = false
     val values = mutableStateMapOf<String, String>()
+
+    fun fill(fields: List<SettingField>) {
+        ready = true
+        fields.forEach { values[it.name] = it.value }
+    }
 }
 
 @Composable
@@ -79,6 +92,7 @@ fun OutageSettingsScreen() {
 /** شاشة إعدادات: تحمّل الحقول من الخادم وتحفظها كلها معاً (كل تبديل يُرسل 1 أو 0) */
 @Composable
 private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend () -> ModuleSettings, save: suspend (Map<String, Any?>) -> ActionResult) {
+    val app = LocalApp.current
     val c = Theme.c
     val run = rememberRunner()
     val vm: SettingsFormModel = viewModel(key = key) { SettingsFormModel() }
@@ -88,10 +102,10 @@ private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend
 
     LaunchedEffect(data) {
         val d = data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        d.all.forEach { vm.values[it.name] = it.value }
+        if (!vm.ready) vm.fill(d.all)
     }
+    // العودة من ضبط البوت أو الرسائل: يختفي تنبيه القناة، وتبقى القيم المعدّلة كما هي
+    RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
         data?.title?.ifBlank { null } ?: fallbackTitle,
@@ -99,8 +113,8 @@ private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend
         bottomBar = if (data != null) ({
             ActionBar {
                 Button("حفظ", {
-                    val body = settingsBody(data.all, vm.values)
-                    run.run(key = "save", onDone = { vm.ready = false; loader.refresh(silent = true) }) { save(body) }
+                    val body = settingsBody(data.all, vm.values, data.forms)
+                    run.run(key = "save", onDone = { loader.refresh(silent = true) { vm.fill(it.all) } }) { save(body) }
                 }, Modifier.weight(1f), icon = Lucide.Save, loading = run.isBusy("save"))
             }
         }) else null,
@@ -125,8 +139,18 @@ private fun SettingsFormScreen(key: String, fallbackTitle: String, load: suspend
             if (d.sections.isNotEmpty()) {
                 d.sections.forEach { s ->
                     item(key = "section:${s.key}") {
-                        Panel(sectionIcon(s.icon), s.title) {
+                        Panel(sectionIcon(s.icon), s.title, trailing = s.badge?.let { b -> { Tag(b.text, if (b.on) c.success else c.textFaint) } }) {
                             SettingFields(s.fields, vm.values, { k, v -> vm.values[k] = v }, run::err)
+                            s.test?.let { path ->
+                                // الرسالة التجريبية تتبع تبديل القسم الأول، وتُرسل بالقيم الظاهرة قبل حفظها
+                                val master = s.fields.firstOrNull { it.type == "bool" && it.showWhen == null }
+                                AnimatedVisibility(master == null || vm.values[master.name] == "1", enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                                    Button(
+                                        "رسالة تجريبية", { run.run(key = "test:${s.key}") { app.repo.act(path, settingsBody(s.fields, vm.values)) } },
+                                        Modifier.padding(top = 14.dp).fillMaxWidth(), icon = Lucide.Send, tone = Tone.Neutral, loading = run.isBusy("test:${s.key}"), height = 46.dp,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -157,9 +181,34 @@ internal fun sectionIcon(name: String): ImageVector = when (name) {
     else -> Lucide.SlidersHorizontal
 }
 
-/** القيم كما يرسلها نموذج الموقع: كل الحقول، والأرقام بلا مسافات */
-internal fun settingsBody(fields: List<SettingField>, values: Map<String, String>): Map<String, Any?> =
-    fields.associate { f -> f.name to (values[f.name] ?: f.value).let { if (f.type == "int" || f.type == "decimal") it.trim() else it } }
+/** القيم كما يرسلها نموذج الموقع: كل الحقول، والأرقام بلا مسافات، وأسماء النماذج الفرعية [forms] بقيمة 1 */
+internal fun settingsBody(fields: List<SettingField>, values: Map<String, String>, forms: List<String> = emptyList()): Map<String, Any?> =
+    fields.associate { f -> f.name to (values[f.name] ?: f.value).let { if (f.type == "int" || f.type == "decimal") it.trim() else it } } + forms.associateWith { "1" }
+
+/** عدد التبديلات فوق الحقل، أو null إن كان أحدها مطفأً فلا يظهر (التبديل نفسه قد يتبع تبديلاً آخر) */
+internal fun settingDepth(f: SettingField, fields: List<SettingField>, values: Map<String, String>): Int? {
+    var depth = 0
+    var at: SettingField? = f
+    while (true) {
+        val parent = at?.showWhen ?: return depth
+        if (values[parent] != "1" || depth > fields.size) return null
+        depth++
+        at = fields.firstOrNull { it.name == parent }
+    }
+}
+
+/** رقمان متتاليان بتسميتين قصيرتين ومن المستوى نفسه يتشاركان سطراً واحداً */
+internal fun settingRows(fields: List<SettingField>): List<List<SettingField>> {
+    fun short(f: SettingField) = (f.type == "int" || f.type == "decimal") && f.label.length <= 18 && f.warn == null
+    val out = ArrayList<List<SettingField>>()
+    var i = 0
+    while (i < fields.size) {
+        val a = fields[i]
+        val b = fields.getOrNull(i + 1)
+        if (b != null && short(a) && short(b) && a.showWhen == b.showWhen) { out += listOf(a, b); i += 2 } else { out += listOf(a); i++ }
+    }
+    return out
+}
 
 /**
  * حقول الإعدادات بترتيب الخادم. الحقل التابع لتبديل (when) يظهر تحته بخط جانبي حين يكون التبديل مفعّلاً،
@@ -168,19 +217,25 @@ internal fun settingsBody(fields: List<SettingField>, values: Map<String, String
 @Composable
 internal fun SettingFields(fields: List<SettingField>, values: Map<String, String>, onChange: (String, String) -> Unit, error: (String) -> String?) {
     val c = Theme.c
+    val rows = remember(fields) { settingRows(fields) }
     Column {
-        fields.forEachIndexed { i, f ->
-            val parent = f.showWhen
-            AnimatedVisibility(parent == null || values[parent] == "1", enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                Column(Modifier.padding(top = if (i == 0) 0.dp else 12.dp)) {
-                    if (parent == null) {
-                        SettingItem(f, values[f.name] ?: f.value, { onChange(f.name, it) }, error(f.name))
-                    } else {
-                        Row(Modifier.height(IntrinsicSize.Min)) {
-                            Box(Modifier.width(2.dp).fillMaxHeight().clip(RoundedCornerShape(1.dp)).background(c.primary.copy(alpha = 0.35f)))
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) { SettingItem(f, values[f.name] ?: f.value, { onChange(f.name, it) }, error(f.name)) }
-                        }
+        // مستوى الصف الظاهر قبل هذا: خطه الجانبي يمتد إلى الذي يليه في المستوى نفسه
+        var above = 0
+        rows.forEachIndexed { i, row ->
+            val depth = settingDepth(row.first(), fields, values)
+            // عند الإخفاء يبقى الحقل بمكانه حتى تنتهي الحركة
+            var last by remember(row.first().name) { mutableIntStateOf(depth ?: 0) }
+            if (depth != null) SideEffect { last = depth }
+            val before = above
+            if (depth != null) above = depth
+            AnimatedVisibility(depth != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                val lines = depth ?: last
+                val gap = if (i == 0) 0.dp else 12.dp
+                val sides = (0 until lines).fold(Modifier as Modifier) { m, n -> m.sideLine(c.primary.copy(alpha = 0.3f), 2.dp, at = 14.dp * n, top = if (n < before) 0.dp else gap) }
+                Row(sides.padding(start = 14.dp * lines)) {
+                    row.forEachIndexed { n, f ->
+                        if (n > 0) Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f).padding(top = gap)) { SettingItem(f, values[f.name] ?: f.value, { onChange(f.name, it) }, error(f.name)) }
                     }
                 }
             }
@@ -196,13 +251,28 @@ private fun SettingItem(f: SettingField, value: String, onChange: (String) -> Un
     } else {
         SettingInput(f, value, onChange, error)
     }
+    f.warn?.takeIf { it.isNotBlank() }?.let { ChannelWarn(it, f.open) }
+}
+
+/** قناة إرسال لم تُضبط بعد، ولمسها يفتح صفحة ضبطها */
+@Composable
+private fun ChannelWarn(text: String, open: String?) {
+    val c = Theme.c
+    val nav = LocalNav.current
+    val route: Any? = when (open) {
+        "telegram" -> TelegramR
+        "sms" -> SmsSettingsR
+        else -> null
+    }
+    Spacer(Modifier.height(8.dp))
+    ActionChip(text, Lucide.TriangleAlert, { route?.let { nav.navigate(it) } }, tint = c.warning, enabled = route != null)
 }
 
 /** حقل واحد حسب نوعه: رقم صحيح أو عشري بحدوده، اختيار، أو نص بطوله الأقصى */
 @Composable
 internal fun SettingInput(f: SettingField, value: String, onChange: (String) -> Unit, error: String?) {
     val c = Theme.c
-    val suffix: (@Composable () -> Unit)? = if (f.suffix.isNotBlank()) ({ Text(f.suffix, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(horizontal = 6.dp)) }) else null
+    val suffix: (@Composable () -> Unit)? = if (f.suffix.isNotBlank()) ({ Text(Fmt.unit(f.suffix), style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(horizontal = 6.dp)) }) else null
     when (f.type) {
         "select" -> {
             val selected = f.choices.firstOrNull { it.key == value }
@@ -216,36 +286,23 @@ internal fun SettingInput(f: SettingField, value: String, onChange: (String) -> 
             }
         }
         "int" -> Field(
-            value, { v -> onChange(latin(v).filter { it in '0'..'9' }.take(digits(f.max))) }, f.label,
+            value, { v -> onChange(v.latin().filter { it in '0'..'9' }.take(digits(f.max))) }, f.label,
             keyboard = KeyboardType.Number, ltr = true, error = error, trailing = suffix,
         )
         "decimal" -> Field(
             value, { v -> onChange(decimal(v, digits(f.max))) }, f.label,
             keyboard = KeyboardType.Decimal, ltr = true, error = error, trailing = suffix,
         )
-        else -> Field(value, { onChange(it.take(f.max ?: 64)) }, f.label, ltr = f.ltr, error = error, trailing = suffix)
+        else -> Field(value, { onChange(it.take(f.max ?: 64)) }, f.label, ltr = f.ltr, error = error, trailing = suffix, placeholder = f.placeholder.ifBlank { null })
     }
 }
 
 /** عدد خانات الجزء الصحيح المسموح بها لحدّ أعلى */
 private fun digits(max: Int?): Int = (max?.toString()?.length ?: 6).coerceIn(1, 9)
 
-/** الأرقام العربية والفاصلة العربية إلى صيغة الخادم */
-private fun latin(raw: String): String = raw.map { ch ->
-    when (ch) {
-        in '٠'..'٩' -> '0' + (ch - '٠')
-        in '۰'..'۹' -> '0' + (ch - '۰')
-        '٫', ',' -> '.'
-        else -> ch
-    }
-}.joinToString("")
-
 /** رقم عشري: أرقام وفاصلة واحدة ورقمان بعدها على الأكثر */
-private fun decimal(raw: String, digits: Int): String {
-    val clean = latin(raw).filter { it in '0'..'9' || it == '.' }
+internal fun decimal(raw: String, digits: Int): String {
+    val clean = amountInput(raw, 32)
     val dot = clean.indexOf('.')
-    if (dot < 0) return clean.take(digits)
-    val whole = clean.substring(0, dot).take(digits)
-    val frac = clean.substring(dot + 1).replace(".", "").take(2)
-    return "$whole.$frac"
+    return if (dot < 0) clean.take(digits) else clean.take(dot).take(digits) + clean.drop(dot).take(3)
 }

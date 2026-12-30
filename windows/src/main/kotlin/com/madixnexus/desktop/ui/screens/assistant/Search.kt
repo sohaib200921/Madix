@@ -3,8 +3,6 @@ package com.madixnexus.desktop.ui.screens.assistant
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,6 +65,7 @@ import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.routeFor
@@ -299,9 +298,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusR
         modifier
             .fillMaxWidth()
             .height(58.dp)
-            .clip(shape)
-            .background(c.surfaceHigh)
-            .border(if (focused) 1.5.dp else 1.dp, if (focused) c.primary else c.stroke, shape)
+            .well(shape, if (focused) c.primary else c.stroke, if (focused) 1.5.dp else 1.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -328,7 +325,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, focus: FocusR
             Box(
                 Modifier.padding(start = 6.dp).size(30.dp).clip(CircleShape).pressable(haptic = false) { onChange("") },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Lucide.X, null, tint = c.textFaint, modifier = Modifier.size(17.dp)) }
+            ) { Icon(Lucide.X, null, tint = c.textFaint, modifier = Modifier.size(18.dp)) }
         }
     }
 }
@@ -356,18 +353,12 @@ private fun RecentRow(text: String, modifier: Modifier, onFill: () -> Unit, onCl
 @Composable
 private fun QuickTile(label: String, icon: ImageVector, tint: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Row(
-        modifier
-            .clip(TileShape)
-            .background(c.surface)
-            .border(1.dp, c.stroke, TileShape)
-            .pressable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconOrb(icon, tint, size = 36.dp, iconSize = 17.dp)
-        Spacer(Modifier.width(10.dp))
-        Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Glass(modifier, onClick = onClick, shape = TileShape, padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(icon, tint, size = 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = Theme.t.label, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -377,7 +368,7 @@ private fun ResultRow(item: SearchItem, term: String, modifier: Modifier, onClic
     val tint = kindColor(c, item.type)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = TileShape, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(kindIcon(item.type), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(kindIcon(item.type), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(highlight(item.title, term, tint), style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)

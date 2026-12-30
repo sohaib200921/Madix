@@ -31,11 +31,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.LinkDetail
 import com.madixnexus.desktop.data.LinkDiscovery
 import com.madixnexus.desktop.data.LinkOptions
@@ -43,21 +43,24 @@ import com.madixnexus.desktop.data.LinkRow
 import com.madixnexus.desktop.data.LinksList
 import com.madixnexus.desktop.data.PickItem
 import com.madixnexus.desktop.data.PickRouter
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChartSeries
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldPair
+import com.madixnexus.desktop.ui.components.FoldedRows
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.InfoRow
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.NoticeKind
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
@@ -70,9 +73,12 @@ import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.StatusStyle
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -89,6 +95,7 @@ import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.map
 
 // ---------------------------------------------------------------------
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.
@@ -105,9 +112,6 @@ private fun pct(v: Double?): String = if (v == null) "—" else Fmt.ltr(trimNum(
 private fun linkStyle(l: LinkRow): StatusStyle = if (!l.active) StatusStyle("موقوف", Theme.c.textFaint) else Status.link(Theme.c, l.state)
 
 @Composable
-private fun wideLinks(min: Dp = 900.dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
-
-@Composable
 fun LinksScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
@@ -118,8 +122,8 @@ fun LinksScreen() {
     val load by state
     var settings by remember { mutableStateOf(false) }
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
-    val columns = if (wideLinks()) 2 else 1
+    Every(60_000) { loader.tick() }
+    val columns = if (pageWiderThan(900.dp)) 2 else 1
 
     Screen(
         "جودة الروابط", refreshing = load.refreshing, onRefresh = { loader.refresh() },
@@ -129,7 +133,7 @@ fun LinksScreen() {
         },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 150.dp) { d ->
-            item(key = "stats") { LinksStats(d, if (wideLinks(720.dp)) 4 else 2) }
+            item(key = "stats") { LinksStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
             if (d.items.isEmpty()) {
                 item(key = "empty") {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -163,11 +167,7 @@ private fun LinksStats(d: LinksList, columns: Int) {
         { m -> StatTile(Lucide.TriangleAlert, "متراجعة", Fmt.int(n.degraded), if (n.degraded > 0) c.danger else c.textDim, m) },
         { m -> StatTile(Lucide.CircleHelp, "بلا قراءة", Fmt.int(n.unknown), c.textDim, m) },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 @Composable
@@ -183,13 +183,13 @@ private fun LinkCard(l: LinkRow, modifier: Modifier, onClick: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    listOfNotNull(l.router?.takeIf { it.isNotBlank() }, l.address.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).joinToString(" · "),
+                    listOfNotNull(l.router?.takeIf { it.isNotBlank() }, l.address.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) }).dots(),
                     style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 l.site?.takeIf { it.isNotBlank() }?.let { site ->
                     Spacer(Modifier.height(6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.RadioTower, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.RadioTower, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(site, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -229,6 +229,9 @@ private fun Reading(label: String, value: String, modifier: Modifier, color: Col
 }
 
 @Composable
+private fun UnitText(text: String) = Text(Fmt.ltr(text), style = Theme.t.caption, color = Theme.c.textFaint, maxLines = 1)
+
+@Composable
 private fun LinksSettingsSheet(d: LinksList, manage: Boolean, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val app = LocalApp.current
     val nav = LocalNav.current
@@ -244,9 +247,9 @@ private fun LinksSettingsSheet(d: LinksList, manage: Boolean, onDismiss: () -> U
     var back by remember { mutableStateOf(st.alertBack) }
     Sheet("الحدود والتنبيه", onDismiss = onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            Field(signal, { signal = it.take(5) }, "أضعف إشارة (dBm)", Modifier.weight(1f), ltr = true, enabled = manage, error = run.err("signal_min"))
-            Field(ping, { ping = it.take(5) }, "أعلى ping (ms)", Modifier.weight(1f), ltr = true, enabled = manage, error = run.err("ping_max"))
-            Field(loss, { loss = it.take(3) }, "أعلى فقد (%)", Modifier.weight(1f), ltr = true, enabled = manage, error = run.err("loss_max"))
+            Field(signal, { signal = it.take(5) }, "أضعف إشارة", Modifier.weight(1f), ltr = true, trailing = { UnitText("dBm") }, enabled = manage, error = run.err("signal_min"))
+            Field(ping, { ping = it.take(5) }, "أعلى ping", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, enabled = manage, error = run.err("ping_max"))
+            Field(loss, { loss = it.take(3) }, "أعلى فقد", Modifier.weight(1f), ltr = true, trailing = { UnitText("%") }, enabled = manage, error = run.err("loss_max"))
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -309,8 +312,8 @@ fun LinkScreen(id: Long) {
     val load by loader.state.collectAsState()
     val p by loader.params.collectAsState()
     RefreshOnReturn { loader.refresh(silent = true) }
-    Every(60_000) { loader.refresh(silent = true) }
-    val twoColumns = wideLinks(980.dp)
+    Every(60_000) { loader.tick() }
+    val twoColumns = pageWiderThan(980.dp)
 
     Screen(
         load.data?.link?.name ?: "الرابط", subtitle = "جودة الروابط", refreshing = load.refreshing, onRefresh = { loader.refresh() },
@@ -327,9 +330,9 @@ fun LinkScreen(id: Long) {
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
             val l = d.link
-            item(key = "stats") { LinkStats(d, if (wideLinks(720.dp)) 4 else 2) }
-            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Notice(Lucide.TriangleAlert, l.reasons, c.danger) }
-            else if (!l.error.isNullOrBlank()) item(key = "err") { Notice(Lucide.CircleAlert, l.error, c.warning) }
+            item(key = "stats") { LinkStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
+            if (l.active && l.state == "degraded" && !l.reasons.isNullOrBlank()) item(key = "why") { Banner(Lucide.TriangleAlert, l.reasons, c.danger) }
+            else if (!l.error.isNullOrBlank()) item(key = "err") { Banner(Lucide.CircleAlert, l.error, c.warning) }
             val range = p.s("range").ifBlank { "24h" }
             val main: @Composable ColumnScope.() -> Unit = {
                 LinkQualityPanel(d, range) { loader.set("range", it) }
@@ -371,11 +374,7 @@ private fun LinkStats(d: LinkDetail, columns: Int) {
         { m -> StatTile(Lucide.Activity, "ping", ms(l.rtt), c.primary, m, foot = "الحد ${ms(lim.ping)}") },
         { m -> StatTile(Lucide.Gauge, "الفقد", pct(l.loss), c.warning, m, foot = "الحد ${pct(lim.loss)}") },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 @Composable
@@ -449,6 +448,10 @@ private fun LinkHistoryPanel(d: LinkDetail) {
             EmptyState(Lucide.History, "لا توجد قراءات بعد")
             return@Panel
         }
+        if (!pageWiderThan(700.dp)) {
+            LinkHistoryPhone(d)
+            return@Panel
+        }
         val cols = buildList {
             add("الوقت" to 1.5f)
             if (d.wireless) {
@@ -469,7 +472,7 @@ private fun LinkHistoryPanel(d: LinkDetail) {
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (r.bad) c.danger.copy(alpha = 0.07f) else Color.Transparent)
+                    .background(if (r.bad) c.wash(c.danger) else Color.Transparent)
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -489,6 +492,41 @@ private fun LinkHistoryPanel(d: LinkDetail) {
                         v, style = Theme.t.body, color = if (k == 0) c.textDim else if (r.bad) c.danger else c.text,
                         modifier = Modifier.weight(cols[k].second), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+        }
+    }
+}
+
+/** سجل القراءات على الهاتف: الوقت والإشارة وping والفقد، وتفاصيلها بخط أصغر تحتها */
+@Composable
+private fun LinkHistoryPhone(d: LinkDetail) {
+    val c = Theme.c
+    val heads = listOfNotNull("الوقت", if (d.wireless) "الإشارة" else null, "ping", "الفقد")
+    val weight = { k: Int -> if (k == heads.lastIndex) 0.7f else 1f }
+    Row(Modifier.padding(bottom = 6.dp)) {
+        heads.forEachIndexed { k, label -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(weight(k)), maxLines = 1) }
+    }
+    FoldedRows(d.samples, 12) { r ->
+        val main = if (r.bad) c.danger else c.text
+        val radio = listOfNotNull(r.snr?.let { "$it dB" }, r.ccq?.let { "$it%" }).dots()
+        val cells = listOfNotNull(
+            Fmt.time(r.at) to Fmt.ltr(Fmt.dayMonth(r.at)),
+            if (d.wireless) dbm(r.signal) to (if (radio.isEmpty()) null else Fmt.ltr(radio)) else null,
+            ms(r.rtt) to r.rttMax?.let { "أعلى ${ms(it)}" },
+            pct(r.loss) to null,
+        )
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (r.bad) c.wash(c.danger) else Color.Transparent)
+                .padding(vertical = 8.dp),
+        ) {
+            cells.forEachIndexed { k, (value, note) ->
+                Column(Modifier.weight(weight(k))) {
+                    Text(value, style = Theme.t.body, color = if (k == 0) c.textDim else main, maxLines = 1)
+                    if (note != null) Text(note, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                 }
             }
         }
@@ -629,13 +667,15 @@ fun LinkFormScreen(id: Long?) {
             val g = o.defaults
             item(key = "link") {
                 Panel(Lucide.Signal, "الرابط") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.name, { vm.name = it.take(120) }, "الاسم", Modifier.weight(1f), icon = Lucide.Signal, error = run.err("name"))
-                        Picker(
-                            "البرج", o.sites, o.sites.firstOrNull { it.id == vm.siteId }, PickItem::name, { vm.siteId = it.id }, Modifier.weight(1f),
-                            icon = Lucide.RadioTower, error = run.err("site_id"), allowNone = "—", onNone = { vm.siteId = null },
-                        )
-                    }
+                    FieldPair(
+                        { Field(vm.name, { vm.name = it.take(120) }, "الاسم", it, icon = Lucide.Signal, error = run.err("name")) },
+                        { m ->
+                            Picker(
+                                "البرج", o.sites, o.sites.firstOrNull { it.id == vm.siteId }, PickItem::name, { vm.siteId = it.id }, m,
+                                icon = Lucide.RadioTower, error = run.err("site_id"), allowNone = "—", onNone = { vm.siteId = null },
+                            )
+                        },
+                    )
                     Spacer(Modifier.height(12.dp))
                     Picker(
                         "يُقاس من جهاز MikroTik", o.routers, o.routers.firstOrNull { it.id == vm.routerId }, ::linkRouterText,
@@ -669,7 +709,7 @@ fun LinkFormScreen(id: Long?) {
                                 f.wireless.forEachIndexed { i, w ->
                                     val key = "w$i"
                                     FoundChip(
-                                        listOfNotNull(w.signal?.let { dbm(it) } ?: w.mac, w.iface?.let { Fmt.ltr(it) }).joinToString(" · "),
+                                        listOfNotNull(w.signal?.let { dbm(it) } ?: w.mac, w.iface?.let { Fmt.ltr(it) }).dots(),
                                         w.ip ?: w.mac, vm.picked == key,
                                     ) {
                                         vm.picked = key
@@ -699,10 +739,9 @@ fun LinkFormScreen(id: Long?) {
                     Spacer(Modifier.height(12.dp))
                     Field(vm.address, { vm.address = it.take(64) }, "عنوان الطرف الآخر (ping)", icon = Lucide.Crosshair, ltr = true, error = run.err("address"))
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة اللاسلكية", Modifier.weight(1f), icon = Lucide.Wifi, ltr = true, error = run.err("interface"))
-                        Field(vm.mac, { vm.mac = it.take(17) }, "MAC الطرف الآخر", Modifier.weight(1f), icon = Lucide.Fingerprint, ltr = true, error = run.err("remote_mac"))
-                    }
+                    Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة اللاسلكية", icon = Lucide.Wifi, ltr = true, error = run.err("interface"))
+                    Spacer(Modifier.height(12.dp))
+                    Field(vm.mac, { vm.mac = it.take(17) }, "MAC الطرف الآخر", icon = Lucide.Fingerprint, ltr = true, error = run.err("remote_mac"))
                     Spacer(Modifier.height(12.dp))
                     ToggleRow("المراقبة مفعّلة", vm.active, { vm.active = it }, icon = Lucide.Activity)
                 }
@@ -712,15 +751,15 @@ fun LinkFormScreen(id: Long?) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                         // الفارغ يتبع الحد العام الظاهر فيه
                         Field(
-                            vm.signal, { vm.signal = it.take(4) }, "أضعف إشارة (dBm)", Modifier.weight(1f), ltr = true, error = run.err("signal_min"),
+                            vm.signal, { vm.signal = it.take(4) }, "أضعف إشارة", Modifier.weight(1f), ltr = true, trailing = { UnitText("dBm") }, error = run.err("signal_min"),
                             placeholder = g.signalMin.toString(),
                         )
                         Field(
-                            vm.ping, { vm.ping = it.take(5) }, "أعلى ping (ms)", Modifier.weight(1f), ltr = true, error = run.err("ping_max"),
+                            vm.ping, { vm.ping = it.take(5) }, "أعلى ping", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, error = run.err("ping_max"),
                             placeholder = Fmt.plain(g.pingMax),
                         )
                         Field(
-                            vm.loss, { vm.loss = it.take(3) }, "أعلى فقد (%)", Modifier.weight(1f), ltr = true, error = run.err("loss_max"),
+                            vm.loss, { vm.loss = it.take(3) }, "أعلى فقد", Modifier.weight(1f), ltr = true, trailing = { UnitText("%") }, error = run.err("loss_max"),
                             placeholder = Fmt.plain(g.lossMax),
                         )
                     }
@@ -730,7 +769,7 @@ fun LinkFormScreen(id: Long?) {
     }
 
     if (confirmDelete && id != null) {
-        Confirm("حذف الرابط ${load.data?.link?.name.orEmpty()} وسجل قراءاته؟", confirm = "حذف", danger = true, onDismiss = { confirmDelete = false }) {
+        Confirm("حذف الرابط ${Fmt.iso(load.data?.link?.name.orEmpty())} وسجل قراءاته؟", confirm = "حذف", danger = true, onDismiss = { confirmDelete = false }) {
             confirmDelete = false
             run.run("delete", onDone = {
                 app.changed()
@@ -747,8 +786,7 @@ private fun FoundChip(main: String, sub: String?, picked: Boolean, onClick: () -
     val c = Theme.c
     Column(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {

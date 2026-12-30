@@ -32,6 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Picked
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.CronInfo
@@ -40,6 +41,7 @@ import com.madixnexus.desktop.data.SystemSettings
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionBar
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.EmptyState
@@ -59,7 +61,6 @@ import com.madixnexus.desktop.ui.nav.BackupsR
 import com.madixnexus.desktop.ui.nav.SystemSettingsR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
-import com.madixnexus.desktop.ui.screens.network.Banner
 import com.madixnexus.desktop.ui.screens.network.CopyCode
 import com.madixnexus.desktop.ui.screens.network.DotLabel
 import com.madixnexus.desktop.ui.theme.Palette
@@ -132,8 +133,8 @@ private fun Identity(d: SystemSettings, values: Map<String, String>, onClick: ()
 @Composable
 private fun SectionTile(s: SettingsSection, tint: Color, summary: String, modifier: Modifier, onClick: () -> Unit) {
     val c = Theme.c
-    Glass(modifier.height(128.dp), onClick = onClick, tint = tint) {
-        IconOrb(sectionIcon(s.icon), tint, size = 40.dp)
+    Glass(modifier.height(146.dp), onClick = onClick) {
+        IconOrb(sectionIcon(s.icon), tint)
         Spacer(Modifier.weight(1f))
         Text(s.title, style = Theme.t.heading, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(summary, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -157,7 +158,7 @@ private fun summary(s: SettingsSection): String {
     val on = toggles.count { it.value == "1" }
     fun has(vararg keys: String) = keys.all { !v[it].isNullOrBlank() }
     return when {
-        s.key == "general" && has("general__timezone") -> listOf(v["general__timezone"].orEmpty(), v["general__currency"].orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        s.key == "general" && has("general__timezone") -> listOf(v["general__timezone"].orEmpty(), v["general__currency"].orEmpty()).filter { it.isNotBlank() }.dots()
         s.key == "security" && has("security__idle_minutes", "security__login_max_attempts") ->
             "الخمول ${v["security__idle_minutes"]} دقيقة · محاولات الدخول ${v["security__login_max_attempts"]}"
         s.key == "sync" && has("sync__interval") -> "مزامنة كل ${v["sync__interval"]} دقيقة"
@@ -205,19 +206,16 @@ private fun SystemSection(key: String) {
 
     LaunchedEffect(section) {
         val s = section ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        s.fields.forEach { vm.values[it.name] = it.value }
+        if (!vm.ready) vm.fill(s.fields)
     }
 
     fun save() {
         val s = section ?: return
         val body = settingsBody(s.fields, vm.values) + (if (key == "general" && removeLogo && logo == null) mapOf("remove_logo" to "1") else emptyMap())
         run.run(key = "save", onDone = {
-            vm.ready = false
             logo = null
             removeLogo = false
-            loader.refresh(silent = true)
+            loader.refresh(silent = true) { d -> d.sections.firstOrNull { it.key == key }?.let { vm.fill(it.fields) } }
         }) { app.repo.systemSave(key, body, listOfNotNull(logo)) }
     }
 

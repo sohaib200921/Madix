@@ -34,11 +34,14 @@ import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.ActionChip
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.Figures
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.MiniAction
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Sheet
@@ -53,7 +56,9 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.RouterFormR
 import com.madixnexus.desktop.ui.nav.RouterR
 import com.madixnexus.desktop.ui.rememberLoader
+import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.serialization.serializer
 
 // ---------------------------------------------------------------------
 // الأنفاق الآمنة: ربط أجهزة MikroTik بلا عنوان IP عام
@@ -70,12 +75,12 @@ fun TunnelsScreen() {
     var create by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Pair<TunnelRow?, TunnelScript?>?>(null) }
     var remove by remember { mutableStateOf<TunnelRow?>(null) }
-    Every(15_000) { loader.refresh(silent = true) }
+    Every(15_000) { loader.tick() }
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
         "الأنفاق الآمنة", refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.available == true) RoundIcon(Lucide.Plus, { create = true }, tint = c.primary) },
+        actions = { if (load.data?.available == true) RoundIcon(Lucide.Plus, { create = true }, tint = c.primary, label = "إضافة") },
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 100.dp) { d ->
             if (!d.available) {
@@ -125,7 +130,7 @@ fun TunnelsScreen() {
         TunnelScriptSheet(tid, row, initial, onDismiss = { open = null })
     }
     remove?.let { t ->
-        Confirm("حذف النفق ${t.name}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
+        Confirm("حذف النفق ${Fmt.iso(t.name)}؟", confirm = "حذف", danger = true, icon = Lucide.Trash2, onDismiss = { remove = null }) {
             remove = null
             run.run("remove", onDone = { loader.patch { d -> d.copy(items = d.items.filterNot { it.id == t.id }) } }) { app.repo.tunnelDelete(t.id) }
         }
@@ -182,7 +187,7 @@ private fun TunnelScriptSheet(id: Long, row: TunnelRow?, initial: TunnelScript?,
     }
 
     val s = script
-    Sheet(s?.name ?: row?.name ?: "النفق", onDismiss) {
+    Sheet(Fmt.iso(s?.name ?: row?.name ?: "النفق"), onDismiss) {
         when {
             s == null && error != null -> Banner(Lucide.CircleX, error.orEmpty(), c.danger)
             s == null -> Row(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalArrangement = Arrangement.Center) {

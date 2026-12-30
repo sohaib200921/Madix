@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui.screens.ops
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.InvUnit
 import com.madixnexus.desktop.data.KeyLabel
@@ -51,6 +51,7 @@ import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.InfoCard
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -60,6 +61,7 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.dayHeads
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.paged
 import com.madixnexus.desktop.ui.components.pressable
@@ -108,7 +110,7 @@ fun InventoryUnitsScreen(item: Long? = null, status: String? = null) {
         "الأجهزة المرقّمة",
         subtitle = itemName,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
-        actions = { RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active) },
+        actions = { RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active, label = "تصفية") },
         spacing = 0.dp,
     ) {
         item(key = "status") {
@@ -165,15 +167,15 @@ private fun UnitCard(u: InvUnit, modifier: Modifier, onClick: () -> Unit) {
     val tint = unitColor(c, u.status)
     Glass(modifier.fillMaxWidth(), onClick = onClick, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(unitIcon(u.status), tint, size = 42.dp, iconSize = 20.dp)
+            IconOrb(unitIcon(u.status), tint)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(u.serial, style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(u.item, u.mac).joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(Fmt.ltr(u.serial), style = Theme.t.mono, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(listOfNotNull(u.item, u.mac).dots(), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 unitPlace(u)?.let { place ->
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(13.dp))
+                        Icon(Lucide.MapPin, null, tint = c.textFaint, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(4.dp))
                         Text(place, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -223,7 +225,7 @@ fun InventoryUnitScreen(id: Long) {
         load.data?.unit?.serial ?: "الجهاز",
         subtitle = load.data?.unit?.item,
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
-        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }) },
+        actions = { if (load.data?.can?.manage == true) RoundIcon(Lucide.Pencil, { editing = true }, label = "تعديل") },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 120.dp) { d ->
             val u = d.unit
@@ -259,7 +261,7 @@ fun InventoryUnitScreen(id: Long) {
                         u.site?.let { Place(Lucide.RadioTower, "الموقع", it, c.violet, null) },
                         u.subscriber?.let { name ->
                             Place(
-                                Lucide.User, "المشترك", listOfNotNull(name, u.subscriberUsername).joinToString(" · "), c.primary,
+                                Lucide.User, "المشترك", listOfNotNull(name, u.subscriberUsername).dots(), c.primary,
                                 if (sid != null && s.can("subscribers.view")) ({ nav.navigate(SubscriberR(sid)) }) else null,
                             )
                         },
@@ -328,7 +330,7 @@ fun InventoryUnitScreen(id: Long) {
         }
     }
     if (deleting) {
-        Confirm("حذف الجهاز ${u.serial}؟", u.item, confirm = "حذف", danger = true, onDismiss = { deleting = false }) {
+        Confirm("حذف الجهاز ${Fmt.ltr(u.serial)}؟", u.item, confirm = "حذف", danger = true, onDismiss = { deleting = false }) {
             deleting = false
             run.run("delete", onDone = { nav.popBackStack() }) { app.repo.unitDelete(id) }
         }
@@ -341,7 +343,7 @@ private fun UnitHead(u: InvUnit, onItem: () -> Unit) {
     val tint = unitColor(c, u.status)
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(unitIcon(u.status), tint, size = 52.dp, iconSize = 24.dp)
+            IconOrb(unitIcon(u.status), tint, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(u.statusLabel.ifBlank { u.status }, style = Theme.t.title, color = tint)
@@ -367,7 +369,7 @@ private fun UnitHead(u: InvUnit, onItem: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Lucide.EthernetPort, null, tint = c.textDim, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(mac, style = Theme.t.mono, color = c.textDim)
+                Text(Fmt.ltr(mac), style = Theme.t.mono, color = c.textDim)
             }
         }
     }
@@ -383,7 +385,7 @@ private fun PlaceLine(p: Place) {
         Modifier.fillMaxWidth().then(if (click != null) Modifier.pressable(haptic = false, onClick = click) else Modifier).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconOrb(p.icon, p.tint, size = 36.dp, iconSize = 17.dp)
+        IconOrb(p.icon, p.tint, size = 36.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(p.label, style = Theme.t.caption, color = c.textDim)
@@ -432,7 +434,7 @@ fun InventoryMovesScreen(item: Long? = null) {
     val c = Theme.c
     val s by app.session.state.collectAsState()
     val currency = s.network?.currency ?: "₪"
-    val today = remember { LocalDate.now() }
+    val today = remember { Fmt.today() }
     val start = if (item != null) today.withDayOfYear(1) else today.withDayOfMonth(1)
     val pager = rememberPager(
         "inv-moves:${item ?: 0}",
@@ -463,8 +465,8 @@ fun InventoryMovesScreen(item: Long? = null) {
         subtitle = itemName,
         refreshing = st.refreshing, onRefresh = { pager.refresh() },
         actions = {
-            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text)
-            RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active)
+            RoundIcon(Lucide.Download, { exporting = true }, tint = if (exporter.busy) c.textFaint else c.text, label = "تصدير")
+            RoundIcon(Lucide.ListFilter, { filtering = true }, badge = active, label = "تصفية")
         },
         spacing = 0.dp,
     ) {
@@ -582,9 +584,9 @@ private fun MovesSummary(m: MovesPage, currency: String, type: String, modifier:
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tint.copy(alpha = if (on) 0.22f else if (c.dark) 0.08f else 0.06f))
-                        .border(if (on) 1.5.dp else 1.dp, if (on) tint.copy(alpha = 0.75f) else c.stroke, RoundedCornerShape(14.dp))
+                        .glass(RoundedCornerShape(16.dp), Pane.Round, tint = if (on) tint else Color.Unspecified, shade = false)
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(if (on) Modifier.border(1.5.dp, c.mark(tint), RoundedCornerShape(16.dp)) else Modifier)
                         .pressable { onType(t.key) }
                         .padding(vertical = 10.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,

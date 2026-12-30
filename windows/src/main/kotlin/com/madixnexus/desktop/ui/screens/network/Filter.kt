@@ -31,15 +31,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.FilterInfo
 import com.madixnexus.desktop.data.FilterPlan
 import com.madixnexus.desktop.data.FilterProvider
 import com.madixnexus.desktop.data.FilterRouter
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Button
@@ -47,15 +48,17 @@ import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Hairline
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.choice
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -70,7 +73,7 @@ import com.madixnexus.desktop.ui.theme.Theme
 
 /** الإعدادات قبل الحفظ، مأخوذة من آخر قراءة */
 class FilterModel : ViewModel() {
-    var ready by mutableStateOf(false)
+    var ready = false
     var provider by mutableStateOf("cloudflare")
     var scope by mutableStateOf("network")
     val plans = mutableStateListOf<Long>()
@@ -79,6 +82,7 @@ class FilterModel : ViewModel() {
     var force by mutableStateOf(false)
 
     fun fill(d: FilterInfo) {
+        ready = true
         val st = d.settings
         provider = st.provider
         scope = st.scope
@@ -98,9 +102,6 @@ class FilterModel : ViewModel() {
         "force" to force,
     )
 }
-
-@Composable
-private fun wideFilter(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
 
 /** حالة الفلترة على الجهاز، بترتيب صفحة الموقع */
 private data class FilterState(val label: String, val color: Color)
@@ -126,25 +127,24 @@ fun FilterScreen() {
     val (state, loader) = rememberLoader("filter") { app.repo.filter() }
     val load by state
     RefreshOnReturn { loader.refresh(silent = true) }
-    val twoColumns = wideFilter(980.dp)
+    val twoColumns = pageWiderThan(980.dp)
     var ask by remember { mutableStateOf<Pair<FilterRouter, Boolean>?>(null) }
     var askRemoveAll by remember { mutableStateOf(false) }
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.fill(d)
+        if (!vm.ready) vm.fill(d)
     }
 
-    fun reload() {
-        vm.ready = false
-        loader.refresh(silent = true)
+    /** بعد إجراء على الخادم: تُقرأ الحالة من جديد وتُملأ الإعدادات بما حُفظ */
+    fun reload(silent: Boolean = true) {
+        loader.refresh(silent) { vm.fill(it) }
     }
 
-    Screen("الشبكة الآمنة", refreshing = load.refreshing, onRefresh = { reload() }) {
-        loaded(load, { reload() }, skeleton = 2, skeletonHeight = 160.dp) { d ->
-            item(key = "stats") { FilterStats(d, if (wideFilter(720.dp)) 4 else 2) }
+
+    Screen("الشبكة الآمنة", refreshing = load.refreshing, onRefresh = { reload(silent = false) }) {
+        loaded(load, { reload(silent = false) }, skeleton = 2, skeletonHeight = 160.dp) { d ->
+            item(key = "stats") { FilterStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
             val main: @Composable ColumnScope.() -> Unit = {
                 FilterRouters(
                     d,
@@ -182,7 +182,7 @@ fun FilterScreen() {
     ask?.let { (r, on) ->
         Confirm(
             if (on) "تشغيل الفلترة على هذا الجهاز؟" else "إطفاء الفلترة وإزالتها من هذا الجهاز؟",
-            message = r.name,
+            message = Fmt.iso(r.name),
             confirm = if (on) "تشغيل" else "إطفاء",
             danger = !on,
             icon = if (on) Lucide.ShieldBan else Lucide.Power,
@@ -217,11 +217,7 @@ private fun FilterStats(d: FilterInfo, columns: Int) {
             }
         },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 private val FilterCols = listOf("الجهاز" to 1.35f, "الفلترة" to 1.5f, "آخر تحقق" to 0.8f)
@@ -240,16 +236,20 @@ private fun FilterRouters(
             EmptyState(Lucide.Router, "لا توجد أجهزة MikroTik")
             return@Panel
         }
-        Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilterCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
-            Spacer(Modifier.width(ActionsWidth))
+        val wide = pageWiderThan(700.dp)
+        if (wide) {
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilterCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
+                Spacer(Modifier.width(ActionsWidth))
+            }
         }
         // فلترة كل الشبكة لا تعمل على RouterOS 6: خطأ دائم لا ينتظر اتصال الجهاز
         val network = d.settings.scope == "network"
         d.items.forEachIndexed { i, r ->
             if (i > 0) Hairline()
             val needs7 = network && (r.rosMajor ?: 0) in 1..6
-            FilterRouterRow(r, needs7, busy(r.id), onToggle, onRetry, onCheck)
+            if (wide) FilterRouterRow(r, needs7, busy(r.id), onToggle, onRetry, onCheck)
+            else FilterRouterCard(r, needs7, busy(r.id), onToggle, onRetry, onCheck)
         }
     }
 }
@@ -267,41 +267,92 @@ private fun FilterRouterRow(
 ) {
     val c = Theme.c
     val st = filterState(r, needs7)
-    val online = r.status == "online"
     Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(FilterCols[0].second)) {
             Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val sub = listOfNotNull(
-                r.version?.let { Fmt.ltr("RouterOS " + it.replace(Regex("\\s*\\(.*$"), "")) },
-                if (!online) "غير متصل" else null,
-            ).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FilterRouterSub(r)
         }
         Column(Modifier.weight(FilterCols[1].second), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Tag(st.label, st.color)
-            val error = r.error?.takeIf { it.isNotBlank() }
-            when {
-                error != null -> Text(error, style = Theme.t.caption, color = if (online || needs7) c.danger else c.textDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                r.enabled && !r.warning.isNullOrBlank() -> Text(r.warning, style = Theme.t.caption, color = c.warning, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            if (r.enabled && error == null) {
-                r.redirected?.let { Text("طلبات DNS محوّلة: ${Fmt.int(it)}", style = Theme.t.caption, color = c.textDim) }
-                r.listed?.let { Text("مشتركون مفلترون الآن: ${Fmt.int(it)}", style = Theme.t.caption, color = c.textDim) }
-            }
+            FilterRouterNotes(r, needs7)
         }
         Text(
             r.checkedAt?.let { Fmt.ago(it) } ?: "—", style = Theme.t.caption, color = if (r.checkedAt == null) c.textFaint else c.textDim,
             modifier = Modifier.weight(FilterCols[2].second), maxLines = 1,
         )
         Row(Modifier.width(ActionsWidth), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            if (r.enabled) {
-                SmallAction(null, Lucide.RefreshCw, c.textDim, busy, label = "تحقق الآن") { onCheck(r) }
-                SmallAction("إطفاء", Lucide.Power, c.textDim, busy) { onToggle(r, false) }
-            } else {
-                if (r.has) SmallAction(null, Lucide.RefreshCw, c.textDim, busy, label = "إعادة المحاولة") { onRetry(r) }
-                SmallAction("تشغيل", Lucide.ShieldBan, c.primary, busy) { onToggle(r, true) }
-            }
+            FilterRouterActions(r, busy, onToggle, onRetry, onCheck)
         }
+    }
+}
+
+/** الجهاز على الهاتف: الاسم والحالة، ثم الإصدار وآخر تحقق، والأزرار تحتها */
+@Composable
+private fun FilterRouterCard(
+    r: FilterRouter,
+    needs7: Boolean,
+    busy: Boolean,
+    onToggle: (FilterRouter, Boolean) -> Unit,
+    onRetry: (FilterRouter) -> Unit,
+    onCheck: (FilterRouter) -> Unit,
+) {
+    val c = Theme.c
+    val st = filterState(r, needs7)
+    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(r.name, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(8.dp))
+            Tag(st.label, st.color)
+        }
+        FilterRouterSub(r)
+        FilterRouterNotes(r, needs7)
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(r.checkedAt?.let { "آخر تحقق ${Fmt.ago(it)}" }.orEmpty(), style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(1f), maxLines = 1)
+            FilterRouterActions(r, busy, onToggle, onRetry, onCheck)
+        }
+    }
+}
+
+@Composable
+private fun FilterRouterSub(r: FilterRouter) {
+    val sub = listOfNotNull(
+        r.version?.let { Fmt.ltr("RouterOS " + it.replace(Regex("\\s*\\(.*$"), "")) },
+        if (r.status != "online") "غير متصل" else null,
+    ).dots()
+    if (sub.isNotEmpty()) Text(sub, style = Theme.t.caption, color = Theme.c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** خطأ التطبيق أو التحذير، وأرقام الفلترة حين تعمل */
+@Composable
+private fun FilterRouterNotes(r: FilterRouter, needs7: Boolean) {
+    val c = Theme.c
+    val error = r.error?.takeIf { it.isNotBlank() }
+    when {
+        error != null -> Text(error, style = Theme.t.caption, color = if (r.status == "online" || needs7) c.danger else c.textDim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        r.enabled && !r.warning.isNullOrBlank() -> Text(r.warning, style = Theme.t.caption, color = c.warning, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    }
+    if (r.enabled && error == null) {
+        r.redirected?.let { Text("طلبات DNS محوّلة: ${Fmt.int(it)}", style = Theme.t.caption, color = c.textDim) }
+        r.listed?.let { Text("مشتركون مفلترون الآن: ${Fmt.int(it)}", style = Theme.t.caption, color = c.textDim) }
+    }
+}
+
+@Composable
+private fun FilterRouterActions(
+    r: FilterRouter,
+    busy: Boolean,
+    onToggle: (FilterRouter, Boolean) -> Unit,
+    onRetry: (FilterRouter) -> Unit,
+    onCheck: (FilterRouter) -> Unit,
+) {
+    val c = Theme.c
+    if (r.enabled) {
+        SmallAction(null, Lucide.RefreshCw, c.textDim, busy, label = "تحقق الآن") { onCheck(r) }
+        SmallAction("إطفاء", Lucide.Power, c.textDim, busy) { onToggle(r, false) }
+    } else {
+        if (r.has) SmallAction(null, Lucide.RefreshCw, c.textDim, busy, label = "إعادة المحاولة") { onRetry(r) }
+        SmallAction("تشغيل", Lucide.ShieldBan, c.primary, busy) { onToggle(r, true) }
     }
 }
 
@@ -313,13 +364,13 @@ private fun SmallAction(text: String?, icon: ImageVector, tint: Color, busy: Boo
     val box = Modifier
         .height(34.dp)
         .clip(RoundedCornerShape(12.dp))
-        .background(color.copy(alpha = 0.12f))
+        .background(c.wash(color, chip = true))
         .pressable(enabled = !busy, onClick = onClick)
     if (text == null) {
         Box(box.width(34.dp), contentAlignment = Alignment.Center) { Icon(icon, label, tint = color, modifier = Modifier.size(16.dp)) }
     } else {
         Row(box.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(15.dp))
+            Icon(icon, null, tint = color, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
             Text(text, style = Theme.t.label, color = color, maxLines = 1)
         }
@@ -379,13 +430,12 @@ private fun PlanChip(p: FilterPlan, picked: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
+            .choice(picked)
             .pressable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (picked) Lucide.SquareCheck else Lucide.Square, null, tint = if (picked) c.primary else c.textFaint, modifier = Modifier.size(17.dp))
+        Icon(if (picked) Lucide.SquareCheck else Lucide.Square, null, tint = if (picked) c.primary else c.textFaint, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(p.name, style = Theme.t.bodyStrong.copy(fontWeight = FontWeight.SemiBold), color = if (picked) c.primary else c.text, maxLines = 1)
         if (!p.active) {

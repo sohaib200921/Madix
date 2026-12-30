@@ -1,22 +1,23 @@
 package com.madixnexus.desktop.ui.screens.ops
 
+import com.madixnexus.desktop.ui.brand.brandMark
+import com.madixnexus.desktop.gfx.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,29 +27,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.madixnexus.desktop.core.os.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
-import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.YearReview
 import com.madixnexus.desktop.ui.LocalApp
-import com.madixnexus.desktop.ui.components.Constellation
+import com.madixnexus.desktop.ui.components.Fact
+import com.madixnexus.desktop.ui.components.Facts
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -56,7 +61,6 @@ import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.l
 import com.madixnexus.desktop.ui.rememberParamLoader
-import com.madixnexus.desktop.ui.theme.Brand
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
 
@@ -80,9 +84,9 @@ fun YearReviewScreen(year: Int?) {
         actions = {
             if (load.data != null) RoundIcon(Lucide.ImagePlus, {
                 scope.launch {
-                    val _ = runCatching { Share.png(context, "year-${load.data?.year}", layer.toImageBitmap()) }
+                    val _ = runCatching { Share.png(context, "year-${load.data?.year}", framed(layer.toImageBitmap().asAndroidBitmap(), c.bg.toArgb())) }
                 }
-            }, tint = c.accent)
+            }, tint = c.accent, label = "مشاركة الصورة")
         },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 160.dp) { d ->
@@ -107,63 +111,54 @@ fun YearReviewScreen(year: Int?) {
                         val (name, pair) = best
                         val qty = pair?.getOrNull(0) ?: 0.0
                         val amount = pair?.getOrNull(1)
-                        Fact(Lucide.Crown, c.warning, "أقوى شهر", name, listOfNotNull("${Fmt.int(qty.toLong())} كرت", amount?.let { Fmt.money(it, currency) }).joinToString(" · "))
+                        Highlight(Lucide.Crown, c.warning, "أقوى شهر", name, listOfNotNull("${Fmt.int(qty.toLong())} كرت", amount?.let { Fmt.money(it, currency) }).dots())
                     }
-                    y.topCategory?.let { Fact(Lucide.Ticket, c.violet, "الباقة الأكثر مبيعاً", it.name, "${Fmt.int(it.qty)} كرت") }
-                    y.tower?.let { Fact(Lucide.RadioTower, c.accent, "أحسن برج", it.name, "${Fmt.int(it.logins)} دخول · ${Fmt.bytes(it.bytes)}") }
-                    Fact(Lucide.Activity, c.info, "الاستهلاك", Fmt.bytes(y.bytes), "${Fmt.int(y.cardsUsed)} كرت مستخدم")
-                    Fact(Lucide.RefreshCw, c.success, "تجديد الاشتراكات", "${Fmt.int(y.renewals)} تجديد", y.renewalsAmount?.let { Fmt.money(it, currency) } ?: "")
+                    y.topCategory?.let { Highlight(Lucide.Ticket, c.violet, "الباقة الأكثر مبيعاً", it.name, "${Fmt.int(it.qty)} كرت") }
+                    y.tower?.let { Highlight(Lucide.RadioTower, c.accent, "أحسن برج", it.name, "${Fmt.int(it.logins)} دخول · ${Fmt.bytes(it.bytes)}") }
+                    Highlight(Lucide.Activity, c.info, "الاستهلاك", Fmt.bytes(y.bytes), "${Fmt.int(y.cardsUsed)} كرت مستخدم")
+                    Highlight(Lucide.RefreshCw, c.success, "تجديد الاشتراكات", "${Fmt.int(y.renewals)} تجديد", y.renewalsAmount?.let { Fmt.money(it, currency) } ?: "")
                 }
             }
         }
     }
 }
 
-@Composable
-private fun Poster(d: YearReview, currency: String) {
-    val y = d.summary
-    val shape = RoundedCornerShape(30.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0B1433), Brand.Royal, Brand.Electric, Color(0xFF0E7490))))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), shape),
-    ) {
-        Constellation(Modifier.matchParentSize(), count = 34, seed = d.year, intensity = 0.8f)
-        Column(Modifier.padding(22.dp)) {
-            Text(d.network, style = Theme.t.label, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(d.year.toString(), style = Theme.t.hero.copy(fontSize = 64.sp, lineHeight = 70.sp), color = Color.White)
-            Text("العام بالأرقام", style = Theme.t.heading, color = Color.White.copy(alpha = 0.85f))
-            Spacer(Modifier.height(22.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                PosterFigure(Fmt.int(y.cardsSold), "كرت مباع", Modifier.weight(1f))
-                if (y.revenue != null) PosterFigure(Fmt.money(y.revenue, currency), "إيراد الكروت", Modifier.weight(1f))
-                PosterFigure(Fmt.int(y.newSubscribers), "مشترك جديد", Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(22.dp))
-            MonthBars(d, Modifier.fillMaxWidth().height(120.dp))
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Brand.Cyan))
-                Spacer(Modifier.width(8.dp))
-                Text("Madix Nexus", style = Theme.t.label.copy(letterSpacing = 1.sp, textDirection = TextDirection.Ltr), color = Color.White.copy(alpha = 0.85f))
-            }
-        }
-    }
+/** الصورة المشاركة: اللوح بهامش حوله على لون الصفحة، فلا تظهر زواياه الشفافة سوداء */
+private fun framed(shot: Bitmap, ground: Int): Bitmap {
+    val soft = if (shot.config == Bitmap.Config.HARDWARE) shot.copy(Bitmap.Config.ARGB_8888, false) else shot
+    val gap = soft.width / 18
+    val out = createBitmap(soft.width + gap * 2, soft.height + gap * 2)
+    val canvas = com.madixnexus.desktop.gfx.Canvas(out)
+    canvas.drawColor(ground)
+    canvas.drawBitmap(soft, gap.toFloat(), gap.toFloat(), null)
+    return out
 }
 
+/** لوح العام: السنة كبيرة، وأرقامها، وأعمدة شهورها */
 @Composable
-private fun PosterFigure(value: String, label: String, modifier: Modifier) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-    ) {
-        Text(value, style = Theme.t.number, color = Color.White, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 19.sp))
-        Text(label, style = Theme.t.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+private fun Poster(d: YearReview, currency: String) {
+    val c = Theme.c
+    val y = d.summary
+    Glass(Modifier.fillMaxWidth(), shape = HeroShape, padding = PaddingValues(20.dp), tint = c.primary) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(d.network, style = Theme.t.body, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(d.year.toString(), style = Theme.t.hero.copy(fontSize = 62.sp, lineHeight = 70.sp), color = c.text)
+            }
+            Image(brandMark(), null, Modifier.align(Alignment.Top).size(40.dp))
+        }
+        Spacer(Modifier.height(14.dp))
+        Facts(
+            listOfNotNull(
+                Fact("كرت مباع", Fmt.int(y.cardsSold)),
+                y.revenue?.let { Fact("إيراد الكروت", Fmt.shortMoney(it, currency), weight = 1.25f) },
+                Fact("مشترك جديد", Fmt.int(y.newSubscribers)),
+            ),
+        )
+        Spacer(Modifier.height(20.dp))
+        MonthBars(d, Modifier.fillMaxWidth().height(132.dp))
+        Spacer(Modifier.height(14.dp))
+        Text("Madix Nexus", style = Theme.t.label.copy(textDirection = TextDirection.Ltr), color = c.textDim)
     }
 }
 
@@ -171,6 +166,7 @@ private fun PosterFigure(value: String, label: String, modifier: Modifier) {
 @Composable
 private fun MonthBars(d: YearReview, modifier: Modifier) {
     val t = Theme.t
+    val c = Theme.c
     val measurer = rememberTextMeasurer()
     val anim = remember { Animatable(0f) }
     LaunchedEffect(d.year) { anim.snapTo(0f); anim.animateTo(1f, tween(1000, easing = FastOutSlowInEasing)) }
@@ -185,27 +181,23 @@ private fun MonthBars(d: YearReview, modifier: Modifier) {
         val bw = slot * 0.56f
         values.forEachIndexed { i, v ->
             val x = slot * i + (slot - bw) / 2
-            drawRoundRect(Color.White.copy(alpha = 0.10f), Offset(x, 0f), Size(bw, chartH), CornerRadius(bw / 2))
+            drawRoundRect(c.track, Offset(x, 0f), Size(bw, chartH), CornerRadius(bw / 2))
             val h = (v / hi * chartH * anim.value).toFloat()
             if (h > 0f) {
-                val on = best == i + 1
-                drawRoundRect(
-                    if (on) Brush.verticalGradient(listOf(Brand.Amber, Brand.Coral)) else Brush.verticalGradient(listOf(Color.White, Brand.Ice.copy(alpha = 0.7f))),
-                    Offset(x, chartH - h), Size(bw, h), CornerRadius(bw / 2),
-                )
+                drawRoundRect(c.mark(if (best == i + 1) c.warning else c.primary), Offset(x, chartH - h), Size(bw, h), CornerRadius(bw / 2))
             }
-            val layout = measurer.measure("${i + 1}", t.caption.copy(color = Color.White.copy(alpha = if (best == i + 1) 1f else 0.6f)))
+            val layout = measurer.measure("${i + 1}", t.caption.copy(color = if (best == i + 1) c.warning else c.textDim))
             drawText(layout, topLeft = Offset(x + bw / 2 - layout.size.width / 2f, size.height - layout.size.height))
         }
     }
 }
 
 @Composable
-private fun Fact(icon: ImageVector, tint: Color, label: String, value: String, foot: String) {
+private fun Highlight(icon: ImageVector, tint: Color, label: String, value: String, foot: String) {
     val c = Theme.c
     Glass(Modifier.fillMaxWidth(), tint = tint) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(icon, tint, size = 44.dp, iconSize = 21.dp)
+            IconOrb(icon, tint, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(label, style = Theme.t.caption, color = c.textDim)

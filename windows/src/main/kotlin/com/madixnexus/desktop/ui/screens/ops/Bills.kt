@@ -1,34 +1,37 @@
 package com.madixnexus.desktop.ui.screens.ops
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.BillRow
 import com.madixnexus.desktop.data.BillsList
 import com.madixnexus.desktop.data.PickItem
@@ -38,26 +41,29 @@ import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Confirm
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.EmptyState
+import com.madixnexus.desktop.ui.components.Faded
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldPair
 import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.rememberRunner
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.ExpensesR
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
-import java.time.LocalDate
 
 // ---------------------------------------------------------------------
 // الفواتير والعقود: الالتزامات الشهرية المتكررة، وتسجيل دفعها في المصاريف، وتذكير انتهاء العقود، كما في الموقع.
@@ -101,8 +107,8 @@ private fun billState(b: BillRow): Pair<String, Color> {
 
 private fun payable(b: BillRow) = b.status.key in setOf("due", "today", "overdue")
 
-@Composable
-private fun wideBills(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
+/** حالات يظهر معها تاريخ دفعة هذا الشهر */
+private val Dated = setOf("due", "today", "overdue", "paid")
 
 @Composable
 fun BillsScreen() {
@@ -129,7 +135,7 @@ fun BillsScreen() {
         "الفواتير والعقود", refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = {
             if (s.can("expenses.view")) RoundIcon(Lucide.Receipt, { nav.navigate(ExpensesR) }, label = "المصاريف")
-            if (manage) RoundIcon(Lucide.Plus, { editing = BillRow(id = 0, category = "rent", startsOn = LocalDate.now().toString(), autoAdd = true) }, tint = c.primary, label = "فاتورة جديدة")
+            if (manage) RoundIcon(Lucide.Plus, { editing = BillRow(id = 0, category = "rent", startsOn = Fmt.today().toString(), autoAdd = true) }, tint = c.primary, label = "فاتورة جديدة")
         },
     ) {
         loaded(load, { loader.refresh() }, skeleton = 3, skeletonHeight = 140.dp) { d ->
@@ -157,7 +163,7 @@ fun BillsScreen() {
     }
     paying?.let { b ->
         Confirm(
-            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = "${b.name} · ${Fmt.money(b.amount, currency)}",
+            "تسجيل دفع هذه الفاتورة في المصاريف بتاريخ اليوم؟", message = dots(Fmt.iso(b.name), Fmt.money(b.amount, currency)),
             confirm = "تسجيل الدفع", icon = Lucide.Check, onDismiss = { paying = null },
         ) {
             paying = null
@@ -165,7 +171,7 @@ fun BillsScreen() {
         }
     }
     dropping?.let { b ->
-        Confirm("حذف هذه الفاتورة؟", message = "${b.name}\nالمصاريف المسجّلة منها تبقى.", confirm = "حذف", danger = true, onDismiss = { dropping = null }) {
+        Confirm("حذف هذه الفاتورة؟", message = "${Fmt.iso(b.name)}\nالمصاريف المسجّلة منها تبقى.", confirm = "حذف", danger = true, onDismiss = { dropping = null }) {
             dropping = null
             run.run("delete:${b.id}", onDone = { done() }) { app.repo.billDelete(b.id) }
         }
@@ -182,12 +188,8 @@ private fun BillStats(d: BillsList, currency: String) {
         { m -> StatTile(if (sum.overdue > 0) Lucide.CircleAlert else Lucide.CircleCheck, "متأخرة", Fmt.int(sum.overdue), if (sum.overdue > 0) c.danger else c.success, m) },
         { m -> StatTile(Lucide.FileCheck, "عقود تنتهي خلال 60 يوماً", Fmt.int(sum.expiring), c.violet, m) },
     )
-    val columns = if (wideBills(760.dp)) 4 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
-        }
-    }
+    val columns = if (pageWiderThan(760.dp)) 4 else 2
+    TileRows(tiles, columns)
 }
 
 private val BillCols = listOf("الاسم" to 1.6f, "الفئة" to 1.15f, "المبلغ" to 0.85f, "الدفع" to 1.2f, "هذا الشهر" to 1.15f, "العقد" to 0.95f)
@@ -210,7 +212,7 @@ private fun BillsPanel(
             return@Panel
         }
         val labels = d.categories.associate { it.key to it.label }
-        val wide = wideBills(940.dp)
+        val wide = pageWiderThan(940.dp)
         // عمود الأدوات: يتسع لزر «تسجيل الدفع» حين توجد فاتورة مستحقة
         val tools = when {
             !manage -> 0.dp
@@ -225,7 +227,7 @@ private fun BillsPanel(
         }
         d.items.forEachIndexed { i, b ->
             if (i > 0) Hairline()
-            val muted = Modifier.alpha(if (b.active) 1f else 0.55f)
+            val muted = Modifier.alpha(if (b.active) 1f else Faded)
             if (wide) {
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 11.dp),
@@ -244,26 +246,55 @@ private fun BillsPanel(
                     }
                 }
             } else {
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    Row(muted, verticalAlignment = Alignment.CenterVertically) {
-                        BillName(b, Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        Text(Fmt.money(b.amount, currency), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(muted, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
-                        CategoryTag(b.category, labels)
-                        PayDay(b, Modifier.weight(1f))
-                        MonthState(b, Modifier.weight(1f))
-                        Contract(b, Modifier.weight(1f))
-                    }
+                Column(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+                    BillCard(b, currency, labels, muted)
                     if (manage) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                         BillTools(b, busy(b.id), Modifier.fillMaxWidth(), onEdit, onPay, onToggle, onDelete)
                     }
                 }
             }
         }
+    }
+}
+
+/** الفاتورة على الهاتف: الاسم والمبلغ والحالة، ثم موعد الدفع والعقد جنباً إلى جنب */
+@Composable
+private fun BillCard(b: BillRow, currency: String, labels: Map<String, String>, modifier: Modifier) {
+    val c = Theme.c
+    val key = if (b.category in labels) b.category else "other"
+    val (state, tone) = billState(b)
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconOrb(categoryIcon(key), categoryColor(c, key), dim = !b.active)
+            Spacer(Modifier.width(12.dp))
+            BillName(b, Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(Fmt.money(b.amount, currency), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
+                Spacer(Modifier.height(5.dp))
+                Tag(state, tone)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surfaceHigh).padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("الدفع", style = Theme.t.caption, color = c.textFaint)
+                Text("يوم ${b.dueDay}", style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
+                if (b.status.due != null && b.status.key in Dated) Text(Fmt.date(b.status.due), style = Theme.t.caption, color = c.textDim, maxLines = 1)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("العقد", style = Theme.t.caption, color = c.textFaint)
+                Contract(b, Modifier, strong = true)
+            }
+        }
+        Text(
+            "${labels[key] ?: "أخرى"} · ${if (b.autoAdd) "تُضاف تلقائياً" else "يدوياً"} · ${remindLabel(b.remindDays)}",
+            style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(start = 2.dp, top = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -277,7 +308,7 @@ private fun BillName(b: BillRow, modifier: Modifier) {
             b.party?.takeIf { it.isNotBlank() },
             b.phone?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) },
         )
-        if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotEmpty()) Text(sub.dots(), style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -306,14 +337,14 @@ private fun MonthState(b: BillRow, modifier: Modifier) {
     val (label, tone) = billState(b)
     Column(modifier) {
         Tag(label, tone)
-        if (b.status.key in setOf("due", "today", "overdue", "paid") && b.status.due != null) {
+        if (b.status.key in Dated && b.status.due != null) {
             Text(Fmt.date(b.status.due), style = Theme.t.caption, color = c.textFaint, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
         }
     }
 }
 
 @Composable
-private fun Contract(b: BillRow, modifier: Modifier) {
+private fun Contract(b: BillRow, modifier: Modifier, strong: Boolean = false) {
     val c = Theme.c
     val left = b.contractDays
     Column(modifier) {
@@ -321,7 +352,7 @@ private fun Contract(b: BillRow, modifier: Modifier) {
             Text("—", style = Theme.t.body, color = c.textFaint)
             return@Column
         }
-        Text(Fmt.date(b.endsOn), style = Theme.t.body, color = c.text, maxLines = 1)
+        Text(Fmt.date(b.endsOn), style = if (strong) Theme.t.bodyStrong else Theme.t.body, color = c.text, maxLines = 1)
         when {
             left < 0 -> Text("انتهى", style = Theme.t.caption, color = c.danger)
             left <= 60 -> Text(
@@ -370,15 +401,15 @@ private fun BillSheet(
     var name by remember { mutableStateOf(b.name) }
     var category by remember { mutableStateOf(b.category.ifBlank { "rent" }) }
     var amount by remember { mutableStateOf(if (b.amount > 0) Fmt.plain(b.amount) else "") }
-    var day by remember { mutableStateOf(b.dueDay.coerceIn(1, 31)) }
-    var starts by remember { mutableStateOf(b.startsOn ?: LocalDate.now().toString()) }
-    var remind by remember { mutableStateOf(b.remindDays) }
+    var day by remember { mutableIntStateOf(b.dueDay.coerceIn(1, 31)) }
+    var starts by remember { mutableStateOf(b.startsOn ?: Fmt.today().toString()) }
+    var remind by remember { mutableIntStateOf(b.remindDays) }
     var site by remember { mutableStateOf(b.siteId) }
     var auto by remember { mutableStateOf(b.autoAdd) }
     var party by remember { mutableStateOf(b.party.orEmpty()) }
     var phone by remember { mutableStateOf(b.phone.orEmpty()) }
     var ends by remember { mutableStateOf(b.endsOn.orEmpty()) }
-    var expiry by remember { mutableStateOf(b.expiryDays) }
+    var expiry by remember { mutableIntStateOf(b.expiryDays) }
     var notes by remember { mutableStateOf(b.notes.orEmpty()) }
     val remindOptions = d.remind.ifEmpty { listOf(0, 1, 2, 3, 5, 7) }
     val expiryOptions = d.expiry.ifEmpty { listOf(7, 15, 30, 60, 90) }
@@ -390,7 +421,7 @@ private fun BillSheet(
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Field(
-                amount, { amount = it.take(20) }, "المبلغ الشهري", Modifier.weight(1f), icon = Lucide.Banknote,
+                amount, { amount = amountInput(it) }, "المبلغ الشهري", Modifier.weight(1f), icon = Lucide.Banknote,
                 keyboard = KeyboardType.Decimal, ltr = true, error = err("amount"),
                 trailing = { Text(currency, style = Theme.t.label, color = c.textDim) },
             )
@@ -412,14 +443,14 @@ private fun BillSheet(
         ToggleRow("تُضاف إلى المصاريف تلقائياً في يوم الدفع", auto, { auto = it }, icon = Lucide.Receipt)
 
         Row(Modifier.padding(top = 20.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.FileText, null, tint = c.textDim, modifier = Modifier.size(17.dp))
+            Icon(Lucide.FileText, null, tint = c.textDim, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("العقد", style = Theme.t.heading, color = c.text)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(party, { party = it.take(120) }, "المؤجّر أو الجهة", Modifier.weight(1f), icon = Lucide.User, error = err("party"))
-            Field(phone, { phone = it.take(30) }, "الهاتف", Modifier.weight(1f), icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone"))
-        }
+        FieldPair(
+            { Field(party, { party = it.take(120) }, "المؤجّر أو الجهة", it, icon = Lucide.User, error = err("party")) },
+            { Field(phone, { phone = it.take(30) }, "الهاتف", it, icon = Lucide.Phone, keyboard = KeyboardType.Phone, ltr = true, error = err("phone")) },
+        )
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             DateField(ends, { ends = it }, "ينتهي العقد", Modifier.weight(1f), clearable = true, error = err("ends_on"))
@@ -429,7 +460,6 @@ private fun BillSheet(
         Field(notes, { notes = it.take(255) }, "ملاحظات", icon = Lucide.FileText, error = err("notes"))
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 50.dp)
             Button(
                 "حفظ", {
                     onSave(
@@ -443,6 +473,7 @@ private fun BillSheet(
                 Modifier.weight(1f), icon = Lucide.Check, loading = saving,
                 enabled = name.isNotBlank() && amount.isNotBlank() && starts.isNotBlank(), height = 50.dp,
             )
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 50.dp)
         }
     }
 }

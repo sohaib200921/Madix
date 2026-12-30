@@ -6,9 +6,11 @@ import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.store.BioRecord
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
+import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.LoginResult
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.data.Repo
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
 import javax.crypto.Cipher
@@ -21,7 +23,7 @@ sealed interface LoginOutcome {
 }
 
 /** الدخول والخروج والبصمة وتبديل الشبكة */
-class AuthManager(private val session: SessionStore, private val repo: Repo, private val vault: Vault) {
+class AuthManager(private val session: SessionStore, private val repo: Repo, private val vault: Vault, val keys: Passkeys) {
 
     /** يمنع ظهور نافذة البصمة تلقائياً بعد خروج المستخدم بنفسه */
     var manualLogout = false
@@ -40,10 +42,7 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
                 "username" to username.trim(), "password" to password, "tenant" to tenant, "code" to code,
                 "device" to deviceName, "platform" to "windows",
             ))
-            if (r.bool("choose")) {
-                val list = AppJson.decodeFromJsonElement(ListSerializer(NetworkChoice.serializer()), r["networks"] ?: kotlinx.serialization.json.JsonArray(emptyList()))
-                return LoginOutcome.Choose(list)
-            }
+            choice(r)?.let { return it }
             val result = AppJson.decodeFromJsonElement(LoginResult.serializer(), r)
             if (result.token.isBlank()) return LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
             session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim(), remember)
@@ -51,7 +50,8 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             refreshFeatures()
             LoginOutcome.Success
         } catch (e: ApiException) {
-            when {
+            // الخادم حتى 2.8.0 يرسل قائمة الشبكات مع ok=false، فتصل هنا كخطأ
+            choice(e.body) ?: when {
                 e.twoFactor -> LoginOutcome.TwoFactor(e.message)
                 e.status == 404 || e.status == 405 -> LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
                 else -> LoginOutcome.Failure(e.message)
@@ -59,6 +59,12 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
         } catch (e: Exception) {
             LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
         }
+    }
+
+    /** الاسم وكلمة المرور نفساهما في أكثر من شبكة: يختار المستخدم شبكته */
+    private fun choice(r: JsonObject?): LoginOutcome.Choose? {
+        val list = r?.takeIf { it.bool("choose") }?.get("networks") ?: return null
+        return LoginOutcome.Choose(AppJson.decodeFromJsonElement(ListSerializer(NetworkChoice.serializer()), list))
     }
 
     /** أقسام الخادم المتاحة (تُخفى الأقسام غير المدعومة على الخوادم الأقدم) */
@@ -143,6 +149,60 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
         }
     }
+
+    // مفاتيح المرور ------------------------------------------------------
+
+    /**
+     * الدخول بمفتاح مرور على الهاتف: بلا اسم مستخدم ولا كلمة مرور، ولو كان الهاتف جديداً.
+     * null: ألغى المستخدم، أو [quiet] ولا مفتاح على الهاتف.
+     */
+    suspend fun passkeyLogin(activity: Activity, server: String, quiet: Boolean, remember: Boolean = session.current.remember, lang: String? = null): LoginOutcome? {
+        val root = Endpoint(server.trimEnd('/'), null, null, lang)
+        var chosen = false
+        return try {
+            val ask = repo.passkeyRequest(root)
+            val options = ask["options"].toString()
+            when (val k = keys.get(activity, options, quiet)) {
+                KeyResult.Cancelled -> null
+                KeyResult.None -> if (quiet) null else LoginOutcome.Failure("لا يوجد مفتاح مرور على هذا الهاتف. سجّل الدخول بكلمة المرور.")
+                is KeyResult.Error -> if (quiet) null else LoginOutcome.Failure(k.message)
+                is KeyResult.Ok -> {
+                    chosen = true
+                    val credential = AppJson.parseToJsonElement(k.json)
+                    val r = try {
+                        repo.passkeyLogin(root, mapOf("flow" to ask.str("flow"), "credential" to credential, "device" to deviceName, "platform" to "android"))
+                    } catch (e: ApiException) {
+                        if (e.body?.bool("gone") == true) (credential as? JsonObject)?.str("id")?.let { keys.forget(options, it) }
+                        throw e
+                    }
+                    session.signIn(root.server, r.tenant, r.token, r.user, r.network, r.user.username, remember)
+                    manualLogout = false
+                    refreshFeatures()
+                    LoginOutcome.Success
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (quiet && !chosen) null else LoginOutcome.Failure(e.message ?: "تعذّر الاتصال بالخادم")
+        }
+    }
+
+    /** مفتاح مرور جديد للحساب بعد كلمة المرور. false: ألغاه المستخدم في نافذة الهاتف */
+    suspend fun passkeyCreate(activity: Activity, password: String): Boolean {
+        val ask = repo.passkeyOptions(password)
+        return when (val k = keys.create(activity, ask["options"].toString())) {
+            is KeyResult.Ok -> {
+                val _ = repo.passkeyStore(ask.str("flow"), AppJson.parseToJsonElement(k.json), deviceName)
+                true
+            }
+            is KeyResult.Error -> error(k.message)
+            KeyResult.None, KeyResult.Cancelled -> false
+        }
+    }
+
+    suspend fun passkeyDelete(id: Long): ActionResult =
+        repo.passkeyDelete(id).also { r -> r.raw.obj("signal")?.let { keys.keepOnly(it.toString()) } }
 
     // الشبكات ------------------------------------------------------------
 

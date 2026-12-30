@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.screens.network
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,40 +17,45 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.data.RadiusInfo
 import com.madixnexus.desktop.data.RadiusRouter
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Hairline
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
+import com.madixnexus.desktop.ui.components.SavedSecret
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Switch
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.screens.cards.Panel
@@ -65,18 +68,19 @@ import com.madixnexus.desktop.ui.theme.Theme
 
 /** ما يُعدَّل في الصفحة قبل الحفظ، مأخوذ من آخر قراءة */
 class RadiusModel : ViewModel() {
-    var ready by mutableStateOf(false)
+    var ready = false
     var enabled by mutableStateOf(false)
     var serverId by mutableStateOf<Long?>(null)
     var address by mutableStateOf("")
     var secret by mutableStateOf("")
-    var interim by mutableStateOf(5)
+    var interim by mutableIntStateOf(5)
     var fallback by mutableStateOf("local")
     var fallbackAfter by mutableStateOf("3")
     val linked = mutableStateMapOf<Long, Boolean>()
     val addr = mutableStateMapOf<Long, String>()
 
     fun fill(d: RadiusInfo) {
+        ready = true
         enabled = d.enabled
         serverId = d.serverId
         address = d.address
@@ -112,9 +116,6 @@ private val Fallbacks = listOf(
 )
 
 @Composable
-private fun wideRadius(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
-
-@Composable
 fun RadiusScreen() {
     val app = LocalApp.current
     val run = rememberRunner()
@@ -125,23 +126,21 @@ fun RadiusScreen() {
     val (state, loader) = rememberLoader("radius") { app.repo.radius() }
     val load by state
     RefreshOnReturn { loader.refresh(silent = true) }
-    val twoColumns = wideRadius(980.dp)
+    val twoColumns = pageWiderThan(980.dp)
 
     LaunchedEffect(load.data) {
         val d = load.data ?: return@LaunchedEffect
-        if (vm.ready) return@LaunchedEffect
-        vm.ready = true
-        vm.fill(d)
+        if (!vm.ready) vm.fill(d)
     }
 
     /** بعد إجراء على الخادم: تُقرأ الحالة من جديد وتُملأ الحقول بما حُفظ */
-    fun reload() {
-        vm.ready = false
-        loader.refresh(silent = true)
+    fun reload(silent: Boolean = true) {
+        loader.refresh(silent) { vm.fill(it) }
     }
 
+
     Screen(
-        "RADIUS (User Manager)", refreshing = load.refreshing, onRefresh = { reload() },
+        "RADIUS", subtitle = "User Manager", refreshing = load.refreshing, onRefresh = { reload(silent = false) },
         actions = {
             if (manage && load.data?.enabled == true) {
                 RoundIcon(Lucide.Activity, { run.run("test", onDone = { reload() }) { app.repo.radiusTest() } }, tint = if (run.isBusy("test")) c.textFaint else c.text, label = "فحص الاتصال")
@@ -150,8 +149,8 @@ fun RadiusScreen() {
             }
         },
     ) {
-        loaded(load, { reload() }, skeleton = 2, skeletonHeight = 160.dp) { d ->
-            item(key = "stats") { RadiusStats(d, if (wideRadius(720.dp)) 4 else 2) }
+        loaded(load, { reload(silent = false) }, skeleton = 2, skeletonHeight = 160.dp) { d ->
+            item(key = "stats") { RadiusStats(d, if (pageWiderThan(720.dp)) 4 else 2) }
             val main: @Composable ColumnScope.() -> Unit = { RadiusRouters(d, vm, manage, run.err("nas")) { id -> run.err("addr.$id") } }
             val side: @Composable ColumnScope.() -> Unit = {
                 RadiusSettings(d, vm, manage, err = { run.err(it) }, busy = run.isBusy("save")) {
@@ -195,11 +194,7 @@ private fun RadiusStats(d: RadiusInfo, columns: Int) {
         { m -> StatTile(Lucide.Users, "مشتركون في User Manager", Fmt.int(st.subscribers), c.info, m) },
         { m -> StatTile(Lucide.Clock, "بانتظار الرفع", Fmt.int(st.pending), if (st.pending > 0) c.warning else c.textDim, m) },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, columns)
 }
 
 @Composable
@@ -210,12 +205,16 @@ private fun RadiusRouters(d: RadiusInfo, vm: RadiusModel, manage: Boolean, nasEr
             Text(it, style = Theme.t.caption, color = c.danger)
             Spacer(Modifier.height(8.dp))
         }
-        Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            RouterCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
+        val wide = pageWiderThan(700.dp)
+        if (wide) {
+            Row(Modifier.padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RouterCols.forEach { (label, w) -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(w), maxLines = 1) }
+            }
         }
         d.routers.forEachIndexed { i, r ->
             if (i > 0) Hairline()
-            RadiusRouterRow(r, isServer = r.id == vm.serverId, vm, manage, addrError(r.id))
+            if (wide) RadiusRouterRow(r, isServer = r.id == vm.serverId, vm, manage, addrError(r.id))
+            else RadiusRouterCard(r, isServer = r.id == vm.serverId, vm, manage, addrError(r.id))
         }
     }
 }
@@ -226,19 +225,7 @@ private val RouterCols = listOf("الجهاز" to 1.5f, "عبر RADIUS" to 0.75f
 private fun RadiusRouterRow(r: RadiusRouter, isServer: Boolean, vm: RadiusModel, manage: Boolean, error: String?) {
     val c = Theme.c
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(RouterCols[0].second)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (isServer) {
-                    Spacer(Modifier.width(6.dp))
-                    Tag("السيرفر", c.violet)
-                }
-            }
-            Text(
-                listOfNotNull(r.host?.let { Fmt.ltr(it) }, r.version?.let { Fmt.ltr("RouterOS $it") }).joinToString(" · "),
-                style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
+        RadiusRouterName(r, isServer, Modifier.weight(RouterCols[0].second))
         Box(Modifier.weight(RouterCols[1].second)) {
             Switch(vm.linked[r.id] == true, { vm.linked[r.id] = it }, enabled = manage)
         }
@@ -254,24 +241,64 @@ private fun RadiusRouterRow(r: RadiusRouter, isServer: Boolean, vm: RadiusModel,
             }
         }
         Column(Modifier.weight(RouterCols[3].second), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (r.linked) {
-                val (label, color) = when (r.state) {
-                    "applied" -> "مربوط" to c.success
-                    "migrating" -> "ينقل الحسابات المحلية" to c.info
-                    "error" -> "خطأ" to c.danger
-                    else -> "لم يُطبَّق" to c.textDim
-                }
-                Tag(label, color)
-                if (r.local > 0) Text("حسابات محلية: ${Fmt.int(r.local)}", style = Theme.t.caption, color = c.textDim)
-                if (!r.error.isNullOrBlank()) {
-                    Text(r.error, style = Theme.t.caption, color = c.danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                } else if (r.appliedAt != null) {
-                    Text(Fmt.dateTime(r.appliedAt), style = Theme.t.caption, color = c.textDim, maxLines = 1)
-                }
-            } else {
-                Text("—", style = Theme.t.body, color = c.textFaint)
+            if (r.linked) RadiusRouterState(r) else Text("—", style = Theme.t.body, color = c.textFaint)
+        }
+    }
+}
+
+/** الجهاز على الهاتف: الاسم والمفتاح، ثم حالته، وعنوانه كما يراه السيرفر حين يُربط */
+@Composable
+private fun RadiusRouterCard(r: RadiusRouter, isServer: Boolean, vm: RadiusModel, manage: Boolean, error: String?) {
+    val c = Theme.c
+    val on = vm.linked[r.id] == true
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadiusRouterName(r, isServer, Modifier.weight(1f))
+            Spacer(Modifier.width(10.dp))
+            Switch(on, { vm.linked[r.id] = it }, enabled = manage)
+        }
+        if (r.linked) RadiusRouterState(r)
+        if (!isServer && (on || error != null)) {
+            Text("عنوانه كما يراه السيرفر", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
+            AddrInput(vm.addr[r.id].orEmpty(), { vm.addr[r.id] = it }, r.hostIp.orEmpty(), manage, error != null)
+            error?.let { Text(it, style = Theme.t.caption, color = c.danger) }
+        }
+    }
+}
+
+@Composable
+private fun RadiusRouterName(r: RadiusRouter, isServer: Boolean, modifier: Modifier) {
+    val c = Theme.c
+    Column(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(r.name, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (isServer) {
+                Spacer(Modifier.width(6.dp))
+                Tag("السيرفر", c.violet)
             }
         }
+        Text(
+            listOfNotNull(r.host?.let { Fmt.ltr(it) }, r.version?.let { Fmt.ltr("RouterOS " + it.substringBefore(" (")) }).dots(),
+            style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun RadiusRouterState(r: RadiusRouter) {
+    val c = Theme.c
+    val (label, color) = when (r.state) {
+        "applied" -> "مربوط" to c.success
+        "migrating" -> "ينقل الحسابات المحلية" to c.info
+        "error" -> "خطأ" to c.danger
+        else -> "لم يُطبَّق" to c.textDim
+    }
+    Tag(label, color)
+    if (r.local > 0) Text("حسابات محلية: ${Fmt.int(r.local)}", style = Theme.t.caption, color = c.textDim)
+    if (!r.error.isNullOrBlank()) {
+        Text(r.error, style = Theme.t.caption, color = c.danger, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    } else if (r.appliedAt != null) {
+        Text(Fmt.dateTime(r.appliedAt), style = Theme.t.caption, color = c.textDim, maxLines = 1)
     }
 }
 
@@ -281,9 +308,10 @@ private fun AddrInput(value: String, onChange: (String) -> Unit, placeholder: St
     val c = Theme.c
     var focused by remember { mutableStateOf(false) }
     val style = Theme.t.body.copy(color = c.text, textDirection = TextDirection.Ltr, textAlign = TextAlign.Left)
+    @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
     BasicTextField(
         value = value,
-        onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' || it in 'A'..'F' }.take(45)) },
+        onValueChange = { v -> onChange(v.latin().filter { it.isDigit() || it == '.' || it == ':' || it in 'a'..'f' || it in 'A'..'F' }.take(45)) },
         enabled = enabled,
         singleLine = true,
         textStyle = style,
@@ -293,9 +321,7 @@ private fun AddrInput(value: String, onChange: (String) -> Unit, placeholder: St
                 Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(c.surfaceHigh)
-                    .border(if (focused) 1.5.dp else 1.dp, if (bad) c.danger else if (focused) c.primary else c.stroke, RoundedCornerShape(12.dp))
+                    .well(RoundedCornerShape(12.dp), if (bad) c.danger else if (focused) c.primary else c.stroke, if (focused) 1.5.dp else 1.dp)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -325,7 +351,7 @@ private fun RadiusSettings(d: RadiusInfo, vm: RadiusModel, manage: Boolean, err:
         Spacer(Modifier.height(12.dp))
         Field(
             vm.secret, { vm.secret = it.take(64) }, "كلمة السر المشتركة", icon = Lucide.KeyRound, password = true, ltr = true, enabled = manage,
-            error = err("secret"), placeholder = if (d.hasSecret) "••••••••••••" else null,
+            error = err("secret"), placeholder = if (d.hasSecret) SavedSecret else null,
         )
         Spacer(Modifier.height(12.dp))
         val interims = d.interims.ifEmpty { listOf(1, 2, 5, 10, 15, 30) }

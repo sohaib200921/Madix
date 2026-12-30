@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -31,8 +32,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,10 +39,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +65,7 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +82,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.data.CapacityRow
 import com.madixnexus.desktop.data.MetroCapacity
@@ -93,11 +97,13 @@ import com.madixnexus.desktop.data.Simulation
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.DateTimeField
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.GlassSlider
 import com.madixnexus.desktop.ui.components.LocalNav
-import com.madixnexus.desktop.ui.components.LocalPageWidth
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.PickerChip
 import com.madixnexus.desktop.ui.components.RoundIcon
@@ -106,18 +112,26 @@ import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.well
+import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.AlertsR
 import com.madixnexus.desktop.ui.nav.MapR
 import com.madixnexus.desktop.ui.nav.OutageR
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
+import com.madixnexus.desktop.ui.theme.over
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -235,6 +249,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
                 if (silent) follow = false
                 fail(
                     if (e is ApiException && e.status == 422) "وقت غير صالح أو في المستقبل"
+                    else if (data == null) e.friendly()
                     else "تعذّر تحديث القراءات. الوقت المعروض لآخر قراءة محمّلة.",
                 ) { load(at) }
             } finally {
@@ -314,7 +329,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
         target = key
         val row = capacity?.byKey?.get(key)
         cap = MetroModel.plain(row?.capacity)
-        peak = MetroModel.plain(row?.peak)
+        peak = MetroModel.plain(row?.peak?.let { Math.round(it * 100) / 100.0 })
     }
 
     fun fill(n: MetroNode, d: MetroWindow) {
@@ -335,7 +350,7 @@ class MetroVm(private val repo: Repo) : ViewModel() {
     fun save() {
         if (saving) return
         val f = form
-        val capacity = MetroModel.latin(f.capacity).trim()
+        val capacity = f.capacity.trim()
         if (capacity.isNotEmpty() && (!Regex("^\\d{1,8}(\\.\\d{1,2})?$").matches(capacity) || (capacity.toDoubleOrNull() ?: 0.0) <= 0)) {
             saveError = "سعة غير صالحة."
             return
@@ -404,14 +419,11 @@ private class ServerClock(zone: String) {
     private val z: ZoneId = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
     private val clock = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(z)
     private val short = DateTimeFormatter.ofPattern("HH:mm").withZone(z)
-    private val stamp = DateTimeFormatter.ofPattern("dd/MM/yyyy, HH:mm:ss").withZone(z)
+    private val stamp = DateTimeFormatter.ofPattern("yyyy/MM/dd  HH:mm:ss").withZone(z)
     fun time(t: Long): String = clock.format(Instant.ofEpochSecond(t))
     fun short(t: Long): String = short.format(Instant.ofEpochSecond(t))
     fun stamp(t: Long): String = stamp.format(Instant.ofEpochSecond(t))
 }
-
-@Composable
-private fun wideMetro(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
 
 @Composable
 fun MetroScreen(lab: Boolean = false) {
@@ -421,11 +433,11 @@ fun MetroScreen(lab: Boolean = false) {
     val vm: MetroVm = viewModel(key = "metro") { MetroVm(app.repo) }
     LaunchedEffect(Unit) { vm.start(lab) }
     val d = vm.data
-    val twoColumns = wideMetro(980.dp)
+    val twoColumns = pageWiderThan(980.dp)
     val scene = remember(d, vm.instant) { d?.let { MetroModel.scene(it, vm.instant) } }
     val sel = scene?.let { sc -> vm.selected?.takeIf { it in sc.nodes } ?: sc.groups.firstOrNull()?.id ?: sc.nodes.keys.firstOrNull() }
     SideEffect { if (scene != null && sel != vm.selected) vm.selected = sel }
-    val node = sel?.let { scene?.nodes?.get(it) }
+    val node = sel?.let { scene.nodes[it] }
     val canEdit = d != null && vm.live && d.manage && node != null && node.site.devices.isNotEmpty()
     LaunchedEffect(sel, d, vm.editing, canEdit) {
         if (!vm.editing && node != null && d != null) vm.fill(node, d)
@@ -478,14 +490,14 @@ fun MetroScreen(lab: Boolean = false) {
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Detail(vm, d, scene, node, clock, onOutage = { nav.navigate(OutageR(it)) })
-                        if (canEdit) ProfilePanel(vm, d, node!!)
+                        if (canEdit) ProfilePanel(vm, d, node)
                     }
                 }
             }
         } else {
             item(key = "routes") { RoutesPanel(vm, d, scene, sel, clock) }
             item(key = "detail") { Detail(vm, d, scene, node, clock, onOutage = { nav.navigate(OutageR(it)) }) }
-            if (canEdit) item(key = "profile") { ProfilePanel(vm, d, node!!) }
+            if (canEdit) item(key = "profile") { ProfilePanel(vm, d, node) }
             item(key = "events") { EventsPanel(vm, d, clock, jump) }
         }
     }
@@ -494,19 +506,32 @@ fun MetroScreen(lab: Boolean = false) {
 @Composable
 private fun MetroHead(vm: MetroVm, d: MetroWindow?) {
     val c = Theme.c
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val tabs: @Composable (Modifier) -> Unit = { m ->
         Segmented(
             listOf("خريطة المسارات", "مختبر السعة"),
             if (vm.lab) 1 else 0,
             { if (it == 0) vm.showMap() else if (!vm.lab) vm.openLab() },
-            Modifier.widthIn(max = 360.dp).weight(1f, fill = false),
+            m,
         )
-        Spacer(Modifier.weight(1f))
+    }
+    val clock: @Composable RowScope.(Modifier) -> Unit = { space ->
         if (!vm.lab && d != null) {
             val live = vm.live
             Tag(if (live) "مباشر" else "عرض تاريخي", if (live) c.success else c.warning, icon = if (live) Lucide.Radio else Lucide.History)
-            Spacer(Modifier.width(10.dp))
-            Text(Fmt.ltr(ServerClock(d.zone).stamp(vm.instant)), style = Theme.t.bodyStrong, color = c.text)
+            Spacer(space)
+            Text(ServerClock(d.zone).stamp(vm.instant), style = Theme.t.bodyStrong, color = c.text, maxLines = 1)
+        }
+    }
+    if (pageWiderThan(700.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            tabs(Modifier.widthIn(max = 360.dp).weight(1f, fill = false))
+            Spacer(Modifier.weight(1f))
+            clock(Modifier.width(10.dp))
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            tabs(Modifier)
+            if (!vm.lab && d != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) { clock(Modifier.weight(1f)) }
         }
     }
 }
@@ -534,15 +559,11 @@ private fun Summary(scene: MetroScene, wide: Boolean, onChoose: (Long) -> Unit) 
         { m -> StatTile(Lucide.WifiOff, "حوادث الانقطاع", Fmt.int(scene.groups.size), if (scene.groups.isEmpty()) c.textDim else c.danger, m) },
         { m -> StatTile(Lucide.CircleHelp, "بلا قراءة", Fmt.int(nodes.count { it.reading.sample == null }), c.textDim, m) },
         { m ->
-            if (first != null) StatTile(Lucide.Crosshair, "أولوية الفحص", first.name, c.danger, m, onClick = { onChoose(first.id) })
+            if (first != null) StatTile(Lucide.Crosshair, "أولوية الفحص", first.name, c.danger, m, name = true, onClick = { onChoose(first.id) })
             else StatTile(Lucide.Waypoints, "المسارات البديلة", Fmt.int(nodes.count { it.backup != null }), c.violet, m)
         },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(if (wide) 4 else 2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { it(Modifier.weight(1f)) } }
-        }
-    }
+    TileRows(tiles, if (wide) 4 else 2)
 }
 
 // ---------------------------------------------------------------------
@@ -616,7 +637,7 @@ private fun layoutTree(scene: MetroScene): TreeLayout {
 @Composable
 private fun RoutesPanel(vm: MetroVm, d: MetroWindow, scene: MetroScene, sel: Long?, clock: ServerClock) {
     val c = Theme.c
-    Panel(Lucide.Waypoints, "اتجاه التغذية", trailing = {
+    val tools: @Composable () -> Unit = {
         DepthToggle(vm.depth) { vm.depth = !vm.depth }
         Spacer(Modifier.width(8.dp))
         val options = scene.nodes.values.toList()
@@ -629,7 +650,10 @@ private fun RoutesPanel(vm: MetroVm, d: MetroWindow, scene: MetroScene, sel: Lon
             modifier = Modifier.widthIn(max = 220.dp),
             icon = Lucide.MapPin,
         )
-    }) {
+    }
+    val wide = pageWiderThan(700.dp)
+    Panel(Lucide.Waypoints, "اتجاه التغذية", trailing = if (wide) ({ tools() }) else null) {
+        if (!wide) Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) { tools() }
         if (vm.depth) TowerStage(scene, sel) { vm.selected = it } else StationMap(scene, sel) { vm.selected = it }
         Spacer(Modifier.height(10.dp))
         Legend()
@@ -646,36 +670,33 @@ private fun DepthToggle(on: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     Row(
         Modifier
+            .glass(CircleShape, Pane.Lit, tint = if (on) c.primary else Color.Unspecified, shade = false)
             .clip(CircleShape)
-            .background(if (on) c.primary.copy(alpha = 0.13f) else c.surfaceHigh)
-            .border(1.dp, if (on) c.primary.copy(alpha = 0.45f) else c.stroke, CircleShape)
             .pressable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(if (on) Lucide.Waypoints else Lucide.RadioTower, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(15.dp))
+        Icon(if (on) Lucide.Waypoints else Lucide.RadioTower, null, tint = if (on) c.primary else c.textDim, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(if (on) "المخطط الخفيف" else "أبراج ثلاثية الأبعاد", style = Theme.t.label, color = if (on) c.primary else c.textDim, maxLines = 1)
     }
 }
 
+/** أصغر مقياس يبقى معه اسم الموقع مقروءاً */
+private const val MinFit = 0.72f
+
 @Composable
 private fun StationMap(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit) {
     val c = Theme.c
     val tree = remember(scene) { layoutTree(scene) }
-    val density = LocalDensity.current
-    val tones = mapOf(
-        "up" to tone("up"), "down" to tone("down"), "suspect" to tone("suspect"), "branch" to tone("branch"),
-        "record" to tone("record"), "unknown" to tone("unknown"), "reserve" to tone("reserve"),
-    )
+    val base = LocalDensity.current
+    val tones = listOf("up", "down", "suspect", "branch", "record", "unknown", "reserve").associateWith { c.mark(tone(it)) }
     val dot = c.strokeStrong
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surfaceHigh.copy(alpha = 0.55f))
-            .border(1.dp, c.stroke, RoundedCornerShape(16.dp))
+            .well(RoundedCornerShape(20.dp))
             .drawBehind {
                 val step = 17.dp.toPx()
                 val r = 0.9.dp.toPx()
@@ -698,14 +719,17 @@ private fun StationMap(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit) 
         }
         val padX = 14f
         val padY = 22f
-        val totalW = max(tree.width + padX * 2, maxWidth.value)
-        val totalH = max(tree.height + padY * 2, 260f)
+        val fit = (maxWidth.value / (tree.width + padX * 2)).coerceIn(MinFit, 1f)
+        val density = Density(base.density * fit, base.fontScale)
+        val totalW = max(tree.width + padX * 2, maxWidth.value / fit)
+        val totalH = max(tree.height + padY * 2, 260f / fit)
         val ox = (totalW - tree.width) / 2
         val oy = (totalH - tree.height) / 2
         val h = rememberScrollState()
         val v = rememberScrollState()
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Box(Modifier.fillMaxWidth().heightIn(max = 470.dp).verticalScroll(v).horizontalScroll(h)) {
+        LaunchedEffect(h.maxValue) { if (h.maxValue in 1..<Int.MAX_VALUE && h.value == 0) h.scrollTo(h.maxValue / 2) }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr, LocalDensity provides density) {
+            Box(Modifier.fillMaxWidth().heightIn(max = 470.dp / fit).verticalScroll(v).horizontalScroll(h)) {
                 Layout(
                     content = {
                         tree.order.forEach { id -> scene.nodes[id]?.let { n -> Station(n, n.id == sel) { onChoose(n.id) } } }
@@ -765,20 +789,21 @@ private fun Station(n: MetroNode, selected: Boolean, onClick: () -> Unit) {
     val c = Theme.c
     val role = n.status
     val t = tone(role)
+    val dot = c.mark(t)
     val shape = RoundedCornerShape(14.dp)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(
             Modifier
-                .then(if (selected) Modifier.border(2.dp, t, RoundedCornerShape(17.dp)).padding(3.dp) else Modifier.padding(3.dp))
+                .then(if (selected) Modifier.border(2.dp, dot, RoundedCornerShape(17.dp)).padding(3.dp) else Modifier.padding(3.dp))
                 .clip(shape)
-                .background(c.surface)
-                .border(1.dp, t.copy(alpha = 0.5f), shape)
+                .background(c.raised)
+                .border(1.dp, dot.copy(alpha = 0.5f), shape)
                 .pressable(onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand),
         ) {
             Row(Modifier.fillMaxHeight().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(t), contentAlignment = Alignment.Center) {
-                    Text(symbols[role] ?: "?", color = c.surface, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Box(Modifier.size(24.dp).clip(CircleShape).background(dot), contentAlignment = Alignment.Center) {
+                    Text(symbols[role] ?: "?", color = over(dot), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
                 Spacer(Modifier.width(7.dp))
                 Column(Modifier.weight(1f)) {
@@ -835,14 +860,34 @@ private fun Player(vm: MetroVm, d: MetroWindow, clock: ServerClock) {
 
 @Composable
 private fun Controls(vm: MetroVm) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    val play: @Composable (Modifier) -> Unit = { m ->
         Button(
-            if (vm.playing) "إيقاف" else "تشغيل", { vm.togglePlay() },
+            if (vm.playing) "إيقاف" else "تشغيل", { vm.togglePlay() }, m,
             icon = if (vm.playing) Lucide.Pause else Lucide.Play, tone = Tone.Neutral, height = 48.dp,
         )
-        DateTimeField(vm.date, { vm.date = it }, "وقت الشبكة", Modifier.weight(1f))
+    }
+    val show: @Composable () -> Unit = {
         Button("عرض", { vm.load(vm.date.replace(' ', 'T')) }, tone = Tone.Neutral, height = 48.dp, enabled = vm.date.isNotBlank())
-        Button("المباشر", { vm.load() }, icon = Lucide.Radio, height = 48.dp)
+    }
+    val live: @Composable (Modifier) -> Unit = { m -> Button("المباشر", { vm.load() }, m, icon = Lucide.Radio, height = 48.dp) }
+    if (pageWiderThan(700.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            play(Modifier)
+            DateTimeField(vm.date, { vm.date = it }, "وقت الشبكة", Modifier.weight(1f))
+            show()
+            live(Modifier)
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                play(Modifier.weight(1f))
+                live(Modifier.weight(1f))
+            }
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DateTimeField(vm.date, { vm.date = it }, "وقت الشبكة", Modifier.weight(1f))
+                show()
+            }
+        }
     }
 }
 
@@ -852,7 +897,7 @@ private fun Sessions(values: List<Long?>, at: Float, onSeek: (Float) -> Unit) {
     val c = Theme.c
     val line = c.primary
     val grid = c.stroke
-    val knob = c.surface
+    val knob = c.raised
     val max = max(1L, values.maxOfOrNull { it ?: 0L } ?: 1L).toFloat()
     Canvas(
         Modifier
@@ -906,6 +951,7 @@ private fun EventsPanel(vm: MetroVm, d: MetroWindow, clock: ServerClock, onJump:
             Text("لا أحداث مسجّلة في هذه الساعة", style = Theme.t.body, color = c.textDim, modifier = Modifier.padding(vertical = 8.dp))
             return@Panel
         }
+        val wide = pageWiderThan(700.dp)
         Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
             vm.events.forEachIndexed { i, e ->
                 if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.stroke))
@@ -921,13 +967,16 @@ private fun EventsPanel(vm: MetroVm, d: MetroWindow, clock: ServerClock, onJump:
                         .padding(horizontal = 6.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val place = listOfNotNull(d.sites[e.site]?.name, e.device).dots()
                     Text(Fmt.ltr(clock.time(e.t)), style = Theme.t.bodyStrong, color = c.primary, modifier = Modifier.width(80.dp))
-                    Text(e.title, style = Theme.t.body, color = c.text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        listOfNotNull(d.sites[e.site]?.name, e.device).joinToString(" · "),
-                        style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(e.title, style = Theme.t.body, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (!wide) Text(place, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (wide) {
+                        Spacer(Modifier.width(10.dp))
+                        Text(place, style = Theme.t.caption, color = c.textDim, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -955,7 +1004,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
         }
         val device = n.gateway?.let { d.devices[it] }
         val note = when {
-            device != null -> device.name + " · " + (n.reading.sample?.let { Fmt.ltr(clock.time(it.t)) } ?: Missing)
+            device != null -> dots(device.name, n.reading.sample?.let { clock.time(it.t) } ?: Missing)
             n.site.devices.size > 1 -> "جهاز القياس غير محدد"
             else -> Missing
         }
@@ -965,7 +1014,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             n.group?.let { g ->
                 val origin = scene.nodes[g.id]
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.warning, shade = false).padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
@@ -982,12 +1031,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (id in g.members) {
                             val m = scene.nodes[id] ?: continue
-                            val text = buildString {
-                                append(m.name)
-                                m.since?.let { append(" · ").append(Fmt.ltr(clock.time(it))) }
-                                m.subs?.let { append(" · اشتراكات: ").append(fmt(it)) }
-                            }
-                            Member(text) { vm.selected = id }
+                            Member(listOfNotNull(m.name, m.since?.let(clock::time), m.subs?.let { "اشتراكات: ${fmt(it)}" }).dots()) { vm.selected = id }
                         }
                     }
                 }
@@ -997,7 +1041,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             }
             n.parent?.let { p -> scene.nodes[p]?.let { Text("الرئيسي · ${it.name}", style = Theme.t.body, color = c.text) } }
             n.backup?.let { b ->
-                scene.nodes[b]?.let { Text("الاحتياطي · ${it.name} · ${StatusLabels[it.state].orEmpty()}", style = Theme.t.body, color = c.violet) }
+                scene.nodes[b]?.let { Text(dots("الاحتياطي", it.name, StatusLabels[it.state].orEmpty()), style = Theme.t.body, color = c.violet) }
             }
             val metrics = buildList {
                 add("الجلسات" to fmt(n.reading.clients))
@@ -1029,7 +1073,7 @@ private fun Detail(vm: MetroVm, d: MetroWindow, scene: MetroScene, n: MetroNode?
             }
             if (n.reading.outages.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    n.reading.outages.forEach { o -> Member("سجل الانقطاع #${o.id}", link = true) { onOutage(o.id) } }
+                    n.reading.outages.forEach { o -> Member("سجل الانقطاع ${Fmt.id(o.id)}", link = true) { onOutage(o.id) } }
                 }
             }
             if (device != null) {
@@ -1047,19 +1091,18 @@ private fun Member(text: String, link: Boolean = false, onClick: () -> Unit) {
         style = Theme.t.label,
         color = if (link) c.primary else c.text,
         modifier = Modifier
-            .clip(RoundedCornerShape(9.dp))
-            .background(c.surface)
-            .border(1.dp, c.stroke, RoundedCornerShape(9.dp))
+            .glass(ChipShape, Pane.Round, shade = false)
+            .clip(ChipShape)
             .pressable(onClick = onClick)
             .pointerHoverIcon(PointerIcon.Hand)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp, vertical = 8.dp),
     )
 }
 
 @Composable
 private fun Metric(label: String, value: String, modifier: Modifier) {
     val c = Theme.c
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.surfaceHigh.copy(alpha = 0.7f)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+    Column(modifier.glass(RoundedCornerShape(18.dp), shade = false).padding(horizontal = 13.dp, vertical = 10.dp)) {
         Text(label, style = Theme.t.caption, color = c.textDim)
         Text(value, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -1103,7 +1146,7 @@ private fun ProfilePanel(vm: MetroVm, d: MetroWindow, n: MetroNode) {
                 if (f.primary != 0L) Picker("التغذية الاحتياطية", choices, f.backup, name, { vm.form = f.copy(backup = it) })
             }
             Field(
-                f.capacity, { vm.form = f.copy(capacity = it) }, "سعة التنزيل الفعلية (Mbps)",
+                f.capacity, { vm.form = f.copy(capacity = amountInput(it)) }, "سعة التنزيل الفعلية (Mbps)",
                 keyboard = KeyboardType.Decimal, ltr = true,
             )
             vm.saveError?.let { Text(it, style = Theme.t.caption, color = c.danger) }
@@ -1194,14 +1237,11 @@ private fun Expansion(vm: MetroVm, cap: MetroCapacity, sim: Simulation?) {
             Text("اشتراكات إضافية", style = Theme.t.label, color = c.textDim)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val count = MetroModel.input(vm.added, 0.0, 1_000_000.0, true)
-                val top = max(100f, min(1_000_000f, (count ?: 0.0).toFloat()))
-                Slider(
-                    value = ((count ?: 0.0).toFloat()).coerceIn(0f, top),
-                    onValueChange = { vm.added = it.toInt().toString() },
-                    valueRange = 0f..top,
-                    modifier = Modifier.weight(1f),
-                    colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.stroke),
-                )
+                val typed = min(1_000_000f, (count ?: 0.0).toFloat())
+                // المدى يتسع لما كُتب ولا يضيق أثناء السحب، وإلا هرب المقبض من تحت الإصبع
+                var top by rememberSaveable { mutableFloatStateOf(100f) }
+                LaunchedEffect(typed) { top = max(top, typed) }
+                GlassSlider(typed, { vm.added = it.toInt().toString() }, 0f..max(top, typed), Modifier.weight(1f))
                 NumberInput(vm.added, { vm.added = it }, null, count == null, Modifier.width(110.dp))
             }
             if (sim != null) {
@@ -1228,9 +1268,10 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
     val style = Theme.t.bodyStrong.copy(color = c.text, textDirection = TextDirection.Ltr, textAlign = TextAlign.Left)
     Column(modifier) {
         if (label != null) Text(label, style = Theme.t.label, color = if (focused) c.primary else c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
+        @Suppress("DEPRECATION") // حقل بالقيمة؛ النقل إلى TextFieldState في HANDOFF (مطبّات معروفة)
         BasicTextField(
             value = value,
-            onValueChange = { v -> onChange(v.filter { it.isDigit() || it == '.' || it == '\u066B' }.take(14)) },
+            onValueChange = { v -> onChange(amountInput(v, 14)) },
             singleLine = true,
             textStyle = style,
             cursorBrush = SolidColor(c.primary),
@@ -1240,9 +1281,7 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
                     Modifier
                         .fillMaxWidth()
                         .height(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(c.surfaceHigh)
-                        .border(if (focused) 1.5.dp else 1.dp, if (invalid) c.danger else if (focused) c.primary else c.stroke, RoundedCornerShape(14.dp))
+                        .well(edge = if (invalid) c.danger else if (focused) c.primary else c.stroke, width = if (focused) 1.5.dp else 1.dp)
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -1259,7 +1298,7 @@ private fun NumberInput(value: String, onChange: (String) -> Unit, label: String
 private fun Gauge(sim: Simulation?, limit: Double?) {
     val c = Theme.c
     val color = sim?.let { tone(it.state) } ?: c.textDim
-    val track = c.surfaceHigh
+    val track = c.track
     val tick = c.text
     val text = sim?.let { Fmt.ltr(MetroModel.number(it.ratio) + "%") } ?: "—"
     BoxWithConstraints(Modifier.fillMaxWidth().widthIn(max = 340.dp).aspectRatio(300f / 168f)) {
@@ -1270,7 +1309,7 @@ private fun Gauge(sim: Simulation?, limit: Double?) {
             val arc = Size(260f * k, 260f * k)
             drawArc(track, 180f, 180f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             val ratio = (sim?.ratio ?: 0.0).coerceIn(0.0, 100.0).toFloat()
-            if (ratio > 0f) drawArc(color, 180f, 180f * ratio / 100f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            if (ratio > 0f) drawArc(c.mark(color), 180f, 180f * ratio / 100f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
             rotate(((limit ?: 0.0) * 1.8 - 90).toFloat(), Offset(150f * k, 150f * k)) {
                 drawLine(tick, Offset(150f * k, 4f * k), Offset(150f * k, 36f * k), 4f * k, cap = StrokeCap.Round)
             }
@@ -1316,7 +1355,7 @@ private fun Trend(
             if (sim != null && limitV != null && addedV != null && demandV != null) {
                 val t = MetroModel.tightest(cap, row, sim, limitV, addedV, demandV)
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.warning.copy(alpha = 0.12f)).padding(12.dp),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(18.dp), tint = c.warning, shade = false).padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text("أقل هامش على المسار المقاس", style = Theme.t.bodyStrong, color = c.warning)
@@ -1335,7 +1374,7 @@ private fun Bars(cap: MetroCapacity, row: CapacityRow?) {
     val c = Theme.c
     val bar = c.primary
     val base = c.stroke
-    val today = runCatching { java.time.LocalDate.parse(cap.today) }.getOrNull() ?: java.time.LocalDate.now()
+    val today = runCatching { java.time.LocalDate.parse(cap.today) }.getOrNull() ?: Fmt.today()
     val byDate = row?.days?.associate { it.first to it.second }.orEmpty()
     val peak = row?.peak?.takeIf { it > 0 } ?: 1.0
     val values = (27 downTo 0).map { byDate[today.minusDays(it.toLong()).toString()] }

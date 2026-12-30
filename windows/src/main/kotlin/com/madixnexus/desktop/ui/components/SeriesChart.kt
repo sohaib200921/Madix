@@ -5,9 +5,12 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +38,6 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -43,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.first
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
@@ -52,7 +55,7 @@ import kotlin.math.roundToInt
 
 /**
  * سلسلة في رسم زمني: خط تنقطع حيث لا قراءة، أو أعمدة. right: على المحور الأيمن بوحدته (الفقد % مثلاً).
- * limit: خط متقطع ثابت للحد المسموح، لا يدخل في قيم المؤشر.
+ * limit: خط متقطع ثابت للحد المسموح، لا يدخل في قيم اللحظة.
  */
 data class ChartSeries(
     val label: String,
@@ -65,7 +68,7 @@ data class ChartSeries(
 
 /**
  * رسم زمني لعدة سلاسل كما في صفحات الموقع (التنزيل والرفع، ping والفقد).
- * يُرسم من اليسار إلى اليمين لأن الزمن يتقدم مع المحور، ومرور المؤشر يُظهر قيم تلك اللحظة.
+ * يُرسم من اليسار إلى اليمين لأن الزمن يتقدم مع المحور، واللمس أو السحب أفقياً يُظهر قيم تلك اللحظة.
  */
 @Composable
 fun SeriesChart(
@@ -80,18 +83,19 @@ fun SeriesChart(
 ) {
     val c = Theme.c
     val t = Theme.t
+    val lines = remember(series, c.dark) { series.map { it.copy(color = c.mark(it.color)) } }
     val measurer = rememberTextMeasurer()
     val anim = remember { Animatable(0f) }
     LaunchedEffect(series) { anim.snapTo(0f); anim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-    var hover by remember { mutableStateOf<Int?>(null) }
+    var touched by remember { mutableStateOf<Int?>(null) }
     val n = max(labels.size, series.maxOfOrNull { it.values.size } ?: 0)
     val hasRight = series.any { it.right }
     val axisLeft = 58.dp
     val axisRight = if (hasRight) 42.dp else 10.dp
 
     Column(modifier.fillMaxWidth()) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            series.forEach { s ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            lines.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (s.limit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -115,19 +119,24 @@ fun SeriesChart(
             Modifier
                 .fillMaxWidth()
                 .height(height)
-                .pointerInput(n, hasRight) {
-                    val left = axisLeft.toPx()
-                    val right = axisRight.toPx()
-                    awaitPointerEventScope {
-                        while (true) {
-                            val e = awaitPointerEvent()
-                            val x = e.changes.firstOrNull()?.position?.x ?: continue
-                            val w = size.width - left - right
-                            hover = if (e.type == PointerEventType.Exit || n == 0 || w <= 0f || x < left - 6f || x > size.width - right + 6f) null
-                            else if (n == 1) 0 else (((x - left) / w) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+                .then(
+                    if (n == 0) Modifier else Modifier
+                        // السحب الأفقي يتنقل بين اللحظات، والعمودي يبقى لتمرير الصفحة
+                        .pointerInput(n, hasRight) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { touched = moment(it.x, size.width - axisRight.toPx(), axisLeft.toPx(), n) },
+                                onDragEnd = { touched = null },
+                                onDragCancel = { touched = null },
+                            ) { change, _ -> touched = moment(change.position.x, size.width - axisRight.toPx(), axisLeft.toPx(), n) }
                         }
-                    }
-                },
+                        .pointerInput(n, hasRight) {
+                            detectTapGestures(onPress = {
+                                touched = moment(it.x, size.width - axisRight.toPx(), axisLeft.toPx(), n)
+                                tryAwaitRelease()
+                                touched = null
+                            })
+                        },
+                ),
         ) {
             if (n == 0) return@Canvas
             val left = axisLeft.toPx()
@@ -136,8 +145,8 @@ fun SeriesChart(
             val bottom = size.height - 24.dp.toPx()
             val w = size.width - left - right
             val h = bottom - top
-            val leftScale = Scale.of(series.filter { !it.right }.flatMap { it.values }, fromZero)
-            val rightScale = Scale.of(series.filter { it.right }.flatMap { it.values }, true)
+            val leftScale = Scale.of(lines.filter { !it.right }.flatMap { it.values }, fromZero)
+            val rightScale = Scale.of(lines.filter { it.right }.flatMap { it.values }, true)
             fun x(i: Int): Float = if (n == 1) left + w / 2 else left + w * i / (n - 1)
             fun y(v: Double, s: Scale): Float = (bottom - ((v - s.lo) / (s.hi - s.lo)) * h).toFloat()
 
@@ -156,7 +165,7 @@ fun SeriesChart(
 
             clipRect(right = left + (w + 8.dp.toPx()) * anim.value) {
                 // الأعمدة أولاً لتبقى الخطوط فوقها
-                series.filter { it.bars }.forEach { s ->
+                lines.filter { it.bars }.forEach { s ->
                     val scale = if (s.right) rightScale else leftScale
                     val bw = min(w / n * 0.6f, 8.dp.toPx()).coerceAtLeast(1.5f)
                     s.values.forEachIndexed { i, v ->
@@ -165,7 +174,7 @@ fun SeriesChart(
                         drawRoundRect(s.color.copy(alpha = 0.55f), Offset(x(i) - bw / 2, yy), Size(bw, bottom - yy), CornerRadius(min(bw / 2, 3.dp.toPx())))
                     }
                 }
-                series.filter { it.limit }.forEach { s ->
+                lines.filter { it.limit }.forEach { s ->
                     val scale = if (s.right) rightScale else leftScale
                     segments(s.values.take(n)).forEach { seg ->
                         val a = Offset(x(seg.first()), y(s.values[seg.first()]!!, scale))
@@ -173,7 +182,7 @@ fun SeriesChart(
                         drawLine(s.color.copy(alpha = 0.75f), a, b, 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
                     }
                 }
-                series.filter { !it.bars && !it.limit }.forEachIndexed { index, s ->
+                lines.filter { !it.bars && !it.limit }.forEachIndexed { index, s ->
                     val scale = if (s.right) rightScale else leftScale
                     segments(s.values.take(n)).forEach { seg ->
                         val pts = seg.map { i -> Offset(x(i), y(s.values[i]!!, scale)) }
@@ -198,32 +207,32 @@ fun SeriesChart(
                 }
             }
 
-            // تسميات المحور الأفقي: بقدر ما يتسع له العرض دون تزاحم، وثماني على الأكثر
+            // تسميات المحور الأفقي: متباعدة بالتساوي بقدر ما يتسع له العرض دون تزاحم، وثماني على الأكثر
             val widest = labels.maxByOrNull { it.length }?.let { measurer.measure(it, t.caption, layoutDirection = LayoutDirection.Ltr).size.width } ?: 0
             val labelGap = 14.dp.toPx()
+            val spread = 6.dp.toPx()
             val fits = if (widest == 0) 8 else ((size.width - left - right) / (widest + labelGap)).toInt()
-            val step = max(1, (n + fits.coerceIn(2, 8) - 1) / fits.coerceIn(2, 8))
-            var lastEnd = Float.NEGATIVE_INFINITY
+            fun labelAt(i: Int) = (x(i) - widest / 2f).coerceIn(left - spread, size.width - right - widest + spread)
+            var step = max(1, (n + fits.coerceIn(2, 8) - 1) / fits.coerceIn(2, 8))
+            // الأولى والأخيرة تنزاحان إلى داخل الرسم: تُباعَد الباقية حتى لا تُحذف واحدة من بينها
+            while (step < n && (step until n step step).any { labelAt(it) < labelAt(it - step) + widest + labelGap }) step++
             for (i in 0 until n step step) {
                 val raw = labels.getOrNull(i) ?: continue
-                val l = measurer.measure(raw, t.caption.copy(color = if (hover == i) c.text else c.textFaint), layoutDirection = LayoutDirection.Ltr)
-                val lx = (x(i) - l.size.width / 2f).coerceIn(left - 6.dp.toPx(), size.width - right - l.size.width + 6.dp.toPx())
-                if (lx < lastEnd + labelGap) continue
-                drawText(l, topLeft = Offset(lx, size.height - l.size.height))
-                lastEnd = lx + l.size.width
+                val l = measurer.measure(raw, t.caption.copy(color = if (touched == i) c.text else c.textFaint), layoutDirection = LayoutDirection.Ltr)
+                drawText(l, topLeft = Offset(labelAt(i) + (widest - l.size.width) / 2f, size.height - l.size.height))
             }
 
-            // قيم اللحظة تحت المؤشر
-            val i = hover ?: return@Canvas
+            // قيم اللحظة تحت الإصبع
+            val i = touched ?: return@Canvas
             val hx = x(i)
             drawLine(c.textFaint.copy(alpha = 0.7f), Offset(hx, top), Offset(hx, bottom), 1.dp.toPx())
-            series.filter { !it.bars && !it.limit }.forEach { s ->
+            lines.filter { !it.bars && !it.limit }.forEach { s ->
                 val v = s.values.getOrNull(i) ?: return@forEach
                 val p = Offset(hx, y(v, if (s.right) rightScale else leftScale))
                 drawCircle(s.color, 5.dp.toPx(), p)
                 drawCircle(Color.White, 2.dp.toPx(), p)
             }
-            val rows = series.filter { !it.limit }.map { s ->
+            val rows = lines.filter { !it.limit }.map { s ->
                 val v = s.values.getOrNull(i)
                 Triple(s, measurer.measure(s.label, t.caption.copy(color = c.textDim)), measurer.measure(v?.let { if (s.right) formatRight(it) else format(it) } ?: "—", t.label.copy(color = c.text), layoutDirection = LayoutDirection.Ltr))
             }
@@ -236,7 +245,7 @@ fun SeriesChart(
             val boxH = head.size.height + 4.dp.toPx() + lineH * rows.size + pad * 2
             val bx = if (hx + 14.dp.toPx() + boxW <= size.width - right) hx + 14.dp.toPx() else (hx - 14.dp.toPx() - boxW).coerceAtLeast(left)
             val by = top
-            drawRoundRect(c.surfaceHigh, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()))
+            drawRoundRect(c.raised, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()))
             drawRoundRect(c.strokeStrong, Offset(bx, by), Size(boxW, boxH), CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx()))
             // صفوف بقراءة عربية: الاسم ونقطته في اليمين، والقيمة في اليسار
             drawText(head, topLeft = Offset(bx + boxW - pad - head.size.width, by + pad))
@@ -250,6 +259,10 @@ fun SeriesChart(
         }
     }
 }
+
+/** اللحظة الأقرب لموضع اللمس بين حدّي الرسم */
+private fun moment(x: Float, right: Float, left: Float, n: Int): Int? =
+    if (n == 0 || right <= left) null else if (n == 1) 0 else (((x - left) / (right - left)) * (n - 1)).roundToInt().coerceIn(0, n - 1)
 
 /** حدّا المحور بخطوات مستديرة (1، 2، 2.5، 5 × قوة العشرة) حتى تكون قيم الإرشاد مقروءة */
 private class Scale(val lo: Double, val hi: Double) {
@@ -275,19 +288,29 @@ private class Scale(val lo: Double, val hi: Double) {
             return Scale(lo, lo + step * 4)
         }
 
-        private fun nice(v: Double): Double {
-            val mag = 10.0.pow(floor(log10(v)))
-            val f = v / mag
-            val n = when {
-                f <= 1.0 -> 1.0
-                f <= 2.0 -> 2.0
-                f <= 2.5 -> 2.5
-                f <= 5.0 -> 5.0
-                else -> 10.0
-            }
-            return n * mag
-        }
     }
+}
+
+/** أصغر خطوة مستديرة لمحور لا تقل عن v: 1 أو 2 أو 2.5 أو 5 × قوة العشرة */
+internal fun nice(v: Double): Double {
+    val mag = 10.0.pow(floor(log10(v)))
+    val f = v / mag
+    val n = when {
+        f <= 1.0 -> 1.0
+        f <= 2.0 -> 2.0
+        f <= 2.5 -> 2.5
+        f <= 5.0 -> 5.0
+        else -> 10.0
+    }
+    return n * mag
+}
+
+/** مثلها للأحجام: مستديرة داخل وحدتها (1024)، فيُكتب المحور 5 GB و256 MB لا 4.7 GB */
+internal fun niceBytes(v: Double): Double {
+    var unit = 1.0
+    while (v >= unit * 1024) unit *= 1024
+    val x = v / unit
+    return (listOf(1, 2, 5, 10, 20, 50, 100, 256, 512).firstOrNull { it >= x } ?: 1024) * unit
 }
 
 /** مقاطع النقاط المتصلة (تنقطع السلسلة عند القراءة المفقودة) */

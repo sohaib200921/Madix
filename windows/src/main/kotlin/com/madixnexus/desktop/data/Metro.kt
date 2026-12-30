@@ -1,9 +1,13 @@
 package com.madixnexus.desktop.data
 
+import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.arr
 import com.madixnexus.desktop.core.bool
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.core.long
 import com.madixnexus.desktop.core.str
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -206,7 +210,7 @@ class MetroCapacity(val rows: List<CapacityRow>, val today: String) {
                     upstream = r.long("upstream"),
                 )
             },
-            today = o.str("today") ?: LocalDate.now().toString(),
+            today = o.str("today") ?: Fmt.today().toString(),
         )
     }
 }
@@ -309,7 +313,7 @@ object MetroModel {
                     continue
                 }
                 val contiguous = lastDown != null && m.t - lastDown.t <= gap
-                m.downSince = m.downSince ?: if (contiguous) lastDown!!.downSince else m.t
+                m.downSince = m.downSince ?: if (contiguous) lastDown.downSince else m.t
                 lastDown = m
             }
         }
@@ -326,7 +330,7 @@ object MetroModel {
             else -> "unknown"
         }
         val since = if (down) {
-            (listOf(sample!!.t, sample.downSince ?: sample.t) + outages.filter { it.source == "auto" }.map { it.start }).min()
+            (listOf(sample.t, sample.downSince ?: sample.t) + outages.filter { it.source == "auto" }.map { it.start }).min()
         } else null
         val up = state == "up"
         return MetroReading(
@@ -377,7 +381,7 @@ object MetroModel {
                 if (g == null || (node.since ?: 0) - (g.since ?: 0) > 300) {
                     group = MetroGroup(node.id, node.since).also { groups[node.id] = it }
                 }
-                val cur = group!!
+                val cur = group
                 cur.members.add(node.id)
                 cur.subs = cur.subs?.let { a -> node.subs?.let { a + it } }
                 node.group = cur
@@ -466,8 +470,8 @@ object MetroModel {
                 if (t != null && t != 0L && t >= data.start && t <= data.end) out.add(MetroEvent(t, d.site, title, d.name))
             }
             for (o in d.outages) {
-                add(o.start, "بدء الانقطاع #${o.id}")
-                add(o.end, "انتهاء الانقطاع #${o.id}")
+                add(o.start, "بدء الانقطاع ${Fmt.id(o.id)}")
+                add(o.end, "انتهاء الانقطاع ${Fmt.id(o.id)}")
             }
             d.metrics.forEachIndexed { i, m ->
                 if ((i == 0 && m.online) || (i > 0 && d.metrics[i - 1].online == m.online) ||
@@ -541,22 +545,11 @@ object MetroModel {
 
     /** قيمة حقل رقمي كما يقبلها الموقع: ضمن الحدين، وعدد صحيح حيث يلزم. الأرقام العربية مقبولة */
     fun input(raw: String, min: Double, max: Double, integer: Boolean = false): Double? {
-        val s = latin(raw).trim()
+        val s = raw.latin().trim()
         if (!Regex("^(\\d+\\.?\\d*|\\.\\d+)$").matches(s)) return null
         val v = s.toDoubleOrNull() ?: return null
         if (v < min || v > max || (integer && v != floor(v))) return null
         return v
-    }
-
-    fun latin(raw: String): String = buildString {
-        for (ch in raw) append(
-            when (ch) {
-                in '\u0660'..'\u0669' -> '0' + (ch - '\u0660')
-                in '\u06F0'..'\u06F9' -> '0' + (ch - '\u06F0')
-                '\u066B' -> '.'
-                else -> ch
-            },
-        )
     }
 
     /** قيمة رقمية في حقل نصي بلا أصفار زائدة */

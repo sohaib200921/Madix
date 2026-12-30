@@ -1,5 +1,6 @@
 package com.madixnexus.desktop.data
 
+import com.madixnexus.desktop.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -26,6 +27,8 @@ data class UserInfo(
 
 @Serializable
 data class NetworkInfo(
+    /** فرق توقيت الشبكة عن UTC بالثواني (من الخادم 2.9.0) */
+    val tz: Int? = null,
     val name: String = "",
     val logo: String = "",
     val currency: String = "₪",
@@ -61,7 +64,29 @@ data class Info(
     val network: NetworkInfo? = null,
     /** استعادة كلمة المرور متاحة من الموقع (خادم 2.8.0 فأحدث) */
     val forgot: Boolean = false,
+    /** ما تصل به رموز الاستعادة داخل التطبيق: phone وemail؛ null: خادم أقدم، والاستعادة من صفحة الموقع */
+    val recovery: List<String>? = null,
 )
+
+/**
+ * خطوة في تحقق برمز (خادم 2.10.0): استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد.
+ * [flow] رمز الخطوة المختوم يُعاد مع التالية، و[to] وجهة الرمز مخفي وسطها، و[wait] ثوانٍ قبل إعادة الإرسال، و[other] الوجهة المسجّلة الأخرى.
+ */
+@Serializable
+data class CodeStep(
+    val step: String = "",
+    val flow: String = "",
+    val channel: String? = null,
+    val to: String = "",
+    val wait: Int = 60,
+    val sent: Boolean = true,
+    val other: CodeRoute? = null,
+    val username: String = "",
+    val value: String = "",
+    val message: String = "",
+)
+
+@Serializable data class CodeRoute(val channel: String = "", val to: String = "")
 
 @Serializable
 data class LoginResult(
@@ -148,8 +173,8 @@ data class AlertRow(
     val id: Long = 0,
     val type: String = "",
     val level: String = "info",
-    val title: String = "",
-    val message: String? = null,
+    val title: Prose = "",
+    val message: Prose? = null,
     val read: Boolean = false,
     @SerialName("type_label") val typeLabel: String? = null,
     @SerialName("router_id") val routerId: Long? = null,
@@ -652,8 +677,38 @@ data class Plan(
     @SerialName("dns_server") val dnsServer: String? = null,
     val sort: Int = 0,
 )
+// الاستيراد الذكي للمشتركين ------------------------------------------------
+
+@Serializable data class ImportAi(val offered: Boolean = false, val ok: Boolean = false, val state: String = "")
+
+@Serializable
+data class SmartImportInfo(
+    val plans: List<IdName> = emptyList(),
+    val routers: List<IdName> = emptyList(),
+    /** موظف بأجهزة محددة لا يضيف مشتركاً بلا جهاز */
+    @SerialName("router_required") val routerRequired: Boolean = false,
+    val ai: ImportAi = ImportAi(),
+    @SerialName("max_rows") val maxRows: Int = 300,
+    @SerialName("max_images") val maxImages: Int = 3,
+)
+
+@Serializable
+data class ImportRow(
+    val name: String = "",
+    val phone: String = "",
+    val username: String = "",
+    val password: String = "",
+    val plan: String = "",
+    val expires: String = "",
+    val address: String = "",
+    val notes: String = "",
+)
+@Serializable data class ImportRows(val rows: List<ImportRow> = emptyList(), val source: String = "text")
+
+/** الترتيب بالسحب من خادم 2.9.0 */
+@Serializable data class PlansCan(val manage: Boolean = false, val order: Boolean = false)
 @Serializable data class ManageCan(val manage: Boolean = false)
-@Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: ManageCan = ManageCan())
+@Serializable data class PlansList(val items: List<Plan> = emptyList(), val can: PlansCan = PlansCan())
 
 @Serializable data class Area(val id: Long = 0, val name: String = "", val notes: String? = null, val routers: Int = 0, val subscribers: Int = 0, val distributors: Int = 0)
 @Serializable data class AreasList(val items: List<Area> = emptyList(), val can: ManageCan = ManageCan())
@@ -729,7 +784,15 @@ data class DistributorRow(
     val discount: Double = 0.0,
 )
 @Serializable data class DistributorsCan(val manage: Boolean = false, val payments: Boolean = false, val sell: Boolean = false)
-@Serializable data class DistributorsList(val items: List<DistributorRow> = emptyList(), val areas: List<IdName> = emptyList(), val can: DistributorsCan = DistributorsCan())
+
+@Serializable
+data class DistributorsList(
+    val items: List<DistributorRow> = emptyList(),
+    val areas: List<IdName> = emptyList(),
+    /** هدف الشهر العام؛ غائب من خادم لا يستقبل هدف الموزع وإعفاءه من التطبيق */
+    @SerialName("default_target") val defaultTarget: Int? = null,
+    val can: DistributorsCan = DistributorsCan(),
+)
 
 @Serializable
 data class Distributor(
@@ -744,12 +807,14 @@ data class Distributor(
     @SerialName("is_active") val isActive: Boolean = true,
     val notes: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("target_cards") val targetCards: Int? = null,
+    @SerialName("commission_off") val commissionOff: Boolean = false,
 )
 
 @Serializable data class DistStats(val cards: Int = 0, val total: Double = 0.0, val ops: Int = 0, val paid: Double = 0.0)
 @Serializable data class QtyRow(val name: String = "", val color: String = "#2563eb", val qty: Int = 0, val total: Double = 0.0, val sold: Int = 0, val used: Int = 0)
-@Serializable data class StatementRow(val date: String? = null, val type: String = "", val ref: Long = 0, val description: String = "", val debit: Double = 0.0, val credit: Double = 0.0, val balance: Double = 0.0)
-@Serializable data class DistCan(val manage: Boolean = false, val payments: Boolean = false)
+@Serializable data class StatementRow(val date: String? = null, val type: String = "", val ref: Long = 0, val description: Prose = "", val debit: Double = 0.0, val credit: Double = 0.0, val balance: Double = 0.0)
+@Serializable data class DistCan(val manage: Boolean = false, val payments: Boolean = false, val export: Boolean = false)
 
 @Serializable
 data class DistributorDetail(
@@ -760,6 +825,7 @@ data class DistributorDetail(
     val statement: List<StatementRow> = emptyList(),
     val methods: List<KeyLabel> = emptyList(),
     val areas: List<IdName> = emptyList(),
+    @SerialName("default_target") val defaultTarget: Int? = null,
     val can: DistCan = DistCan(),
 )
 
@@ -794,7 +860,7 @@ data class SmsRow(
     val failed: Int = 0,
     val segments: Int = 1,
     val status: String = "",
-    val error: String? = null,
+    val error: Prose? = null,
     val employee: String? = null,
     val scheduled: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
@@ -825,6 +891,39 @@ data class SmsDetail(
 
 @Serializable data class SmsAuto(val key: String = "", val label: String = "", val enabled: Boolean = false, val text: String = "")
 
+/** الدولة التي تُرسل إليها الرسائل، ورمزها الدولي يُضاف للأرقام المحلية */
+@Serializable data class SmsCountry(val code: String = "", val name: String = "", val en: String = "", val dial: String = "")
+
+/** حقل من بيانات المزوّد؛ السري منها لا يعود من الخادم، و[stored] تعني أنه محفوظ هناك */
+@Serializable
+data class SmsProviderField(
+    val key: String = "",
+    val label: String = "",
+    val secret: Boolean = false,
+    val optional: Boolean = false,
+    val multiline: Boolean = false,
+    val max: Int = 500,
+    val placeholder: String = "",
+    val hint: String = "",
+    val options: List<KeyLabel> = emptyList(),
+    val value: String = "",
+    val stored: Boolean = false,
+)
+
+@Serializable
+data class SmsProvider(
+    val id: String = "",
+    val name: String = "",
+    val site: String = "",
+    /** TweetSMS: مفتاحه واسم المرسل في حقول الإعدادات الأساسية */
+    val special: Boolean = false,
+    /** بوابة يصف المستخدم طلبها بنفسه */
+    val custom: Boolean = false,
+    /** فارغة: يعمل في كل الدول */
+    val countries: List<String> = emptyList(),
+    val fields: List<SmsProviderField> = emptyList(),
+)
+
 @Serializable
 data class SmsSettings(
     @SerialName("has_key") val hasKey: Boolean = false,
@@ -833,7 +932,21 @@ data class SmsSettings(
     val auto: List<SmsAuto> = emptyList(),
     val placeholders: List<String> = emptyList(),
     val templates: List<SmsTemplate> = emptyList(),
-)
+    /** null: خادم أقدم لا يعرف إلا TweetSMS */
+    val enabled: Boolean? = null,
+    val configured: Boolean = false,
+    /** ما ينقص ليكتمل ضبط المزوّد */
+    val missing: List<String> = emptyList(),
+    val country: String = "",
+    val provider: String = "",
+    val countries: List<SmsCountry> = emptyList(),
+    val providers: List<SmsProvider> = emptyList(),
+) {
+    /** المزوّد المختار؛ null في خادم أقدم */
+    val current: SmsProvider? get() = providers.firstOrNull { it.id == provider }
+    /** هل الإرسال جاهز: يعرفه الخادم الجديد، وفي الأقدم وجود المفتاح */
+    val ready: Boolean get() = if (providers.isEmpty()) hasKey else configured
+}
 
 @Serializable data class PickedSub(val id: String = "", val label: String = "", val sub: String = "", val phone: String = "")
 @Serializable data class PickList(val items: List<PickedSub> = emptyList())
@@ -889,7 +1002,7 @@ data class Movement(
     val subscriber: String? = null,
     val site: String? = null,
     val receiver: String? = null,
-    val notes: String? = null,
+    val notes: Prose? = null,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -989,6 +1102,8 @@ data class AccountInfo(
     @SerialName("last_login_at") val lastLoginAt: String? = null,
     @SerialName("last_login_ip") val lastLoginIp: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
+    /** الرقم والبريد يتغيّران برموز التحقق لا مع الحفظ (خادم 2.10.0) */
+    @SerialName("verify_contact") val verifyContact: Boolean = false,
 )
 
 @Serializable
@@ -1002,7 +1117,7 @@ data class DeviceSession(
     val current: Boolean = false,
 )
 
-@Serializable data class LoginEntry(val summary: String = "", val ip: String? = null, @SerialName("created_at") val createdAt: String? = null)
+@Serializable data class LoginEntry(val summary: Prose = "", val ip: String? = null, @SerialName("created_at") val createdAt: String? = null)
 
 @Serializable
 data class Account(
@@ -1010,6 +1125,32 @@ data class Account(
     val sessions: List<DeviceSession> = emptyList(),
     val trusted: List<DeviceSession> = emptyList(),
     val logins: List<LoginEntry> = emptyList(),
+    /** ربط حساب الموظف بأوامر تيليجرام؛ null: خادم أقدم */
+    val telegram: AccountTelegram? = null,
+    /** مفاتيح المرور؛ null: خادم أقدم، أو بلا نطاق باسمه */
+    val passkeys: List<PasskeyItem>? = null,
+)
+
+/** مفتاح مرور في الحساب. synced: ينتقل مع حساب صاحبه إلى هاتفه الجديد */
+@Serializable
+data class PasskeyItem(
+    val id: Long = 0,
+    val name: String = "",
+    val synced: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("last_used_at") val lastUsedAt: String? = null,
+)
+
+/** ربط الموظف بأوامر التنفيذ من تيليجرام */
+@Serializable
+data class AccountTelegram(
+    val linked: Boolean = false,
+    /** الأوامر مفعّلة على الشبكة والبوت مضبوط */
+    val enabled: Boolean = false,
+    val name: String = "",
+    @SerialName("linked_at") val linkedAt: String? = null,
+    @SerialName("last_used_at") val lastUsedAt: String? = null,
+    val bot: String = "",
 )
 
 @Serializable data class NetworkItem(val id: Long = 0, val slug: String = "", val name: String = "", val usable: Boolean = true, val current: Boolean = false)
@@ -1019,7 +1160,8 @@ data class Account(
 // الطاقة والانقطاعات والصيانة
 // ---------------------------------------------------------------------
 
-@Serializable data class PowerCounts(val ok: Int = 0, val warn: Int = 0, val crit: Int = 0, val unsupported: Int = 0)
+/** hot: أجهزة تجاوزت حد الحرارة؛ null في خادم لا يراقبها */
+@Serializable data class PowerCounts(val ok: Int = 0, val warn: Int = 0, val crit: Int = 0, val unsupported: Int = 0, val hot: Int? = null)
 
 @Serializable
 data class PowerRow(
@@ -1036,6 +1178,12 @@ data class PowerRow(
     val max24: Double? = null,
     val spark: List<Double> = emptyList(),
     val eta: Long? = null,
+    /** حالة الحرارة: ok وwarn وcrit؛ null بلا قراءة */
+    @SerialName("t_state") val heat: String? = null,
+    @SerialName("t_max24") val heatMax24: Double? = null,
+    /** حدود خاصة بهذا الجهاز؛ null: الحدود العامة */
+    @SerialName("t_warn") val heatWarn: Double? = null,
+    @SerialName("t_crit") val heatCrit: Double? = null,
 )
 
 @Serializable data class PowerList(val counts: PowerCounts = PowerCounts(), val items: List<PowerRow> = emptyList(), val states: List<KeyLabel> = emptyList(), val can: ManageCan = ManageCan())
@@ -1049,7 +1197,15 @@ data class PowerSeries(
     val count: Int = 0,
     val low: Double? = null,
     val high: Double? = null,
+    @SerialName("t_labels") val heatLabels: List<String> = emptyList(),
+    @SerialName("t_avg") val heatAvg: List<Double> = emptyList(),
+    @SerialName("t_max") val heatMax: List<Double> = emptyList(),
+    @SerialName("t_low") val heatLow: Double? = null,
+    @SerialName("t_high") val heatHigh: Double? = null,
 )
+
+/** حدود الحرارة [تحذير، خطر]: السارية على الجهاز، والعامة للشبكة */
+@Serializable data class PowerHeat(val limits: List<Double> = emptyList(), val general: List<Double> = emptyList())
 
 @Serializable data class PowerReading(val voltage: Double? = null, val temperature: Double? = null, @SerialName("created_at") val createdAt: String? = null)
 
@@ -1062,6 +1218,8 @@ data class PowerDetail(
     val eta: Long? = null,
     val last: PowerReading? = null,
     val can: ManageCan = ManageCan(),
+    /** null: خادم أقدم بلا حدود حرارة */
+    @SerialName("temp") val heat: PowerHeat? = null,
 )
 
 @Serializable
@@ -1154,6 +1312,8 @@ data class Task(
     val lat: Double? = null,
     val lng: Double? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
+    /** مسندة إلى الموظف نفسه (في قائمة العمل الميداني) */
+    val mine: Boolean = false,
 )
 
 @Serializable data class TaskStats(val new: Int = 0, val progress: Int = 0, val late: Int = 0, val done: Int = 0)
@@ -1175,7 +1335,7 @@ data class TasksPage(
 
 @Serializable data class TaskPart(val id: Long = 0, val name: String = "", val unit: String = "", val qty: Double = 0.0, @SerialName("unit_cost") val unitCost: Double? = null, val by: String? = null, @SerialName("created_at") val createdAt: String? = null)
 @Serializable data class StockItem(val id: Long = 0, val name: String = "", val unit: String = "", val quantity: Double = 0.0)
-@Serializable data class HistoryEntry(val summary: String = "", val name: String? = null, @SerialName("created_at") val createdAt: String? = null)
+@Serializable data class HistoryEntry(val summary: Prose = "", val name: String? = null, @SerialName("created_at") val createdAt: String? = null)
 @Serializable data class TaskCan(val work: Boolean = false, val manage: Boolean = false)
 
 @Serializable
@@ -1188,6 +1348,31 @@ data class TaskDetail(
     val types: List<KeyLabel> = emptyList(),
     val priorities: List<KeyLabel> = emptyList(),
     val statuses: List<KeyLabel> = emptyList(),
+    /** زيارات الفنيين الميدانية */
+    val reports: List<VisitReport> = emptyList(),
+)
+
+/** زيارة ميدانية وصلت الخادم: ملاحظة، قطعة صُرفت، وصورة */
+@Serializable
+data class VisitReport(
+    val id: Long = 0,
+    val by: String? = null,
+    val note: String = "",
+    val item: String? = null,
+    val unit: String = "",
+    val qty: Double = 0.0,
+    val photo: Boolean = false,
+    @SerialName("created_at") val createdAt: String? = null,
+)
+
+/** كل ما يحتاجه الفني بلا إنترنت: مهامه المفتوحة وأصناف المخزون */
+@Serializable
+data class FieldTasks(
+    /** صاحب الجلسة على الخادم: تُرفض زيارة محفوظة لغيره */
+    val actor: String = "",
+    val tasks: List<Task> = emptyList(),
+    val items: List<StockItem> = emptyList(),
+    val types: List<KeyLabel> = emptyList(),
 )
 
 @Serializable
@@ -1268,6 +1453,9 @@ data class UsageRow(
     val online: Boolean = false,
     @SerialName("last_at") val lastAt: String? = null,
     val heavy: Boolean = false,
+    @SerialName("heavy_since") val heavySince: String? = null,
+    /** نصيبه من حمل جهاز MikroTik كله الآن بالمئة */
+    val share: Int? = null,
     val cap: JsonObject? = null,
 )
 
@@ -1290,6 +1478,20 @@ data class SpeedCap(
 @Serializable data class Duration(val minutes: Int = 60, val label: String = "")
 @Serializable data class LimitCan(val limit: Boolean = false)
 
+/** كشف السحب الزائد والسرعة المحددة الافتراضية */
+@Serializable
+data class UsageSettings(
+    @SerialName("heavy_enabled") val heavyEnabled: Boolean = false,
+    @SerialName("heavy_mbps") val heavyMbps: String = "20",
+    @SerialName("heavy_minutes") val heavyMinutes: Int = 3,
+    @SerialName("cap_down") val capDown: String = "2",
+    @SerialName("cap_down_unit") val capDownUnit: String = "M",
+    @SerialName("cap_up") val capUp: String = "1",
+    @SerialName("cap_up_unit") val capUpUnit: String = "M",
+    @SerialName("cap_minutes") val capMinutes: Int = 60,
+    @SerialName("auto_cap") val autoCap: Boolean = false,
+)
+
 @Serializable
 data class Usage(
     val days: Int = 1,
@@ -1301,6 +1503,8 @@ data class Usage(
     val durations: List<Duration> = emptyList(),
     val heavy: Int = 0,
     val can: LimitCan = LimitCan(),
+    /** لمن يملك صلاحية الإعدادات، من خادم 2.9.0 */
+    val settings: UsageSettings? = null,
 )
 
 @Serializable
@@ -1338,7 +1542,7 @@ data class AuditRow(
     val action: String = "",
     @SerialName("action_label") val actionLabel: String = "",
     @SerialName("entity_type") val entityType: String? = null,
-    val summary: String = "",
+    val summary: Prose = "",
     val ip: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
 )
@@ -1357,12 +1561,12 @@ data class AuditPage(
 data class Job(
     val id: Long = 0,
     val type: String = "",
-    val title: String = "",
+    val title: Prose = "",
     val status: String = "",
     val progress: Int = 0,
     val total: Int = 0,
     val errors: Int = 0,
-    val message: String? = null,
+    val message: Prose? = null,
     val employee: String? = null,
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
@@ -1372,13 +1576,13 @@ data class Job(
 @Serializable
 data class JobState(
     val status: String = "pending",
-    val label: String = "",
+    val label: Prose = "",
     val progress: Int = 0,
     val total: Int = 0,
     val errors: Int = 0,
-    val message: String? = null,
-    val log: List<String> = emptyList(),
-    val title: String = "",
+    val message: Prose? = null,
+    val log: List<Prose> = emptyList(),
+    val title: Prose = "",
     val type: String = "",
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("finished_at") val finishedAt: String? = null,
@@ -1427,6 +1631,8 @@ data class Employee(
     val permissions: List<String> = emptyList(),
     val routers: List<Long> = emptyList(),
     val self: Boolean = false,
+    /** حساب المستخدم نفسه: رقمه وبريده يتغيّران برموز التحقق (خادم 2.10.0) */
+    @SerialName("contact_locked") val contactLocked: Boolean = false,
 )
 
 @Serializable data class EmployeesList(val items: List<Employee> = emptyList())
@@ -1443,15 +1649,18 @@ data class Employee(
 data class MapSite(
     val id: Long = 0, val name: String = "", val type: String = "", val lat: Double = 0.0, val lng: Double = 0.0,
     val area: String? = null, val routers: Int = 0, val subscribers: Int = 0,
+    val height: Int? = null, val address: String? = null, val units: Int = 0,
 )
 
+/** [own] إحداثياته خاصة به؛ وإلا فهو في مكان موقعه */
 @Serializable
 data class MapRouter(
     val id: Long = 0, val name: String = "", val status: String = "", val lat: Double = 0.0, val lng: Double = 0.0,
     val clients: Int = 0, val cpu: Int? = null, val site: String? = null, @SerialName("site_id") val siteId: Long? = null, val bps: Long = 0,
+    val own: Boolean = false,
 )
 
-@Serializable data class MapSub(val id: Long = 0, val name: String = "", val plan: String? = null, val state: String = "", val online: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0)
+@Serializable data class MapSub(val id: Long = 0, val name: String = "", val plan: String? = null, val site: String? = null, val state: String = "", val online: Boolean = false, val lat: Double = 0.0, val lng: Double = 0.0)
 /** راوتر على الخريطة (طبقة «راوترات» في الموقع) */
 @Serializable data class MapNode(val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
 @Serializable data class MapEnd(val of: String = "site", val id: Long = 0, val name: String = "", val lat: Double = 0.0, val lng: Double = 0.0)
@@ -1466,9 +1675,10 @@ data class MapData(
     val subscribers: List<MapSub> = emptyList(),
     val nodes: List<MapNode> = emptyList(),
     val links: List<MapLink> = emptyList(),
+    val unplaced: Unplaced = Unplaced(),
 )
 
-@Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: String = "", val sub: String? = null, val url: String = "")
+@Serializable data class SearchItem(val type: String = "", val icon: String = "", val title: Prose = "", val sub: Prose? = null, val url: String = "")
 @Serializable data class SearchResult(val items: List<SearchItem> = emptyList(), val actions: List<SearchItem> = emptyList())
 
 @Serializable
@@ -1517,7 +1727,7 @@ data class AiAction(
 data class AiReply(
     val ok: Boolean = false,
     val text: String = "",
-    val message: String = "",
+    val message: Prose = "",
     val actions: List<AiAction> = emptyList(),
     val used: Int? = null,
     val limit: Int? = null,
@@ -1526,7 +1736,7 @@ data class AiReply(
 @Serializable
 data class AiResult(
     val ok: Boolean = false,
-    val message: String = "",
+    val message: Prose = "",
     val rows: List<JsonObject> = emptyList(),
     val url: String? = null,
     val retry: Boolean = false,
@@ -1537,14 +1747,15 @@ data class AiResult(
 // ---------------------------------------------------------------------
 
 @Serializable data class ReportType(val key: String = "", val label: String = "", val icon: String = "")
-@Serializable data class ReportStat(val label: String = "", val value: String = "", val icon: String = "", val tone: String = "", val meta: String = "")
+@Serializable data class ReportStat(val label: String = "", val value: Prose = "", val icon: String = "", val tone: String = "", val meta: Prose = "")
 @Serializable data class ReportDataset(val label: String = "", val line: Boolean = false, val data: List<Double> = emptyList())
 @Serializable data class ReportChart(val format: String = "num", val labels: List<String> = emptyList(), val datasets: List<ReportDataset> = emptyList())
 @Serializable data class HeatRow(val label: String = "", val values: List<Double?> = emptyList())
 @Serializable data class Heatmap(val title: String = "", val max: Double = 0.0, val rows: List<HeatRow> = emptyList())
 @Serializable data class ReportColumn(val label: String = "", val kind: String = "text")
-@Serializable data class ReportTable(val title: String = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
-@Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
+@Serializable data class ReportTable(val title: Prose = "", val columns: List<ReportColumn> = emptyList(), val rows: List<List<JsonElement>> = emptyList(), val total: List<JsonElement>? = null)
+@Serializable data class ReportNote(val icon: String = "", val tone: String = "", val text: Prose = "")
+@Serializable data class ReportBody(val stats: List<ReportStat> = emptyList(), val insights: List<ReportNote> = emptyList(), val chart: ReportChart? = null, val heatmap: Heatmap? = null, val tables: List<ReportTable> = emptyList())
 
 @Serializable
 data class FullReport(

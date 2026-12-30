@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.data.MetroModel
 import com.madixnexus.desktop.data.MetroNode
 import com.madixnexus.desktop.data.MetroScene
@@ -239,7 +240,7 @@ internal fun TowerStage(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit)
                     "الحرارة " + (r.power?.temp?.let { Fmt.ltr(MetroModel.number(it) + " °C") } ?: "—"),
                     "الإشارة " + (r.link?.dbm?.let { Fmt.ltr(MetroModel.number(it) + " dBm") } ?: "—"),
                     "تنزيل " + (r.rx?.let { Fmt.ltr("%.2f Mbps".format(java.util.Locale.US, it)) } ?: "—"),
-                ).joinToString(" · "),
+                ).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )
         }

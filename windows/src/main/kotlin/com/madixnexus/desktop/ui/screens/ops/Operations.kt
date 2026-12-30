@@ -2,7 +2,6 @@ package com.madixnexus.desktop.ui.screens.ops
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,8 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -34,18 +33,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
+import com.madixnexus.desktop.core.amountInput
 import com.madixnexus.desktop.core.net.ApiClient
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.core.net.OfflineException
 import com.madixnexus.desktop.core.obj
 import com.madixnexus.desktop.core.str
 import com.madixnexus.desktop.data.KeyLabel
-import com.madixnexus.desktop.data.MetroModel
 import com.madixnexus.desktop.data.OperationsData
 import com.madixnexus.desktop.data.OpsCompare
 import com.madixnexus.desktop.data.OpsFollow
@@ -56,16 +56,20 @@ import com.madixnexus.desktop.data.SubLookup
 import com.madixnexus.desktop.ui.Every
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.RefreshOnReturn
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.DateField
 import com.madixnexus.desktop.ui.components.DateTimeField
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Field
+import com.madixnexus.desktop.ui.components.FieldPair
 import com.madixnexus.desktop.ui.components.Hairline
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
-import com.madixnexus.desktop.ui.components.LocalPageWidth
 import com.madixnexus.desktop.ui.components.NoticeKind
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
@@ -73,10 +77,18 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Skeleton
 import com.madixnexus.desktop.ui.components.StatTile
 import com.madixnexus.desktop.ui.components.Tag
+import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.chipSpot
+import com.madixnexus.desktop.ui.components.choice
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
+import com.madixnexus.desktop.ui.components.pageWiderThan
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.rememberChipTrack
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
+import com.madixnexus.desktop.ui.components.trough
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.OutageR
 import com.madixnexus.desktop.ui.nav.SubscriberR
@@ -85,8 +97,8 @@ import com.madixnexus.desktop.ui.rememberParamLoader
 import com.madixnexus.desktop.ui.s
 import com.madixnexus.desktop.ui.screens.cards.Panel
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.flow.map
 import java.io.InterruptedIOException
-import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
 // ---------------------------------------------------------------------
@@ -102,9 +114,6 @@ private val OpsIcons = mapOf(
 
 /** أكثر عدد من الأبراج في المقارنة الواحدة (كما يقبله الخادم) */
 private const val MaxSites = 8
-
-@Composable
-private fun wideOps(min: Dp): Boolean = LocalPageWidth.current.let { it != Dp.Unspecified && it >= min }
 
 /** حالة مهمة الصيانة واسمها كما في الموقع */
 @Composable
@@ -162,9 +171,9 @@ fun OperationsScreen(initial: String?) {
 
     // فحص استعادة بدأ للتو (من هنا أو من الموقع): تُحدَّث النتيجة حتى ينتهي
     val running = data?.tab == "restore" && data.checks.any { k ->
-        k.finishedAt == null && (Fmt.parse(k.startedAt)?.let { ChronoUnit.MINUTES.between(it, LocalDateTime.now()) < 45 } ?: false)
+        k.finishedAt == null && (Fmt.parse(k.startedAt)?.let { ChronoUnit.MINUTES.between(it, Fmt.now()) < 45 } ?: false)
     }
-    Every(10_000, enabled = running) { loader.refresh(silent = true) }
+    Every(10_000, enabled = running) { loader.tick() }
 
     fun verify() {
         run.run(
@@ -247,13 +256,12 @@ private fun OpsTabs(tabs: List<KeyLabel>, selected: String, onSelect: (String) -
 @Composable
 internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected: String, onSelect: (String) -> Unit) {
     val c = Theme.c
+    val track = rememberChipTrack(selected, tabs.size)
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .clip(RoundedCornerShape(18.dp))
-            .background(c.surfaceHigh)
-            .border(1.dp, c.stroke, RoundedCornerShape(18.dp))
+            .trough()
+            .sideScroll(track.scroll)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -261,9 +269,9 @@ internal fun IconTabs(tabs: List<Triple<String, String, ImageVector>>, selected:
             val on = key == selected
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (on) c.surface else Color.Transparent)
-                    .then(if (on) Modifier.border(1.dp, c.stroke, RoundedCornerShape(14.dp)) else Modifier)
+                    .chipSpot(track, key)
+                    .then(if (on) Modifier.glass(ChipShape, Pane.Thumb, shade = false) else Modifier)
+                    .clip(ChipShape)
                     .pressable(haptic = false) { if (!on) onSelect(key) }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -291,22 +299,16 @@ private fun RangeBar(
             extra()
             Spacer(Modifier.height(12.dp))
         }
+        val ready = from.isNotBlank() && to.isNotBlank()
+        val wide = pageWiderThan(600.dp)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DateField(from, onFrom, "من تاريخ", Modifier.weight(1f))
             DateField(to, onTo, "إلى تاريخ", Modifier.weight(1f))
-            Button("عرض", onApply, icon = Lucide.Search, enabled = from.isNotBlank() && to.isNotBlank())
+            if (wide) Button("عرض", onApply, icon = Lucide.Search, enabled = ready)
         }
-    }
-}
-
-@Composable
-private fun TileGrid(tiles: List<@Composable (Modifier) -> Unit>, columns: Int) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tiles.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { it(Modifier.weight(1f)) }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-            }
+        if (!wide) {
+            Spacer(Modifier.height(10.dp))
+            Button("عرض", onApply, Modifier.fillMaxWidth(), icon = Lucide.Search, enabled = ready, height = 46.dp)
         }
     }
 }
@@ -354,11 +356,11 @@ private fun IncidentStats(d: OperationsData, currency: String) {
         }
     }
     val columns = when {
-        wideOps(900.dp) -> tiles.size
-        wideOps(600.dp) -> 3
+        pageWiderThan(900.dp) -> tiles.size
+        pageWiderThan(600.dp) -> 3
         else -> 2
     }
-    TileGrid(tiles, columns)
+    TileRows(tiles, columns)
 }
 
 /** البلاغات: المفتوحة / الكل */
@@ -382,7 +384,7 @@ private fun TaskCell(o: OpsOutage, onTask: (Long) -> Unit, modifier: Modifier = 
         return
     }
     val (label, tone) = taskState(o.taskStatus) ?: ("" to c.textDim)
-    Column(modifier.clip(RoundedCornerShape(8.dp)).pressable(haptic = false) { onTask(id) }) {
+    Column(modifier.clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onTask(id) }) {
         Text(label, style = Theme.t.bodyStrong, color = tone, maxLines = 1)
         Text(o.tech?.takeIf { it.isNotBlank() } ?: "غير مسندة", style = Theme.t.caption, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -412,7 +414,7 @@ private fun IncidentsPanel(
             return@Panel
         }
         val details = { o: OpsOutage -> o.reports.isNotEmpty() || d.money }
-        if (wideOps(940.dp)) {
+        if (pageWiderThan(940.dp)) {
             val cols = buildList {
                 add("الانقطاع" to 1.7f); add("البداية" to 0.95f); add("المدة" to 0.7f); add("الاشتراكات" to 0.7f); add("أيام التعويض" to 0.7f)
                 if (d.money) { add("التكلفة" to 0.9f); add("الإيراد المعرّض" to 0.9f) }
@@ -431,7 +433,7 @@ private fun IncidentsPanel(
                     Column(cell()) {
                         Text(
                             o.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable(haptic = false) { onOutage(o.id) },
+                            modifier = Modifier.clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onOutage(o.id) },
                         )
                         Spacer(Modifier.height(5.dp))
                         OutageState(o)
@@ -476,7 +478,7 @@ private fun OutageCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 o.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(6.dp)).pressable(haptic = false) { onOutage(o.id) },
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(4.dp)).pressable(haptic = false) { onOutage(o.id) },
             )
             Spacer(Modifier.width(8.dp))
             OutageState(o)
@@ -549,13 +551,13 @@ private fun OutageSheet(o: OpsOutage, money: Boolean, currency: String, onDismis
                 }
                 Spacer(Modifier.height(12.dp))
                 Field(
-                    amount, { amount = it.take(14); bad = false }, "أجرة العمل الفعلية",
-                    ltr = true, error = if (bad) "مبلغ غير صالح." else run.err("action"),
+                    amount, { amount = amountInput(it); bad = false }, "أجرة العمل الفعلية",
+                    keyboard = KeyboardType.Decimal, ltr = true, error = if (bad) "مبلغ غير صالح." else run.err("action"),
                 )
                 Spacer(Modifier.height(12.dp))
                 Button(
                     "حفظ التكلفة", {
-                        val v = MetroModel.latin(amount.trim())
+                        val v = amount.trim()
                         if (!Regex("^\\d{1,10}(\\.\\d{1,2})?$").matches(v)) {
                             bad = true
                         } else {
@@ -577,9 +579,7 @@ private fun ReportRow(r: OpsReport, busy: Boolean, onClose: () -> Unit) {
     val closed = r.closedAt != null
     val tint = if (closed) c.success else c.warning
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(34.dp).clip(CircleShape).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-            Icon(if (closed) Lucide.CircleCheck else Lucide.MessageCircle, null, tint = tint, modifier = Modifier.size(17.dp))
-        }
+        IconOrb(if (closed) Lucide.CircleCheck else Lucide.MessageCircle, tint, size = 32.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(r.name.ifBlank { "—" }, style = Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -606,34 +606,19 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
     var body by remember { mutableStateOf("") }
     Sheet("تسجيل بلاغ", onDismiss) {
         run.err("action")?.let { msg ->
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(c.danger.copy(alpha = 0.09f))
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(msg, style = Theme.t.body, color = c.text)
-            }
+            Banner(Lucide.TriangleAlert, msg, c.danger)
             Spacer(Modifier.height(12.dp))
         }
         SubscriberField(who, { who = it }, { picked = it }, error = run.err("subscriber"))
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DateTimeField(at, { at = it }, "وقت البلاغ", Modifier.weight(1f), clearable = true)
-            Picker(
-                "الانقطاع", outages, outage, { it.title }, { outage = it }, Modifier.weight(1f),
-                allowNone = "مطابقة تلقائية", onNone = { outage = null },
-            )
-        }
+        FieldPair(
+            { DateTimeField(at, { at = it }, "وقت البلاغ", it, clearable = true) },
+            { Picker("الانقطاع", outages, outage, { o -> o.title }, { o -> outage = o }, it, allowNone = "مطابقة تلقائية", onNone = { outage = null }) },
+        )
         Spacer(Modifier.height(12.dp))
         Field(body, { body = it.take(800) }, "نص البلاغ", singleLine = false, minLines = 3)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
             Button(
                 "تسجيل البلاغ", {
                     // الخادم يعيد الانقطاع الذي طابقه البلاغ (show)، فتُفتح تفاصيله كما في الموقع
@@ -651,6 +636,7 @@ private fun ReportSheet(outages: List<OpsOutage>, onDismiss: () -> Unit, onSaved
                 Modifier.weight(1f), icon = Lucide.Check, loading = run.busy != null,
                 enabled = who.isNotBlank() && body.isNotBlank(), height = 48.dp,
             )
+            Button("إلغاء", onDismiss, Modifier.weight(1f), tone = Tone.Neutral, height = 48.dp)
         }
     }
 }
@@ -668,6 +654,7 @@ private fun FollowAction(s: OpsFollow) {
     if (s.unresolved > 0) Tag("متابعة البلاغ", c.warning) else Tag("التحقق من استقرار الخدمة", c.info)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RenewalsPanel(follow: List<OpsFollow>, onOpen: (Long) -> Unit) {
     val c = Theme.c
@@ -676,7 +663,7 @@ private fun RenewalsPanel(follow: List<OpsFollow>, onOpen: (Long) -> Unit) {
             EmptyState(Lucide.CircleCheck, "لا توجد اشتراكات تحتاج متابعة")
             return@Panel
         }
-        val wide = wideOps(900.dp)
+        val wide = pageWiderThan(900.dp)
         if (wide) HeadRow(FollowCols)
         follow.forEachIndexed { i, s ->
             if (i > 0) Hairline()
@@ -708,7 +695,7 @@ private fun RenewalsPanel(follow: List<OpsFollow>, onOpen: (Long) -> Unit) {
                         FollowAction(s)
                     }
                     Text("${Fmt.dateTime(s.expiresAt)} · ${Fmt.until(s.expiresAt)}", style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 4.dp))
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Mini("الانقطاعات", Fmt.int(s.events))
                         Mini("البلاغات المفتوحة", Fmt.int(s.unresolved), if (s.unresolved > 0) c.warning else c.text)
                         Mini("التجديدات", Fmt.int(s.renewals))
@@ -745,12 +732,9 @@ private fun SiteChips(d: OperationsData, picked: List<Long>, onToggle: (Long) ->
             d.sites.forEach { site ->
                 val on = site.id in picked
                 val can = on || picked.size < MaxSites
-                val shape = RoundedCornerShape(14.dp)
                 Row(
                     Modifier
-                        .clip(shape)
-                        .background(if (on) c.primary.copy(alpha = 0.12f) else c.surfaceHigh)
-                        .border(1.dp, if (on) c.primary.copy(alpha = 0.35f) else c.stroke, shape)
+                        .choice(on)
                         .pressable(enabled = can, haptic = false) { onToggle(site.id) }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -783,27 +767,31 @@ private fun ComparePanel(d: OperationsData, currency: String, range: @Composable
 private fun CompareTable(rows: List<OpsCompare>, metrics: List<Metric>) {
     val c = Theme.c
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val label = 150.dp
-        val col = maxOf(136.dp, (maxWidth - label) / rows.size)
+        val narrow = maxWidth < 560.dp
+        val label = if (narrow) 96.dp else 150.dp
+        val col = maxOf(if (narrow) 88.dp else 120.dp, (maxWidth - label) / rows.size)
         val total = label + col * rows.size
-        Column(Modifier.horizontalScroll(rememberScrollState())) {
+        Column(Modifier.sideScroll(rememberScrollState())) {
             Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.Bottom) {
                 Text("المؤشر", style = Theme.t.caption, color = c.textFaint, modifier = Modifier.width(label))
                 rows.forEach { s ->
-                    Text(s.name, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.width(col).padding(end = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(s.name, style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.width(col).padding(end = 8.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             metrics.forEach { m ->
                 Box(Modifier.width(total).height(1.dp).background(c.stroke))
                 Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.Top) {
-                    Text(m.title, style = Theme.t.body, color = c.textDim, modifier = Modifier.width(label).padding(end = 10.dp))
+                    Column(Modifier.width(label).padding(end = 8.dp)) {
+                        Text(m.title, style = Theme.t.body, color = c.textDim)
+                        if (m.per) Text("لكل اشتراك", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                    }
                     rows.forEach { s ->
                         val v = m.value(s)
-                        Column(Modifier.width(col).padding(end = 10.dp)) {
+                        Column(Modifier.width(col).padding(end = 8.dp)) {
                             Text(v?.let(m.show) ?: "—", style = Theme.t.bodyStrong, color = if (v == null) c.textFaint else c.text, maxLines = 1)
                             if (m.per) {
                                 val each = if (v != null && s.subs > 0) m.show(v / s.subs) else "—"
-                                Text("لكل اشتراك $each", style = Theme.t.caption, color = c.textFaint, maxLines = 1)
+                                Text(each, style = Theme.t.caption, color = c.textFaint, maxLines = 1)
                             }
                         }
                     }
@@ -820,6 +808,7 @@ private val CheckCols = listOf("وقت الفحص" to 1.1f, "النسخة" to 1.
 @Composable
 private fun RestorePanel(d: OperationsData, busy: Boolean, onVerify: () -> Unit) {
     val c = Theme.c
+    val wide = pageWiderThan(700.dp)
     Panel(Lucide.Database, "اختبار الاستعادة") {
         Row(
             Modifier
@@ -835,17 +824,55 @@ private fun RestorePanel(d: OperationsData, busy: Boolean, onVerify: () -> Unit)
                 Text("آخر استعادة ناجحة", style = Theme.t.caption, color = c.textFaint)
                 Text(Fmt.dateTime(d.last), style = Theme.t.bodyStrong, color = if (d.last == null) c.textFaint else c.text)
             }
-            Button("اختبار نسخة جديدة", onVerify, icon = Lucide.Play, loading = busy, height = 44.dp)
+            if (wide) Button("اختبار نسخة جديدة", onVerify, icon = Lucide.Play, loading = busy, height = 44.dp)
+        }
+        if (!wide) {
+            Spacer(Modifier.height(10.dp))
+            Button("اختبار نسخة جديدة", onVerify, Modifier.fillMaxWidth(), icon = Lucide.Play, loading = busy, height = 46.dp)
         }
         Spacer(Modifier.height(14.dp))
         if (d.checks.isEmpty()) {
             EmptyState(Lucide.Database, "لا توجد فحوص بعد")
             return@Panel
         }
-        HeadRow(CheckCols)
+        if (wide) HeadRow(CheckCols)
         d.checks.forEachIndexed { i, k ->
             if (i > 0) Hairline()
-            CheckRow(k)
+            if (wide) CheckRow(k) else CheckCard(k)
+        }
+    }
+}
+
+private fun checkSpan(k: RestoreCheck): String = k.durationMs?.let { Fmt.duration(maxOf(1L, Math.round(it / 1000.0))) } ?: "—"
+
+@Composable
+private fun CheckTag(k: RestoreCheck) {
+    val c = Theme.c
+    when {
+        k.finishedAt == null -> Tag("لم يكتمل", c.warning)
+        k.stage == "ok" -> Tag("نجحت", c.success)
+        else -> Tag("تعذّرت", c.danger)
+    }
+}
+
+@Composable
+private fun CheckCard(k: RestoreCheck) {
+    val c = Theme.c
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(Fmt.dateTime(k.startedAt), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f), maxLines = 1)
+            CheckTag(k)
+        }
+        k.archive?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                Fmt.ltr(it), style = Theme.t.mono.copy(fontSize = 12.sp, letterSpacing = 0.sp), color = c.textDim,
+                modifier = Modifier.padding(top = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+            Mini("الجداول", Fmt.int(k.tables))
+            Mini("المدة", checkSpan(k))
+            if (k.stage != "ok" && k.stageLabel.isNotBlank()) Mini("توقف عند", k.stageLabel)
         }
     }
 }
@@ -866,16 +893,9 @@ private fun CheckRow(k: RestoreCheck) {
             modifier = cell(1), maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         Text(Fmt.int(k.tables), style = Theme.t.body, color = c.text, modifier = cell(2))
-        Text(
-            k.durationMs?.let { Fmt.duration(maxOf(1L, Math.round(it / 1000.0))) } ?: "—",
-            style = Theme.t.body, color = c.text, modifier = cell(3), maxLines = 1,
-        )
+        Text(checkSpan(k), style = Theme.t.body, color = c.text, modifier = cell(3), maxLines = 1)
         Column(cell(4)) {
-            when {
-                k.finishedAt == null -> Tag("لم يكتمل", c.warning)
-                ok -> Tag("نجحت", c.success)
-                else -> Tag("تعذّرت", c.danger)
-            }
+            CheckTag(k)
             if (!ok && k.stageLabel.isNotBlank()) {
                 Text(k.stageLabel, style = Theme.t.caption, color = c.textDim, modifier = Modifier.padding(top = 4.dp), maxLines = 2)
             }

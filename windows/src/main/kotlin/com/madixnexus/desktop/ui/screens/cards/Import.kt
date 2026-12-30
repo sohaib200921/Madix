@@ -3,13 +3,12 @@ package com.madixnexus.desktop.ui.screens.cards
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,27 +46,33 @@ import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.ImportPreview
 import com.madixnexus.desktop.data.ShortOptions
+import com.madixnexus.desktop.data.body
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.ActionBar
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChoiceRow
 import com.madixnexus.desktop.ui.components.Field
 import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Stepper
 import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberRunner
+import com.madixnexus.desktop.ui.components.sideScroll
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.BatchR
 import com.madixnexus.desktop.ui.nav.ImportR
 import com.madixnexus.desktop.ui.screens.subs.ErrLine
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // ---------------------------------------------------------------------
@@ -268,8 +272,8 @@ fun ImportScreen() {
 @Composable
 private fun SourcePicker(source: String, onPick: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SourceTile(Lucide.FileSpreadsheet, "ملف", "Excel · CSV · TXT", source == "file", Modifier.weight(1f)) { onPick("file") }
-        SourceTile(Lucide.ClipboardCopy, "لصق", "من الحافظة", source == "paste", Modifier.weight(1f)) { onPick("paste") }
+        SourceTile(Lucide.FileSpreadsheet, "ملف", "Excel · CSV · TXT", source == "file", Modifier.weight(1f).fillMaxHeight()) { onPick("file") }
+        SourceTile(Lucide.ClipboardCopy, "لصق", "من الحافظة", source == "paste", Modifier.weight(1f).fillMaxHeight()) { onPick("paste") }
     }
 }
 
@@ -279,16 +283,13 @@ private fun SourceTile(icon: ImageVector, title: String, hint: String, on: Boole
     val shape = RoundedCornerShape(24.dp)
     Column(
         modifier
+            .glass(shape, if (on) Pane.Lit else Pane.Card, tint = if (on) c.primary else Color.Unspecified)
             .clip(shape)
-            .background(if (on) c.primary.copy(alpha = 0.1f) else c.surface)
-            .border(if (on) 1.6.dp else 1.dp, if (on) c.primary else c.stroke, shape)
+            .then(if (on) Modifier.border(2.dp, c.primary, shape) else Modifier)
             .pressable(onClick = onClick)
             .padding(18.dp),
     ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(if (on) c.primary else c.surfaceHigh),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = if (on) Color.White else c.textDim, modifier = Modifier.size(22.dp)) }
+        IconOrb(icon, if (on) c.primary else c.textDim, size = 44.dp)
         Spacer(Modifier.height(14.dp))
         Text(title, style = Theme.t.heading, color = c.text)
         Text(hint, style = Theme.t.caption.copy(textDirection = TextDirection.Content), color = c.textDim)
@@ -308,7 +309,7 @@ private fun PreviewTable(p: ImportPreview, user: Int, pass: Int, serial: Int, sk
             Tag("${Fmt.int(p.columns)} عمود", c.textDim)
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Row(Modifier.fillMaxWidth().sideScroll(rememberScrollState())) {
             for (col in 0 until p.columns) {
                 val role = roles[col]
                 Column(
@@ -316,8 +317,8 @@ private fun PreviewTable(p: ImportPreview, user: Int, pass: Int, serial: Int, sk
                         .padding(end = 6.dp)
                         .widthIn(min = 96.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(role?.second?.copy(alpha = 0.08f) ?: Color.Transparent)
-                        .border(1.dp, role?.second?.copy(alpha = 0.45f) ?: c.stroke, RoundedCornerShape(12.dp))
+                        .background(role?.second?.let { c.wash(it) } ?: Color.Transparent)
+                        .border(1.dp, role?.second?.let { c.mark(it).copy(alpha = 0.5f) } ?: c.stroke, RoundedCornerShape(12.dp))
                         .padding(8.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

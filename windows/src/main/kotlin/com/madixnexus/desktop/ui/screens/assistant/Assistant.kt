@@ -6,8 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -59,6 +55,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.bool
+import com.madixnexus.desktop.core.latin
 import com.madixnexus.desktop.core.long
 import com.madixnexus.desktop.core.net.ApiException
 import com.madixnexus.desktop.data.AiAction
@@ -66,7 +63,9 @@ import com.madixnexus.desktop.data.AiField
 import com.madixnexus.desktop.data.AiOption
 import com.madixnexus.desktop.data.AssistantInfo
 import com.madixnexus.desktop.ui.LocalApp
+import com.madixnexus.desktop.ui.components.Banner
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.Chips
 import com.madixnexus.desktop.ui.components.Composer
 import com.madixnexus.desktop.ui.components.EmptyState
@@ -75,15 +74,23 @@ import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.IconOrb
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.Meter
+import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Picker
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Screen
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.ToggleRow
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.bubble
+import com.madixnexus.desktop.ui.components.choice
+import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.components.gleam
+import com.madixnexus.desktop.ui.components.iconPlate
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.pressable
 import com.madixnexus.desktop.ui.components.rememberCopy
+import com.madixnexus.desktop.ui.components.sideScroll
+import com.madixnexus.desktop.ui.components.well
 import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.routeFor
@@ -196,17 +203,8 @@ private object ChatStore {
     }
 }
 
-/** أرقام لاتينية من أي مدخل (العربية والفارسية) */
-private fun latinNumber(raw: String): String = buildString {
-    raw.forEach { ch ->
-        when (ch) {
-            in '٠'..'٩' -> append('0' + (ch - '٠'))
-            in '۰'..'۹' -> append('0' + (ch - '۰'))
-            '٫', ',' -> append('.')
-            else -> if (ch.isDigit() || ch == '.' || ch == '-') append(ch)
-        }
-    }
-}
+/** رقم بأي أرقام كُتب، وقد يكون سالباً */
+private fun latinNumber(raw: String): String = raw.latin().replace(',', '.').filter { it in '0'..'9' || it == '.' || it == '-' }
 
 private fun plain(d: Double): String = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
 
@@ -350,7 +348,7 @@ fun AssistantScreen() {
             val used = chat.used
             val limit = chat.limit
             if (used != null && limit != null && limit > 0) UsagePill(used, limit)
-            if (chat.items.isNotEmpty() && !chat.busy) RoundIcon(Lucide.RotateCcw, { chat.clear() })
+            if (chat.items.isNotEmpty() && !chat.busy) RoundIcon(Lucide.RotateCcw, { chat.clear() }, label = "محادثة جديدة")
         },
         bottomPadding = 104.dp,
         bottomBar = if (info?.visible == true) ({
@@ -379,7 +377,7 @@ fun AssistantScreen() {
                                 Modifier.clip(RoundedCornerShape(10.dp)).pressable(haptic = false) { retry(m) }.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Lucide.RotateCcw, null, tint = c.primary, modifier = Modifier.size(15.dp))
+                                Icon(Lucide.RotateCcw, null, tint = c.primary, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("إعادة المحاولة", style = Theme.t.label, color = c.primary)
                             }
@@ -418,7 +416,7 @@ private fun UsagePill(used: Int, limit: Int) {
         else -> c.primary
     }
     Row(
-        Modifier.height(34.dp).clip(CircleShape).background(c.surfaceHigh).border(1.dp, c.stroke, CircleShape).padding(horizontal = 12.dp),
+        Modifier.height(34.dp).glass(ChipShape, Pane.Round, shade = false).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Meter(f, Modifier.width(34.dp), color = tint, height = 5.dp)
@@ -434,9 +432,9 @@ private fun Hero(info: AssistantInfo, name: String, onAsk: (String) -> Unit) {
     val ready = info.state == "ok"
     Column(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(150.dp).background(Brush.radialGradient(listOf(c.primary.copy(alpha = 0.30f), c.accent.copy(alpha = 0.10f), Color.Transparent))))
-            Box(Modifier.size(84.dp).clip(CircleShape).background(c.brandBrush), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Sparkles, null, tint = Color.White, modifier = Modifier.size(38.dp))
+            Box(Modifier.size(132.dp).glass(CircleShape, Pane.Round))
+            Box(Modifier.size(84.dp).gleam(CircleShape), contentAlignment = Alignment.Center) {
+                Icon(Lucide.Sparkles, null, tint = c.skin.ink, modifier = Modifier.size(38.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -445,10 +443,10 @@ private fun Hero(info: AssistantInfo, name: String, onAsk: (String) -> Unit) {
         if (!ready) {
             Spacer(Modifier.height(10.dp))
             Row(
-                Modifier.clip(CircleShape).background(c.warning.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 7.dp),
+                Modifier.glass(CircleShape, Pane.Round, tint = c.warning, shade = false).padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Lucide.CircleAlert, null, tint = c.warning, modifier = Modifier.size(15.dp))
+                Icon(Lucide.CircleAlert, null, tint = c.warning, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(info.stateLabel, style = Theme.t.label, color = c.warning)
             }
@@ -479,8 +477,7 @@ private fun UserBubble(text: String) {
             Modifier
                 .padding(start = 48.dp)
                 .widthIn(max = 320.dp)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp))
-                .background(Theme.c.brandBrush)
+                .bubble(mine = true)
                 .padding(horizontal = 16.dp, vertical = 11.dp),
         ) {
             Text(text, style = Theme.t.body.copy(textDirection = TextDirection.Content), color = Color.White)
@@ -493,9 +490,9 @@ private fun UserBubble(text: String) {
 private fun BotRow(tint: Color = Theme.c.primary, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(end = 28.dp), verticalAlignment = Alignment.Top) {
         Box(
-            Modifier.padding(top = 2.dp).size(30.dp).clip(CircleShape).background(if (tint == Theme.c.primary) Theme.c.brandBrush else SolidColor(tint.copy(alpha = 0.18f))),
+            Modifier.padding(top = 2.dp).size(30.dp).then(if (tint == Theme.c.primary) Modifier.gleam(CircleShape, glow = 3.dp) else Modifier.iconPlate(tint, CircleShape)),
             contentAlignment = Alignment.Center,
-        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Color.White else tint, modifier = Modifier.size(15.dp)) }
+        ) { Icon(Lucide.Sparkles, null, tint = if (tint == Theme.c.primary) Theme.c.skin.ink else tint, modifier = Modifier.size(16.dp)) }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) { content() }
     }
@@ -503,16 +500,7 @@ private fun BotRow(tint: Color = Theme.c.primary, content: @Composable () -> Uni
 
 @Composable
 private fun Bubble(tint: Color? = null, content: @Composable () -> Unit) {
-    val c = Theme.c
-    val shape = RoundedCornerShape(topStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
-    Column(
-        Modifier
-            .clip(shape)
-            .background(c.surface)
-            .then(if (tint != null) Modifier.background(tint.copy(alpha = 0.08f)) else Modifier)
-            .border(1.dp, tint?.copy(alpha = 0.3f) ?: c.stroke, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) { content() }
+    Column(Modifier.bubble(mine = false, tint = tint ?: Color.Unspecified).padding(horizontal = 16.dp, vertical = 12.dp)) { content() }
 }
 
 @Composable
@@ -532,7 +520,7 @@ private fun BotMessage(m: BotMsg, onCopy: () -> Unit, onOpen: (ActionUi) -> Unit
         }
         if (m.text.isNotBlank()) {
             Box(Modifier.padding(top = 4.dp).size(30.dp).clip(CircleShape).pressable(haptic = false, onClick = onCopy), contentAlignment = Alignment.Center) {
-                Icon(Lucide.Copy, "نسخ", tint = c.textFaint, modifier = Modifier.size(15.dp))
+                Icon(Lucide.Copy, "نسخ", tint = c.textFaint, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -582,7 +570,7 @@ private fun ActionCard(ui: ActionUi, onOpen: () -> Unit, onGo: (String?) -> Unit
     }
     Glass(Modifier.fillMaxWidth(), tint = tint, shape = RoundedCornerShape(20.dp), padding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconOrb(actionIcon(a), tint, size = 34.dp, iconSize = 16.dp)
+            IconOrb(actionIcon(a), tint, size = 32.dp)
             Spacer(Modifier.width(10.dp))
             Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
@@ -644,7 +632,7 @@ private fun ActionSheet(ui: ActionUi, onDismiss: () -> Unit, onConfirm: () -> Un
         if (ui.status == ActionStatus.Done) {
             Glass(Modifier.fillMaxWidth(), tint = c.success) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconOrb(Lucide.CircleCheck, c.success, size = 40.dp, iconSize = 20.dp)
+                    IconOrb(Lucide.CircleCheck, c.success)
                     Spacer(Modifier.width(12.dp))
                     Text(ui.message.orEmpty(), style = Theme.t.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
                 }
@@ -665,7 +653,7 @@ private fun ActionSheet(ui: ActionUi, onDismiss: () -> Unit, onConfirm: () -> Un
         }
         Glass(Modifier.fillMaxWidth(), tint = if (a.danger) c.warning else c.info, padding = PaddingValues(14.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Icon(if (a.danger) Lucide.TriangleAlert else Lucide.Info, null, tint = if (a.danger) c.warning else c.info, modifier = Modifier.size(19.dp))
+                Icon(if (a.danger) Lucide.TriangleAlert else Lucide.Info, null, tint = if (a.danger) c.warning else c.info, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text("ما سيُنفَّذ", style = Theme.t.label, color = c.textDim)
@@ -681,14 +669,7 @@ private fun ActionSheet(ui: ActionUi, onDismiss: () -> Unit, onConfirm: () -> Un
         }
         ui.error?.let { e ->
             Spacer(Modifier.height(14.dp))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.danger.copy(alpha = 0.12f)).padding(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Icon(Lucide.CircleAlert, null, tint = c.danger, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(e, style = Theme.t.body, color = c.text)
-            }
+            Banner(Lucide.CircleAlert, e, c.danger)
         }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -719,9 +700,7 @@ private fun FieldInput(f: AiField, ui: ActionUi, enabled: Boolean) {
                     val on = chosen.any { it.content == o.v.content }
                     Row(
                         Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (on) c.primary.copy(alpha = 0.16f) else c.surfaceHigh)
-                            .border(1.dp, if (on) c.primary.copy(alpha = 0.55f) else c.stroke, RoundedCornerShape(12.dp))
+                            .choice(on)
                             .pressable(enabled = enabled, haptic = false) {
                                 ui.values[f.name] = if (on) chosen.filterNot { it.content == o.v.content } else chosen + o.v
                             }
@@ -763,11 +742,10 @@ private fun ReadOnly(label: String, value: String, mono: Boolean) {
     Column(Modifier.fillMaxWidth()) {
         Text(label, style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh.copy(alpha = 0.6f))
-                .border(1.dp, c.stroke, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().heightIn(min = 50.dp).well().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Lucide.Lock, null, tint = c.textFaint, modifier = Modifier.size(15.dp))
+            Icon(Lucide.Lock, null, tint = c.textFaint, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(10.dp))
             Text(value, style = if (mono) Theme.t.mono else Theme.t.bodyStrong, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -782,16 +760,16 @@ private fun RowsTable(rows: List<JsonObject>) {
     val shown = rows.take(100)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.surfaceHigh).border(1.dp, c.stroke, RoundedCornerShape(16.dp)),
+            Modifier.fillMaxWidth().well(),
         ) {
-            Column(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
+            Column(Modifier.sideScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 Row(Modifier.padding(horizontal = 6.dp)) {
                     keys.forEach { k -> Text(k, style = Theme.t.label, color = c.textDim, maxLines = 1, modifier = Modifier.width(132.dp).padding(horizontal = 6.dp, vertical = 6.dp)) }
                 }
                 shown.forEachIndexed { i, r ->
-                    Row(Modifier.background(if (i % 2 == 0) Color.Transparent else c.stroke.copy(alpha = 0.25f)).padding(horizontal = 6.dp)) {
+                    Row(Modifier.background(if (i % 2 == 0) Color.Transparent else c.surfaceHigh).padding(horizontal = 6.dp)) {
                         keys.forEach { k ->
-                            Text(cell(r[k]), style = Theme.t.mono, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(132.dp).padding(horizontal = 6.dp, vertical = 6.dp))
+                            Text(Fmt.iso(cell(r[k])), style = Theme.t.mono, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(132.dp).padding(horizontal = 6.dp, vertical = 6.dp))
                         }
                     }
                 }
