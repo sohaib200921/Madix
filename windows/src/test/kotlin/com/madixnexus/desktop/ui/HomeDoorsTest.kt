@@ -57,7 +57,7 @@ abstract class HomeDoors : HomeStage() {
     }
 }
 
-@Window(420, 3400, 0.5f) class HomeDoorsNarrowATest : HomeDoors() { @Test fun reached() = reaches(0) }
-@Window(420, 3400, 0.5f) class HomeDoorsNarrowBTest : HomeDoors() { @Test fun reached() = reaches(1) }
-@Window(1440, 2000, 0.5f) class HomeDoorsWideATest : HomeDoors() { @Test fun reached() = reaches(0) }
-@Window(1440, 2000, 0.5f) class HomeDoorsWideBTest : HomeDoors() { @Test fun reached() = reaches(1) }
+@Window(420, 3400, 0.25f) class HomeDoorsNarrowATest : HomeDoors() { @Test fun reached() = reaches(0) }
+@Window(420, 3400, 0.25f) class HomeDoorsNarrowBTest : HomeDoors() { @Test fun reached() = reaches(1) }
+@Window(1440, 2000, 0.25f) class HomeDoorsWideATest : HomeDoors() { @Test fun reached() = reaches(0) }
+@Window(1440, 2000, 0.25f) class HomeDoorsWideBTest : HomeDoors() { @Test fun reached() = reaches(1) }

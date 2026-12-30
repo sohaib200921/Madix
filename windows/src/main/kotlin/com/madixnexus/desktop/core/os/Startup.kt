@@ -8,6 +8,9 @@ import java.io.File
 object Startup {
     /** يبدأ في الخلفية بلا نافذة */
     const val QUIET = "--background"
+
+    /** من المثبّت: تنتهي النسخة المفتوحة قبل تبديل ملفاتها أو إزالتها */
+    const val QUIT = "--quit"
     const val APP_ID = "MadixNexus"
     const val SCHEME = "madix-nexus"
 

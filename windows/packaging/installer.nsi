@@ -10,6 +10,7 @@ RequestExecutionLevel admin
 !include "x64.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 
 !ifndef VERSION
   !error "VERSION مطلوب"
@@ -75,11 +76,32 @@ Function LaunchApp
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\${EXE}"'
 FunctionEnd
 
-; لا يكمل التثبيت أو الإزالة والتطبيق مفتوح: ملف التشغيل المفتوح لا يُفتح للكتابة
+; لا يكمل التثبيت أو الإزالة والتطبيق مفتوح: ملف التشغيل المفتوح لا يُفتح للكتابة.
+; من 2.0.0 قد يعمل بجانب الساعة بلا نافذة، فيُطلب منه أن ينتهي ويُنتظر قليلاً. ما قبلها لا يعرف هذا الطلب.
 !macro WaitClosed UN
 Function ${UN}WaitClosed
   ${If} ${FileExists} "$INSTDIR\${EXE}"
+    ReadRegStr $1 HKLM "${UNKEY}" "DisplayVersion"
+    StrCpy $2 2
+    ${If} $1 != ""
+      ${VersionCompare} "$1" "2.0.0" $2
+    ${EndIf}
   retry:
+    ${If} $2 != 2
+      nsExec::Exec '"$INSTDIR\${EXE}" --quit'
+      Pop $0
+      StrCpy $3 0
+      ${DoWhile} $3 < 40
+        ClearErrors
+        FileOpen $0 "$INSTDIR\${EXE}" a
+        ${IfNot} ${Errors}
+          FileClose $0
+          ${ExitDo}
+        ${EndIf}
+        Sleep 250
+        IntOp $3 $3 + 1
+      ${Loop}
+    ${EndIf}
     ClearErrors
     FileOpen $0 "$INSTDIR\${EXE}" a
     ${If} ${Errors}
@@ -133,6 +155,11 @@ Section "Uninstall"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   DeleteRegKey HKLM "${UNKEY}"
+
+  ; ما سجّله التطبيق لهذا الحساب: التشغيل مع ويندوز، واسم إشعاراته، ورابطها
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP}"
+  DeleteRegKey HKCU "Software\Classes\AppUserModelId\MadixNexus"
+  DeleteRegKey HKCU "Software\Classes\madix-nexus"
 
   ; بيانات الدخول والإعدادات تبقى إلا إذا طلب المستخدم حذفها
   SetShellVarContext current

@@ -188,11 +188,11 @@ fun main(args: Array<String>) {
     Locale.setDefault(Locale.forLanguageTag("ar"))
 
     val context = Context.default()
-    val message = args.firstOrNull { it == Startup.QUIET || it.startsWith("${Startup.SCHEME}:") }.orEmpty()
+    val message = args.firstOrNull { it == Startup.QUIET || it == Startup.QUIT || it.startsWith("${Startup.SCHEME}:") }.orEmpty()
     val calls = Channel<String>(Channel.UNLIMITED)
     // التطبيق مفتوح أصلاً: يصله ما طُلب وتنتهي هذه النسخة
     Foreground.hand()
-    if (!SingleInstance.acquire(context.home, message) { calls.trySend(it) }) return
+    if (!SingleInstance.acquire(context.home, message) { calls.trySend(it) } || message == Startup.QUIT) return
 
     val app = createApp(context)
     val memory = WindowMemory(context.prefs("window"))
@@ -212,7 +212,7 @@ fun main(args: Array<String>) {
         LaunchedEffect(Unit) {
             app.boot()
             if (message.isNotEmpty()) desk.reach(message)
-            for (call in calls) desk.reach(call)
+            for (call in calls) if (call == Startup.QUIT) exitApplication() else desk.reach(call)
         }
         // بلا نافذة ولا ما يعمل من أجله: ينتهي
         LaunchedEffect(desk.shown, stays, session.loaded) {
