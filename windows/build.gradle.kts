@@ -112,6 +112,7 @@ kotlin {
     }
 }
 tasks.named("compileKotlin") { dependsOn(buildConfig) }
+tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin") { compilerOptions.optIn.add("androidx.compose.ui.test.ExperimentalTestApi") }
 
 dependencies {
     implementation("org.jetbrains.compose.desktop:desktop-jvm-$platform:$composeVersion")

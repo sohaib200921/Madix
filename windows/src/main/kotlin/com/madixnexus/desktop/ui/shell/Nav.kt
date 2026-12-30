@@ -2,6 +2,7 @@ package com.madixnexus.desktop.ui.shell
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.madixnexus.desktop.core.map.Spot
+import com.madixnexus.desktop.core.push.canPush
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.ui.components.searchNorm
 import com.madixnexus.desktop.ui.icons.Lucide
@@ -19,10 +20,12 @@ import com.madixnexus.desktop.ui.nav.CardsR
 import com.madixnexus.desktop.ui.nav.CategoriesR
 import com.madixnexus.desktop.ui.nav.CommissionsR
 import com.madixnexus.desktop.ui.nav.ControlR
+import com.madixnexus.desktop.ui.nav.DesignsR
 import com.madixnexus.desktop.ui.nav.DeviceLoginsR
 import com.madixnexus.desktop.ui.nav.DistributorsR
 import com.madixnexus.desktop.ui.nav.EmployeesR
 import com.madixnexus.desktop.ui.nav.ExpensesR
+import com.madixnexus.desktop.ui.nav.FieldR
 import com.madixnexus.desktop.ui.nav.FilterR
 import com.madixnexus.desktop.ui.nav.GenerateR
 import com.madixnexus.desktop.ui.nav.HistoryR
@@ -45,6 +48,7 @@ import com.madixnexus.desktop.ui.nav.MetroR
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
 import com.madixnexus.desktop.ui.nav.MonitorR
 import com.madixnexus.desktop.ui.nav.NetDevicesR
+import com.madixnexus.desktop.ui.nav.NotifyR
 import com.madixnexus.desktop.ui.nav.OperationsR
 import com.madixnexus.desktop.ui.nav.OutageSettingsR
 import com.madixnexus.desktop.ui.nav.OutagesR
@@ -60,6 +64,7 @@ import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.nav.SettingsR
 import com.madixnexus.desktop.ui.nav.ShortenerR
 import com.madixnexus.desktop.ui.nav.SitesR
+import com.madixnexus.desktop.ui.nav.SmartImportR
 import com.madixnexus.desktop.ui.nav.SmsLogR
 import com.madixnexus.desktop.ui.nav.SmsR
 import com.madixnexus.desktop.ui.nav.SmsSettingsR
@@ -72,6 +77,8 @@ import com.madixnexus.desktop.ui.nav.TelegramR
 import com.madixnexus.desktop.ui.nav.TunnelsR
 import com.madixnexus.desktop.ui.nav.UsageR
 import com.madixnexus.desktop.ui.nav.WhatIfR
+import com.madixnexus.desktop.ui.nav.WidgetsR
+import com.madixnexus.desktop.ui.screens.ops.canField
 import kotlinx.coroutines.flow.filter
 import kotlinx.serialization.json.add
 
@@ -127,6 +134,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("maintenance.view", "maintenance.work", "maintenance.manage") && f("maintenance")) {
             add(NavItem("مهام الصيانة", Lucide.Wrench, TasksR))
         }
+        if (canField(s)) add(NavItem("الفني الميداني", Lucide.MapPinCheck, FieldR, badge = "field", keys = "زيارة صورة من الموقع قطعة بلا إنترنت بدون إنترنت"))
     }
     val cards = buildList {
         if (s.can("cards.view")) add(NavItem("الكروت", Lucide.Ticket, CardsR()))
@@ -151,6 +159,7 @@ fun desktopNav(s: Session): List<NavGroup> {
     val subs = buildList {
         if (s.can("subscribers.view")) add(NavItem("المشتركون", Lucide.Users, SubscribersR()))
         if (s.can("plans.view", "subscribers.view") && f("plans")) add(NavItem("باقات الاشتراك", Lucide.Package, PlansR))
+        if (s.can("subscribers.manage") && f("smart_import")) add(NavItem("استيراد ذكي", Lucide.ClipboardPaste, SmartImportR, keys = "إكسل واتساب لصق قائمة"))
         if (s.can("subscribers.messages") && f("inbox")) add(NavItem("رسائل المشتركين", Lucide.MessageSquare, InboxR(), badge = "inbox"))
         if (s.can("settings.manage") && f("module_settings")) add(NavItem("إعدادات المشتركين", Lucide.Settings, ModuleSettingsR("subscribers")))
     }
@@ -202,7 +211,12 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("support.use") && f("support")) add(NavItem("الدعم", Lucide.MessageCircle, SupportR, badge = "support"))
     }
     // إعدادات التطبيق والحساب لكل موظف (في الموقع من رابط الاسم أسفل القائمة): هنا أيضاً كي يجدها البحث
-    val app = listOf(NavItem("إعدادات التطبيق", Lucide.SlidersHorizontal, SettingsR, keys = "حسابي الحساب المظهر القفل البصمة"))
+    val app = buildList {
+        add(NavItem("مكتبة التصاميم", Lucide.SwatchBook, DesignsR, badge = "designs", keys = "المظهر الثيم الألوان الجليدي الفيروزي"))
+        if (s.canPush) add(NavItem("الإشعارات", Lucide.BellRing, NotifyR, keys = "تنبيهات ويندوز ساعات الهدوء"))
+        if (f("widget")) add(NavItem("بطاقات سطح المكتب", Lucide.LayoutGrid, WidgetsR, keys = "المتصلون المبيعات"))
+        add(NavItem("إعدادات التطبيق", Lucide.SlidersHorizontal, SettingsR, keys = "حسابي الحساب المظهر القفل البصمة"))
+    }
 
     return listOf(
         NavGroup(null, top),

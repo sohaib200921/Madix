@@ -372,10 +372,9 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.enter(from: Animat
 private fun leave() = fadeOut(tween(OUT, easing = LinearEasing))
 
 @Composable
-private fun MainNav() {
+internal fun MainNav(nav: NavHostController = rememberNavController()) {
     val app = LocalApp.current
     val s by app.session.state.collectAsState()
-    val nav = rememberNavController()
     val groups = remember(s.user, s.features) { desktopNav(s) }
     // أول صفحة تُحدَّد مرة عند الدخول؛ تغيّر الصلاحيات بعدها يحدّث القائمة ولا يعيد بناء التنقل
     val start = remember { startRoute(groups) }

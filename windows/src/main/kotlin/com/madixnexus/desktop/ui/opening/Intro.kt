@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui.opening
 
-import com.madixnexus.desktop.ui.brand.brandMark
-import com.madixnexus.desktop.compat.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -75,6 +73,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.madixnexus.desktop.compat.BackHandler
+import com.madixnexus.desktop.data.body
+import com.madixnexus.desktop.data.with
+import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.AppIcon
 import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.BarChart
@@ -94,19 +96,21 @@ import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.sinks
 import com.madixnexus.desktop.ui.components.tap
 import com.madixnexus.desktop.ui.icons.Lucide
+import com.madixnexus.desktop.ui.notify.label
 import com.madixnexus.desktop.ui.theme.IceCards
 import com.madixnexus.desktop.ui.theme.IceNightCards
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.absoluteValue
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 private class Topic(val title: String, val line: String)
 
 private val Topics = listOf(
     Topic("شبكتك كلها أمامك", "المتصلون والسرعة وحالة أجهزة MikroTik لحظة بلحظة"),
-    Topic("الكروت والمشتركون", "توليد وبيع وتجديد من هاتفك في ثوانٍ"),
+    Topic("الكروت والمشتركون", "توليد وبيع وتجديد في ثوانٍ"),
     Topic("تنبيهات وتقارير", "الانقطاعات والمبيعات والفواتير أولاً بأول"),
 )
 

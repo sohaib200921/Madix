@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,9 +35,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.data.with
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Button
 import com.madixnexus.desktop.ui.components.ChipShape
@@ -50,8 +52,8 @@ import com.madixnexus.desktop.ui.theme.isDark
 import com.madixnexus.desktop.ui.theme.modeWith
 import kotlin.math.roundToInt
 
-/** بُعد الشريط عن أسفل الشاشة: فوق الشريط السفلي وزره */
-private val Rest = 158.dp
+/** بُعد الشريط عن أسفل النافذة */
+private val Rest = 28.dp
 
 /** وقت تجربة تصميم: شريط فوق كل الصفحات لاعتماده أو الرجوع عنه. يُسحب إلى أعلى وأسفل إن غطّى شيئاً */
 @Composable
@@ -73,7 +75,7 @@ fun BoxScope.TrialPill(shown: Boolean) {
     var yes by remember { mutableStateOf<Offset?>(null) }
     var no by remember { mutableStateOf<Offset?>(null) }
     AnimatedVisibility(
-        shown && trial != null && !app.looks.covered, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = Rest).offset { IntOffset(0, y.roundToInt()) },
+        shown && trial != null && !app.looks.covered, Modifier.align(Alignment.BottomCenter).padding(bottom = Rest).offset { IntOffset(0, y.roundToInt()) },
         enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
     ) {
         if (now == null) return@AnimatedVisibility

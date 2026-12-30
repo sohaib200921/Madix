@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -60,7 +59,6 @@ import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Switch
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.black
-import com.madixnexus.desktop.ui.components.frost
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.pressable
@@ -183,7 +181,7 @@ fun SettingsScreen() {
         }
     }
 
-    if (enroll) PasswordSheet("تفعيل البصمة", onDismiss = { enroll = false }) { pass, done ->
+    if (enroll) PasswordSheet("تفعيل Windows Hello", onDismiss = { enroll = false }) { pass, done ->
         scope.launch {
             app.auth.enrollBiometric(pass)
                 .onSuccess { enroll = false; notice.show("تم تفعيل الدخول عبر Windows Hello.") }
@@ -261,44 +259,6 @@ internal fun Swatch(label: String, on: Boolean, modifier: Modifier, onClick: () 
     }
 }
 
-/** معاينة شكل القائمة: قائمة جانبية فوق الصفحة، أو صفحة عناصر */
-@Composable
-private fun MenuMock(drawer: Boolean) {
-    val c = Theme.c
-    val tints = listOf(c.primary, c.success, c.violet, c.warning, c.accent, c.danger).map(c::mark)
-    Box(Modifier.fillMaxSize()) {
-        if (drawer) {
-            Mock(c, Modifier.fillMaxSize(), Theme.design.board?.hero)
-            Column(
-                Modifier.align(Alignment.CenterStart).padding(5.dp).fillMaxHeight().fillMaxWidth(0.6f).frost(RoundedCornerShape(9.dp)).padding(6.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(Modifier.fillMaxWidth().height(12.dp).gleam(RoundedCornerShape(5.dp), glow = 0.dp))
-                tints.take(4).forEach { t ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).background(t, RoundedCornerShape(3.dp)))
-                        Spacer(Modifier.width(4.dp))
-                        Box(Modifier.weight(1f).height(4.dp).background(c.textFaint.copy(alpha = 0.4f), CircleShape))
-                    }
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().background(ground(c)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.fillMaxWidth(0.5f).height(7.dp).background(c.textFaint.copy(alpha = 0.55f), CircleShape))
-                tints.chunked(3).forEach { row ->
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        row.forEach { t ->
-                            Box(Modifier.weight(1f).fillMaxHeight().mockPane(c, 7.dp), contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(12.dp).background(t, RoundedCornerShape(4.dp)))
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 private fun ground(p: Palette) = Brush.verticalGradient(listOf(p.bg, p.bgDeep))
 
 private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
@@ -306,22 +266,25 @@ private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
     return background(p.glass, shape).border(1.dp, if (p.dark) p.stroke else Color.White.copy(alpha = 0.75f), shape)
 }
 
-/** الصفحة مصغّرة بألوان [p]: لوح كبير وبلاطتان وشريط أسفل فيه زر +. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
+/** النافذة مصغّرة بألوان [p]: القائمة الجانبية وزرها، ولوح كبير وبلاطتان. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
 @Composable
 internal fun Mock(p: Palette, modifier: Modifier, hero: Rich? = null) {
-    Column(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        val top = if (hero == null) Modifier.mockPane(p, 8.dp) else Modifier.background(Brush.verticalGradient(hero.ramp), RoundedCornerShape(8.dp))
-        val ink = hero?.palette ?: p
-        Column(Modifier.fillMaxWidth().weight(1f).then(top).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.fillMaxWidth(0.45f).height(4.dp).background(ink.textFaint.copy(alpha = 0.5f), CircleShape))
-            Box(Modifier.fillMaxWidth(0.7f).height(7.dp).background(ink.primary, CircleShape))
+    Row(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(0.34f).fillMaxHeight().mockPane(p, 7.dp).padding(5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
+            repeat(4) { i -> Box(Modifier.fillMaxWidth().height(4.dp).background(if (i == 0) p.primary else p.textFaint.copy(alpha = 0.4f), CircleShape)) }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(10.dp).background(p.action, CircleShape))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            repeat(2) { Box(Modifier.weight(1f).height(15.dp).mockPane(p, 6.dp)) }
-        }
-        Box(Modifier.fillMaxWidth().height(13.dp), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(9.dp).mockPane(p, 5.dp))
-            Box(Modifier.size(9.dp).background(p.action, CircleShape))
+        Column(Modifier.weight(0.66f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            val top = if (hero == null) Modifier.mockPane(p, 8.dp) else Modifier.background(Brush.verticalGradient(hero.ramp), RoundedCornerShape(8.dp))
+            val ink = hero?.palette ?: p
+            Column(Modifier.fillMaxWidth().weight(1f).then(top).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.fillMaxWidth(0.45f).height(4.dp).background(ink.textFaint.copy(alpha = 0.5f), CircleShape))
+                Box(Modifier.fillMaxWidth(0.7f).height(7.dp).background(ink.primary, CircleShape))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(2) { Box(Modifier.weight(1f).height(20.dp).mockPane(p, 6.dp)) }
+            }
         }
     }
 }
