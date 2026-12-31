@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -171,23 +172,28 @@ fun IntroScreen(shown: Boolean = true, onDone: () -> Unit) {
     Backdrop {
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))) {
             val low = maxHeight < 700.dp
-            if (maxWidth >= 600.dp && maxWidth > maxHeight) Row(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
-                HorizontalPager(pager, Modifier.weight(0.46f).fillMaxHeight()) { page ->
-                    Scene(page, rememberPace(pager, page, shown), shown, Modifier.fillMaxSize().padding(vertical = 14.dp))
-                }
-                Spacer(Modifier.width(28.dp))
-                Column(Modifier.weight(0.54f).fillMaxHeight().padding(top = 10.dp, bottom = 16.dp)) {
-                    Head(!last, onDone)
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        Topics.indices.forEach { page ->
-                            val near by remember { derivedStateOf { ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue < 0.5f } }
-                            if (near) Caption(page, rememberPace(pager, page, false), low, TextAlign.Start, Modifier.fillMaxWidth())
-                        }
+            val big = maxWidth >= 1000.dp && !low
+            // النافذة العريضة: المشهد ثم الكلام وأزراره بجانبه، متوسطة مهما كبرت الشاشة، وفوقهما الشعار والتخطي
+            if (maxWidth >= 600.dp && maxWidth > maxHeight) Column(
+                Modifier.align(Alignment.Center).widthIn(max = 1240.dp).heightIn(max = 900.dp).fillMaxSize().padding(horizontal = 40.dp).padding(top = if (low) 18.dp else 28.dp, bottom = if (low) 14.dp else 28.dp),
+            ) {
+                Head(!last, onDone)
+                Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    HorizontalPager(pager, Modifier.weight(0.5f).fillMaxHeight()) { page ->
+                        Scene(page, rememberPace(pager, page, shown), shown, Modifier.fillMaxSize().padding(vertical = 14.dp))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(if (big) 48.dp else 28.dp))
+                    Column(Modifier.weight(0.5f)) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            Topics.indices.forEach { page ->
+                                val near by remember { derivedStateOf { ((pager.currentPage - page) + pager.currentPageOffsetFraction).absoluteValue < 0.5f } }
+                                if (near) Caption(page, rememberPace(pager, page, false), low, TextAlign.Start, Modifier.fillMaxWidth(), big)
+                            }
+                        }
+                        Spacer(Modifier.height(if (big) 26.dp else 18.dp))
                         Dots(pager)
-                        Spacer(Modifier.weight(1f))
-                        Button(if (last) "ابدأ الآن" else "التالي", next, Modifier.width(220.dp))
+                        Spacer(Modifier.height(if (big) 34.dp else 22.dp))
+                        Button(if (last) "ابدأ الآن" else "التالي", next, Modifier.width(240.dp))
                     }
                 }
             } else Column(Modifier.fillMaxSize().padding(top = if (low) 6.dp else 12.dp, bottom = if (low) 14.dp else 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -249,10 +255,10 @@ private fun Dots(pager: PagerState) {
 
 /** عنوان الصفحة وسطرها. ما احتاج سطرين في صفحة يأخذهما في كلها، فلا يقفز العنوان بينها */
 @Composable
-private fun Caption(page: Int, pace: Pace, low: Boolean, align: TextAlign, modifier: Modifier) {
+private fun Caption(page: Int, pace: Pace, low: Boolean, align: TextAlign, modifier: Modifier, big: Boolean = false) {
     val c = Theme.c
-    val title = Theme.t.display.copy(fontSize = if (low) 28.sp else 34.sp, lineHeight = if (low) 42.sp else 50.sp, textAlign = align)
-    val line = Theme.t.body.copy(fontSize = if (low) 15.sp else 16.sp, lineHeight = if (low) 24.sp else 26.sp, textAlign = align)
+    val title = Theme.t.display.copy(fontSize = if (big) 46.sp else if (low) 28.sp else 34.sp, lineHeight = if (big) 66.sp else if (low) 42.sp else 50.sp, textAlign = align)
+    val line = Theme.t.body.copy(fontSize = if (big) 19.sp else if (low) 15.sp else 16.sp, lineHeight = if (big) 32.sp else if (low) 24.sp else 26.sp, textAlign = align)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val room = Constraints(maxWidth = constraints.maxWidth)

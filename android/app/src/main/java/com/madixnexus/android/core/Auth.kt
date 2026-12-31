@@ -10,7 +10,9 @@ import com.madixnexus.android.core.store.Vault
 import com.madixnexus.android.data.ActionResult
 import com.madixnexus.android.data.LoginResult
 import com.madixnexus.android.data.NetworkChoice
+import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.Repo
+import com.madixnexus.android.data.UserInfo
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
@@ -47,9 +49,8 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             choice(r)?.let { return it }
             val result = AppJson.decodeFromJsonElement(LoginResult.serializer(), r)
             if (result.token.isBlank()) return LoginOutcome.Failure("يحتاج النظام على الخادم إلى تحديث.")
-            session.signIn(root.server, result.tenant, result.token, result.user, result.network, username.trim(), remember)
+            enter(root.server, result.tenant, result.token, result.user, result.network, username.trim(), remember)
             manualLogout = false
-            refreshFeatures()
             LoginOutcome.Success
         } catch (e: ApiException) {
             // الخادم حتى 2.8.0 يرسل قائمة الشبكات مع ok=false، فتصل هنا كخطأ
@@ -70,6 +71,16 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     }
 
     /** أقسام الخادم المتاحة (تُخفى الأقسام غير المدعومة على الخوادم الأقدم) */
+    /** ميزات الخادم تُعرف قبل أن تُفتح الصفحات: صفحة تُفتح قبلها تظنّها غير موجودة ولا تطلب بياناتها */
+    private suspend fun enter(
+        server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String,
+        remember: Boolean = session.current.remember,
+    ) {
+        val info = runCatching { repo.info(Endpoint(server, tenant, token)) }.getOrNull()
+        session.signIn(server, tenant, token, user, network, username, remember, info)
+        if (info == null) refreshFeatures()
+    }
+
     suspend fun refreshFeatures() {
         runCatching { repo.info() }.onSuccess { session.updateFeatures(it.api, it.features.toSet()) }
     }
@@ -137,9 +148,8 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
             val r = repo.biometricLogin(endpoint, mapOf("device_id" to record.deviceId, "device_token" to deviceToken, "device" to deviceName, "platform" to "android"))
             val newToken = r.deviceToken
             if (newToken != null) session.setBio(record.copy(sealedToken = vault.bioSeal(newToken)))
-            session.signIn(record.server, r.tenant ?: record.tenant, r.token, r.user, r.network, record.username, remember)
+            enter(record.server, r.tenant ?: record.tenant, r.token, r.user, r.network, record.username, remember)
             manualLogout = false
-            refreshFeatures()
             LoginOutcome.Success
         } catch (e: ApiException) {
             if (e.reset) {
@@ -177,9 +187,8 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
                         if (e.body?.bool("gone") == true) (credential as? JsonObject)?.str("id")?.let { keys.forget(options, it) }
                         throw e
                     }
-                    session.signIn(root.server, r.tenant, r.token, r.user, r.network, r.user.username, remember)
+                    enter(root.server, r.tenant, r.token, r.user, r.network, r.user.username, remember)
                     manualLogout = false
-                    refreshFeatures()
                     LoginOutcome.Success
                 }
             }
@@ -211,8 +220,7 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     suspend fun switchNetwork(id: Long, code: String? = null): LoginOutcome = try {
         val r = repo.switchNetwork(id, code)
         val s = session.current
-        session.signIn(s.server, r.tenant, r.token, r.user, r.network, s.lastUsername)
-        refreshFeatures()
+        enter(s.server, r.tenant, r.token, r.user, r.network, s.lastUsername)
         LoginOutcome.Success
     } catch (e: ApiException) {
         if (e.twoFactor) LoginOutcome.TwoFactor(e.message) else LoginOutcome.Failure(e.message)

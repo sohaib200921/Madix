@@ -2,6 +2,7 @@ package com.madixnexus.desktop.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.IdlingResource
@@ -42,8 +43,18 @@ class WindowRule : ComposeContentTestRule {
     override fun <T> runOnIdle(action: () -> T): T = rule.runOnIdle(action)
     override fun waitForIdle() = rule.waitForIdle()
     override suspend fun awaitIdle() = rule.awaitIdle()
-    override fun waitUntil(timeoutMillis: Long, condition: () -> Boolean) = rule.waitUntil(timeoutMillis, condition)
-    override fun waitUntil(conditionDescription: String, timeoutMillis: Long, condition: () -> Boolean) = rule.waitUntil(conditionDescription, timeoutMillis, condition)
+    override fun waitUntil(timeoutMillis: Long, condition: () -> Boolean) = until("الشرط لم يتحقق بعد $timeoutMillis ms", timeoutMillis, condition)
+    override fun waitUntil(conditionDescription: String, timeoutMillis: Long, condition: () -> Boolean) = until("«$conditionDescription» لم يتحقق بعد $timeoutMillis ms", timeoutMillis, condition)
+
+    /** الانتظار الجاهز يقدّم الحركة إطاراً واحداً في كل محاولة، ورسم النافذة الكاملة هنا بطيء: حركة ثانيتين تأخذ دقيقة */
+    private fun until(failure: String, timeoutMillis: Long, condition: () -> Boolean) {
+        val end = System.nanoTime() + timeoutMillis * 1_000_000
+        while (!condition()) {
+            if (System.nanoTime() > end) throw ComposeTimeoutException(failure)
+            if (mainClock.autoAdvance) mainClock.advanceTimeBy(STEP)
+            Thread.sleep(10)
+        }
+    }
     override fun waitUntilNodeCount(matcher: SemanticsMatcher, count: Int, timeoutMillis: Long) = rule.waitUntilNodeCount(matcher, count, timeoutMillis)
     override fun waitUntilAtLeastOneExists(matcher: SemanticsMatcher, timeoutMillis: Long) = rule.waitUntilAtLeastOneExists(matcher, timeoutMillis)
     override fun waitUntilExactlyOneExists(matcher: SemanticsMatcher, timeoutMillis: Long) = rule.waitUntilExactlyOneExists(matcher, timeoutMillis)
@@ -52,4 +63,8 @@ class WindowRule : ComposeContentTestRule {
     override fun unregisterIdlingResource(idlingResource: IdlingResource) = rule.unregisterIdlingResource(idlingResource)
     override fun onNode(matcher: SemanticsMatcher, useUnmergedTree: Boolean): SemanticsNodeInteraction = rule.onNode(matcher, useUnmergedTree)
     override fun onAllNodes(matcher: SemanticsMatcher, useUnmergedTree: Boolean): SemanticsNodeInteractionCollection = rule.onAllNodes(matcher, useUnmergedTree)
+
+    private companion object {
+        const val STEP = 64L
+    }
 }

@@ -203,7 +203,7 @@ private fun rememberScenery(): Scenery? {
 /** أماكن الشعار والاسم وما تحتهما على شاشة [width]×[height]. [low] ما يأخذه شريط أزرار الهاتف من أسفلها */
 internal class Plan(val width: Dp, val height: Dp, low: Dp) {
     /** مقاس الشعار والاسم: أصغر على الشاشات القصيرة والضيقة، وأكبر على اللوحي */
-    val k = if (width >= 600.dp && height >= 800.dp) 1.25f else minOf(1f, width / 380.dp, (height + 80.dp) / 620.dp)
+    val k = if (width >= 600.dp && height >= 800.dp) 1.25f else minOf(1f, width / 380.dp, (height + 80.dp) / 620.dp).coerceAtLeast(SMALLEST)
     val middle = height / 2
 
     /** وسط الشعار والاسم والسطر حين تستقر */
@@ -215,6 +215,11 @@ internal class Plan(val width: Dp, val height: Dp, low: Dp) {
 
     /** قلب الشعار: منه تنفتح العدسة */
     val hub = mark + 98.dp * k * 4f / 64f
+
+    private companion object {
+        /** نافذة لم تأخذ مقاسها بعد عرضها صفر، والخط بمقاس صفر لا يُرسم */
+        const val SMALLEST = 0.3f
+    }
 }
 
 @Composable

@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -110,11 +111,9 @@ private class WindowMemory(private val prefs: Prefs) {
     /** لا تُفتح النافذة خارج الشاشات إن فُصلت شاشة كانت عليها */
     private fun onScreen(x: Float, y: Float): Boolean = runCatching {
         java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.any { d ->
+            // حدود الشاشة ومكان النافذة بالوحدة نفسها عند أي تكبير (125% وما فوق)
             val b = d.defaultConfiguration.bounds
-            val scale = d.defaultConfiguration.defaultTransform.scaleX.toFloat()
-            val left = b.x / scale
-            val top = b.y / scale
-            x + 120 >= left && x <= left + b.width / scale - 120 && y >= top - 8 && y <= top + b.height / scale - 80
+            x + 120 >= b.x && x <= b.x + b.width - 120 && y >= b.y - 8 && y <= b.y + b.height - 80
         }
     }.getOrDefault(false)
 
@@ -122,6 +121,12 @@ private class WindowMemory(private val prefs: Prefs) {
         const val MIN_W = 1024f
         const val MIN_H = 680f
     }
+}
+
+/** أرضية النافذة بكل ما فيها: تُرى قبل أول رسم للصفحة، وعند توسيع النافذة بسرعة */
+private fun java.awt.Component.ground(color: java.awt.Color) {
+    background = color
+    if (this is java.awt.Container) components.forEach { it.ground(color) }
 }
 
 /** إظهار النافذة المفتوحة فوق غيرها، ولو كانت مصغّرة */
@@ -263,14 +268,15 @@ private fun MainWindow(app: AppContainer, context: Context, memory: WindowMemory
     )
     val session by app.session.state.collectAsState()
     val icon = remember { SvgPainter(MadixRes.bytes("/img/brand_mark.svg")) }
+    var painted by remember { mutableStateOf(false) }
     Window(
         onCloseRequest = {
             memory.save(state.size, state.position, state.placement)
             onClose()
         },
         state = state,
-        // تظهر بعد تحميل الجلسة، فأول ما يُرى منها بوضع المستخدم ولونه
-        visible = session.loaded,
+        // تظهر بعد تحميل الجلسة وتلوين أرضيتها، فأول ما يُرى منها بوضع المستخدم ولونه
+        visible = painted,
         title = "Madix Nexus",
         icon = icon,
         onPreviewKeyEvent = { e ->
@@ -315,10 +321,15 @@ private fun MainWindow(app: AppContainer, context: Context, memory: WindowMemory
             Looked(session, app.looks) {
                 val c = Theme.c
                 LaunchedEffect(c.bg, c.dark, session.loaded) {
-                    window.background = java.awt.Color(c.bg.toArgb())
+                    window.ground(java.awt.Color(c.bg.toArgb()))
                     TitleBar.paint(window, c.dark, c.bg.toArgb(), c.text.toArgb())
+                    if (session.loaded) painted = true
                 }
-                if (session.loaded) MadixRoot()
+                // أول رسم يسبق مقاس النافذة: الصفحات تنتظره، فلا تُحسب على عرض صفر
+                var sized by remember { mutableStateOf(false) }
+                val room = LocalWindowInfo.current.containerSize
+                LaunchedEffect(room) { if (room.width > 0 && room.height > 0) sized = true }
+                if (session.loaded && sized) MadixRoot()
             }
         }
     }

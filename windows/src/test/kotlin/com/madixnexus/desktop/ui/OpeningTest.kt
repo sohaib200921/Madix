@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.AppContainer
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.ThemeMode
@@ -28,6 +29,7 @@ import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.UserInfo
 import com.madixnexus.desktop.ui.opening.Opening
 import com.madixnexus.desktop.ui.opening.OpeningStage
+import com.madixnexus.desktop.ui.opening.Plan
 import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.MadixTheme
 import kotlinx.coroutines.runBlocking
@@ -206,5 +208,11 @@ class OpeningTest {
         assertFalse(first)
         assertFalse(pagesShown())
         assertTrue(exists("تسجيل الدخول"))
+    }
+
+    /** ويندوز يعطي النافذة مقاسها بعد أول رسم: على مقاس صفر كان التطبيق يتوقف قبل أن يظهر */
+    @Test
+    fun aWindowWithoutASizeYetStillDraws() {
+        for ((w, h) in listOf(0.dp to 0.dp, 1.dp to 900.dp, 1360.dp to 0.dp)) assertTrue(Plan(w, h, 0.dp).k > 0.1f)
     }
 }

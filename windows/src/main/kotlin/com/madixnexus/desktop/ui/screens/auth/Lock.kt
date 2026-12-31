@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -49,9 +51,10 @@ import com.madixnexus.desktop.core.os.minimizeWindow
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.Button
+import com.madixnexus.desktop.ui.components.Glass
+import com.madixnexus.desktop.ui.components.HeroShape
 import com.madixnexus.desktop.ui.components.Initial
 import com.madixnexus.desktop.ui.components.Pane
-import com.madixnexus.desktop.ui.components.Stretched
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pressable
@@ -111,9 +114,8 @@ fun LockScreen() {
 
     Backdrop {
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
-            val room = maxHeight - 48.dp
             val finger = @Composable {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         Modifier
                             .size(148.dp)
@@ -148,15 +150,17 @@ fun LockScreen() {
                     Spacer(Modifier.height(12.dp))
                 }
             }
-            Stretched(room, Modifier.align(Alignment.TopCenter).verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 460.dp), bottom = finger) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Initial(name, 96.dp)
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Glass(Modifier.widthIn(max = 420.dp).fillMaxWidth(), shape = HeroShape, padding = PaddingValues(start = 26.dp, end = 26.dp, top = 32.dp, bottom = 14.dp)) {
+                    Initial(name, 88.dp, Modifier.align(Alignment.CenterHorizontally))
                     Spacer(Modifier.height(18.dp))
-                    Text(name, style = Theme.t.title, color = c.text, textAlign = TextAlign.Center)
+                    Text(name, style = Theme.t.title, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     s.network?.name?.takeIf { it.isNotBlank() }?.let {
                         Spacer(Modifier.height(2.dp))
-                        Text(it, style = Theme.t.body, color = c.textDim)
+                        Text(it, style = Theme.t.body, color = c.textDim, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     }
+                    Spacer(Modifier.height(18.dp))
+                    finger()
                 }
             }
         }

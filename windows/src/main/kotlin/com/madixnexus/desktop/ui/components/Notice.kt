@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -114,6 +115,7 @@ class NoticeState {
 val LocalNotice = staticCompositionLocalOf { NoticeState() }
 
 private val NoticeShape = RoundedCornerShape(22.dp)
+private val NoticeWidth = 520.dp
 
 /** التنبيه أعلى الصفحة؛ وما كان لنافذة مفتوحة يظهر فيها، لأن الصفحة تحتها مموّهة */
 @Composable
@@ -125,7 +127,7 @@ fun NoticeHost(state: NoticeState) {
             if (state.current?.id == n.id) state.dismiss()
         }
     }
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 14.dp), contentAlignment = Alignment.TopCenter) {
         NoticeSlot(state, null)
     }
 }
@@ -246,6 +248,8 @@ private fun NoticeCard(n: Notice, shown: () -> Float, mark: () -> Float, replace
                 val r = 9.dp.toPx() * maxOf(1f - s, away)
                 renderEffect = if (LiveBlur && r > 0.5f) BlurEffect(r, r, TileMode.Decal) else null
             }
+            // على نافذة عريضة: لوح بقدر الكلام في وسط الأعلى، لا شريط يمتد فوق الصفحة كلها
+            .widthIn(max = NoticeWidth)
             .fillMaxWidth()
             .semantics {
                 liveRegion = LiveRegionMode.Polite

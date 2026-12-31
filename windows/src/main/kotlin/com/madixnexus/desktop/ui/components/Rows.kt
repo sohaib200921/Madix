@@ -193,16 +193,16 @@ fun PickTile(name: String, value: String, foot: String, color: Color, on: Boolea
 }
 
 /**
- * شبكة من عمودين لبلاطات متساوية العرض. [even] يوحّد ارتفاع بلاطات الصف حين يلتف نص إحداها؛
+ * شبكة من عمودين لبلاطات متساوية العرض. [fill] يمدّ آخر صف ناقص بلا فراغ بجانبه. [even] يوحّد ارتفاع بلاطات الصف حين يلتف نص إحداها؛
  * لا يصلح لبلاطة فيها شرائح تنزل إلى سطر جديد: حساب ارتفاعها المسبق يُسقط السطر الثاني.
  */
 @Composable
-fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, even: Boolean = false, cell: @Composable (T, Modifier) -> Unit) {
+fun <T> Grid(items: List<T>, columns: Int = 2, spacing: Int = 10, even: Boolean = false, fill: Boolean = false, cell: @Composable (T, Modifier) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(spacing.dp)) {
         items.chunked(columns).forEach { row ->
             Row(if (even) Modifier.height(IntrinsicSize.Min) else Modifier, horizontalArrangement = Arrangement.spacedBy(spacing.dp)) {
                 row.forEach { cell(it, if (even) Modifier.weight(1f).fillMaxHeight() else Modifier.weight(1f)) }
-                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                if (!fill) repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

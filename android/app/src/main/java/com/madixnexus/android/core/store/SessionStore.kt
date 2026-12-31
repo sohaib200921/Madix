@@ -11,6 +11,7 @@ import com.madixnexus.android.BuildConfig
 import com.madixnexus.android.core.AppJson
 import com.madixnexus.android.core.Fmt
 import com.madixnexus.android.core.push.PushPrefs
+import com.madixnexus.android.data.Info
 import com.madixnexus.android.data.NetworkInfo
 import com.madixnexus.android.data.UserInfo
 import java.time.ZoneOffset
@@ -174,7 +175,7 @@ class SessionStore(private val context: Context, private val vault: Vault) {
         Fmt.zone = n?.tz?.takeIf { it in -64_800..64_800 }?.let { ZoneOffset.ofTotalSeconds(it) }
     }
 
-    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String, remember: Boolean = current.remember) {
+    suspend fun signIn(server: String, tenant: String?, token: String, user: UserInfo, network: NetworkInfo, username: String, remember: Boolean = current.remember, info: Info? = null) {
         edit {
             it[K.server] = server
             it[K.tenant] = tenant ?: ""
@@ -183,9 +184,18 @@ class SessionStore(private val context: Context, private val vault: Vault) {
             it[K.user] = AppJson.encodeToString(UserInfo.serializer(), user)
             it[K.network] = AppJson.encodeToString(NetworkInfo.serializer(), network)
             it[K.lastUsername] = username
+            if (info != null) {
+                it[K.api] = info.api.toString()
+                it[K.features] = info.features.joinToString(",")
+            }
         }
         followZone(network)
-        _state.update { it.copy(server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username, remember = remember) }
+        _state.update {
+            it.copy(
+                server = server, tenant = tenant, token = token, user = user, network = network, lastUsername = username, remember = remember,
+                api = info?.api ?: it.api, features = info?.features?.toSet() ?: it.features,
+            )
+        }
     }
 
     suspend fun updateToken(token: String) {

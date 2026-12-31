@@ -204,10 +204,13 @@ fun HomeScreen() {
         while (true) {
             delay(30_000)
             loader.refresh(silent = true)
-            if (details) xLoader.refresh(silent = true)
+            if (app.session.current.has("dash_details")) xLoader.refresh(silent = true)
             app.platform.refresh()
         }
     }
+    // ميزة عُرفت بعد فتح اللوحة (تحديث الخادم وهي مفتوحة)
+    val known = remember { details }
+    LaunchedEffect(details) { if (details && !known) xLoader.refresh(silent = true) }
 
     // الصفحة الملوّنة خلف الرأس، وفي الداكن قد تكون صفحة التصميم نفسها فلا تُرسم ثانية
     val head = board?.head(c)
@@ -432,7 +435,7 @@ private fun LazyListScope.dashboard(
                 add(Number("أجهزة تعمل", Fmt.int(k.routersOnline), "من ${Fmt.int(k.routersTotal)}", if (k.routersOnline < k.routersTotal) Theme.c.danger else null) { open(DashPop.Routers, RoutersR()) })
             }
         }
-        Grid(tiles, columns = if (pageWiderThan(600.dp)) 4 else 2) { n, m -> NumberTile(n, m) }
+        Grid(tiles, columns = if (pageWiderThan(600.dp)) 4 else 2, fill = true) { n, m -> NumberTile(n, m) }
     }
     if (d.routers.isNotEmpty()) {
         item(key = "routers") { Routers(d.routers, onAll = { go(RoutersR()) }, onHead = { open(DashPop.Routers, RoutersR()) }) { go(RouterR(it)) } }

@@ -161,7 +161,7 @@ private fun LoginStats(d: DeviceLoginsPage, columns: Int) {
     TileRows(tiles, columns)
 }
 
-private val LoginCols = listOf("الوقت" to 0.8f, "الجهاز" to 1.1f, "المستخدم" to 0.95f, "العنوان" to 1.3f, "عبر" to 0.9f, "النتيجة" to 1f)
+private val LoginCols = listOf("الوقت" to 1f, "الجهاز" to 1.05f, "المستخدم" to 0.95f, "العنوان" to 1.2f, "عبر" to 0.9f, "النتيجة" to 1f)
 
 /** عمود زر «معروف» بعرض ثابت يتسع لنصه */
 private val KnownWidth = 86.dp
