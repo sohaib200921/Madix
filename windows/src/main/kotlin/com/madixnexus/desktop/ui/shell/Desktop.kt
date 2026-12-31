@@ -107,6 +107,11 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
     var quick by remember { mutableStateOf(false) }
     var arranging by remember { mutableStateOf(false) }
     val haze by animateFloatAsState(if (quick) 1f else 0f, tween(if (quick) 340 else 240), label = "haze")
+    // صفحة فُتحت من إشعار أو من بطاقة: تظهر هي، لا ما كان مفتوحاً فوق التي قبلها
+    LaunchedEffect(pages.lastOrNull()?.id) {
+        quick = false
+        arranging = false
+    }
     // شريط التجربة يختفي ما دامت العجلة مفتوحة
     LaunchedEffect(quick) { app.looks.covered = quick }
     DisposableEffect(Unit) { onDispose { app.looks.covered = false } }

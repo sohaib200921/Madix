@@ -129,3 +129,11 @@ if (!$pdo->query('SELECT COUNT(*) FROM employee_passkeys WHERE employee_id = ' .
     }
 }
 echo 'passkeys: ', $count('employee_passkeys'), "\n";
+
+// ---- مهمة تنتظر على جهاز المختبر، فيظهر «حذف المعلّقة». موعدها بعيد فلا تُنفَّذ
+$lab = (int) $pdo->query("SELECT id FROM routers WHERE host = '127.0.0.1' ORDER BY id DESC LIMIT 1")->fetchColumn();
+if ($lab && !$pdo->query("SELECT COUNT(*) FROM router_tasks WHERE status = 'pending' AND router_id = $lab")->fetchColumn()) {
+    $pdo->prepare("INSERT INTO router_tasks (router_id, action, target, payload, status, attempts, run_after, created_at) VALUES (?, 'card_remove', 'card:12', '{}', 'pending', 0, '2030-01-01 00:00:00', ?)")
+        ->execute([$lab, $at(1)]);
+}
+echo 'waiting tasks on the lab router: ', $lab ? (int) $pdo->query("SELECT COUNT(*) FROM router_tasks WHERE status = 'pending' AND router_id = $lab")->fetchColumn() : 0, "\n";

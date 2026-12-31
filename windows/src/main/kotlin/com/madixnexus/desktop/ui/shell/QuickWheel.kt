@@ -109,8 +109,8 @@ private const val RollIn = 1.5f
 private val Reach = 236.dp
 private val Bubble = 62.dp
 
-/** ما بين العناصر وحافة العجلة، وفيه علاماتها */
-private val Rim = 17.dp
+/** ما بين العناصر وحافة العجلة، وفيه علاماتها وأسماء العناصر السفلى */
+private val Rim = 36.dp
 private val Hub = 84.dp
 
 /** علامات الحافة بين عنصر والذي يليه */
@@ -121,7 +121,7 @@ private fun rad(degrees: Float) = degrees * (Math.PI.toFloat() / 180f)
 private fun ramp(from: Float, to: Float, at: Float): Float = ((at - from) / (to - from)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
 
 /** نسبة مقاسات العجلة إلى الكاملة في نافذة بهذا الحجم: أسماء العناصر السفلى تبقى داخلها */
-internal fun wheelScale(width: Dp, height: Dp): Float = minOf(1f, (width / 2 - 24.dp) / (Reach + 60.dp), (height / 2 - 14.dp) / (Reach + 92.dp)).coerceAtLeast(0.5f)
+internal fun wheelScale(width: Dp, height: Dp): Float = minOf(1f, (width / 2 - 24.dp) / (Reach + 72.dp), (height / 2 - 14.dp) / (Reach + 92.dp)).coerceAtLeast(0.5f)
 
 /** دوران العجلة: [turn] رقم العنصر الذي في أعلاها، وكسره ما بينه وبين التالي. لا أول لها ولا آخر */
 @Stable

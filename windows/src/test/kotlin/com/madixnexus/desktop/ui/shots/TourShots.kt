@@ -54,6 +54,9 @@ import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.field.Visit
 import com.madixnexus.desktop.core.map.TileStore
 import com.madixnexus.desktop.core.os.LocalContext
+import com.madixnexus.desktop.core.KeyResult
+import com.madixnexus.desktop.core.Passkeys
+import com.madixnexus.desktop.core.net.Upload
 import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.ThemeMode
@@ -265,7 +268,7 @@ internal class Tour(private val part: Int) {
         assumeTrue("وضع غير مطلوب", mode.name.lowercase() in env("TOUR_MODE").ifEmpty { listOf("light", "dark") })
         assumeTrue("الخادم المحلي لا يعمل", LocalServer.up())
         val windows = only.first().let { it == "windows" || it in openers }
-        app = AppContainer(TestContext.app, PlainVault())
+        app = AppContainer(TestContext.app, PlainVault(), Hello)
         runBlocking { LocalServer.signIn(app) }
         val from = screens()
         val all = if (windows) openers.filterKeys { "windows" in only || it in only }.toList() else from.filter { "all" in only || it.first in only }.map { it.first to it.first }
@@ -310,7 +313,10 @@ internal class Tour(private val part: Int) {
                     prepare(name, source)
                     runOnUiThread { nav.navigate(route()) { popUpTo<MainR> { inclusive = true }; restoreState = false } }
                     settle()
-                    if (windows) way.split('>').drop(1).forEach(::tap) else interact(name)
+                    if (windows) {
+                        if (source == "login-page-custom") tap("صفحتي")
+                        way.split('>').drop(1).forEach(::tap)
+                    } else interact(name)
                 }.onFailure { missing.note(it.toString().lineSequence().first()); File(dir, "$name.error").writeText(it.stackTraceToString()) }
                 if (windows && onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.note("بلا نافذة")
                 // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
@@ -354,12 +360,46 @@ internal class Tour(private val part: Int) {
             app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = item.id, itemName = item.name, unit = item.unit, qty = "1"))
             app.field.saveDraftPhoto(3, sitePhoto())
         }
+        if ((source.startsWith("page-") || source == "login-page-custom") && !app.repo.loginPage().custom.has) app.repo.customUpload(
+            listOf(Upload("files[0]", "login.html", "text/html", OwnPage.toByteArray()), Upload("files[1]", "style.css", "text/css", OwnStyle.toByteArray())),
+            paths = mapOf(0 to "login.html", 1 to "css/style.css"),
+        )
         if (source.startsWith("design")) app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
         // أسماء من كلمتين طويلتين تختبر اتساع العجلة
         val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
         app.session.setQuick(if (name == "quick-long") long else emptyList())
         app.widgets.let { w -> WidgetKind.entries.forEach { if (source == "widgets" && it == WidgetKind.Network) w.add(it, true) else w.remove(it) } }
     }
+
+    /** جهاز يدعم Windows Hello، فتظهر أزراره. لا يُنشأ عليه مفتاح */
+    private object Hello : Passkeys {
+        override val supported = true
+        override suspend fun create(options: String) = KeyResult.None
+        override suspend fun get(options: String, quiet: Boolean) = KeyResult.None
+        override suspend fun forget(options: String, credentialId: String) = Unit
+        override suspend fun keepOnly(accepted: String) = Unit
+    }
+
+    /** صفحة دخول من صنع الزبون: لصفحات عرض ملفاتها وتحديد حقولها */
+    private val OwnPage = """
+        <!DOCTYPE html>
+        <html dir="rtl" lang="ar">
+        <head><meta charset="utf-8"><title>شبكة المجرة</title><link rel="stylesheet" href="css/style.css"></head>
+        <body>
+          <main>
+            <h1>شبكة المجرة</h1>
+            <form name="login" action="${'$'}(link-login-only)" method="post">
+              <input type="hidden" name="dst" value="${'$'}(link-orig)">
+              <input name="username" type="text" placeholder="رقم الكرت">
+              <input name="password" type="password" placeholder="كلمة المرور">
+              <button type="submit">دخول</button>
+            </form>
+          </main>
+        </body>
+        </html>
+    """.trimIndent()
+
+    private val OwnStyle = "body {\n  margin: 0;\n  font-family: sans-serif;\n  background: #0b4fd0;\n}\n\nmain {\n  max-width: 360px;\n  margin: 12vh auto;\n  padding: 28px;\n  border-radius: 22px;\n  background: #fff;\n}\n"
 
     /**
      * شاشتان لا يملك الخادم المحلي بياناتهما: حالة الخادم لا تعرضها إلا شبكة وحدها على خادم يديره المحرك، والأنفاق تحتاج WireGuard.
@@ -654,9 +694,9 @@ internal class Tour(private val part: Int) {
 
     private val openers = mapOf(
         "design-night" to "designs>الوضع الداكن",
-        "notify-sale" to "notify>المبيعات الكبيرة", "push-invite" to "push-first", "passkey-new" to "passkeys>إضافة مفتاح آخر", "passkey-delete" to "passkeys>2:حذف",
+        "notify-sale" to "notify>المبيعات الكبيرة", "passkey-new" to "passkeys>إضافة مفتاح آخر", "passkey-delete" to "passkeys>2:حذف",
         "area-new" to "areas>إضافة", "area-edit" to "areas>تعديل", "area-delete" to "areas>تعديل>حذف",
-        "subs-filter" to "subscribers>تصفية", "subs-more" to "subscribers-top>المزيد", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
+        "subs-filter" to "subscribers>تصفية", "sub-renew" to "subscriber>تجديد", "sub-money" to "subscriber>قيد مالي", "sub-suspend" to "subscriber>إيقاف",
         "sub-password" to "subscriber>كلمة المرور", "sub-bind" to "subscriber>ربط بالجهاز", "sub-delete" to "subscriber>حذف", "plan-delete" to "plan-form>حذف الباقة",
         "sales-filter" to "sales>تصفية", "sale-cancel" to "sale>إلغاء العملية", "sale-export" to "sale>تصدير",
         "commission-settings" to "commissions>العمولة والهدف",
@@ -671,12 +711,12 @@ internal class Tour(private val part: Int) {
         "bill-edit" to "bills>تعديل", "bill-pay" to "bills>تسجيل الدفع", "bill-delete" to "bills>حذف",
         "expense-new" to "expenses>إضافة", "day" to "expenses>إضافة>~20", "moment" to "outage-form>~20", "hour" to "outage-form>~20>التالي", "expense-edit" to "expenses>سولار للمولد", "partner" to "expenses>محمود سالم", "expense-month" to "expenses>${Fmt.month(Fmt.today().toString())}",
         "chat-info" to "chat>معلومات المحادثة", "ticket-new" to "support>تذكرة جديدة", "ticket-close" to "ticket>إغلاق التذكرة",
-        "login-server" to "login>!Madix Nexus", "logout" to "settings>تسجيل الخروج", "menu-style" to "settings>تخصيص الاختصارات",
+        "logout" to "settings>تسجيل الخروج", "menu-style" to "settings>تخصيص الاختصارات",
         "usage-cap" to "usage>تحديد السرعة", "usage-uncap" to "usage>~المقيّدون>رفع التقييد", "device-block" to "devices>حظر", "session-cut" to "sessions>قطع الاتصال",
         "map-node-new" to "map>إضافة إلى الخريطة>راوتر>هنا", "map-node-edit" to "map-node>تعديل", "map-node-delete" to "map-node>حذف",
         "cable-plan" to "cables>الفحص الدوري", "site-link" to "site>إضافة رابط", "site-delete" to "site>حذف", "outage-close" to "outage>إنهاء", "outage-days" to "outage-done>تعويض المشتركين", "outage-delete" to "outage>حذف",
         "tunnel-new" to "tunnels>إضافة", "tunnel" to "tunnels>أوامر جهاز MikroTik", "tunnel-delete" to "tunnels>حذف", "tunnel-keys" to "tunnels>أوامر جهاز MikroTik>مفاتيح جديدة", "line-delete" to "line-form>حذف", "link-delete" to "link-form>حذف",
-        "router-add" to "routers>إضافة", "router-ping" to "router>Ping", "router-reboot" to "router>إعادة تشغيل", "router-ai" to "router>فحص ذكي", "router-delete" to "router-form>حذف",
+        "router-add" to "routers>إضافة", "router-ping" to "router>Ping", "router-reboot" to "router>إعادة تشغيل", "router-delete" to "router-form>حذف",
         "router-cut" to "router-active>قطع", "router-block" to "router-hosts>حظر", "router-user-new" to "router-users>إضافة", "router-ppp-off" to "router-ppp>تعطيل",
         "router-binding-new" to "router-bindings>إضافة", "router-binding-delete" to "router-bindings>حذف", "router-walled-new" to "router-walled>إضافة", "router-walled-delete" to "router-walled>حذف",
         "router-port-off" to "router-interfaces>تعطيل", "router-port-locked" to "router-interfaces>محمي", "router-file-delete" to "router-files>حذف",
@@ -767,7 +807,7 @@ internal class Tour(private val part: Int) {
         "designs-next" to "الفيروزي", "designs-cards" to "الفيروزي>الكروت", "designs-network" to "الفيروزي>الشبكة", "designs-menu" to "الفيروزي>القائمة",
         "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-turn" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
         "quick-arrange" to "إجراءات سريعة>تخصيص",
-        "dash-online" to "المتصلون الآن", "dash-traffic" to "السرعة", "dash-routers" to "أجهزة تعمل", "dash-subs" to "إجمالي المشتركين",
+        "dash-online" to "المتصلون الآن", "dash-traffic" to "2:السرعة", "dash-routers" to "أجهزة تعمل", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم|المبيعات",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة", "ops-complaint" to "تسجيل بلاغ",
         "power-limits" to "الحدود", "drive" to "Google Drive", "sms-country" to "~فلسطين", "sms-provider" to "2:TweetSMS", "account-code" to "ربط حسابي",
@@ -792,8 +832,11 @@ internal class Tour(private val part: Int) {
     }
 
     private fun interact(name: String) {
-        if (name.startsWith("quick")) ui.onAllNodes(hasContentDescription("اختصارات سريعة"))[0].performClick()
-        if (name.startsWith("quick")) settle()
+        if (name.startsWith("quick")) {
+            // العجلة ليست نافذة: تبقى مفتوحة من الصورة التي قبلها
+            if (ui.onAllNodes(hasContentDescription("الاختصارات")).fetchSemanticsNodes().isEmpty()) ui.onAllNodes(hasContentDescription("اختصارات سريعة"))[0].performClick()
+            settle()
+        }
         when {
             name == "home-half" || name == "home-down" -> {
                 val far = with(ui.density) { (if (name == "home-half") 240.dp else 900.dp).toPx() }
@@ -850,7 +893,7 @@ internal class Tour(private val part: Int) {
             }
         }
         // بطاقة المتصلين قد يكون وسطها خيارات الرسم: يُضغط اسمها
-        val title = if (label in Heroes) ui.onAllNodes(hasText(label), useUnmergedTree = true) else null
+        val title = if (label in Heroes) ui.onAllNodes(hasText(label) and onPage(), useUnmergedTree = true) else null
         if (title != null && title.fetchSemanticsNodes().isNotEmpty()) {
             title[0].performScrollTo().performClick()
             return settle()
