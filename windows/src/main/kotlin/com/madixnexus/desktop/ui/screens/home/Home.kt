@@ -815,7 +815,7 @@ private fun Alerts(list: List<AlertRow>, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(a.title, style = Theme.t.bodyStrong, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     a.message?.takeIf { it.isNotBlank() }?.let { Text(it, style = Theme.t.caption, color = c.textDim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
                 Spacer(Modifier.width(8.dp))

@@ -19,9 +19,6 @@ import kotlinx.serialization.Serializable
 
 enum class ThemeMode { System, Light, Dark, Black }
 
-/** شكل قائمة الأقسام: قائمة جانبية أو صفحة عناصر ("المزيد") */
-enum class MenuStyle { Drawer, Grid }
-
 /** بيانات الدخول بالبصمة على هذا الجهاز */
 @Serializable
 data class BioRecord(
@@ -50,9 +47,6 @@ data class Session(
     val designFav: Set<String> = emptySet(),
     /** تصاميم رآها المستخدم في المكتبة: ما عداها يُعلَّم جديداً */
     val designSeen: Set<String> = emptySet(),
-    val menu: MenuStyle = MenuStyle.Drawer,
-    /** زر القائمة الجانبية أعلى الصفحات الرئيسية أيضاً، لا في الشريط السفلي وحده */
-    val menuButton: Boolean = false,
     /** بطاقات الشاشة الرئيسية تشفّ عن خلفية الهاتف */
     val widgetClear: Boolean = true,
     /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
@@ -111,8 +105,6 @@ class SessionStore(context: Context, private val vault: Vault) {
             designNight = p[K.designNight]?.takeIf { it.isNotBlank() },
             designFav = p[K.designFav].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
-            menu = p[K.menu]?.let { runCatching { MenuStyle.valueOf(it) }.getOrNull() } ?: MenuStyle.Drawer,
-            menuButton = p[K.menuButton] == "1",
             widgetClear = p[K.widgetClear] != "0",
             menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
             quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
@@ -268,16 +260,6 @@ class SessionStore(context: Context, private val vault: Vault) {
         _state.update { it.copy(designSeen = next) }
     }
 
-    suspend fun setMenu(style: MenuStyle) {
-        edit { it[K.menu] = style.name }
-        _state.update { it.copy(menu = style) }
-    }
-
-    suspend fun setMenuButton(on: Boolean) {
-        edit { it[K.menuButton] = if (on) "1" else "0" }
-        _state.update { it.copy(menuButton = on) }
-    }
-
     suspend fun setWidgetClear(on: Boolean) {
         edit { it[K.widgetClear] = if (on) "1" else "0" }
         _state.update { it.copy(widgetClear = on) }
@@ -354,8 +336,6 @@ class SessionStore(context: Context, private val vault: Vault) {
         val designNight = "design_night"
         val designFav = "design_fav"
         val designSeen = "design_seen"
-        val menu = "menu"
-        val menuButton = "menu_button"
         val widgetClear = "widget_clear"
         val menuOpen = "menu_open"
         val quick = "quick"

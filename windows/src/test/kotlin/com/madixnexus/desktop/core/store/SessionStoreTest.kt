@@ -64,7 +64,7 @@ class SessionStoreTest {
                 launch { store.setPush { it.copy(off = it.off + kind) } },
                 launch { store.setDesignFav(kind, true) },
                 launch { store.setQuick(listOf("pick$i")) },
-                launch { store.setMenuButton(i % 2 == 0) },
+                launch { store.setMenuOpen(setOf("group$i")) },
             )
         }
         taps.joinAll()
@@ -75,7 +75,7 @@ class SessionStoreTest {
             assertEquals(kinds.toSet(), s.push.off)
             assertEquals(kinds.toSet(), s.designFav)
             assertEquals(listOf("pick11"), s.quick)
-            assertEquals(false, s.menuButton)
+            assertEquals(setOf("group11"), s.menuOpen)
         }
     }
 }

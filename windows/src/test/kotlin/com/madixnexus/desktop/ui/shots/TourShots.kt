@@ -14,8 +14,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SkikoComposeUiTest
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -904,10 +904,12 @@ internal class Tour(private val part: Int) {
             node.performScrollTo()
             // ما بقي خلف الشريط السفلي يُرفع فوقه، وإلا وقعت الضغطة على الشريط نفسه. والنافذة المفتوحة فوقه لا شريط فيها
             val windows = ui.onAllNodes(isRoot())
-            val under = node.getBoundsInRoot().bottom - (windows[0].getBoundsInRoot().bottom - 150.dp)
-            val lists = ui.onAllNodes(hasScrollToNodeAction())
-            if (windows.fetchSemanticsNodes().size == 1 && under > 0.dp && lists.fetchSemanticsNodes().isNotEmpty()) {
-                lists[0].performSemanticsAction(SemanticsActions.ScrollBy) { by -> val _ = by(0f, with(ui.density) { under.toPx() }) }
+            // بالبكسل وبلا قص: السطر الطويل قد يكون كله تحت حافة القائمة
+            val at = node.fetchSemanticsNode()
+            val under = at.positionInRoot.y + at.size.height - (windows.fetchSemanticsNodes().first().size.height - 150 * at.layoutInfo.density.density)
+            val lists = ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(target))
+            if (windows.fetchSemanticsNodes().size == 1 && under > 0f && lists.fetchSemanticsNodes().isNotEmpty()) {
+                lists[0].performSemanticsAction(SemanticsActions.ScrollBy) { by -> val _ = by(0f, under) }
                 ui.waitForIdle()
             }
         }

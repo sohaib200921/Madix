@@ -145,9 +145,22 @@ private class Desk(private val app: AppContainer, shown: Boolean) {
     var shown by mutableStateOf(shown)
         private set
 
+    /** شاشة الإقلاع مرة لكل تشغيل: عودة النافذة من جانب الساعة فورية */
+    private var greeted = false
+
+    init {
+        if (shown) greet()
+    }
+
+    private fun greet() {
+        if (greeted) return
+        greeted = true
+        if (Os.animations) app.opening.begin()
+    }
+
     fun open() {
         if (!shown) {
-            if (Os.animations) app.opening.begin()
+            greet()
             shown = true
             app.scope.launch { refresh(app) }
         }
@@ -203,7 +216,6 @@ fun main(args: Array<String>) {
     val memory = WindowMemory(context.prefs("window"))
     val back = BackDispatcher()
     val desk = Desk(app, shown = message.isEmpty())
-    if (desk.shown && Os.animations) app.opening.begin()
 
     app.scope.launch { refresh(app) }
     app.scope.launch { app.push.notices.register() }

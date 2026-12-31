@@ -567,7 +567,7 @@ private fun Summary(scene: MetroScene, wide: Boolean, onChoose: (Long) -> Unit) 
 // اتجاه التغذية
 // ---------------------------------------------------------------------
 
-private val StationW = 150.dp
+private val StationW = 176.dp
 private val StationH = 58.dp
 private val GapX = 18.dp
 private val GapY = 36.dp

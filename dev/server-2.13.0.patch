@@ -1,0 +1,102 @@
+From 1b4250e6ff993168e481b108d22494721335139f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 04:29:10 +0000
+Subject: [PATCH] 2.13.0: passwordless sign-in from the Windows app
+
+---
+ app/Controllers/MobileController.php      | 4 ++--
+ app/Controllers/MobilePhoneController.php | 5 +++--
+ app/Lang/en.php                           | 1 +
+ app/Services/Passkeys.php                 | 5 ++++-
+ app/bootstrap.php                         | 2 +-
+ 5 files changed, 11 insertions(+), 6 deletions(-)
+
+diff --git a/app/Controllers/MobileController.php b/app/Controllers/MobileController.php
+index dcb1640..299fae1 100644
+--- a/app/Controllers/MobileController.php
++++ b/app/Controllers/MobileController.php
+@@ -43,8 +43,8 @@ final class MobileController extends Controller
+             // ميزات المنصة داخل نظام الزبون: الاشتراك والدعم، ورسائل المشتركين حين يعمل بوت المنصة
+             \App\Core\Platform::enabled() && \App\Core\Tenant::current() !== null ? ['billing', 'support'] : [],
+             InboxController::available() ? ['inbox'] : [],
+-            // مفاتيح الدخول بالبصمة: تحتاج نطاقاً بـ https
+-            \App\Services\Passkeys::available() ? ['passkeys'] : [],
++            // مفاتيح الدخول بالبصمة: تحتاج نطاقاً بـ https، و2.13.0 تقبلها من تطبيق ويندوز أيضاً
++            \App\Services\Passkeys::available() ? ['passkeys', 'passkeys_desktop'] : [],
+             // صفحات 2.7.0 في التطبيق (2.8.0)، ومسارات الشبكة ومركز المتابعة بعد تفعيلها للشبكة
+             MobileFleetController::features()
+         );
+diff --git a/app/Controllers/MobilePhoneController.php b/app/Controllers/MobilePhoneController.php
+index c67b5ad..1419d31 100644
+--- a/app/Controllers/MobilePhoneController.php
++++ b/app/Controllers/MobilePhoneController.php
+@@ -180,10 +180,11 @@ final class MobilePhoneController extends Controller
+             return json_response(['ok' => false, 'message' => 'صاحب الشبكة يطلب تفعيل التحقق بخطوتين قبل الدخول.'], 422);
+         }
+         $device = $request->str('device');
+-        $token = AppTokens::issue($emp, $device, $request->str('platform', 'android'), $request->ip());
++        $platform = $request->str('platform', 'android');
++        $token = AppTokens::issue($emp, $device, $platform, $request->ip());
+         DB::update('employees', ['last_login_at' => now(), 'last_login_ip' => $request->ip()], 'id = ?', [$emp['id']]);
+         Auth::actingAs($emp);
+-        Audit::log('auth.login', 'تسجيل دخول بمفتاح البصمة من تطبيق الجوال', 'employee', (int) $emp['id'], ['device' => $device], (int) $emp['id']);
++        Audit::log('auth.login', $platform === 'windows' ? 'تسجيل دخول بمفتاح المرور من تطبيق ويندوز' : 'تسجيل دخول بمفتاح البصمة من تطبيق الجوال', 'employee', (int) $emp['id'], ['device' => $device], (int) $emp['id']);
+         return json_response(['ok' => true, 'token' => $token, 'tenant' => Tenant::slug()] + MobileController::identity($request, $emp));
+     }
+ 
+diff --git a/app/Lang/en.php b/app/Lang/en.php
+index b7aec8f..b4f979f 100644
+--- a/app/Lang/en.php
++++ b/app/Lang/en.php
+@@ -6922,4 +6922,5 @@ return [
+     'حذف مفتاح دخول بالبصمة' => 'Fingerprint passkey deleted',
+     'إضافة مفتاح دخول بالبصمة من' => 'Fingerprint passkey added from',
+     'تسجيل دخول بمفتاح البصمة من تطبيق الجوال' => 'Signed in with a passkey from the mobile app',
++    'تسجيل دخول بمفتاح المرور من تطبيق ويندوز' => 'Signed in with a passkey from the Windows app',
+ ];
+diff --git a/app/Services/Passkeys.php b/app/Services/Passkeys.php
+index e8594c0..0858d32 100644
+--- a/app/Services/Passkeys.php
++++ b/app/Services/Passkeys.php
+@@ -19,6 +19,7 @@ use Throwable;
+  * بحساب صاحبه. المفتاح الخاص يبقى في مدير كلمات المرور على الهاتف، والخادم يحفظ المفتاح العام فقط.
+  *
+  * المفتاح مربوط بنطاق المنصة (rpId) وبتوقيع التطبيق نفسه (assetlinks.json)، فلا يعمل في تطبيق أو موقع آخر.
++ * على ويندوز يحفظه Windows Hello، أو يُستعمل مفتاح الهاتف نفسه برمز QR يعرضه ويندوز.
+  * الجدول employee_passkeys في قاعدة الشبكة، ومعرّف المستخدم داخل المفتاح يدل على الشبكة والموظف.
+  */
+ final class Passkeys
+@@ -280,7 +281,7 @@ final class Passkeys
+         return Throttle::rate('passkey:' . substr(hash('sha256', $challenge), 0, 40), 1, self::SECONDS * 2);
+     }
+ 
+-    /** ما وقّعه التطبيق: العملية، والتحدي نفسه، والمصدر تطبيق Madix Nexus بتوقيعه */
++    /** ما وقّعه التطبيق: العملية، والتحدي نفسه، والمصدر تطبيق Madix Nexus بتوقيعه على أندرويد، أو نطاق المنصة على ويندوز */
+     private static function client(string $json, string $type, string $challenge): void
+     {
+         $c = json_decode($json, true);
+@@ -291,6 +292,8 @@ final class Passkeys
+             throw new \RuntimeException('challenge');
+         }
+         $origins = array_map(static fn (string $h) => 'android:apk-key-hash:' . self::b64((string) hex2bin($h)), self::certs());
++        // تطبيق ويندوز عبر Windows Hello: مصدره نطاق المنصة نفسه، والمفتاح مربوط به
++        $origins[] = 'https://' . self::rpId();
+         if (!in_array((string) ($c['origin'] ?? ''), $origins, true)) {
+             throw new \RuntimeException('origin ' . mb_substr((string) ($c['origin'] ?? ''), 0, 90));
+         }
+diff --git a/app/bootstrap.php b/app/bootstrap.php
+index e904fe3..2ef608c 100644
+--- a/app/bootstrap.php
++++ b/app/bootstrap.php
+@@ -9,7 +9,7 @@ define('BASE_PATH', dirname(__DIR__));
+ define('APP_PATH', BASE_PATH . '/app');
+ define('STORAGE_PATH', BASE_PATH . '/storage');
+ define('PUBLIC_PATH', BASE_PATH . '/public');
+-define('APP_VERSION', '2.12.0');
++define('APP_VERSION', '2.13.0');
+ // إصدار المثبّت الذي نُصب منه النظام (يكتبه بناء المثبّت في ملف RELEASE من APP_VERSION)، ويظهر في القائمة الجانبية ولوحة المسؤول و«madix status».
+ // كل إصدار جديد يرفع APP_VERSION: إصلاح يرفع الرقم الأخير، وميزات جديدة ترفع الأوسط
+ define('APP_RELEASE', (static function (): string {
+-- 
+2.43.0
+
