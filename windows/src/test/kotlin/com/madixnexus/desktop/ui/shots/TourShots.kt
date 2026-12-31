@@ -201,6 +201,8 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
@@ -360,15 +362,25 @@ internal class Tour(private val part: Int) {
             app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = item.id, itemName = item.name, unit = item.unit, qty = "1"))
             app.field.saveDraftPhoto(3, sitePhoto())
         }
-        if ((source.startsWith("page-") || source == "login-page-custom") && !app.repo.loginPage().custom.has) app.repo.customUpload(
-            listOf(Upload("files[0]", "login.html", "text/html", OwnPage.toByteArray()), Upload("files[1]", "style.css", "text/css", OwnStyle.toByteArray())),
-            paths = mapOf(0 to "login.html", 1 to "css/style.css"),
-        )
+        if ((source.startsWith("page-") || source == "login-page-custom") && !app.repo.loginPage().custom.has) app.repo.customUpload(listOf(Upload("files[0]", "own.zip", "application/zip", ownPage())))
         if (source.startsWith("design")) app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
         // أسماء من كلمتين طويلتين تختبر اتساع العجلة
         val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
         app.session.setQuick(if (name == "quick-long") long else emptyList())
         app.widgets.let { w -> WidgetKind.entries.forEach { if (source == "widgets" && it == WidgetKind.Network) w.add(it, true) else w.remove(it) } }
+    }
+
+    /** الصفحة التجريبية في dev/own-page: نفسها التي ترفعها اختبارات الأندرويد، فلا يتعارضان على خادم واحد */
+    private fun ownPage(): ByteArray {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "dev/own-page") }.first { it.isDirectory }
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            root.walk().filter { it.isFile }.forEach { f ->
+                zip.putNextEntry(ZipEntry(f.relativeTo(root).invariantSeparatorsPath))
+                zip.write(f.readBytes())
+            }
+        }
+        return out.toByteArray()
     }
 
     /** جهاز يدعم Windows Hello، فتظهر أزراره. لا يُنشأ عليه مفتاح */
@@ -379,27 +391,6 @@ internal class Tour(private val part: Int) {
         override suspend fun forget(options: String, credentialId: String) = Unit
         override suspend fun keepOnly(accepted: String) = Unit
     }
-
-    /** صفحة دخول من صنع الزبون: لصفحات عرض ملفاتها وتحديد حقولها */
-    private val OwnPage = """
-        <!DOCTYPE html>
-        <html dir="rtl" lang="ar">
-        <head><meta charset="utf-8"><title>شبكة المجرة</title><link rel="stylesheet" href="css/style.css"></head>
-        <body>
-          <main>
-            <h1>شبكة المجرة</h1>
-            <form name="login" action="${'$'}(link-login-only)" method="post">
-              <input type="hidden" name="dst" value="${'$'}(link-orig)">
-              <input name="username" type="text" placeholder="رقم الكرت">
-              <input name="password" type="password" placeholder="كلمة المرور">
-              <button type="submit">دخول</button>
-            </form>
-          </main>
-        </body>
-        </html>
-    """.trimIndent()
-
-    private val OwnStyle = "body {\n  margin: 0;\n  font-family: sans-serif;\n  background: #0b4fd0;\n}\n\nmain {\n  max-width: 360px;\n  margin: 12vh auto;\n  padding: 28px;\n  border-radius: 22px;\n  background: #fff;\n}\n"
 
     /**
      * شاشتان لا يملك الخادم المحلي بياناتهما: حالة الخادم لا تعرضها إلا شبكة وحدها على خادم يديره المحرك، والأنفاق تحتاج WireGuard.
