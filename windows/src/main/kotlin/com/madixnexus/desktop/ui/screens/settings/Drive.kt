@@ -317,9 +317,9 @@ private fun DriveClientCard(client: DriveClient, open: Boolean, run: Runner, onS
                     RoundIcon(Lucide.Copy, { copy(client.redirect) }, tint = c.primary, label = "نسخ")
                 }
                 Spacer(Modifier.height(12.dp))
-                Field(id, { id = it.trim().take(220) }, "Client ID", ltr = true, error = run.err("client_id"))
+                Field(id, { id = it.trim().take(220) }, "معرّف العميل (Client ID)", ltr = true, error = run.err("client_id"))
                 Spacer(Modifier.height(12.dp))
-                Field(secret, { secret = it.trim().take(100) }, "Client Secret", password = true, ltr = true, error = run.err("client_secret"), placeholder = if (client.hasSecret) SavedSecret else null)
+                Field(secret, { secret = it.trim().take(100) }, "الرمز السري (Client Secret)", password = true, ltr = true, error = run.err("client_secret"), placeholder = if (client.hasSecret) SavedSecret else null)
                 Spacer(Modifier.height(14.dp))
                 Button(
                     "حفظ", { onSave(id, secret) }, Modifier.fillMaxWidth(), icon = Lucide.Save, loading = run.isBusy("client"),

@@ -66,7 +66,12 @@ data class Info(
     val forgot: Boolean = false,
     /** ما تصل به رموز الاستعادة داخل التطبيق: phone وemail؛ null: خادم أقدم، والاستعادة من صفحة الموقع */
     val recovery: List<String>? = null,
+    /** التصميم الافتراضي لكل تطبيق من لوحة المسؤول (خادم 2.14.0 فأحدث) */
+    val designs: AppDesigns? = null,
 )
+
+@Serializable
+data class AppDesigns(val windows: String = "")
 
 /**
  * خطوة في تحقق برمز (خادم 2.10.0): استعادة كلمة المرور، وتغيير رقم الهاتف أو البريد.

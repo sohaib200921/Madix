@@ -8,13 +8,13 @@ import com.madixnexus.desktop.gfx.BitmapFactory
 import com.madixnexus.desktop.gfx.Canvas
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.scale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** ملفات يختارها المستخدم من القرص للرفع: قراءة بحد للحجم، وتصغير الصور قبل إرسالها */
 object Picked {
@@ -24,7 +24,7 @@ object Picked {
         uri.name.takeIf { it.isNotBlank() } to (if (uri.isFile) uri.length() else -1L)
 
     /** حجم مقروء للرسائل: 512KB أو 3MB */
-    fun limit(bytes: Long): String = if (bytes >= 1_048_576 && bytes % 1_048_576 == 0L) "${bytes / 1_048_576}MB" else "${bytes / 1024}KB"
+    fun limit(bytes: Long): String = if (bytes >= 1_048_576 && bytes % 1_048_576 == 0L) Fmt.measure("${bytes / 1_048_576}", "MB") else Fmt.measure("${bytes / 1024}", "KB")
 
     /** ملف داخل مجلد اختاره المستخدم: مساره فيه، والملف نفسه، وحجمه */
     data class TreeFile(val path: String, val uri: Uri, val size: Long)

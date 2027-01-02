@@ -2,7 +2,6 @@ package com.madixnexus.desktop.core
 
 import com.madixnexus.desktop.ui.screens.subs.dayCount
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -21,27 +20,34 @@ class FormatTest {
     }
 
     @Test
-    fun sizesAndRatesKeepTheirOrderInArabic() {
-        listOf(Fmt.bytes(1_500_000_000), Fmt.bps(65_500_000)).forEach {
-            assertTrue(it, it.startsWith("\u2066") && it.endsWith("\u2069"))
-        }
+    fun measuresAreWrittenInArabic() {
+        assertEquals("65.5 ميغابت".nb(), Fmt.measure("65.5", "Mbps"))
+        assertEquals("${left("−3")}\u00A0فولت", Fmt.measure("−3", "V"))
+        assertEquals("${left("12 / 34")}\u00A0غيغابايت", Fmt.measure("12 / 34", "GB"))
+        assertEquals("ما لا اسم عربياً له يبقى بترتيبه", left("-81 dBm"), Fmt.measure("-81", "dBm"))
+        assertEquals("${left("5/10")}\u00A0ميغابت", Fmt.limits("5M/10M"))
+        assertEquals("${left("512/—")}\u00A0كيلوبت", Fmt.limits("512k/0"))
+        assertEquals("512 كيلوبت / 3 ميغابت".nb(), Fmt.limits("512k/3M").replace(" / ", "\u00A0/\u00A0"))
+        assertEquals("بلا حد", Fmt.limits("0/0"))
+        assertEquals("auto", Fmt.limits("auto"))
+        assertEquals(left("7.16"), Fmt.version("7.16 (stable)"))
         assertEquals("—", Fmt.ago(null, now))
     }
 
-    /** الأحجام والسرعات كما يكتبها الموقع نفسه (fmt_bytes وfmt_rate): الباقة 10 GB تظهر 10 GB في الاثنين */
+    /** الأحجام والسرعات كما يكتبها الموقع نفسه (fmt_bytes وfmt_rate) ووحداتها بالعربية: الباقة 10 غيغابايت تظهر 10 في الاثنين */
     @Test
     fun sizesAndRatesReadAsOnTheSite() {
-        assertEquals(left("0 B"), Fmt.bytes(0))
-        assertEquals(left("1,000 B"), Fmt.bytes(1000))
-        assertEquals(left("1 KB"), Fmt.bytes(1024))
-        assertEquals(left("10 GB"), Fmt.bytes(10L * 1024 * 1024 * 1024))
-        assertEquals(left("512 MB"), Fmt.bytes(512L * 1024 * 1024))
-        assertEquals(left("1.2 TB"), Fmt.bytes(1_300_000_000_000))
+        assertEquals("0 بايت".nb(), Fmt.bytes(0))
+        assertEquals("1,000 بايت".nb(), Fmt.bytes(1000))
+        assertEquals("1 كيلوبايت".nb(), Fmt.bytes(1024))
+        assertEquals("10 غيغابايت".nb(), Fmt.bytes(10L * 1024 * 1024 * 1024))
+        assertEquals("512 ميغابايت".nb(), Fmt.bytes(512L * 1024 * 1024))
+        assertEquals("1.2 تيرابايت".nb(), Fmt.bytes(1_300_000_000_000))
         assertEquals("—", Fmt.bytes(null))
-        assertEquals(left("950 bps"), Fmt.bps(950))
-        assertEquals(left("65.5 Mbps"), Fmt.bps(65_500_000))
-        assertEquals(left("442 Mbps"), Fmt.bps(442_343_951))
-        assertEquals(left("1.3 Gbps"), Fmt.bps(1_250_000_000))
+        assertEquals("950 بت".nb(), Fmt.bps(950))
+        assertEquals("65.5 ميغابت".nb(), Fmt.bps(65_500_000))
+        assertEquals("442 ميغابت".nb(), Fmt.bps(442_343_951))
+        assertEquals("1.3 غيغابت".nb(), Fmt.bps(1_250_000_000))
     }
 
     /** المبالغ بمنزلتين إن كان فيها كسر، والتقريب كالخادم: النصف إلى أعلى */
@@ -57,24 +63,25 @@ class FormatTest {
         assertEquals("0.3", Fmt.one(0.25))
         // المختصر: كامل حتى عشرة آلاف، والعملة في موضعها بعده
         assertEquals("9,999.50\u00A0₪", Fmt.shortMoney(9999.5, "₪"))
-        assertEquals("\u200F12.4K\u200F\u00A0₪", Fmt.shortMoney(12_400.0, "₪"))
-        assertEquals("\u200F1.25M\u200F\u00A0₪", Fmt.shortMoney(1_250_000.0, "₪"))
-        assertEquals(left("12.4K\u00A0USD"), Fmt.shortMoney(12_400.0, "USD"))
+        assertEquals("\u200F12.4\u00A0ألف\u200F\u00A0₪", Fmt.shortMoney(12_400.0, "₪"))
+        assertEquals("\u200F1.25\u00A0مليون\u200F\u00A0₪", Fmt.shortMoney(1_250_000.0, "₪"))
+        assertEquals(right("12.4\u00A0ألف\u00A0USD"), Fmt.shortMoney(12_400.0, "USD"))
     }
 
     @Test
     fun rateSplitsValueAndUnit() {
-        assertEquals("—" to "Mbps", Fmt.rate(null))
-        assertEquals("0" to "Kbps", Fmt.rate(0))
-        assertEquals("850" to "Kbps", Fmt.rate(850_000))
-        assertEquals("1" to "Mbps", Fmt.rate(1_000_000))
-        assertEquals("65.5" to "Mbps", Fmt.rate(65_500_000))
-        assertEquals("442" to "Mbps", Fmt.rate(442_343_951))
-        assertEquals("1.25" to "Gbps", Fmt.rate(1_250_000_000))
-        assertEquals("2" to "Gbps", Fmt.rate(2_000_000_000))
+        assertEquals("—" to "ميغابت", Fmt.rate(null))
+        assertEquals("0" to "كيلوبت", Fmt.rate(0))
+        assertEquals("850" to "كيلوبت", Fmt.rate(850_000))
+        assertEquals("1" to "ميغابت", Fmt.rate(1_000_000))
+        assertEquals("65.5" to "ميغابت", Fmt.rate(65_500_000))
+        assertEquals("442" to "ميغابت", Fmt.rate(442_343_951))
+        assertEquals("1.25" to "غيغابت", Fmt.rate(1_250_000_000))
+        assertEquals("2" to "غيغابت", Fmt.rate(2_000_000_000))
     }
 
     // اللاتيني معزول باتجاه اليسار (2066 وإغلاقها 2069)، والمختلط بين علامتي اتجاه اليمين (200F)
+    private fun String.nb() = replace(' ', '\u00A0')
     private fun left(s: String) = "\u2066$s\u2069"
     private fun right(s: String) = "\u200F$s\u200F"
 
@@ -89,7 +96,7 @@ class FormatTest {
         assertEquals("مدى مكتوب بالعربية كما هو", "من 5-10 أيام", Fmt.iso("من 5-10 أيام"))
         assertEquals(right("بطارية 100Ah"), Fmt.iso("بطارية 100Ah"))
         // لا عزل داخل عزل: أندرويد يقلب ترتيبه إن سبقه رقم في السطر
-        assertEquals(left("1.4 GB"), Fmt.iso(Fmt.bytes(1_500_000_000)))
+        assertEquals("1.4 غيغابايت".nb(), Fmt.iso(Fmt.bytes(1_500_000_000)))
         assertEquals(left("−40\u00A0USD"), Fmt.money(-40, "USD"))
         assertEquals("${left("LiteBeam 5AC")}\u00A0· 2 قطعة", dots("LiteBeam 5AC", "2 قطعة"))
         // النقطة تلتصق بما قبلها: لا يبدأ سطر بها حين يضيق العرض
@@ -127,7 +134,7 @@ class FormatTest {
         assertEquals("\u200F760.50\u00A0د.أ", Fmt.prose(left("760.50 د.أ")))
         assertEquals("العملة اللاتينية تبقى بعد رقمها كما في بقية التطبيق", left("40 USD"), Fmt.prose(left("40 USD")))
         assertEquals("بين \u200F2026/12/01 — 2026/12/24", Fmt.prose("بين ${left("2026-12-01 — 2026-12-24")}"))
-        assertEquals("الحجم ${left("2.4 GB")}", Fmt.prose("الحجم ${left("2.4 GB")}"))
+        assertEquals("الحجم ${"2.4 غيغابايت".nb()}", Fmt.prose("الحجم ${left("2.4 GB")}"))
         assertEquals("بلا علامات", Fmt.prose("بلا علامات"))
     }
 
@@ -140,7 +147,7 @@ class FormatTest {
         assertEquals("مهمة الصيانة ${left("#12")}: فحص", Fmt.prose("مهمة الصيانة #12: فحص"))
         assertEquals("الحِمل الحالي ${left("91%")}", Fmt.prose("الحِمل الحالي 91%"))
         assertEquals("تغيير رقم الهاتف إلى ${left("0599•••888")}", Fmt.prose("تغيير رقم الهاتف إلى 0599•••888"))
-        assertEquals("الجهد ${left("23.1 V")} والحرارة ${left("61 °C")}", Fmt.prose("الجهد 23.1 V والحرارة 61 °C"))
+        assertEquals("الجهد ${"23.1 فولت".nb()} والحرارة ${left("61 °C")}", Fmt.prose("الجهد 23.1 V والحرارة 61 °C"))
         assertEquals("الورقة ${left("4×10")}", Fmt.prose("الورقة 4×10"))
         assertEquals("الهاتف ${left("+970590000001")}", Fmt.prose("الهاتف +970590000001"))
         // رقم وحده بلا كلام: إشارته ووحدته تنقلبان كذلك
@@ -151,7 +158,27 @@ class FormatTest {
         assertEquals("ما عُزل اسمه يبقى كما كُتب", "حذف ${left("2026-12-25.rsc")}؟", Fmt.prose("حذف ${left("2026-12-25.rsc")}؟"))
         assertEquals(left("+936"), Fmt.prose("+936"))
         assertEquals(left("−4"), Fmt.prose("-4"))
-        assertEquals(left("300 Mbps"), Fmt.prose("300 Mbps"))
+        assertEquals("300 ميغابت".nb(), Fmt.prose("300 Mbps"))
+    }
+
+    /** ما يكتبه الخادم بالإنجليزية يُقرأ باسمه العربي، ويبقى الاسم اسماً */
+    @Test
+    fun serverTermsAreReadInArabic() {
+        assertEquals("لا يوجد خادم هوتسبوت على جهاز MikroTik.", Fmt.prose("لا يوجد خادم Hot Spot على جهاز MikroTik."))
+        assertEquals("سيرفر راديوس لا يستجيب", Fmt.prose("سيرفر User Manager لا يستجيب"))
+        assertEquals("زمن الاستجابة ${"35 م.ث".nb()} (الحد 30)", Fmt.prose("ping ${left("35 ms")} (الحد 30)"))
+        assertEquals("لا يستجيب", Fmt.prose("لا يستجيب للـ ping"))
+        assertEquals("6 هوتسبوت، 2 PPPoE", Fmt.prose("6 Hot Spot، 2 PPP"))
+        assertEquals("غرفة ${left("3 A")}", Fmt.prose("غرفة 3 A"))
+        assertEquals("كامل", Fmt.prose("كامل (full)"))
+        assertEquals("تعذّر الاتصال بجهاز MikroTik: 10.77.0.10:8728 — الجهاز رفض الاتصال", Fmt.prose("تعذّر الاتصال بجهاز MikroTik: 10.77.0.10:8728 — Connection refused"))
+        listOf("ملف «Hotspot» محذوف", "الجهاز Hotspot-1 متوقف", "واجهة PPPoE").forEach { assertEquals(it, Fmt.prose(it)) }
+    }
+
+    @Test
+    fun deviceTypesHaveArabicNames() {
+        assertEquals(listOf("إيثرنت", "جسر", left("VLAN"), left("gre-tunnel")), listOf("ether", "bridge", "vlan", "gre-tunnel").map(Fmt::ifaceType))
+        assertEquals(listOf("مجلد", left("html"), "نسخة احتياطية"), listOf("directory", ".html file", "backup").map(Fmt::fileType))
     }
 
     @Test
@@ -179,7 +206,7 @@ class FormatTest {
 
     @Test
     fun partsIsolatedBeforeAreLeftAsTheyAre() {
-        val parts = "${left("1.2 GB")} · ${left("3 Mbps")}"
+        val parts = "${left("LiteBeam")} · ${left("3 dBm")}"
         assertEquals(parts, Fmt.iso(parts))
         assertEquals("عملية ${left("#123")}", "عملية ${Fmt.id(123)}")
         assertEquals("${left("47×26.3")} ملم", "${Fmt.size(47, 26.3)} ملم")

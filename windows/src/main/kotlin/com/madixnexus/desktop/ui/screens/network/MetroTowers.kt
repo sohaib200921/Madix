@@ -236,10 +236,10 @@ internal fun TowerStage(scene: MetroScene, sel: Long?, onChoose: (Long) -> Unit)
                 listOf(
                     n.name,
                     StatusLabels[n.status].orEmpty(),
-                    "الجهد " + (r.power?.volt?.let { Fmt.ltr(MetroModel.number(it) + " V") } ?: "—"),
+                    "الجهد " + (r.power?.volt?.let { Fmt.measure(MetroModel.number(it), "V") } ?: "—"),
                     "الحرارة " + (r.power?.temp?.let { Fmt.ltr(MetroModel.number(it) + " °C") } ?: "—"),
                     "الإشارة " + (r.link?.dbm?.let { Fmt.ltr(MetroModel.number(it) + " dBm") } ?: "—"),
-                    "تنزيل " + (r.rx?.let { Fmt.ltr("%.2f Mbps".format(java.util.Locale.US, it)) } ?: "—"),
+                    "تنزيل " + (r.rx?.let { Fmt.measure("%.2f".format(java.util.Locale.US, it), "Mbps") } ?: "—"),
                 ).dots(),
                 style = Theme.t.caption, color = c.textDim,
             )

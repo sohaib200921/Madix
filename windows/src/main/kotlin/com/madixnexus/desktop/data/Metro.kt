@@ -482,7 +482,7 @@ object MetroModel {
                 val ttl = data.powerTtl ?: return@forEachIndexed
                 val v = p.volt ?: return@forEachIndexed
                 val pv = prev.volt ?: return@forEachIndexed
-                if (p.t - prev.t <= ttl && pv - v >= 0.5) add(p.t, "انخفاض الجهد · \u2066${number(v)} V\u2069")
+                if (p.t - prev.t <= ttl && pv - v >= 0.5) add(p.t, "انخفاض الجهد · ${Fmt.measure(number(v), "V")}")
             }
             d.quality.forEachIndexed { i, q ->
                 val loss = q.loss ?: return@forEachIndexed

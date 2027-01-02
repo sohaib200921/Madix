@@ -83,7 +83,7 @@ private const val MiB = 1_048_576L
 private fun rateText(rate: String?): String? {
     val (v, u) = splitRate(rate)
     if (v.isBlank()) return null
-    return "$v ${when (u) { "k" -> "Kb"; "G" -> "Gb"; else -> "Mb" }}"
+    return Fmt.measure(v, when (u) { "k" -> "Kbps"; "G" -> "Gbps"; else -> "Mbps" })
 }
 
 // ---------------------------------------------------------------------

@@ -72,7 +72,7 @@ internal enum class DashPop(val title: String, val icon: ImageVector) {
 }
 
 /** السرعة نصاً واحداً: 465 Mbps */
-private fun speed(bps: Long?): String = Fmt.rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
+private fun speed(bps: Long?): String = Fmt.rate(bps).let { (v, u) -> "$v\u00A0$u" }
 
 private class Kpi(val label: String, val value: String, val color: Color? = null, val foot: String? = null, val onClick: (() -> Unit)? = null)
 
@@ -101,8 +101,8 @@ internal fun DashPopSheet(
                 val peak = d.online24.maxOfOrNull { it.value }?.toLong() ?: 0L
                 Kpis(
                     listOf(
-                        Kpi("الآن", Fmt.int(k.online)), Kpi("Hot Spot", Fmt.int(k.onlineHotspot)),
-                        Kpi("PPP", Fmt.int(k.onlinePpp)), Kpi("الذروة", Fmt.int(peak)),
+                        Kpi("الآن", Fmt.int(k.online)), Kpi("هوتسبوت", Fmt.int(k.onlineHotspot)),
+                        Kpi("PPPoE", Fmt.int(k.onlinePpp)), Kpi("الذروة", Fmt.int(peak)),
                     ),
                 )
                 Section("المتصلون خلال 24 ساعة") {
@@ -133,7 +133,7 @@ internal fun DashPopSheet(
                         busiest.forEachIndexed { i, r ->
                             if (i > 0) Hairline()
                             Line(dot = c.success, name = r.name, sub = null, onClick = if (can("routers.view")) ({ go(RouterR(r.id)) }) else null) {
-                                Text(Fmt.ltr("↓ ${Fmt.rate(r.rx).let { (v, u) -> "$v $u" }}   ↑ ${Fmt.rate(r.tx).let { (v, u) -> "$v $u" }}"), style = Theme.t.label, color = c.textDim, maxLines = 1)
+                                Text("↓ ${speed(r.rx)}   ↑ ${speed(r.tx)}", style = Theme.t.label, color = c.textDim, maxLines = 1)
                             }
                         }
                     }
@@ -160,7 +160,7 @@ internal fun DashPopSheet(
                     x.routers.forEachIndexed { i, r ->
                         if (i > 0) Hairline()
                         val up = r.status == "online"
-                        val state = if (up) r.cpu?.let { "CPU ${Fmt.ltr("$it%")}" } else "منقطع ${Fmt.ago(r.lastSeen)}"
+                        val state = if (up) r.cpu?.let { "المعالج ${Fmt.ltr("$it%")}" } else "منقطع ${Fmt.ago(r.lastSeen)}"
                         Line(
                             dot = if (up) c.success else c.danger, name = r.name,
                             sub = listOfNotNull(r.area?.takeIf { it.isNotBlank() }, state).dots(),

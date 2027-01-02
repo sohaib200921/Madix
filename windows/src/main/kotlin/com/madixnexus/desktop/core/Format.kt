@@ -59,7 +59,7 @@ object Fmt {
 
     private fun price(v: Double): String = (if (abs(v - Math.rint(v)) < 0.005) num0 else cents).format(v)
 
-    /** مبلغ في مساحة ضيقة: كاملاً حتى عشرة آلاف، ثم مختصراً (12.4K ₪) والعملة في موضعها المعتاد */
+    /** مبلغ في مساحة ضيقة: كاملاً حتى عشرة آلاف، ثم مختصراً (12.4 ألف ₪) والعملة في موضعها المعتاد */
     fun shortMoney(v: Double, currency: String): String = when {
         abs(v) < 10_000 -> money(v, currency)
         currency.isNotBlank() && currency.none { Character.isLetter(it) } -> "\u200F${compact(v)}\u200F\u00A0$currency"
@@ -75,12 +75,42 @@ object Fmt {
      */
     fun prose(s: String): String {
         val arabic = s.any { it in '\u0600'..'\u06FF' }
+        if (arabic && s.any { it in 'A'..'z' }) Terms.forEach { (from, to) -> if (from.containsMatchIn(s)) return prose(s.replace(from, to)) }
         // «+936» و«-81 dBm» وحدهما ينقلبان أيضاً في الواجهة العربية. وما يبدأ بتاريخ يبقى كما وصل
-        if (!arabic && '\u2066' !in s) return if (Mixed.matches(s) && Day.find(s) == null) ltr(slashed(s)) else s
-        return Mixed.replace(s) { m -> if (m.value[0] == '\u2066') isolated(m.value) else if (arabic) ltr(slashed(m.value)) else m.value }
+        if (!arabic && '\u2066' !in s) return if (Mixed.matches(s) && Day.find(s) == null) measured(s) ?: ltr(slashed(s)) else s
+        return Mixed.replace(s) { m -> if (m.value[0] == '\u2066') isolated(m.value) else if (arabic) measured(m.value) ?: ltr(slashed(m.value)) else m.value }
     }
 
+    /** ما يكتبه الخادم بالإنجليزية وله اسم عربي في التطبيق */
+    private val Terms = listOf(
+        term("Hot ?[Ss]pot") to "هوتسبوت",
+        Regex("سيرفر User Manager") to "سيرفر راديوس",
+        term("RADIUS") to "راديوس",
+        term("PPP") to "PPPoE",
+        Regex(" للـ ping\\b") to "",
+        term("ping") to "زمن الاستجابة",
+        term("CPU") to "المعالج",
+        // شرح إنجليزي بعد اسمه العربي: «كامل (full)» و«إطارات تالفة (FCS)»
+        Regex(" \\((?:full|half|FCS|MAC Cookie)\\)") to "",
+        Regex("Connection refused") to "الجهاز رفض الاتصال",
+        Regex("Connection timed out") to "لا رد من الجهاز",
+        Regex("No route to host") to "لا طريق إلى الجهاز",
+    )
+
+    /** الكلمة وحدها، لا جزءاً من اسم (Hotspot-1) ولا اسماً بين علامتي تنصيص (ملف «Hotspot») */
+    private fun term(word: String) = Regex("(?<![A-Za-z0-9_.«\"/-])$word(?![A-Za-z0-9_.»\"/-])")
+
+    /** «2.4 GB» تصير «2.4 غيغابايت». null لما ليس قياساً أو لا اسم عربياً لوحدته */
+    private fun measured(s: String): String? {
+        val (n, unit) = Measured.matchEntire(s)?.destructured ?: return null
+        // الحرف الواحد قد يكون اسماً: «غرفة 3 A»
+        return if (unit in UnitNames && (unit.length > 1 || unit == "V")) measure(if (n.startsWith('-')) "−" + n.drop(1) else n, unit) else null
+    }
+
+    private val Measured = Regex("([-−+]?\\d+(?:[.,]\\d+)*) ?([A-Za-z]+)")
+
     private fun isolated(s: String): String {
+        measured(s.substring(1, s.length - 1))?.let { return it }
         Range.matchEntire(s)?.let { m -> return "\u200F${slashed(m.groupValues[1])} — ${slashed(m.groupValues[2])}" }
         val (sign, n, currency) = Priced.matchEntire(s)?.destructured ?: return slashed(s)
         return "\u200F" + (if (sign.isEmpty()) n else ltr((if (sign == "-") "−" else sign) + n)) + "\u00A0" + currency
@@ -143,6 +173,71 @@ object Fmt {
     /** أرقام بينها شرطة (0599-123456): ينقلب جزآها بعد كلمة عربية ولو خلت من الحروف */
     private val Dashed = Regex("\\d[-_]\\d")
 
+    /** الوحدات بالعربية كما في الموقع. ما لا مقابل شائعاً له (dBm وMHz) يبقى كما هو */
+    private val UnitNames = mapOf(
+        "bps" to "بت", "Kbps" to "كيلوبت", "Mbps" to "ميغابت", "Gbps" to "غيغابت",
+        "B" to "بايت", "KB" to "كيلوبايت", "MB" to "ميغابايت", "GB" to "غيغابايت", "TB" to "تيرابايت", "PB" to "بيتابايت",
+        "ms" to "م.ث", "V" to "فولت", "A" to "أمبير", "Ah" to "أمبير ساعة", "W" to "واط", "km" to "كم", "m" to "م",
+    )
+
+    /** نوع الواجهة كما يسمّيه جهاز MikroTik. ما لا اسم عربياً له يبقى كما هو */
+    fun ifaceType(t: String): String = when (t) {
+        "ether" -> "إيثرنت"
+        "bridge" -> "جسر"
+        "wlan", "wifi", "wifiwave2" -> "لاسلكي"
+        "bond" -> "منافذ مدمجة"
+        "lte" -> "شبكة خلوية"
+        "loopback" -> "داخلية"
+        "pppoe-in", "pppoe-out" -> ltr("PPPoE")
+        "vlan" -> ltr("VLAN")
+        "wg" -> ltr("WireGuard")
+        else -> ltr(t)
+    }
+
+    /** نوع الملف على جهاز MikroTik: «.html file» تصير «html» */
+    fun fileType(t: String): String = when (t) {
+        "directory" -> "مجلد"
+        "disk" -> "قرص"
+        "backup" -> "نسخة احتياطية"
+        "script" -> "أوامر"
+        "package" -> "حزمة"
+        "file" -> "ملف"
+        else -> ltr(t.removePrefix(".").removeSuffix(" file"))
+    }
+
+    /** حدّا السرعة كما يكتبهما جهاز MikroTik: «5M/10M» تصير «5/10 ميغابت». ما لا يُفهم يبقى كما هو */
+    fun limits(s: String): String {
+        val two = s.split('/').map { part ->
+            val (n, unit) = Limit.matchEntire(part.trim())?.destructured ?: return s
+            (n.toDouble() * when (unit.lowercase()) { "k" -> 1e3; "m" -> 1e6; "g" -> 1e9; else -> 1.0 }).roundToLong()
+        }
+        if (two.all { it == 0L }) return "بلا حد"
+        val (n, units) = two.map { if (it == 0L) "—" to null else rateParts(it) }.unzip()
+        val unit = units.filterNotNull().distinct().singleOrNull() ?: return two.joinToString(" / ") { if (it == 0L) "—" else bps(it) }
+        return measure(n.joinToString("/"), unit)
+    }
+
+    private val Limit = Regex("(\\d+(?:\\.\\d+)?)([kKmMgG]?)")
+
+    /** سرعة الوصلة اللاسلكية كما يكتبها الجهاز: «270Mbps-40MHz/2S/SGI» تصير «270 ميغابت · 40MHz/2S/SGI» */
+    fun airRate(s: String): String {
+        val (n, rest) = Air.matchEntire(s.trim())?.destructured ?: return ltr(s)
+        return measure(n, "Mbps") + (if (rest.isEmpty()) "" else "\u00A0· " + ltr(rest))
+    }
+
+    private val Air = Regex("(\\d+(?:\\.\\d+)?)Mbps(?:-(.*))?")
+
+    /** إصدار النظام بلا قناته: «7.16 (stable)» */
+    fun version(s: String): String = ltr(s.substringBefore(" ("))
+
+    fun unitName(u: String): String = UnitNames[u] ?: u
+
+    /** رقم ووحدته لا يفترقان في سطرين: 65.5 ميغابت. ما وحدته لاتينية يُعزل باتجاهه: ‎-81 dBm */
+    fun measure(n: String, unit: String): String {
+        val name = unitName(unit)
+        return if (name === unit) ltr("$n $unit") else "${if (n.firstOrNull()?.let { it in "-−+" } == true || '/' in n) ltr(n) else n}\u00A0$name"
+    }
+
     /** وحدة قياس بجانب رقمها: اللاتينية والرموز (°C) تُعزل باتجاهها، والعربية كما هي */
     fun unit(s: String): String = if (s.any { it in '\u0600'..'\u06FF' }) s else ltr(s)
 
@@ -157,42 +252,44 @@ object Fmt {
         return priced(signed(v.toDouble(), ::price), currency)
     }
 
-    /** اختصار الأرقام الكبيرة: 12.4K و1.25M. top أكبر قيم المحور، فتُكتب قيمه كلها بوحدة واحدة (2.5K و10K) */
+    /** اختصار الأرقام الكبيرة: 12.4 ألف و1.25 مليون. top أكبر قيم المحور، فتُكتب قيمه كلها بوحدة واحدة (2.5 ألف و10 ألف) */
     fun compact(v: Double, top: Double = v): String = minus(
         when {
-            abs(v) >= 1_000_000 -> num2.format(v / 1_000_000) + "M"
-            abs(v) >= (if (abs(top) >= 10_000) 1_000 else 10_000) -> num1.format(v / 1_000) + "K"
+            abs(v) >= 1_000_000 -> num2.format(v / 1_000_000) + "\u00A0مليون"
+            abs(v) >= (if (abs(top) >= 10_000) 1_000 else 10_000) -> num1.format(v / 1_000) + "\u00A0ألف"
             else -> num2.format(v)
         },
     )
 
     /**
-     * الحجم بوحدته، ويبقى من اليسار إلى اليمين داخل السطر العربي: 1.2 GB. الوحدة 1024 كما يخزّن الخادم حدود
-     * الباقات ويعرضها الموقع: باقة 10 GB تظهر 10 GB لا 10.7
+     * الحجم بوحدته: 1.2 غيغابايت. الوحدة 1024 كما يخزّن الخادم حدود
+     * الباقات ويعرضها الموقع: باقة 10 غيغابايت تظهر 10 لا 10.7
      */
     fun bytes(b: Long?): String {
         if (b == null) return "—"
         var v = b.toDouble().coerceAtLeast(0.0)
         var i = 0
         while (v >= 1024 && i < ByteUnits.lastIndex) { v /= 1024; i++ }
-        return ltr(num1.format(v) + " " + ByteUnits[i])
+        return measure(num1.format(v), ByteUnits[i])
     }
 
     private val ByteUnits = listOf("B", "KB", "MB", "GB", "TB", "PB")
 
-    /** السرعة بوحدتها (1000)، من اليسار إلى اليمين كذلك: 65.5 Mbps، ومن 100 فأكثر بلا كسور كما في الموقع */
+    /** السرعة بوحدتها (1000): 65.5 ميغابت، ومن 100 فأكثر بلا كسور كما في الموقع */
     fun bps(b: Long?): String {
         if (b == null) return "—"
         var v = b.toDouble()
         var i = 0
         while (v >= 1000 && i < RateUnits.lastIndex) { v /= 1000; i++ }
-        return ltr((if (i == 0 || v >= 100) num0 else num1).format(v) + " " + RateUnits[i])
+        return measure((if (i == 0 || v >= 100) num0 else num1).format(v), RateUnits[i])
     }
 
     private val RateUnits = listOf("bps", "Kbps", "Mbps", "Gbps")
 
-    /** السرعة رقماً ووحدة منفصلين: 465 و Mbps */
-    fun rate(bps: Long?): Pair<String, String> {
+    /** السرعة رقماً ووحدة منفصلين: 465 و«ميغابت» */
+    fun rate(bps: Long?): Pair<String, String> = rateParts(bps).let { (n, u) -> n to unitName(u) }
+
+    private fun rateParts(bps: Long?): Pair<String, String> {
         val b = bps ?: return "—" to "Mbps"
         fun trim(v: Double, digits: Int): String = String.format(Locale.US, "%.${digits}f", v).trimEnd('0').trimEnd('.')
         return when {

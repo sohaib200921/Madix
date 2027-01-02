@@ -7,6 +7,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -25,8 +26,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 val LocalApp = compositionLocalOf<AppContainer> { error("AppContainer غير متوفر") }
 
@@ -50,25 +53,87 @@ data class Load<T>(val data: T? = null, val loading: Boolean = true, val error: 
 }
 
 /**
+ * ما يصل من الخادم والصفحة ما زالت تتحرك إلى مكانها ينتظر استقرارها: بناء صفحة كاملة وسط الحركة يقطعها.
+ * الانتظار جزء من الثانية، وبلا انتقال لا انتظار.
+ */
+internal object Calm {
+    private const val MOST = 700L
+
+    /** الصفحات الظاهرة: اثنتان ما دام الانتقال يعمل */
+    private var pages: StateFlow<List<*>>? = null
+
+    fun watch(visible: StateFlow<List<*>>) {
+        pages = visible
+    }
+
+    fun forget(visible: StateFlow<List<*>>) {
+        if (pages === visible) pages = null
+    }
+
+    suspend fun settled() {
+        val now = pages ?: return
+        if (now.value.size > 1) withTimeoutOrNull(MOST) { now.first { it.size <= 1 } }
+    }
+}
+
+/**
+ * آخر ما عُرض في الصفحات: تُفتح به الصفحة في الحال، ثم يلحقه ما يصل من الخادم. في الذاكرة وحدها، وينتهي بالخروج من الحساب.
+ * للعرض فقط: النماذج تبدأ دائماً مما عند الخادم.
+ */
+class Memory {
+    private class Kept(val value: Any, val at: Long)
+
+    private val kept = LinkedHashMap<String, Kept>()
+
+    fun clear() = kept.clear()
+
+    internal inner class Slot<T>(private val key: String) {
+        @Suppress("UNCHECKED_CAST")
+        fun take(params: Params): T? = kept["$key $params"]?.takeIf { System.nanoTime() - it.at < FRESH }?.value as T?
+
+        fun put(params: Params, value: T) {
+            val at = "$key $params"
+            kept.remove(at)
+            if (value != null) kept[at] = Kept(value, System.nanoTime())
+            if (kept.size > MOST) kept.remove(kept.keys.first())
+        }
+    }
+
+    private companion object {
+        const val FRESH = 15 * 60 * 1_000_000_000L
+        const val MOST = 40
+    }
+}
+
+/** صفحات عرض لا يُملأ منها نموذج: هي وحدها ما يُحفظ آخر بياناتها */
+private val Shown = setOf(
+    "dashboard", "dashboard-details", "week", "cards-packs", "categories", "routers", "router", "lines", "line", "links", "link", "sites", "site", "power", "usage",
+    "areas", "plans", "sub", "distributors", "dist", "employees", "bills", "inventory", "support", "card", "batch", "sale",
+)
+
+/**
  * تحميل بيانات شاشة مع معاملات (فترة، نطاق، شهر...).
  * يبقى في ViewModel فيحتفظ بالبيانات والمعاملات عند تدوير الشاشة أو العودة إليها.
  */
-class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : ViewModel() {
-    private val _state = MutableStateFlow(Load<T>())
+class Loader<T> internal constructor(initial: Params, private val slot: Memory.Slot<T>? = null, private val fetch: suspend (Params) -> T) : ViewModel() {
+    private val _state = MutableStateFlow<Load<T>>(slot?.take(initial)?.let { Load(it, loading = false) } ?: Load())
     val state: StateFlow<Load<T>> = _state
     private val _params = MutableStateFlow(initial)
     val params: StateFlow<Params> = _params
     private var job: Job? = null
     private var after: ((T) -> Unit)? = null
 
-    init { refresh() }
+    init { refresh(silent = _state.value.data != null, honest = true) }
 
     /**
      * قراءة جديدة تحلّ محلّ أي قراءة جارية: الجارية قد تكون بدأت قبل الإجراء الذي طلب التحديث، فتعيد القيم القديمة.
      * silent: في الخلفية دون إظهار مؤشر التحميل أو أخطاء عابرة.
      * [done] يُستدعى بما قرأه الخادم ولو ساوى المعروض (نموذج يُعاد ملؤه بعد الحفظ)؛ وإن فشلت القراءة ينتظر التي بعدها.
      */
-    fun refresh(silent: Boolean = false, done: ((T) -> Unit)? = null) {
+    fun refresh(silent: Boolean = false, done: ((T) -> Unit)? = null) = refresh(silent, honest = !silent, done)
+
+    /** [honest]: يُقال إن تعذّرت القراءة، ولو كان على الشاشة ما حُفظ من قبل */
+    private fun refresh(silent: Boolean, honest: Boolean, done: ((T) -> Unit)? = null) {
         if (done != null) after = done
         job?.cancel()
         if (!silent) _state.update { it.copy(loading = true, error = null) }
@@ -76,13 +141,15 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
         job = viewModelScope.launch {
             try {
                 val d = fetch(p)
+                Calm.settled()
                 _state.value = Load(d, loading = false)
+                slot?.put(p, d)
                 after?.let { after = null; it(d) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 // الصامت يُخفي الخطأ، إلا إن حلّ محلّ تحميل ظاهر ينتظره المستخدم
-                _state.update { if (silent && it.data != null && !it.loading) it else it.copy(loading = false, error = e.friendly()) }
+                _state.update { if (!honest && it.data != null && !it.loading) it else it.copy(loading = false, error = e.friendly()) }
             }
         }
     }
@@ -120,13 +187,23 @@ class Loader<T>(initial: Params, private val fetch: suspend (Params) -> T) : Vie
 
 @Composable
 fun <T> rememberLoader(key: String, fetch: suspend () -> T): Pair<State<Load<T>>, Loader<T>> {
-    val vm: Loader<T> = viewModel(key = "load:$key") { Loader(emptyMap()) { fetch() } }
+    val slot = memorySlot<T>(key)
+    val vm: Loader<T> = viewModel(key = "load:$key") { Loader(emptyMap(), slot) { fetch() } }
     return vm.state.collectAsState() to vm
 }
 
 @Composable
-fun <T> rememberParamLoader(key: String, initial: Params, fetch: suspend (Params) -> T): Loader<T> =
-    viewModel(key = "load:$key") { Loader(initial, fetch) }
+fun <T> rememberParamLoader(key: String, initial: Params, fetch: suspend (Params) -> T): Loader<T> {
+    val slot = memorySlot<T>(key)
+    return viewModel(key = "load:$key") { Loader(initial, slot, fetch) }
+}
+
+@Composable
+private fun <T> memorySlot(key: String, all: Boolean = false): Memory.Slot<T>? {
+    if (!all && key.substringBefore(':') !in Shown) return null
+    val app = LocalApp.current
+    return remember(app, key) { app.session.current.let { s -> app.memory.Slot("${s.server} ${s.tenant} ${s.user?.id} $key") } }
+}
 
 data class PageResult<T>(val items: List<T>, val hasMore: Boolean, val total: Int, val extra: Any? = null)
 
@@ -144,14 +221,14 @@ data class Paged<T>(
 }
 
 /** قائمة على صفحات مع فلاتر: تحميل تدريجي عند الوصول لآخر القائمة */
-class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> PageResult<T>) : ViewModel() {
-    private val _state = MutableStateFlow(Paged<T>())
+class Pager<T> internal constructor(private val initial: Params, private val slot: Memory.Slot<PageResult<T>>? = null, private val fetch: suspend (Int, Params) -> PageResult<T>) : ViewModel() {
+    private val _state = MutableStateFlow(slot?.take(initial)?.let { Paged(it.items, 1, it.hasMore, it.total, loading = false, extra = it.extra) } ?: Paged())
     val state: StateFlow<Paged<T>> = _state
     private val _filters = MutableStateFlow(initial)
     val filters: StateFlow<Params> = _filters
     private var job: Job? = null
 
-    init { load(1) }
+    init { load(1, silent = _state.value.page > 0) }
 
     /**
      * إعادة التحميل من الصفحة الأولى. الصامت لا يُظهر مؤشر السحب، ويقرأ كل ما وصل إليه المستخدم من الصفحات:
@@ -199,6 +276,7 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
                 if (wait > 0) delay(wait)
                 var at = page
                 var r = fetch(at, f)
+                if (at == 1 && f == initial) slot?.put(f, r)
                 val rows = r.items.toMutableList()
                 var extra = r.extra
                 while (at < last && r.hasMore) {
@@ -206,6 +284,7 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
                     rows += r.items
                     extra = r.extra ?: extra
                 }
+                Calm.settled()
                 _state.update { Paged(if (page == 1) rows else it.items + rows, at, r.hasMore, r.total, loading = false, extra = extra ?: it.extra) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -227,8 +306,10 @@ class Pager<T>(initial: Params, private val fetch: suspend (Int, Params) -> Page
 }
 
 @Composable
-fun <T> rememberPager(key: String, initial: Params = emptyMap(), fetch: suspend (Int, Params) -> PageResult<T>): Pager<T> =
-    viewModel(key = "page:$key") { Pager(initial, fetch) }
+fun <T> rememberPager(key: String, initial: Params = emptyMap(), fetch: suspend (Int, Params) -> PageResult<T>): Pager<T> {
+    val slot = memorySlot<PageResult<T>>("page $key", all = true)
+    return viewModel(key = "page:$key") { Pager(initial, slot, fetch) }
+}
 
 /** قراءة الفلاتر */
 fun Params.s(key: String): String = this[key]?.toString() ?: ""

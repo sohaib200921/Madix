@@ -108,8 +108,8 @@ internal fun trimNum(x: Double): String {
     return if ('.' in s) s.trimEnd('0').trimEnd('.') else s
 }
 
-/** سرعة بالميغابت، معزولة الاتجاه حتى تُقرأ «65.5 Mbps» في الواجهة العربية */
-internal fun mbps(bps: Long?): String = if (bps == null) "—" else Fmt.ltr(trimNum(bps / 1e6) + " Mbps")
+/** سرعة بالميغابت، ولو كانت بالآلاف أو أقل من واحد: خطوط الإنترنت تُقارن بوحدة واحدة */
+internal fun mbps(bps: Long?): String = if (bps == null) "—" else Fmt.measure(trimNum(bps / 1e6), "Mbps")
 
 private fun role(priority: Int) = if (priority == 1) "رئيسي" else "احتياطي $priority"
 
@@ -228,13 +228,13 @@ private fun LineCard(l: LineRow, modifier: Modifier, onClick: () -> Unit) {
         Row {
             Speed("تنزيل", if (offline) "—" else mbps(l.rx), Modifier.weight(1f))
             Speed("رفع", if (offline) "—" else mbps(l.tx), Modifier.weight(1f))
-            Speed("ping", if (!offline && l.rtt != null) Fmt.ltr(trimNum(l.rtt) + " ms") else "—", Modifier.weight(1f))
+            Speed("الاستجابة", if (!offline && l.rtt != null) Fmt.measure(trimNum(l.rtt), "ms") else "—", Modifier.weight(1f))
         }
         if (pct != null && down != null) {
             Spacer(Modifier.height(12.dp))
             Meter(pct / 100f, color = if (pct >= 90) c.danger else if (pct >= 70) c.warning else c.success)
             Spacer(Modifier.height(4.dp))
-            Text("${Fmt.ltr("$pct%")} من ${Fmt.ltr(trimNum(down) + " Mbps")}", style = Theme.t.caption, color = c.textDim)
+            Text("${Fmt.ltr("$pct%")} من ${Fmt.measure(trimNum(down), "Mbps")}", style = Theme.t.caption, color = c.textDim)
         }
         Spacer(Modifier.height(12.dp))
         Hairline()
@@ -391,14 +391,14 @@ private fun LineStats(d: LineDetail, columns: Int) {
         { m -> StatTile(Lucide.Gauge, "التنزيل الآن", if (offline) "—" else mbps(l.rx), c.info, m, foot = "الرفع ${if (offline) "—" else mbps(l.tx)}") },
         { m ->
             StatTile(
-                Lucide.Activity, "ping", if (!offline && l.rtt != null) Fmt.ltr(trimNum(l.rtt) + " ms") else "—", c.primary, m,
+                Lucide.Activity, "زمن الاستجابة", if (!offline && l.rtt != null) Fmt.measure(trimNum(l.rtt), "ms") else "—", c.primary, m,
                 foot = "الفقد ${if (!offline && l.loss != null) Fmt.ltr(trimNum(l.loss) + "%") else "—"}",
             )
         },
         { m ->
             StatTile(
                 Lucide.ChartColumn, "استهلاك الشهر", Fmt.bytes(l.month), c.violet, m,
-                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.ltr(Fmt.num(quota) + " GB")}" else "اليوم ${Fmt.bytes(l.today)}",
+                foot = if (qpct != null && quota != null) "${Fmt.ltr("$qpct%")} من ${Fmt.measure(Fmt.num(quota), "GB")}" else "اليوم ${Fmt.bytes(l.today)}",
             )
         },
     )
@@ -422,14 +422,14 @@ private fun QualityPanel(d: LineDetail, range: String, onRange: (String) -> Unit
         Spacer(Modifier.height(8.dp))
         SeriesChart(
             listOf(ChartSeries("تنزيل", s.rx, c.down), ChartSeries("رفع", s.tx, c.up)),
-            s.labels, format = { trimNum(it) + " Mbps" }, height = 190.dp,
+            s.labels, format = { Fmt.measure(trimNum(it), "Mbps") }, height = 190.dp,
         )
         Spacer(Modifier.height(18.dp))
-        Text("ping والفقد", style = Theme.t.label, color = c.textDim)
+        Text("زمن الاستجابة والفقد", style = Theme.t.label, color = c.textDim)
         Spacer(Modifier.height(8.dp))
         SeriesChart(
-            listOf(ChartSeries("ping", s.rtt, c.info), ChartSeries("الفقد", s.loss, c.warning, bars = true, right = true)),
-            s.labels, format = { trimNum(it) + " ms" }, formatRight = { trimNum(it) + "%" }, height = 170.dp,
+            listOf(ChartSeries("زمن الاستجابة", s.rtt, c.info), ChartSeries("الفقد", s.loss, c.warning, bars = true, right = true)),
+            s.labels, format = { Fmt.measure(trimNum(it), "ms") }, formatRight = { trimNum(it) + "%" }, height = 170.dp,
         )
     }
 }
@@ -471,9 +471,9 @@ private fun InfoPanel(d: LineDetail, currency: String, onRouter: () -> Unit) {
         InfoRow("المزوّد", l.provider)
         InfoRow(
             "السرعة المشترك بها",
-            if (l.downMbps != null || l.upMbps != null) Fmt.ltr("${l.downMbps?.let { trimNum(it) } ?: "—"} / ${l.upMbps?.let { trimNum(it) } ?: "—"} Mbps") else null,
+            if (l.downMbps != null || l.upMbps != null) Fmt.measure("${l.downMbps?.let { trimNum(it) } ?: "—"} / ${l.upMbps?.let { trimNum(it) } ?: "—"}", "Mbps") else null,
         )
-        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.ltr(Fmt.num(it) + " GB") } ?: "غير محدود")
+        InfoRow("الحجم الشهري", l.quotaGb?.let { Fmt.measure(Fmt.num(it), "GB") } ?: "غير محدود")
         InfoRow("الاشتراك الشهري", l.monthlyCost?.let { Fmt.money(it, currency) })
         InfoRow("آخر فحص", l.checkedAt?.let { Fmt.ago(it) })
         if (!l.notes.isNullOrBlank()) InfoRow("ملاحظات", l.notes)
@@ -701,12 +701,12 @@ fun LineFormScreen(id: Long?) {
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.down, { vm.down = it.take(12) }, "سرعة التنزيل (Mbps)", Modifier.weight(1f), icon = Lucide.ArrowDown, ltr = true, error = run.err("down_mbps"))
-                        Field(vm.up, { vm.up = it.take(12) }, "سرعة الرفع (Mbps)", Modifier.weight(1f), icon = Lucide.ArrowUp, ltr = true, error = run.err("up_mbps"))
+                        Field(vm.down, { vm.down = it.take(12) }, "سرعة التنزيل (ميغابت)", Modifier.weight(1f), icon = Lucide.ArrowDown, ltr = true, error = run.err("down_mbps"))
+                        Field(vm.up, { vm.up = it.take(12) }, "سرعة الرفع (ميغابت)", Modifier.weight(1f), icon = Lucide.ArrowUp, ltr = true, error = run.err("up_mbps"))
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                        Field(vm.quota, { vm.quota = it.take(12) }, "حجم الباقة الشهري (GB)", Modifier.weight(1f), icon = Lucide.Database, ltr = true, error = run.err("quota_gb"))
+                        Field(vm.quota, { vm.quota = it.take(12) }, "حجم الباقة الشهري (غيغابايت)", Modifier.weight(1f), icon = Lucide.Database, ltr = true, error = run.err("quota_gb"))
                         Field(vm.cost, { vm.cost = it.take(14) }, "الاشتراك الشهري ($currency)", Modifier.weight(1f), icon = Lucide.Wallet, ltr = true, error = run.err("monthly_cost"))
                     }
                     Spacer(Modifier.height(12.dp))
@@ -758,6 +758,6 @@ private fun InterfaceChip(i: LineInterface, picked: Boolean, onClick: () -> Unit
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(Fmt.ltr(i.name), style = Theme.t.bodyStrong, color = if (i.running) color else c.textFaint)
-        (i.gateway ?: i.type)?.let { Text(Fmt.ltr(it), style = Theme.t.caption, color = c.textDim) }
+        (i.gateway?.let(Fmt::ltr) ?: i.type?.let(Fmt::ifaceType))?.let { Text(it, style = Theme.t.caption, color = c.textDim) }
     }
 }

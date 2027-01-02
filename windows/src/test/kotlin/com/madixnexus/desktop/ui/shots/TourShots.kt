@@ -25,10 +25,8 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -51,12 +49,12 @@ import com.madixnexus.desktop.TestContext
 import com.madixnexus.desktop.compat.BackDispatcher
 import com.madixnexus.desktop.compat.LocalBack
 import com.madixnexus.desktop.core.Fmt
-import com.madixnexus.desktop.core.field.Visit
-import com.madixnexus.desktop.core.map.TileStore
-import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.KeyResult
 import com.madixnexus.desktop.core.Passkeys
+import com.madixnexus.desktop.core.field.Visit
+import com.madixnexus.desktop.core.map.TileStore
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.ThemeMode
@@ -188,24 +186,12 @@ import com.madixnexus.desktop.ui.nav.WidgetsR
 import com.madixnexus.desktop.ui.nav.YearReviewR
 import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.network.LocalTiles
+import com.madixnexus.desktop.ui.theme.Design
 import com.madixnexus.desktop.ui.theme.Designs
 import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.Type
 import com.madixnexus.desktop.ui.widget.WidgetKind
-import java.awt.BasicStroke
-import java.awt.Color
-import java.awt.GradientPaint
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-import javax.imageio.ImageIO
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -223,11 +209,24 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import java.awt.BasicStroke
+import java.awt.Color
+import java.awt.GradientPaint
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import javax.imageio.ImageIO
+import kotlin.math.roundToInt
 
 /**
  * جولة على صفحات التطبيق كلها في نافذته ببيانات الخادم المحلي (dev/local-server.sh)، بالفاتح والداكن.
  * تعمل مع TOUR_ONLY فقط: all، أو أسماء صفحات بعينها، أو windows للنوافذ التي تفتح من الأزرار. والصور في build/shots/.
- * TOUR_SIZE=1536x864@1.25 مقاس النافذة وتكبير ويندوز، وTOUR_MODE=dark,black الأوضاع، وTOUR_DESIGN=teal التصميم.
+ * TOUR_SIZE=1536x864@1.25 مقاس النافذة وتكبير ويندوز، وTOUR_MODE=dark,black الأوضاع، وTOUR_DESIGN=teal,ruby التصاميم (all كلها).
  * الجولة أجزاء تعمل معاً: TOUR_ONLY=all ./gradlew test --tests '*TourPart*' -Pforks=3
  */
 abstract class TourPart(private val part: Int) {
@@ -266,6 +265,11 @@ internal class Tour(private val part: Int) {
     private fun env(name: String) = System.getenv(name)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
     fun go(mode: ThemeMode) {
+        val designs = if (env("TOUR_DESIGN") == listOf("all")) Designs.all else env("TOUR_DESIGN").ifEmpty { listOf(Designs.Ice.key) }.map(Designs::of)
+        designs.forEach { go(mode, it) }
+    }
+
+    private fun go(mode: ThemeMode, design: Design) {
         val only = env("TOUR_ONLY")
         assumeTrue("بلا TOUR_ONLY", only.isNotEmpty())
         assumeTrue("وضع غير مطلوب", mode.name.lowercase() in env("TOUR_MODE").ifEmpty { listOf("light", "dark") })
@@ -278,7 +282,6 @@ internal class Tour(private val part: Int) {
         // صفحات متجاورة في كل جزء، فالمتشابهة منها تُحمَّل مرة واحدة
         val list = all.chunked((all.size + Parts - 1) / Parts).getOrNull(part).orEmpty()
         if (list.isEmpty()) return
-        val design = Designs.of(System.getenv("TOUR_DESIGN"))
         // TOUR_LIGHT: الجولة نفسها بالتأثيرات الخفيفة، لمقارنتها بالكاملة
         if (System.getenv("TOUR_LIGHT") != null) Effects.choose(Effects.Choice.Light)
         runBlocking {
@@ -367,9 +370,9 @@ internal class Tour(private val part: Int) {
         }
         if ((source.startsWith("page-") || source == "login-page-custom") && !app.repo.loginPage().custom.has) app.repo.customUpload(listOf(Upload("files[0]", "own.zip", "application/zip", ownPage())))
         if (source.startsWith("design")) app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
-        // أسماء من كلمتين طويلتين تختبر اتساع العجلة
-        val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الانقطاعات", "الفواتير والعقود", "الأبراج والمواقع")
-        app.session.setQuick(if (name == "quick-long") long else emptyList())
+        // أسماء من كلمتين طويلتين تختبر اتساع صف الاختصارات
+        val long = listOf("العمولات والأهداف", "الدخول إلى الأجهزة", "النسخ الاحتياطي", "الفواتير والعقود")
+        app.session.setQuick(if (name == "home-long") long else emptyList())
         app.widgets.let { w -> WidgetKind.entries.forEach { if (source == "widgets" && it == WidgetKind.Network) w.add(it, true) else w.remove(it) } }
     }
 
@@ -477,10 +480,7 @@ internal class Tour(private val part: Int) {
         "dash-money" to { MainR },
         "menu-open" to { MainR },
         "menu-search" to { MainR },
-        "quick-long" to { MainR },
-        "quick" to { MainR },
-        "quick-turn" to { MainR },
-        "quick-arrange" to { MainR },
+        "home-long" to { MainR },
         "network" to { RoutersR() },
         "cards" to { CardsR() },
         "cards-pick" to { CardsR() },
@@ -710,7 +710,7 @@ internal class Tour(private val part: Int) {
         "map-node-new" to "map>إضافة إلى الخريطة>راوتر>هنا", "map-node-edit" to "map-node>تعديل", "map-node-delete" to "map-node>حذف",
         "cable-plan" to "cables>الفحص الدوري", "site-link" to "site>إضافة رابط", "site-delete" to "site>حذف", "outage-close" to "outage>إنهاء", "outage-days" to "outage-done>تعويض المشتركين", "outage-delete" to "outage>حذف",
         "tunnel-new" to "tunnels>إضافة", "tunnel" to "tunnels>أوامر جهاز MikroTik", "tunnel-delete" to "tunnels>حذف", "tunnel-keys" to "tunnels>أوامر جهاز MikroTik>مفاتيح جديدة", "line-delete" to "line-form>حذف", "link-delete" to "link-form>حذف",
-        "router-add" to "routers>إضافة", "router-ping" to "router>Ping", "router-reboot" to "router>إعادة تشغيل", "router-delete" to "router-form>حذف",
+        "router-add" to "routers>إضافة", "router-ping" to "router>اختبار الاتصال", "router-reboot" to "router>إعادة تشغيل", "router-delete" to "router-form>حذف",
         "router-cut" to "router-active>قطع", "router-block" to "router-hosts>حظر", "router-user-new" to "router-users>إضافة", "router-ppp-off" to "router-ppp>تعطيل",
         "router-binding-new" to "router-bindings>إضافة", "router-binding-delete" to "router-bindings>حذف", "router-walled-new" to "router-walled>إضافة", "router-walled-delete" to "router-walled>حذف",
         "router-port-off" to "router-interfaces>تعطيل", "router-port-locked" to "router-interfaces>محمي", "router-file-delete" to "router-files>حذف",
@@ -799,8 +799,7 @@ internal class Tour(private val part: Int) {
 
     private val taps = mapOf(
         "designs-next" to "الفيروزي", "designs-cards" to "الفيروزي>الكروت", "designs-network" to "الفيروزي>الشبكة", "designs-menu" to "الفيروزي>القائمة",
-        "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة", "quick" to "إجراءات سريعة", "quick-turn" to "إجراءات سريعة", "quick-long" to "إجراءات سريعة",
-        "quick-arrange" to "إجراءات سريعة>تخصيص",
+        "menu" to "القائمة", "menu-search" to "القائمة", "menu-open" to "القائمة", "menu-tap" to "القائمة>الإدارة",
         "dash-online" to "المتصلون الآن", "dash-traffic" to "2:السرعة", "dash-routers" to "أجهزة تعمل", "dash-subs" to "إجمالي المشتركين",
         "dash-cards" to "نشطة", "dash-money" to "مبيعات اليوم|المبيعات",
         "lines-alerts" to "التنبيهات", "links-limits" to "الحدود والتنبيه", "logins-alert" to "الإعدادات", "bill-new" to "فاتورة جديدة", "ops-complaint" to "تسجيل بلاغ",
@@ -826,11 +825,6 @@ internal class Tour(private val part: Int) {
     }
 
     private fun interact(name: String) {
-        if (name.startsWith("quick")) {
-            // العجلة ليست نافذة: تبقى مفتوحة من الصورة التي قبلها
-            if (ui.onAllNodes(hasContentDescription("الاختصارات")).fetchSemanticsNodes().isEmpty()) ui.onAllNodes(hasContentDescription("اختصارات سريعة"))[0].performClick()
-            settle()
-        }
         when {
             name == "home-half" || name == "home-down" -> {
                 val far = with(ui.density) { (if (name == "home-half") 240.dp else 900.dp).toPx() }
@@ -838,11 +832,6 @@ internal class Tour(private val part: Int) {
                     .performSemanticsAction(SemanticsActions.ScrollBy) { by -> val _ = by(0f, far) }
                 settle()
             }
-            name == "quick-turn" -> {
-                ui.onRoot().performMouseInput { moveTo(center); repeat(3) { scroll(1f) } }
-                settle()
-            }
-            name == "quick-arrange" -> tap("تخصيص")
             name.startsWith("subs-import-") -> sorted(name.removePrefix("subs-import-"))
             name == "login-page-custom" -> tap("صفحتي")
             name == "menu-open" -> {
@@ -853,7 +842,7 @@ internal class Tour(private val part: Int) {
                 ui.onAllNodes(hasSetTextAction()).onFirst().performTextInput("كروت")
                 settle()
             }
-            else -> taps[name]?.takeIf { !name.startsWith("quick") && !name.startsWith("menu") }?.split('>')?.forEach(::tap)
+            else -> taps[name]?.takeIf { !name.startsWith("menu") }?.split('>')?.forEach(::tap)
         }
     }
 
@@ -867,9 +856,9 @@ internal class Tour(private val part: Int) {
         }
         val long = step.startsWith("!")
         val tap = step.removePrefix("!")
-        val nth = tap.substringBefore(':', "").toIntOrNull() ?: 1
+        val wanted = tap.substringBefore(':', "").toIntOrNull() ?: 1
         val part = tap.startsWith("~")
-        val label = tap.removePrefix("~").removePrefix("$nth:")
+        val label = tap.removePrefix("~").removePrefix("$wanted:")
         // القائمة الجانبية المغلقة مرسومة خارج الشاشة، وفيها أسماء تشبه ما في الصفحة. وما تغطيه نافذة لا يُضغط
         val roots = ui.onAllNodes(isRoot()).fetchSemanticsNodes()
         val width = roots.first().size.width
@@ -892,6 +881,8 @@ internal class Tour(private val part: Int) {
             title[0].performScrollTo().performClick()
             return settle()
         }
+        // الاسم مرتان في تصميم ومرة في غيره (السرعة في خيارات الرسم وفي مربعها): آخرها
+        val nth = minOf(wanted, ui.onAllNodes(target).fetchSemanticsNodes().size.coerceAtLeast(1))
         val node = ui.onAllNodes(target)[nth - 1]
         // على شاشة قصيرة قد يكون أسفل ما يظهر من نافذته؛ وما لا يُمرَّر أصلاً يُضغط مكانه
         if (ui.onAllNodes(target and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().size >= nth) {

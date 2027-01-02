@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.long
@@ -76,6 +75,7 @@ import com.madixnexus.desktop.ui.components.Tag
 import com.madixnexus.desktop.ui.components.TileRows
 import com.madixnexus.desktop.ui.components.TileShape
 import com.madixnexus.desktop.ui.components.Tone
+import com.madixnexus.desktop.ui.components.cells
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.loaded
 import com.madixnexus.desktop.ui.components.rememberCopy
@@ -171,7 +171,7 @@ private fun AddRouterSheet(onDismiss: () -> Unit) {
     val nav = LocalNav.current
     val c = Theme.c
     Sheet("إضافة جهاز MikroTik", onDismiss) {
-        ChoiceTile(Lucide.Waypoints, "ربط جهاز جديد", "أمر واحد في Terminal ومتابعة حية حتى يجهز", c.primary) { onDismiss(); nav.navigate(RouterConnectR()) }
+        ChoiceTile(Lucide.Waypoints, "ربط جهاز جديد", "أمر واحد في نافذة Terminal ومتابعة حية حتى يجهز", c.primary) { onDismiss(); nav.navigate(RouterConnectR()) }
         Spacer(Modifier.height(10.dp))
         ChoiceTile(Lucide.SlidersHorizontal, "إضافة يدوية", "ببيانات API: العنوان والمنفذ والمستخدم", c.accent) { onDismiss(); nav.navigate(RouterFormR()) }
     }
@@ -246,7 +246,7 @@ fun RouterCard(r: RouterRow, onClick: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 r.uptime?.let { Tag("يعمل منذ ${Fmt.duration(it)}", c.success, icon = Lucide.Clock) }
-                r.version?.takeIf { it.isNotBlank() }?.let { Tag("v$it", c.textDim) }
+                r.version?.takeIf { it.isNotBlank() }?.let { Tag(Fmt.version("RouterOS $it"), c.textDim) }
                 if (r.pendingTasks > 0) Tag("${Fmt.int(r.pendingTasks)} مهمة معلّقة", c.warning, icon = Lucide.ListChecks)
                 else if (r.hotspot > 0 && r.ppp > 0) Tag("${Fmt.int(r.hotspot)} هوتسبوت · ${Fmt.int(r.ppp)} PPPoE", c.info)
             }
@@ -372,7 +372,7 @@ fun RouterScreen(id: Long) {
                     add(Act("مزامنة", Lucide.RefreshCw, c.primary, enabled = run.busy == null) { run.run("sync", onDone = { loader.refresh() }) { app.repo.routerSync(id) } })
                     if (s.can("sessions.view")) add(Act("المتصلون", Lucide.Users, c.success) { nav.navigate(SessionsR(id)) })
                     if (a.ai.offered) add(Act(if (a.ai.available) "فحص ذكي" else "الفحص الذكي", Lucide.Sparkles, c.violet, enabled = a.ai.available) { doctor = true })
-                    if (s.can("routers.control") && r.online) add(Act("Ping", Lucide.Activity, c.accent) { ping = true })
+                    if (s.can("routers.control") && r.online) add(Act("اختبار الاتصال", Lucide.Activity, c.accent) { ping = true })
                     if (d.can.reboot && r.online) add(Act("إعادة تشغيل", Lucide.Power, c.danger) { reboot = true })
                     if (s.can("power.view") && s.has("power")) add(Act("الطاقة", Lucide.BatteryCharging, c.warning) { nav.navigate(PowerDetailR(id)) })
                     if (s.can("maintenance.manage") && s.has("maintenance")) add(Act("مهمة صيانة", Lucide.Wrench, c.violet) { nav.navigate(TaskFormR(router = id)) })
@@ -443,13 +443,13 @@ fun RouterScreen(id: Long) {
                     listOf(
                         "الهوية" to r.identity,
                         "الطراز" to r.model,
-                        "الإصدار" to r.version,
+                        "الإصدار" to r.version?.let { Fmt.version(it) },
                         "الرقم التسلسلي" to r.serial,
                         "المعمارية" to listOfNotNull(r.architecture, r.cpuCount?.let { "$it نواة" }).dots(),
                         "الذاكرة" to r.memoryTotal?.let { Fmt.bytes(it) },
                         "التخزين" to if (r.hddTotal != null) "${Fmt.bytes(r.hddFree)} متاح من ${Fmt.bytes(r.hddTotal)}" else null,
                         "الحرارة" to r.temperature?.let { "${Fmt.one(it)}°" },
-                        "الجهد" to r.voltage?.let { "${Fmt.one(it)} V" },
+                        "الجهد" to r.voltage?.let { Fmt.measure(Fmt.one(it), "V") },
                         "واجهة الإنترنت" to r.wan,
                         "مدة التشغيل" to r.uptime?.let { Fmt.duration(it) },
                         "البرج / الموقع" to a.site,
@@ -608,7 +608,7 @@ private fun LiveFigure(label: String, value: String, color: Color, series: List<
 
 @Composable
 private fun PingSheet(routerId: Long, onDismiss: () -> Unit) {
-    Sheet("Ping", onDismiss) { PingContent(routerId) }
+    Sheet("اختبار الاتصال", onDismiss) { PingContent(routerId) }
 }
 
 /** الشاشة المناسبة لصاحب الجلسة: كرت أو مشترك */

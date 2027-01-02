@@ -69,11 +69,11 @@ import com.madixnexus.desktop.ui.theme.over
 import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
-// اختصارات النواة: يختارها المستخدم ويرتبها من كل ما تسمح به صلاحياته، كاختصارات الموقع
+// اختصارات لوحة التحكم: يختارها المستخدم ويرتبها من كل ما تسمح به صلاحياته، كاختصارات الموقع
 // ---------------------------------------------------------------------
 
-/** أكثر ما يُحمل على العجلة حول النواة */
-internal const val QuickMax = 12
+/** صف واحد في لوحة التحكم */
+internal const val QuickMax = 4
 
 private val QuickDefaults = listOf("بيع", "فحص كرت", "توليد", "مشترك", "MikroTik")
 
@@ -95,10 +95,10 @@ internal fun quickCatalog(s: Session, c: Palette): List<ModuleGroup> {
     return listOf(ModuleGroup("إجراءات", actions)) + rest
 }
 
-/** الاختصارات قبل أي تخصيص: كل الإجراءات، وأكثرها استعمالاً أولها */
+/** الاختصارات قبل أي تخصيص: أكثر الإجراءات استعمالاً */
 internal fun quickDefaults(groups: List<ModuleGroup>): List<Module> = groups.first().items.sortedBy { it.label !in QuickDefaults }.take(QuickMax)
 
-/** ما يظهر فوق النواة: اختيار المستخدم مما بقي متاحاً له، وإلا الافتراضية */
+/** ما يظهر في لوحة التحكم: اختيار المستخدم مما بقي متاحاً له، وإلا الافتراضية */
 internal fun quickActions(s: Session, c: Palette): List<Module> {
     val groups = quickCatalog(s, c)
     val all = groups.flatMap { it.items }
@@ -118,12 +118,10 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
     var picked by rememberSaveable { mutableStateOf(quickActions(s, c).map { it.label }) }
 
     Sheet("تخصيص الاختصارات", onDismiss, scroll = false) {
-        repeat(QuickMax / SlotsInRow) { row ->
-            Row(Modifier.fillMaxWidth().padding(bottom = if (row == QuickMax / SlotsInRow - 1) 14.dp else 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(SlotsInRow) { i ->
-                    val m = picked.getOrNull(row * SlotsInRow + i)?.let { name -> all.firstOrNull { it.label == name } }
-                    QuickSlot(m, Modifier.weight(1f)) { if (m != null) picked = picked - m.label }
-                }
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(QuickMax) { i ->
+                val m = picked.getOrNull(i)?.let { name -> all.firstOrNull { it.label == name } }
+                QuickSlot(m, Modifier.weight(1f)) { if (m != null) picked = picked - m.label }
             }
         }
         Hairline()
@@ -149,9 +147,7 @@ internal fun QuickSheet(onDismiss: () -> Unit) {
     }
 }
 
-private const val SlotsInRow = 6
-
-/** مكان على العجلة: اختصار يُزال بلمسه، أو فراغ */
+/** مكان في الصف: اختصار يُزال بلمسه، أو فراغ */
 @Composable
 private fun QuickSlot(m: Module?, modifier: Modifier, onRemove: () -> Unit) {
     val c = Theme.c

@@ -182,7 +182,7 @@ private fun CronPanel(cron: CronInfo) {
         cron.duration?.let { InfoRow("مدة التشغيل", "$it ث") }
         cron.source?.let { InfoRow("المصدر", it) }
         Spacer(Modifier.height(12.dp))
-        CopyCode("أمر cron", cron.command)
+        CopyCode("أمر التشغيل", cron.command)
         Spacer(Modifier.height(10.dp))
         CopyCode("أو برابط", cron.commandAlt)
     }

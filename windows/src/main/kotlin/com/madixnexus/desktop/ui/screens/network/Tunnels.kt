@@ -198,7 +198,7 @@ private fun TunnelScriptSheet(id: Long, row: TunnelRow?, initial: TunnelScript?,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("أوامر RouterOS 7 · Terminal", style = Theme.t.caption, color = c.textDim)
+                        Text("أوامر RouterOS 7 · نافذة Terminal", style = Theme.t.caption, color = c.textDim)
                         Text(s.address, style = Theme.t.mono.copy(textDirection = TextDirection.Ltr), color = c.text)
                     }
                     MiniAction(Lucide.Copy, "نسخ", c.primary) { copy(s.address) }

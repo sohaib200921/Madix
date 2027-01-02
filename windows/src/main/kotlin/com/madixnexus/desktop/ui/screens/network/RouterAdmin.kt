@@ -58,8 +58,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Share
-import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.ConnectStatus
 import com.madixnexus.desktop.data.IdName
 import com.madixnexus.desktop.data.RouterOptions
@@ -342,10 +342,10 @@ private fun TestResult(test: RouterTest?, error: String?, wan: String, onWan: (S
             Icon(Lucide.CircleCheck, null, tint = c.success, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
             Text(Fmt.iso(t.identity ?: t.message.orEmpty()), style = Theme.t.heading, color = c.text, modifier = Modifier.weight(1f))
-            Tag(Fmt.ltr("${t.latency} ms"), c.success)
+            Tag(Fmt.measure(t.latency.toString(), "ms"), c.success)
         }
         Spacer(Modifier.height(8.dp))
-        Text(listOfNotNull(t.board, t.version?.let { "RouterOS $it" }).dots(), style = Theme.t.body, color = c.textDim)
+        Text(listOfNotNull(t.board, t.version?.let { Fmt.version("RouterOS $it") }).dots(), style = Theme.t.body, color = c.textDim)
         t.uptime?.let { Text("مدة التشغيل: $it", style = Theme.t.caption, color = c.textDim) }
         if (t.interfaces.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
@@ -546,7 +546,7 @@ private val StepLabels = mapOf(
     "fetched" to ("استلام الجهاز لإعدادات الربط" to Lucide.CloudDownload),
     "tunnel" to ("النفق الآمن متصل" to Lucide.Waypoints),
     "api" to ("الجهاز متصل بالنظام" to Lucide.Router),
-    "cards" to ("الكروت جاهزة (Hot Spot وملفات السرعة)" to Lucide.Ticket),
+    "cards" to ("الكروت جاهزة (الهوتسبوت وملفات السرعة)" to Lucide.Ticket),
 )
 
 @Composable
@@ -601,7 +601,7 @@ private fun ConnectProgress(id: Long) {
                 }
             } else {
                 item(key = "command") {
-                    Panel(Lucide.SquareTerminal, "أمر الربط · Terminal جهاز MikroTik") {
+                    Panel(Lucide.SquareTerminal, "أمر الربط · نافذة Terminal في جهاز MikroTik") {
                         val cmd = d.command
                         if (cmd != null) {
                             CodeBox(cmd)

@@ -3,6 +3,7 @@ package com.madixnexus.desktop.ui
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -162,5 +163,67 @@ class LoaderTest {
         assertEquals(2, server.asked.size)
         server.asked[1].complete(PageResult(listOf(3, 4), hasMore = false, total = 4))
         assertEquals(listOf(1, 2, 3, 4), vm.state.value.items)
+    }
+
+    @Test
+    fun aPageOpensOnWhatItLastShowed() {
+        val memory = Memory()
+        val server = Server<String>()
+        fun open(params: Params = emptyMap()) = Loader(params, memory.Slot("page")) { server.read() }
+        assertNull(open().state.value.data)
+        server.asked[0].complete("أ")
+        // تُفتح ثانية: ما عُرض آخر مرة يظهر في الحال بلا مؤشر تحميل، ثم يلحقه الجديد
+        val vm = open()
+        assertEquals(Load("أ", loading = false), vm.state.value)
+        server.asked[1].complete("ب")
+        assertEquals("ب", vm.state.value.data)
+        // لكل معاملات ما يخصها
+        assertNull(open(mapOf("days" to 7)).state.value.data)
+        // تعذّرت القراءة: يبقى ما حُفظ ويُقال إنه لم يتحدث
+        val late = open()
+        server.asked[3].completeExceptionally(IllegalStateException("انقطع"))
+        assertEquals(Load("ب", loading = false, error = "انقطع"), late.state.value)
+        // بعد إجراء أو خروج لا يبقى شيء
+        memory.clear()
+        assertEquals(Load<String>(), open().state.value)
+    }
+
+    @Test
+    fun aListOpensOnItsFirstPage() {
+        val memory = Memory()
+        val rows = Rows(5)
+        fun open() = Pager(emptyMap(), memory.Slot("list")) { page, _ -> rows.page(page) }
+        open().more()
+        rows.pages.clear()
+        rows.total = 1
+        val server = Server<PageResult<Int>>()
+        val vm = Pager(emptyMap(), memory.Slot("list")) { _, _ -> server.read() }
+        vm.state.value.let {
+            assertEquals(listOf(1, 2), it.items)
+            assertEquals("صفحة 1", it.extra)
+            assertFalse(it.initial || it.refreshing)
+        }
+        server.asked[0].complete(PageResult(listOf(1), hasMore = false, total = 1))
+        assertEquals(listOf(1), vm.state.value.items)
+        // المصفّى لا يحلّ محل القائمة كلها
+        vm.filter("state", "x")
+        server.asked[1].complete(PageResult(listOf(9), hasMore = false, total = 1))
+        assertEquals(listOf(1), open().let { rows.pages.clear(); memory.Slot<PageResult<Int>>("list").take(emptyMap())!!.items })
+    }
+
+    @Test
+    fun whatArrivesWhileThePageMovesWaitsForItToSettle() {
+        val pages = MutableStateFlow<List<Int>>(listOf(1, 2))
+        Calm.watch(pages)
+        try {
+            val server = Server<String>()
+            val vm = loader(server)
+            server.asked[0].complete("أ")
+            assertNull(vm.state.value.data)
+            pages.value = listOf(2)
+            assertEquals("أ", vm.state.value.data)
+        } finally {
+            Calm.forget(pages)
+        }
     }
 }

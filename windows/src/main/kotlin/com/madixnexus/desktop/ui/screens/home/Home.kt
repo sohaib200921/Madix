@@ -26,19 +26,17 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -97,6 +95,7 @@ import com.madixnexus.desktop.ui.components.OnHead
 import com.madixnexus.desktop.ui.components.PageSide
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.PulseChart
+import com.madixnexus.desktop.ui.components.Refreshable
 import com.madixnexus.desktop.ui.components.RoundIcon
 import com.madixnexus.desktop.ui.components.Scene
 import com.madixnexus.desktop.ui.components.Scenic
@@ -139,9 +138,9 @@ import com.madixnexus.desktop.ui.theme.Lead
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.Trace
 import com.madixnexus.desktop.ui.theme.modeFor
+import kotlinx.coroutines.delay
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 private val SmallShape = RoundedCornerShape(24.dp)
 
@@ -158,7 +157,6 @@ private fun chartHeight(room: Dp, rows: List<Dp>): Dp {
     return left.coerceIn(116.dp, 196.dp)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen() {
     val app = LocalApp.current
@@ -189,7 +187,7 @@ fun HomeScreen() {
             app.repo.dashAdaptive(on).copy(message = if (on) "رُتّبت اللوحة حسب حالة الشبكة." else "عاد ترتيبك الثابت.")
         }
     }
-    val quick = remember(s.user, s.features, s.quick, c) { quickActions(s, c).take(4) }
+    val quick = remember(s.user, s.features, s.quick, c) { quickActions(s, c) }
     // الرسم يأخذ ما يبقى من أول شاشة، فينتهي آخر صف ظاهر فوق الشريط السفلي ولا يغطي زر + رقماً
     val screen = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
 
@@ -216,12 +214,9 @@ fun HomeScreen() {
     val head = board?.head(c)
     val own = head != null && (LocalPageSurface.current.black || c.skin.mist !== head)
     Backdrop { Scenic(head.takeIf { own }) {
-        val ptr = rememberPullToRefreshState()
         val list = rememberLazyListState()
         val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 12 } }
-        // شريط المنصة يصل بعد اللوحة ويُضاف فوقها: من لم يتحرك بعد يراه
         val banners = platformBannerCount(platform, dismissed)
-        LaunchedEffect(banners > 0) { if (banners > 0 && list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0) list.scrollToItem(0) }
         val under by animateFloatAsState(if (scrolled) 1f else 0f, label = "under")
         val headerHeight = 66.dp
         // في الهاتف البحث سطر تحت الرأس، فيبقى للاسم مكانه بجانب مفتاح الوضع؛ والشاشة العريضة تتسع لها في سطر واحد
@@ -239,17 +234,16 @@ fun HomeScreen() {
         val columns = homeColumns(page)
         val margin = ((page - HomeMaxWidth) / 2 + PageSide).coerceAtLeast(PageSide)
         val onSearch = { nav.navigate(SearchR) }
-        PullToRefreshBox(
-            isRefreshing = load.refreshing,
+        val busy = focus != null && focus.enabled && focus.state in setOf("incident", "busy")
+        StayOnTop(list, listOf(board, columns, load.data == null, load.error == null, banners > 0, busy))
+        Refreshable(
+            refreshing = load.refreshing,
             onRefresh = {
                 loader.refresh()
                 if (details) xLoader.refresh(silent = true)
                 app.platform.refresh(force = true)
             },
-            state = ptr,
-            indicator = {
-                PullToRefreshDefaults.Indicator(state = ptr, isRefreshing = load.refreshing, modifier = Modifier.align(Alignment.TopCenter).padding(top = top + headerHeight), containerColor = c.raised, color = c.primary)
-            },
+            top = top + headerHeight,
         ) {
             CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { LazyColumn(
                 Modifier.fillMaxSize().then(if (sheet != null) Modifier.sheet(sheet, top + headerHeight) else if (flood != null) Modifier.flood(flood, below) else Modifier),
@@ -258,7 +252,6 @@ fun HomeScreen() {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (!wide) item(key = "finder") { OnHead(rich) { Finder(onSearch, focus?.enabled, adapt) } }
-                val busy = focus != null && focus.enabled && focus.state in setOf("incident", "busy")
                 val notices: LazyListScope.() -> Unit = {
                     if (busy) item(key = "focus") {
                         FocusNotice(
@@ -543,7 +536,7 @@ private fun Pulse(d: Dashboard, x: DashDetails?, chart: Dp, onClick: () -> Unit)
             },
             labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) },
             height = chart, key = now,
-        ) { v -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
+        ) { v -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> "$n\u00A0$u" } else Fmt.int(v) }
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -790,6 +783,20 @@ private fun Money(d: Dashboard, currency: String, onReports: (() -> Unit)?, onSa
                 )
             }
         }
+    }
+}
+
+/**
+ * قسم يُضاف فوق أول الصفحة (تصميم آخر يبدأ برأس ملوّن، أو شريط المنصة، أو وصول البيانات) يراه من كان في أولها:
+ * القائمة وحدها تتمسك بالقسم الذي كان أولاً، فتفتح الصفحة نازلة عن رأسها.
+ */
+@Composable
+private fun StayOnTop(list: LazyListState, shape: List<Any?>) {
+    val laid = remember(list) { arrayOf<Any?>(null) }
+    SideEffect {
+        if (laid[0] == shape) return@SideEffect
+        laid[0] = shape
+        if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
     }
 }
 

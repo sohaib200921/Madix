@@ -77,7 +77,7 @@ private fun PowerRow.matches(filter: String): Boolean = when (filter) {
     else -> state == filter
 }
 
-private fun volts(v: Double?): String = v?.let { Fmt.ltr("${Fmt.one(it)} V") } ?: "—"
+private fun volts(v: Double?): String = v?.let { Fmt.measure(Fmt.one(it), "V") } ?: "—"
 private fun degrees(v: Double?): String = v?.let { Fmt.ltr("${Fmt.one(it)}°") } ?: "—"
 
 @Composable
@@ -175,7 +175,7 @@ fun PowerDetailScreen(id: Long) {
                     HistoryChart(
                         Lucide.Zap, "الجهد", c.accent, volts(s.low), volts(s.high), s.labels,
                         pair(ChartSeries("متوسط الجهد", s.avg, c.down), ChartSeries("أدنى جهد", s.min, c.up)), r.warn, r.crit,
-                    ) { "${Fmt.one(it)} V" }
+                    ) { Fmt.measure(Fmt.one(it), "V") }
                 }
             } else item(key = "nochart") { EmptyState(Lucide.ChartLine, "لا توجد قراءات في هذه الفترة") }
             if (s.heatAvg.size > 1) {
@@ -216,7 +216,7 @@ private fun PowerNow(d: PowerDetail) {
     val heat = Status.heat(c, r.heat)
     Glass(Modifier.fillMaxWidth(), tint = if (r.matches("hot") && r.state == "ok") heat.color else st.color) {
         Row(Modifier.height(IntrinsicSize.Min)) {
-            Reading(Lucide.Zap, "الجهد", r.voltage, "V", st.color, st.label, Modifier.weight(1f))
+            Reading(Lucide.Zap, "الجهد", r.voltage, Fmt.unitName("V"), st.color, st.label, Modifier.weight(1f))
             if (r.temperature != null || r.heat != null) {
                 Box(Modifier.padding(horizontal = 14.dp).width(1.dp).fillMaxHeight().background(c.stroke))
                 Reading(Lucide.Thermometer, "الحرارة", r.temperature, "°C", if (r.heat == null) c.warning else heat.color, heat.label.takeIf { r.heat != null }, Modifier.weight(1f))
@@ -315,8 +315,8 @@ private fun PowerLimits(d: PowerDetail, run: Runner, onDismiss: () -> Unit, onSa
     Sheet(if (d.heat == null) "حدود الجهد" else "الحدود", onDismiss) {
         if (d.heat != null) LimitTitle(Lucide.Zap, "الجهد")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Limit(warn, { warn = it }, "حد التحذير", "V", run.err("voltage_warn"), null, Modifier.weight(1f))
-            Limit(crit, { crit = it }, "حد الخطر", "V", run.err("voltage_crit"), null, Modifier.weight(1f))
+            Limit(warn, { warn = it }, "حد التحذير", Fmt.unitName("V"), run.err("voltage_warn"), null, Modifier.weight(1f))
+            Limit(crit, { crit = it }, "حد الخطر", Fmt.unitName("V"), run.err("voltage_crit"), null, Modifier.weight(1f))
         }
         if (d.heat != null) {
             Spacer(Modifier.height(18.dp))

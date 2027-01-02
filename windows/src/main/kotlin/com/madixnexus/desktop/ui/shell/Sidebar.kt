@@ -2,9 +2,7 @@ package com.madixnexus.desktop.ui.shell
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -35,14 +33,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,9 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -79,12 +73,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -109,19 +100,14 @@ import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.brand.brandMark
-import com.madixnexus.desktop.ui.components.BasinRise
-import com.madixnexus.desktop.ui.components.ChipShape
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Glass
 import com.madixnexus.desktop.ui.components.GlassBox
-import com.madixnexus.desktop.ui.components.Initial
 import com.madixnexus.desktop.ui.components.LocalNotice
-import com.madixnexus.desktop.ui.components.LocalOnGlass
 import com.madixnexus.desktop.ui.components.NoticeKind
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.SearchBox
 import com.madixnexus.desktop.ui.components.StatusDot
-import com.madixnexus.desktop.ui.components.barGlass
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.iconPlate
 import com.madixnexus.desktop.ui.components.pressable
@@ -132,7 +118,6 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.nav.RoutersR
 import com.madixnexus.desktop.ui.nav.SessionsR
 import com.madixnexus.desktop.ui.screens.more.moduleBadges
-import com.madixnexus.desktop.ui.screens.settings.LogoutConfirm
 import com.madixnexus.desktop.ui.theme.BadgeRed
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -154,37 +139,21 @@ private val LeafHeight = 40.dp
 /** بداية أيقونة الصفحة داخل قسمها */
 private val LeafStart = RowPad + TileSize + 6.dp
 
-private val BarHeight = 70.dp
-internal val OrbSize = 58.dp
-private val OrbRise = OrbSize / 2 + BasinRise
-private val BarMiddle = 100.dp
-
-/** ما في القائمة من أفعال: فتح صفحة، والحساب، والاختصارات */
-class SidebarActions(val open: (NavItem) -> Unit, val account: () -> Unit, val quick: () -> Unit)
-
-/**
- * القائمة الجانبية الدائمة: لوح زجاج فيه بطاقة الشبكة بأرقامها الحية والبحث وكل الصفحات بأقسامها،
- * وتحته الشريط بقاعه الدائري: زر الاختصارات يطفو فوق وسطه، والحساب والخروج على جانبيه.
- */
+/** القائمة الجانبية الدائمة: لوح زجاج بطول النافذة فيه بطاقة الشبكة بأرقامها الحية والبحث وكل الصفحات بأقسامها */
 @Composable
-fun Sidebar(
-    groups: List<NavGroup>, active: NavItem?, stats: NavStats, actions: SidebarActions, searchFocus: FocusRequester,
-    modifier: Modifier = Modifier, orbOpen: Boolean = false, onOrbPlaced: (Offset) -> Unit = {},
-) {
+fun Sidebar(groups: List<NavGroup>, active: NavItem?, stats: NavStats, searchFocus: FocusRequester, modifier: Modifier = Modifier, onOpen: (NavItem) -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val s by app.session.state.collectAsState()
     val badges = navBadges(stats)
-    val c = Theme.c
     var query by rememberSaveable { mutableStateOf("") }
     val words = remember(query) { searchNorm(query).split(' ').filter { it.isNotEmpty() } }
     val shown = remember(groups, words) { navFilter(groups, words) }
     val scroll = rememberScrollState()
-    var leaving by remember { mutableStateOf(false) }
 
     // فتح صفحة يمسح البحث كي تعود القائمة كاملة
     val go: (NavItem) -> Unit = { m ->
-        actions.open(m)
+        onOpen(m)
         query = ""
     }
     // قسم الصفحة الحالية ينفتح وحده، ويبقى معه ما تركه المستخدم مفتوحاً
@@ -241,11 +210,9 @@ fun Sidebar(
                 }
             }
         }
-        Foot(s, orbOpen, onOrbPlaced, actions.quick, actions.account) { leaving = true }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(7.dp))
         Footer(Modifier.align(Alignment.CenterHorizontally))
     }
-    if (leaving) LogoutConfirm { leaving = false }
 }
 
 /** أفضل نتيجة لـ Enter في بحث القائمة: الاسم المطابق تماماً، ثم ما يبدأ بالبحث، ثم أول نتيجة */
@@ -394,7 +361,6 @@ private fun PageName(m: NavItem, badge: Int, words: List<String>, on: Boolean, m
         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier,
     )
     when {
-        m.badge == "ai" -> Chip("AI", c.primary)
         m.badge == "online" -> if (badge > 0) Text(Fmt.int(badge), style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(horizontal = 6.dp))
         badge <= 0 -> {}
         m.badge == "designs" -> Chip("جديد", c.primary)
@@ -552,99 +518,7 @@ internal fun highlight(text: String, words: List<String>, style: SpanStyle): Ann
     }
 }
 
-// ---------------------------------------------------------------------
-// الشريط أسفل القائمة
-// ---------------------------------------------------------------------
-
-/** شريط زجاجي حُفر في وسطه قاع دائري يطفو فوقه زر الاختصارات، والحساب والخروج على جانبيه */
-@Composable
-private fun Foot(s: Session, orbOpen: Boolean, onOrbPlaced: (Offset) -> Unit, onOrb: () -> Unit, onAccount: () -> Unit, onLeave: () -> Unit) {
-    val name = s.user?.name?.takeIf { it.isNotBlank() } ?: "M"
-    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(OrbRise + BarHeight)) {
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(BarHeight).barGlass(null) { 1f }) {
-            CompositionLocalProvider(LocalOnGlass provides true) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
-                    FootItem(name.substringBefore(' '), "الإعدادات والحساب", Modifier.weight(1f), onAccount) { Initial(name, 30.dp, Modifier.clip(CircleShape)) }
-                    Spacer(Modifier.width(BarMiddle))
-                    FootItem("خروج", "تسجيل الخروج", Modifier.weight(1f), onLeave) { Icon(Lucide.LogOut, null, tint = Theme.c.textDim, modifier = Modifier.size(22.dp)) }
-                }
-            }
-        }
-        // يخرج منه زر العجلة إلى وسط النافذة، فيغيب مكانه ما دامت مفتوحة
-        Orb(orbOpen, onOrb, Modifier.align(Alignment.TopCenter).onGloballyPositioned { onOrbPlaced(it.boundsInRoot().center) }.alpha(if (orbOpen) 0f else 1f))
-    }
-}
-
-@Composable
-private fun FootItem(label: String, says: String, modifier: Modifier, onClick: () -> Unit, icon: @Composable () -> Unit) {
-    val press = remember { MutableInteractionSource() }
-    Column(
-        modifier
-            .fillMaxHeight()
-            .padding(vertical = 6.dp)
-            .sinks(press, scaleTo = 0.94f)
-            .clip(ChipShape)
-            .background(ground(false, press))
-            .semantics { contentDescription = says }
-            .tap(press, onClick = onClick)
-            .padding(horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) { icon() }
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = Theme.t.caption.copy(fontWeight = FontWeight.SemiBold), color = Theme.c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** زر الاختصارات: كرة لامعة بلون التصميم */
-@Composable
-internal fun Orb(open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, side: Dp = OrbSize) {
-    val press = remember { MutableInteractionSource() }
-    val over by press.collectIsHoveredAsState()
-    val turn by animateFloatAsState(if (open) 45f else 0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium), label = "turn")
-    val lift by animateFloatAsState(if (over && !open) 1.05f else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "lift")
-    val ink = Theme.c.skin.orb
-    Box(
-        modifier
-            .size(side)
-            .graphicsLayer { scaleX = lift; scaleY = lift }
-            .sinks(press, scaleTo = 0.93f)
-            .dropShadow(CircleShape) {
-                radius = 22.dp.toPx()
-                spread = -9.dp.toPx()
-                offset = Offset(0f, 14.dp.toPx())
-                color = ink.far
-                alpha = 0.72f
-            }
-            .dropShadow(CircleShape) {
-                radius = 8.dp.toPx()
-                spread = -2.dp.toPx()
-                offset = Offset(0f, 4.dp.toPx())
-                color = ink.near
-                alpha = 0.3f
-            }
-            .drawWithCache {
-                val r = size.minDimension / 2
-                val body = Brush.linearGradient(*ink.body.mapIndexed { i, it -> 0.78f * i / (ink.body.size - 1) to it }.toTypedArray(), start = Offset(size.width * 0.6f, 0f), end = Offset(size.width * 0.4f, size.height))
-                val shine = Brush.radialGradient(0f to ink.shine, 0.62f to ink.shine.copy(alpha = 0f), center = Offset(r, r * 0.12f), radius = r * 1.6f)
-                val rim = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.9f), 0.4f to Color.White.copy(alpha = 0.28f), 0.7f to Color.White.copy(alpha = 0.3f), 1f to ink.rim.copy(alpha = 0.95f))
-                val line = 1.2.dp.toPx()
-                onDrawBehind {
-                    drawCircle(body)
-                    drawCircle(shine)
-                    drawCircle(rim, radius = r - line / 2, style = Stroke(line))
-                }
-            }
-            .clip(CircleShape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(press, null, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(Lucide.Plus, "اختصارات سريعة", tint = ink.plus, modifier = Modifier.size(side * 0.45f).rotate(turn))
-    }
-}
-
-/** تحت الشريط سطر واحد: التوقيع، ورابطا سياسة الخصوصية وشروط الخدمة (يفتحان في المتصفح) */
+/** تحت القائمة سطر واحد: التوقيع، ورابطا سياسة الخصوصية وشروط الخدمة (يفتحان في المتصفح) */
 @Composable
 private fun Footer(modifier: Modifier = Modifier) {
     val c = Theme.c

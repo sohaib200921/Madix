@@ -7,13 +7,14 @@ import com.madixnexus.desktop.core.os.Prefs
 import org.jetbrains.skiko.GraphicsApi
 
 /**
- * ثقل الرسم على هذا الجهاز. الزجاج يُرسم بكرت الشاشة؛ وجهاز بلا كرت صالح يرسمه المعالج، فتثقل كل حركة.
- * [light]: الشكل نفسه بلا ما يُحسب من جديد في كل صورة: لا تمويه حياً، ولا انثناء عند الحواف، ولا نبض لا ينتهي.
+ * ثقل الرسم على هذا الجهاز. النافذة تُرسم كلها مع كل حركة، فما يُحسب من جديد في كل صورة يُثقلها.
+ * [still]: أسطح الزجاج وتمويه ما خلف النوافذ صور محفوظة تُنسخ كما هي، والشكل نفسه. هذا هو الأصل.
+ * [light]: جهاز لا يلحق بالحركة، بلا كرت شاشة صالح أو بطيء: لا نبض لا ينتهي فوق ذلك، ولا شاشة إقلاع متحركة.
  */
 object Effects {
     enum class Choice(val label: String) { Auto("تلقائي"), Full("كاملة"), Light("خفيفة") }
 
-    /** وسيط ما بين صورتين في شاشة الإقلاع، بالملّي ثانية: ما فوقه جهاز لا يلحق بالحركة */
+    /** وسيط ما بين صورتين وقت الحركة، بالملّي ثانية: ما فوقه جهاز لا يلحق بها */
     private const val SLOW = 50f
     private const val KEY = "effects"
     private const val LATE = "slow"
@@ -27,6 +28,9 @@ object Effects {
     /** كرت الشاشة موجود ولا يلحق */
     private var slow by mutableStateOf(false)
     private var prefs: Prefs? = null
+
+    /** الزجاج المحسوب حياً لمن طلبه بنفسه */
+    val still: Boolean get() = choice != Choice.Full
 
     val light: Boolean
         get() = when (choice) {

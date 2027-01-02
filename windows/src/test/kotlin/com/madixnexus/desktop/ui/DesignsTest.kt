@@ -1,7 +1,5 @@
 package com.madixnexus.desktop.ui
 
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.TestContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,15 +15,18 @@ import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.navigation.compose.rememberNavController
 import com.madixnexus.desktop.AppContainer
+import com.madixnexus.desktop.TestContext
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.ThemeMode
+import com.madixnexus.desktop.data.AppDesigns
+import com.madixnexus.desktop.data.Info
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.UserInfo
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -38,12 +39,16 @@ import com.madixnexus.desktop.ui.screens.designs.TrialPill
 import com.madixnexus.desktop.ui.theme.Designs
 import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.Trial
+import com.madixnexus.desktop.ui.theme.dayDesign
+import com.madixnexus.desktop.ui.theme.houseDesign
 import com.madixnexus.desktop.ui.theme.modeWith
 import com.madixnexus.desktop.ui.theme.newDesigns
 import com.madixnexus.desktop.ui.theme.nightDesign
+import com.madixnexus.desktop.ui.theme.ownDesign
 import com.madixnexus.desktop.ui.theme.shownMode
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -62,6 +67,7 @@ class DesignsTest {
             app.session.signIn("http://127.0.0.1:9", "net", "t", UserInfo(isOwner = true), NetworkInfo(name = "شبكة"), "owner")
             app.session.setTheme(ThemeMode.Light)
             app.session.setDesigns("ice", null)
+            app.session.setDesignHouse("")
             app.session.current.designFav.forEach { app.session.setDesignFav(it, false) }
         }
     }
@@ -192,6 +198,64 @@ class DesignsTest {
         assertNull(app.session.current.designNight)
         // تصميم حُذف من التطبيق: يعود إلى الأصلي
         assertEquals(Designs.Ice, Designs.of("قديم"))
+    }
+
+    private fun Session.looks() = dayDesign.key to nightDesign.key
+
+    /** من لم يختر يتبع ما اختاره المسؤول، ومن اختار يبقى على اختياره */
+    @Test
+    fun theHouseDesignIsForThoseWhoDidNotChoose() {
+        assertEquals("ice" to "ice", Session().looks())
+        val house = Session(designHouse = "ruby")
+        assertEquals("ruby" to "ruby", house.looks())
+        assertFalse(house.ownDesign)
+        assertEquals("teal" to "teal", house.copy(design = "teal").looks())
+        assertEquals("ruby" to "teal", house.copy(designNight = "teal").looks())
+        // تصميم أحدث من هذا الإصدار
+        assertEquals("ice" to "ice", Session(designHouse = "غد").looks())
+        assertNull(Session().houseDesign)
+    }
+
+    @Test
+    @Window(700, 1500)
+    fun theHouseDesignChangesTheAppWhileItIsOpen() {
+        val app = container()
+        runBlocking { app.session.setDesigns("", null) }
+        show(app)
+        compose.runOnUiThread { app.auth.onInfo(Info(designs = AppDesigns("teal"))) }
+        until { app.session.current.dayDesign.key == "teal" }
+        // محفوظ: يُفتح به التطبيق بلا انتظار الخادم
+        assertEquals("teal", SessionStore(context, PlainVault()).let { runBlocking { it.load() }; it.current.dayDesign.key })
+        // اختار بنفسه: تغيير المسؤول لا يمسّه
+        pick("الياقوتي")
+        compose.onNodeWithText("اعتماد").performClick()
+        until { app.session.current.design == "ruby" }
+        compose.runOnUiThread { app.auth.onInfo(Info(designs = AppDesigns("mint"))) }
+        until { app.session.current.designHouse == "mint" }
+        assertEquals("ruby", app.session.current.dayDesign.key)
+        // يعود إلى الافتراضي، ثم يتراجع
+        compose.onNodeWithText("العودة إلى التصميم الافتراضي").performScrollTo().performClick()
+        until { app.session.current.dayDesign.key == "mint" && !app.session.current.ownDesign }
+        compose.waitForIdle()
+        compose.onNodeWithText("العودة إلى التصميم الافتراضي").assertDoesNotExist()
+        compose.onNodeWithText("تراجع").performClick()
+        until { app.session.current.design == "ruby" }
+        // خادم أقدم لا يحدد تصميماً: تعود الافتراضية إلى الأصل
+        runBlocking { app.session.setDesigns("", null) }
+        compose.runOnUiThread { app.auth.onInfo(Info()) }
+        until { app.session.current.dayDesign.key == "ice" }
+    }
+
+    /** اختيار تصميم للوضع الداكن وحده لا يثبّت الفاتح على ما كان افتراضياً */
+    @Test
+    fun choosingForNightKeepsTheDayFollowing() {
+        val app = container()
+        runBlocking { app.session.setDesigns("", null); app.session.setDesignHouse("ruby") }
+        show(app)
+        compose.runOnUiThread { val _ = app.looks.adopt(Designs.Teal, day = false) }
+        until { app.session.current.looks() == ("ruby" to "teal") }
+        runBlocking { app.session.setDesignHouse("mint") }
+        assertEquals("mint" to "teal", app.session.current.looks())
     }
 
     @Test

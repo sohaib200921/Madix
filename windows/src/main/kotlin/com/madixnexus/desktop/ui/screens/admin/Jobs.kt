@@ -46,8 +46,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.madixnexus.desktop.core.Fmt
-import com.madixnexus.desktop.core.os.KeepAwake
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.KeepAwake
 import com.madixnexus.desktop.data.Job
 import com.madixnexus.desktop.data.JobState
 import com.madixnexus.desktop.ui.LocalApp
@@ -85,14 +85,14 @@ private val JobTypes: Map<String, Pair<ImageVector, String>> = mapOf(
     "push_cards" to (Lucide.CloudUpload to "رفع كروت إلى MikroTik"),
     "remove_cards" to (Lucide.Trash2 to "حذف كروت من MikroTik"),
     "sync_cards" to (Lucide.RefreshCw to "تحديث كروت على MikroTik"),
-    "import_router_users" to (Lucide.Download to "استيراد مستخدمي Hot Spot"),
-    "import_ppp_secrets" to (Lucide.Download to "استيراد مشتركي PPP"),
+    "import_router_users" to (Lucide.Download to "استيراد مستخدمي الهوتسبوت"),
+    "import_ppp_secrets" to (Lucide.Download to "استيراد مشتركي PPPoE"),
     "provision_subs" to (Lucide.Users to "تطبيق مشتركين على MikroTik"),
-    "deploy_sdk" to (Lucide.FileCode2 to "نشر ملفات ربط Hot Spot"),
+    "deploy_sdk" to (Lucide.FileCode2 to "نشر ملفات ربط الهوتسبوت"),
     "profile_sync" to (Lucide.Gauge to "مزامنة ملفات السرعة"),
     "cookie_sync" to (Lucide.Cookie to "تطبيق الكوكيز"),
-    "page_deploy" to (Lucide.LayoutTemplate to "نشر صفحة Hot Spot"),
-    "page_restore" to (Lucide.Undo2 to "استرجاع صفحة Hot Spot"),
+    "page_deploy" to (Lucide.LayoutTemplate to "نشر صفحة الهوتسبوت"),
+    "page_restore" to (Lucide.Undo2 to "استرجاع صفحة الهوتسبوت"),
 )
 
 // ---------------------------------------------------------------------

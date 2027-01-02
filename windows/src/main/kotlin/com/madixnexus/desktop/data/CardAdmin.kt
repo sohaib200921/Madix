@@ -1,5 +1,6 @@
 package com.madixnexus.desktop.data
 
+import com.madixnexus.desktop.core.Prose
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -233,7 +234,7 @@ data class ShortenerData(
 data class SettingField(
     val key: String = "",
     val name: String = "",
-    val label: String = "",
+    val label: Prose = "",
     val type: String = "text",
     val value: String = "",
     val choices: List<KeyLabel> = emptyList(),
@@ -257,7 +258,7 @@ data class SettingField(
 @Serializable
 data class ModuleSettings(
     val module: String = "",
-    val title: String = "",
+    val title: Prose = "",
     val fields: List<SettingField> = emptyList(),
     val notice: SettingNotice? = null,
     val sections: List<SettingsSection> = emptyList(),

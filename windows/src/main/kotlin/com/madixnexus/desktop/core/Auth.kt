@@ -7,15 +7,16 @@ import com.madixnexus.desktop.core.store.BioRecord
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.ActionResult
+import com.madixnexus.desktop.data.Info
 import com.madixnexus.desktop.data.LoginResult
 import com.madixnexus.desktop.data.NetworkChoice
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.Repo
 import com.madixnexus.desktop.data.UserInfo
-import javax.crypto.Cipher
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.JsonObject
+import javax.crypto.Cipher
 
 sealed interface LoginOutcome {
     data object Success : LoginOutcome
@@ -30,6 +31,9 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     /** يمنع ظهور نافذة البصمة تلقائياً بعد خروج المستخدم بنفسه */
     var manualLogout = false
         private set
+
+    /** ما أخبر به الخادم عن نفسه، قبل الدخول وبعده */
+    var onInfo: (Info) -> Unit = {}
 
     private val deviceName: String
         get() = Os.deviceName.ifBlank { "Windows" }
@@ -76,12 +80,15 @@ class AuthManager(private val session: SessionStore, private val repo: Repo, pri
     ) {
         val info = runCatching { repo.info(Endpoint(server, tenant, token)) }.getOrNull()
         session.signIn(server, tenant, token, user, network, username, remember, info)
-        if (info == null) refreshFeatures()
+        if (info == null) refreshFeatures() else onInfo(info)
     }
 
     suspend fun refreshFeatures() {
-        runCatching { repo.info() }.onSuccess { session.updateFeatures(it.api, it.features.toSet()) }
+        runCatching { repo.info() }.onSuccess { session.updateFeatures(it.api, it.features.toSet()); onInfo(it) }
     }
+
+    /** قبل الدخول: ما تعرضه المنصة لشاشة الدخول. null إن تعذّر الوصول إليها */
+    suspend fun greeting(server: String): Info? = runCatching { repo.info(Endpoint(server, null, null), root = true) }.getOrNull()?.also(onInfo)
 
     suspend fun refreshIdentity() {
         runCatching { repo.me() }.onSuccess { session.updateIdentity(it.user, it.network) }

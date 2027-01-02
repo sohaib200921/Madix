@@ -99,9 +99,9 @@ import kotlinx.coroutines.coroutineScope
 // جودة الروابط: الروابط اللاسلكية بين الأبراج بإشارتها وزمن الاستجابة والفقد، كما في الموقع.
 // ---------------------------------------------------------------------
 
-private fun dbm(v: Number?): String = if (v == null) "—" else Fmt.ltr("${v.toInt()} dBm")
+private fun dbm(v: Number?): String = if (v == null) "—" else Fmt.measure(v.toInt().toString(), "dBm")
 
-private fun ms(v: Double?): String = if (v == null) "—" else Fmt.ltr(trimNum(v) + " ms")
+private fun ms(v: Double?): String = if (v == null) "—" else Fmt.measure(trimNum(v), "ms")
 
 private fun pct(v: Double?): String = if (v == null) "—" else Fmt.ltr(trimNum(v) + "%")
 
@@ -198,7 +198,7 @@ private fun LinkCard(l: LinkRow, modifier: Modifier, onClick: () -> Unit) {
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Reading("الإشارة", dbm(l.signal), Modifier.weight(1f), if (weakSignal) c.danger else c.text)
-            Reading("ping", ms(l.rtt), Modifier.weight(1f), if (slowPing) c.danger else c.text)
+            Reading("الاستجابة", ms(l.rtt), Modifier.weight(1f), if (slowPing) c.danger else c.text)
             Reading("الفقد", pct(l.loss), Modifier.weight(1f), if (lossy) c.danger else c.text)
         }
         val spark = l.spark?.values?.filterNotNull().orEmpty()
@@ -227,7 +227,7 @@ private fun Reading(label: String, value: String, modifier: Modifier, color: Col
 }
 
 @Composable
-private fun UnitText(text: String) = Text(Fmt.ltr(text), style = Theme.t.caption, color = Theme.c.textFaint, maxLines = 1)
+private fun UnitText(text: String) = Text(Fmt.unit(Fmt.unitName(text)), style = Theme.t.caption, color = Theme.c.textFaint, maxLines = 1)
 
 @Composable
 private fun LinksSettingsSheet(d: LinksList, manage: Boolean, onDismiss: () -> Unit, onSaved: () -> Unit) {
@@ -246,7 +246,7 @@ private fun LinksSettingsSheet(d: LinksList, manage: Boolean, onDismiss: () -> U
     Sheet("الحدود والتنبيه", onDismiss = onDismiss) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Field(signal, { signal = it.take(5) }, "أضعف إشارة", Modifier.weight(1f), ltr = true, trailing = { UnitText("dBm") }, enabled = manage, error = run.err("signal_min"))
-            Field(ping, { ping = it.take(5) }, "أعلى ping", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, enabled = manage, error = run.err("ping_max"))
+            Field(ping, { ping = it.take(5) }, "أعلى زمن استجابة", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, enabled = manage, error = run.err("ping_max"))
             Field(loss, { loss = it.take(3) }, "أعلى فقد", Modifier.weight(1f), ltr = true, trailing = { UnitText("%") }, enabled = manage, error = run.err("loss_max"))
         }
         Spacer(Modifier.height(12.dp))
@@ -369,7 +369,7 @@ private fun LinkStats(d: LinkDetail, columns: Int) {
                 foot = if (d.wireless) "الحد ${dbm(lim.signal)}" else "لا تُقرأ",
             )
         },
-        { m -> StatTile(Lucide.Activity, "ping", ms(l.rtt), c.primary, m, foot = "الحد ${ms(lim.ping)}") },
+        { m -> StatTile(Lucide.Activity, "زمن الاستجابة", ms(l.rtt), c.primary, m, foot = "الحد ${ms(lim.ping)}") },
         { m -> StatTile(Lucide.Gauge, "الفقد", pct(l.loss), c.warning, m, foot = "الحد ${pct(lim.loss)}") },
     )
     TileRows(tiles, columns)
@@ -400,15 +400,15 @@ private fun LinkQualityPanel(d: LinkDetail, range: String, onRange: (String) -> 
                 Spacer(Modifier.height(18.dp))
             }
             if (l.address.isNotBlank()) {
-                Text("ping والفقد", style = Theme.t.label, color = c.textDim)
+                Text("زمن الاستجابة والفقد", style = Theme.t.label, color = c.textDim)
                 Spacer(Modifier.height(8.dp))
                 SeriesChart(
                     listOfNotNull(
-                        ChartSeries("ping", s.rtt, c.info),
+                        ChartSeries("زمن الاستجابة", s.rtt, c.info),
                         ChartSeries("الفقد", s.loss, c.warning, bars = true, right = true),
-                        lim.ping?.let { v -> ChartSeries("حد ping", s.labels.map { v }, c.danger, limit = true) },
+                        lim.ping?.let { v -> ChartSeries("حد الاستجابة", s.labels.map { v }, c.danger, limit = true) },
                     ),
-                    s.labels, format = { trimNum(it) + " ms" }, formatRight = { trimNum(it) + "%" }, height = 170.dp,
+                    s.labels, format = { Fmt.measure(trimNum(it), "ms") }, formatRight = { trimNum(it) + "%" }, height = 170.dp,
                 )
             }
         }
@@ -416,8 +416,8 @@ private fun LinkQualityPanel(d: LinkDetail, range: String, onRange: (String) -> 
         val st = s.stats
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (d.wireless) LinkFact("أضعف إشارة", dbm(st.signalMin))
-            LinkFact("متوسط ping", ms(st.rttAvg))
-            LinkFact("أعلى ping", ms(st.rttMax))
+            LinkFact("متوسط الاستجابة", ms(st.rttAvg))
+            LinkFact("أعلى استجابة", ms(st.rttMax))
             LinkFact("متوسط الفقد", pct(st.lossAvg))
             LinkFact("وقت الجودة الجيدة", pct(st.goodPct))
         }
@@ -454,11 +454,11 @@ private fun LinkHistoryPanel(d: LinkDetail) {
             add("الوقت" to 1.5f)
             if (d.wireless) {
                 add("الإشارة" to 1f)
-                add("SNR" to 0.8f)
-                add("CCQ" to 0.8f)
+                add("نقاء الإشارة" to 0.8f)
+                add("جودة النقل" to 0.8f)
             }
-            add("ping" to 0.9f)
-            add("أعلى ping" to 0.9f)
+            add("الاستجابة" to 0.9f)
+            add("أعلى استجابة" to 0.9f)
             add("الفقد" to 0.8f)
         }
         Row(Modifier.padding(bottom = 6.dp)) {
@@ -496,11 +496,11 @@ private fun LinkHistoryPanel(d: LinkDetail) {
     }
 }
 
-/** سجل القراءات على الهاتف: الوقت والإشارة وping والفقد، وتفاصيلها بخط أصغر تحتها */
+/** سجل القراءات على الهاتف: الوقت والإشارة وزمن الاستجابة والفقد، وتفاصيلها بخط أصغر تحتها */
 @Composable
 private fun LinkHistoryPhone(d: LinkDetail) {
     val c = Theme.c
-    val heads = listOfNotNull("الوقت", if (d.wireless) "الإشارة" else null, "ping", "الفقد")
+    val heads = listOfNotNull("الوقت", if (d.wireless) "الإشارة" else null, "الاستجابة", "الفقد")
     val weight = { k: Int -> if (k == heads.lastIndex) 0.7f else 1f }
     Row(Modifier.padding(bottom = 6.dp)) {
         heads.forEachIndexed { k, label -> Text(label, style = Theme.t.caption, color = c.textFaint, modifier = Modifier.weight(weight(k)), maxLines = 1) }
@@ -543,7 +543,7 @@ private fun LinkInfoPanel(d: LinkDetail, onSite: (Long) -> Unit, onRouter: () ->
         if (d.wireless) {
             InfoRow("الواجهة", l.iface?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) })
             InfoRow("MAC", l.remoteMac?.takeIf { it.isNotBlank() }, mono = true)
-            InfoRow("السرعة", l.rate?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it) })
+            InfoRow("السرعة", l.rate?.takeIf { it.isNotBlank() }?.let { Fmt.airRate(it) })
         }
         InfoRow("حدود خاصة", if (l.signalMin != null || l.pingMax != null || l.lossMax != null) "نعم" else "الحدود العامة")
     }
@@ -735,7 +735,7 @@ fun LinkFormScreen(id: Long?) {
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Field(vm.address, { vm.address = it.take(64) }, "عنوان الطرف الآخر (ping)", icon = Lucide.Crosshair, ltr = true, error = run.err("address"))
+                    Field(vm.address, { vm.address = it.take(64) }, "عنوان الطرف الآخر", icon = Lucide.Crosshair, ltr = true, error = run.err("address"))
                     Spacer(Modifier.height(12.dp))
                     Field(vm.iface, { vm.iface = it.take(64) }, "الواجهة اللاسلكية", icon = Lucide.Wifi, ltr = true, error = run.err("interface"))
                     Spacer(Modifier.height(12.dp))
@@ -753,7 +753,7 @@ fun LinkFormScreen(id: Long?) {
                             placeholder = g.signalMin.toString(),
                         )
                         Field(
-                            vm.ping, { vm.ping = it.take(5) }, "أعلى ping", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, error = run.err("ping_max"),
+                            vm.ping, { vm.ping = it.take(5) }, "أعلى زمن استجابة", Modifier.weight(1f), ltr = true, trailing = { UnitText("ms") }, error = run.err("ping_max"),
                             placeholder = Fmt.plain(g.pingMax),
                         )
                         Field(

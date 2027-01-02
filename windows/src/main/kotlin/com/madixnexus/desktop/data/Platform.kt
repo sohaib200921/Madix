@@ -176,7 +176,7 @@ data class PlatformPlan(
     val price: Double = 0.0,
     val months: Int = 1,
     @SerialName("months_label") val monthsLabel: String = "",
-    val lines: List<String> = emptyList(),
+    val lines: List<Prose> = emptyList(),
     val featured: Boolean = false,
     val current: Boolean = false,
 )

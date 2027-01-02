@@ -719,7 +719,7 @@ internal fun LinkSheet(scene: Scene, from: Mark?, types: List<KeyLabel>, run: Ru
         ChoiceRow("النوع", types, type, KeyLabel::label, { type = it })
         Spacer(Modifier.height(12.dp))
         FieldPair(
-            { Field(capacity, { capacity = it.take(40) }, "السعة", it, icon = Lucide.Gauge, ltr = true, placeholder = "300 Mbps") },
+            { Field(capacity, { capacity = it.take(40) }, "السعة", it, icon = Lucide.Gauge, ltr = true, placeholder = Fmt.measure("300", "Mbps")) },
             { Field(label, { label = it.take(120) }, "الوصف", it, icon = Lucide.FileText) },
         )
         Spacer(Modifier.height(16.dp))

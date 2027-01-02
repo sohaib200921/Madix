@@ -1,9 +1,8 @@
 package com.madixnexus.desktop.ui
 
-import com.madixnexus.desktop.TestContext
-import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.AppContainer
 import com.madixnexus.desktop.LocalServer
+import com.madixnexus.desktop.TestContext
 import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.data.FullReport
@@ -15,6 +14,7 @@ import com.madixnexus.desktop.data.ReportDataset
 import com.madixnexus.desktop.data.ReportNote
 import com.madixnexus.desktop.data.ReportStat
 import com.madixnexus.desktop.data.ReportTable
+import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.ui.screens.ops.ChartScale
 import com.madixnexus.desktop.ui.screens.ops.ReportDoc
 import com.madixnexus.desktop.ui.screens.ops.axisValue
@@ -128,15 +128,15 @@ class ReportPdfTest {
     fun chartAxisIsWrittenInRoundNumbers() {
         fun axis(format: String, vararg v: Double) = ChartScale(v.toList(), emptyList(), format == "bytes").let { s -> s.ticks.map { axisValue(format, it, s.hi) } }
         assertEquals(listOf("0", "2,000", "4,000", "6,000", "8,000"), axis("money", 6448.25, 1977.75))
-        assertEquals(listOf("0", "2.5K", "5K", "7.5K", "10K"), axis("money", 9999.0))
-        assertEquals(listOf("0", "500K", "1M", "1.5M"), axis("money", 1_400_000.0))
+        assertEquals(listOf("0", "2.5 ألف", "5 ألف", "7.5 ألف", "10 ألف"), axis("money", 9999.0).map(Share::plain))
+        assertEquals(listOf("0", "500 ألف", "1 مليون", "1.5 مليون"), axis("money", 1_400_000.0).map(Share::plain))
         // أعداد صحيحة قليلة: لا أنصاف على المحور
         assertEquals(listOf("0", "1", "2"), axis("num", 2.0, 1.0))
         assertEquals(listOf("0"), axis("num", 0.0, 0.0))
         // الأحجام مستديرة بوحدتها
         val gb = 1024.0 * 1024 * 1024
-        assertEquals(listOf("0 B", "5 GB", "10 GB", "15 GB", "20 GB"), axis("bytes", 18.6 * gb).map(Share::plain))
-        assertEquals(listOf("0 B", "256 GB", "512 GB", "768 GB", "1 TB"), axis("bytes", 1000 * gb).map(Share::plain))
+        assertEquals(listOf("0 بايت", "5 غيغابايت", "10 غيغابايت", "15 غيغابايت", "20 غيغابايت"), axis("bytes", 18.6 * gb).map(Share::plain))
+        assertEquals(listOf("0 بايت", "256 غيغابايت", "512 غيغابايت", "768 غيغابايت", "1 تيرابايت"), axis("bytes", 1000 * gb).map(Share::plain))
     }
 
     @Test

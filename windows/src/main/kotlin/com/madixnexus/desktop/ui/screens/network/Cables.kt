@@ -309,7 +309,7 @@ internal fun PortsPanel(load: Load<CablePorts>, onReload: () -> Unit, onOpen: (C
         when {
             d == null && load.error != null -> Banner(Lucide.TriangleAlert, load.error.orEmpty(), c.danger)
             d == null -> PortSkeletons()
-            d.ports.isEmpty() -> EmptyState(Lucide.EthernetPort, "لا توجد منافذ Ethernet على هذا الجهاز")
+            d.ports.isEmpty() -> EmptyState(Lucide.EthernetPort, "لا توجد منافذ سلكية على هذا الجهاز")
             else -> PortGrid(d.ports.distinctBy { it.name }, onOpen)
         }
         if (d != null && load.error != null) {
@@ -375,7 +375,7 @@ private fun PortTile(p: CablePort, modifier: Modifier, onClick: () -> Unit) {
         }
         if (p.wan || p.sfp) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (p.wan) Tag("WAN", c.info)
+                if (p.wan) Tag("الإنترنت", c.info)
                 if (p.sfp) Tag("SFP", c.violet)
             }
         }
@@ -813,7 +813,7 @@ private fun peerRows(p: CablePeer?): List<Pair<String, String>> {
     if (p == null || p.kind == "many") return emptyList()
     return buildList {
         p.system?.let { add("جهاز في النظام" to it.name) }
-        if (p.identity.isNotBlank() && p.identity != p.name) add("اسم الجهاز (identity)" to p.identity)
+        if (p.identity.isNotBlank() && p.identity != p.name) add("اسم الجهاز" to p.identity)
         if (p.model.isNotBlank()) add("الطراز" to p.model)
         listOf(p.platform, p.version).filter { it.isNotBlank() }.joinToString(" ").takeIf { it.isNotBlank() }?.let { add("النظام" to it) }
         if (p.remotePort.isNotBlank()) add("منفذه" to p.remotePort)
@@ -1135,7 +1135,7 @@ private fun DeepBlocked(o: DeepOffer) {
 @Composable
 private fun KvRows(rows: List<Pair<String, String>>) {
     rows.forEachIndexed { i, (k, v) ->
-        InfoRow(k, if (isArabic(v)) v else Fmt.ltr(Fmt.device(v)))
+        InfoRow(k, if (isArabic(v)) Fmt.prose(v) else Fmt.ltr(Fmt.device(v)))
         if (i < rows.lastIndex) Hairline()
     }
 }

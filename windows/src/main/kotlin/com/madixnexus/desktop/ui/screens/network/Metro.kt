@@ -409,7 +409,7 @@ private const val Missing = "لا توجد بيانات"
 
 private fun fmt(v: Number?): String = if (v == null) Missing else Fmt.ltr(MetroModel.number(v.toDouble()))
 
-private fun unit(v: Double?, suffix: String): String = if (v == null) Missing else Fmt.ltr("${MetroModel.number(v)} $suffix")
+private fun unit(v: Double?, suffix: String): String = if (v == null) Missing else Fmt.measure(MetroModel.number(v), suffix)
 
 /** أوقات بتوقيت الخادم */
 private class ServerClock(zone: String) {
@@ -1143,7 +1143,7 @@ private fun ProfilePanel(vm: MetroVm, d: MetroWindow, n: MetroNode) {
                 if (f.primary != 0L) Picker("التغذية الاحتياطية", choices, f.backup, name, { vm.form = f.copy(backup = it) })
             }
             Field(
-                f.capacity, { vm.form = f.copy(capacity = amountInput(it)) }, "سعة التنزيل الفعلية (Mbps)",
+                f.capacity, { vm.form = f.copy(capacity = amountInput(it)) }, "سعة التنزيل الفعلية (ميغابت)",
                 keyboard = KeyboardType.Decimal, ltr = true,
             )
             vm.saveError?.let { Text(it, style = Theme.t.caption, color = c.danger) }
@@ -1210,12 +1210,12 @@ private fun Expansion(vm: MetroVm, cap: MetroCapacity, sim: Simulation?) {
                 val form: @Composable (Modifier) -> Unit = { m ->
                     Column(m, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NumberInput(vm.cap, { vm.cap = it }, "السعة (Mbps)", MetroModel.input(vm.cap, 0.01, 100_000_000.0) == null, Modifier.weight(1f))
-                            NumberInput(vm.peak, { vm.peak = it }, "الذروة (Mbps)", MetroModel.input(vm.peak, 0.0, 100_000_000.0) == null, Modifier.weight(1f))
+                            NumberInput(vm.cap, { vm.cap = it }, "السعة (ميغابت)", MetroModel.input(vm.cap, 0.01, 100_000_000.0) == null, Modifier.weight(1f))
+                            NumberInput(vm.peak, { vm.peak = it }, "الذروة (ميغابت)", MetroModel.input(vm.peak, 0.0, 100_000_000.0) == null, Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             NumberInput(vm.limit, { vm.limit = it }, "حد التخطيط (%)", MetroModel.input(vm.limit, 1.0, 100.0, true) == null, Modifier.weight(1f))
-                            NumberInput(vm.demand, { vm.demand = it }, "الطلب لكل اشتراك (Mbps)", MetroModel.input(vm.demand, 0.01, 100_000.0) == null, Modifier.weight(1f))
+                            NumberInput(vm.demand, { vm.demand = it }, "الطلب لكل اشتراك (ميغابت)", MetroModel.input(vm.demand, 0.01, 100_000.0) == null, Modifier.weight(1f))
                         }
                     }
                 }

@@ -192,7 +192,7 @@ private fun BillStats(d: BillsList, currency: String) {
     TileRows(tiles, columns)
 }
 
-private val BillCols = listOf("الاسم" to 1.5f, "الفئة" to 1.55f, "المبلغ" to 0.85f, "الدفع" to 1.05f, "هذا الشهر" to 1.05f, "العقد" to 0.9f)
+private val BillCols = listOf("الاسم" to 1.5f, "الفئة" to 1.35f, "المبلغ" to 0.85f, "الدفع" to 1.05f, "هذا الشهر" to 1.25f, "العقد" to 0.9f)
 
 @Composable
 private fun BillsPanel(

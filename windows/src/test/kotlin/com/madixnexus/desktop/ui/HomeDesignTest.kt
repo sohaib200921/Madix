@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui
 
-import com.madixnexus.desktop.TestContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import com.madixnexus.desktop.AppContainer
+import com.madixnexus.desktop.TestContext
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.ThemeMode
@@ -190,6 +190,41 @@ class HomeDesignTest : HomeStage() {
         // الإعلان بعد أرقام الرأس، والمتوقف بعده
         assertTrue(top("الكروت") < top("إعلان وصل قبل الأرقام"))
         assertTrue(top("إعلان وصل قبل الأرقام") < top("أجهزة MikroTik"))
+    }
+
+    /** تصميم يبدأ برأس ملوّن يضيف أقساماً فوق الأعمدة: من كان في أول الصفحة يبقى فيه، قبل البيانات وبعدها، بإعلان وبلا إعلان */
+    @Test
+    @Window(1150, 800)
+    fun anotherDesignKeepsThePageAtItsTop() = switches(banner = false, before = false)
+
+    @Test
+    @Window(1150, 800)
+    fun anotherDesignKeepsThePageWithItsNoticeAtItsTop() = switches(banner = true, before = false)
+
+    @Test
+    @Window(1150, 800)
+    fun anotherDesignBeforeTheNumbersKeepsThePageAtItsTop() = switches(banner = false, before = true)
+
+    @Test
+    @Window(1150, 800)
+    fun anotherDesignBeforeTheNumbersKeepsTheNoticeAtItsTop() = switches(banner = true, before = true)
+
+    private fun switches(banner: Boolean, before: Boolean) {
+        announced = banner
+        show(Designs.Ice)
+        if (banner) await("إعلان وصل قبل الأرقام")
+        if (before) {
+            design = Designs.Ruby
+            compose.waitForIdle()
+        }
+        dashboard.countDown()
+        await("المتصلون الآن")
+        (if (before) listOf(Designs.Ruby) else listOf(Designs.Ice, Designs.Ruby, Designs.Ice, Designs.Violet, Designs.Teal, Designs.Fuchsia, Designs.Ivory)).forEach { d ->
+            design = d
+            compose.waitForIdle()
+            val at = top("المتصلون الآن")
+            assertTrue("${d.key} $at", at in 60.dp..(if (banner) 230.dp else 140.dp))
+        }
     }
 
     /** الأجهزة: الأكثر متصلين أولاً، والمتوقف آخرها، ولا يُطلب يوم جهاز متوقف */
@@ -447,7 +482,7 @@ class HomeDesignTest : HomeStage() {
             // والرقم في الشريط أو المربعات اسمه «السرعة» أيضاً، وهو تحت خيارات الرسم
             compose.onAllNodesWithText("السرعة", useUnmergedTree = true)[0].performClick()
             compose.waitForIdle()
-            assertTrue(d.key, has("السرعة الآن") && has("503") && has(Fmt.ltr("438 Mbps")) && has(Fmt.ltr("65 Mbps")) && !has("المتصلون الآن"))
+            assertTrue(d.key, has("السرعة الآن") && has("503") && has("438\u00A0ميغابت") && has("65\u00A0ميغابت") && !has("المتصلون الآن"))
             assertEquals(d.key, tall.value, compose.onNode(hasText("السرعة الآن") and hasClickAction()).getBoundsInRoot().let { it.bottom - it.top }.value, 1f)
             compose.onAllNodesWithText("24 ساعة", useUnmergedTree = true)[0].performClick()
             compose.waitForIdle()

@@ -72,7 +72,7 @@ fun BoxScope.TrialPill(shown: Boolean) {
     var yes by remember { mutableStateOf<Offset?>(null) }
     var no by remember { mutableStateOf<Offset?>(null) }
     AnimatedVisibility(
-        shown && trial != null && !app.looks.covered, Modifier.align(Alignment.BottomCenter).padding(bottom = Rest).offset { IntOffset(0, y.roundToInt()) },
+        shown && trial != null, Modifier.align(Alignment.BottomCenter).padding(bottom = Rest).offset { IntOffset(0, y.roundToInt()) },
         enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut() + scaleOut(targetScale = 0.9f),
     ) {
         if (now == null) return@AnimatedVisibility

@@ -30,12 +30,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.PdfCanvas
 import com.madixnexus.desktop.core.Share
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.InvoiceData
 import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.gfx.Layout
@@ -309,9 +309,10 @@ internal fun PdfCanvas.drawInvoice(d: InvoiceData) {
     line(m, footY - 10f, right, footY - 10f, BORDER)
     val contact = d.platform.name + if (d.platform.whatsapp.isNotBlank()) " · " + Fmt.ltr(d.platform.whatsapp) else ""
     text(contact, m + 200f, footY, width - 200f, 9f, MUTED)
-    val powered = "Powered by"
-    val pw = measure(powered, 8.5f)
-    text(powered, m, footY + 0.5f, pw + 2f, 8.5f, MUTED, rtl = false)
-    mark(m + pw + 5f, footY, 11f)
-    text("Madix Nexus", m + pw + 20f, footY + 0.5f, 90f, 8.5f, INK, fonts.bold, rtl = false)
+    val name = "Madix Nexus"
+    val nw = measure(name, 8.5f, fonts.bold)
+    text(name, m, footY + 0.5f, nw + 2f, 8.5f, INK, fonts.bold, rtl = false)
+    mark(m + nw + 5f, footY, 11f)
+    val by = "بواسطة"
+    text(by, m + nw + 20f, footY + 0.5f, measure(by, 8.5f) + 2f, 8.5f, MUTED)
 }

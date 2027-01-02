@@ -1,10 +1,5 @@
 package com.madixnexus.desktop.ui.theme
 
-import kotlin.coroutines.cancellation.CancellationException
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -12,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -22,18 +18,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.ThemeMode
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.hypot
 import kotlin.math.max
 
@@ -41,11 +42,17 @@ import kotlin.math.max
 // اختيار التصميم: لكل وضع تصميمه، وتجربة قبل الاعتماد، وانتقال من تصميم إلى آخر
 // ---------------------------------------------------------------------
 
-/** تصميم الوضع الفاتح */
-val Session.dayDesign: Design get() = Designs.of(design)
+/** تصميم الوضع الفاتح: ما اختاره المستخدم، وإلا ما اختاره المسؤول */
+val Session.dayDesign: Design get() = Designs.of(design.ifEmpty { designHouse })
 
 /** تصميم الوضع الداكن: تصميم الفاتح نفسه ما لم يُختر له غيره */
-val Session.nightDesign: Design get() = Designs.of(designNight ?: design)
+val Session.nightDesign: Design get() = Designs.of(designNight ?: design.ifEmpty { designHouse })
+
+/** التصميم الافتراضي من لوحة المسؤول، أو null لخادم لا يحدده */
+val Session.houseDesign: Design? get() = designHouse.takeIf { it.isNotEmpty() }?.let(Designs::of)
+
+/** اختار المستخدم بنفسه، فلا يتبع التصميم الافتراضي */
+val Session.ownDesign: Boolean get() = design.isNotEmpty() || designNight != null
 
 /** تصاميم لم يفتحها المستخدم في المكتبة بعد */
 fun Session.newDesigns(): Set<String> =
@@ -61,9 +68,6 @@ class Looks(private val session: SessionStore) {
     var trial by mutableStateOf<Trial?>(null)
         private set
 
-    /** قائمة أو اختصارات مفتوحة فوق الصفحة: شريط التجربة يختفي حتى تُغلق */
-    var covered by mutableStateOf(false)
-
     /** الصفحات الظاهرة ذات الرأس الملوّن: اثنتان معاً وقت الانتقال من واحدة إلى الأخرى */
     private var heads by mutableIntStateOf(0)
 
@@ -77,6 +81,9 @@ class Looks(private val session: SessionStore) {
     internal class Change(val from: Offset?, val apply: suspend () -> Unit)
 
     internal val changes = Channel<Change>(Channel.UNLIMITED)
+
+    /** النافذة ظاهرة: لتبديل الشكل ما يُرى من انتقاله */
+    internal var staged = false
 
     /** ينفّذه [LookStage]: الشكل الجديد ينفتح من [from] (بإحداثيات الشاشة)، ودونه من وسطها */
     private fun change(from: Offset?, apply: suspend () -> Unit) {
@@ -100,7 +107,8 @@ class Looks(private val session: SessionStore) {
     fun adopt(design: Design, day: Boolean = true, night: Boolean = true, mode: ThemeMode? = null, from: Offset? = null): () -> Unit {
         val old = session.current
         change(from) {
-            session.setDesigns(if (day) design.key else old.dayDesign.key, if (night) design.key else old.nightDesign.key)
+            // من اختار للداكن وحده يبقى فاتحه على الافتراضي
+            session.setDesigns(if (day) design.key else old.design, if (night) design.key else old.nightDesign.key)
             if (mode != null) session.setTheme(mode)
             trial = null
         }
@@ -110,6 +118,25 @@ class Looks(private val session: SessionStore) {
                 session.setTheme(old.theme)
             }
         }
+    }
+
+    /** العودة إلى التصميم الافتراضي واتباعه كلما غيّره المسؤول. يعيد ما يُرجع الاختيار السابق */
+    fun follow(from: Offset? = null): () -> Unit {
+        val old = session.current
+        change(from) {
+            session.setDesigns("", null)
+            trial = null
+        }
+        return { change(null) { session.setDesigns(old.design, old.designNight) } }
+    }
+
+    /** التصميم الافتراضي كما وصل من الخادم: يتبدل به الشكل لمن يتبعه، ولا يتغير شيء لمن اختار بنفسه */
+    suspend fun house(key: String) {
+        val now = session.current
+        if (key == now.designHouse) return
+        val next = now.copy(designHouse = key)
+        val seen = staged && trial == null && (next.dayDesign != now.dayDesign || next.nightDesign != now.nightDesign)
+        if (seen) change(null) { session.setDesignHouse(key) } else session.setDesignHouse(key)
     }
 }
 
@@ -144,6 +171,10 @@ private class Cover(val shot: ImageBitmap, val from: Offset) {
 private fun LookStage(looks: Looks, content: @Composable () -> Unit) {
     val layer = rememberGraphicsLayer()
     var cover by remember { mutableStateOf<Cover?>(null) }
+    DisposableEffect(looks) {
+        looks.staged = true
+        onDispose { looks.staged = false }
+    }
     LaunchedEffect(looks, layer) {
         for (change in looks.changes) {
             val shot = shoot(layer)

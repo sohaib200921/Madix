@@ -35,11 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -117,7 +113,6 @@ fun pageWiderThan(min: Dp): Boolean {
  * [ownHead]: أول بطاقة في الصفحة تحمل العنوان نفسه (كرت، مشترك)، فلا يتكرر فوقها، ويظهر في الشريط حين تُسحب تحته.
  * [crown]: رأسها ملوّن كرأس الرئيسية في بعض التصاميم.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Screen(
     title: String,
@@ -185,22 +180,7 @@ internal fun Screen(
         }
         // ما على الورقة لا يرى الصفحة الملوّنة خلفها
         val list: @Composable () -> Unit = { CompositionLocalProvider(LocalScene provides if (sheet != null) onSheet else LocalScene.current) { rows() } }
-        if (onRefresh != null) {
-            val ptr = rememberPullToRefreshState()
-            PullToRefreshBox(
-                isRefreshing = refreshing,
-                onRefresh = onRefresh,
-                state = ptr,
-                modifier = Modifier.fillMaxSize(),
-                indicator = {
-                    PullToRefreshDefaults.Indicator(
-                        state = ptr, isRefreshing = refreshing,
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = top + 60.dp),
-                        containerColor = c.raised, color = c.primary,
-                    )
-                },
-            ) { list() }
-        } else list()
+        if (onRefresh != null) Refreshable(refreshing, onRefresh, top + 60.dp) { list() } else list()
 
         // الشريط العلوي: الخلفية نفسها تغطي ما يمرّ تحته، فلا يبين نص الصفحة خلف العنوان
         if (sheet != null) SheetBar(sheet, top + HeadBar, crown!!.page.base.first()) { barAlpha }
@@ -388,6 +368,8 @@ class Runner(private val scope: CoroutineScope, private val notice: NoticeState,
             errors = emptyMap()
             try {
                 val r = block()
+                // ما حُفظ من الصفحات كان قبل هذا الإجراء
+                app.memory.clear()
                 val msg = r.message ?: success
                 val token = r.undo
                 val kind = if (r.raw.str("level") == "warning") NoticeKind.Warning else NoticeKind.Success

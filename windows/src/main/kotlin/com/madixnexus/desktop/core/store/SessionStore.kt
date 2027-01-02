@@ -8,14 +8,13 @@ import com.madixnexus.desktop.core.push.PushPrefs
 import com.madixnexus.desktop.data.Info
 import com.madixnexus.desktop.data.NetworkInfo
 import com.madixnexus.desktop.data.UserInfo
-import com.madixnexus.desktop.ui.components.Grid
-import java.time.ZoneOffset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import java.time.ZoneOffset
 
 enum class ThemeMode { System, Light, Dark, Black }
 
@@ -41,9 +40,11 @@ data class Session(
     val features: Set<String> = emptySet(),
     val api: Int = 0,
     val theme: ThemeMode = ThemeMode.Light,
-    /** التصميم المختار من مكتبة التصاميم، ومفتاح تصميم الوضع الداكن إن اختير له غيره */
+    /** التصميم المختار من مكتبة التصاميم (فارغ: لم يختر، فيتبع [designHouse])، ومفتاح تصميم الوضع الداكن إن اختير له غيره */
     val design: String = "",
     val designNight: String? = null,
+    /** التصميم الافتراضي كما اختاره المسؤول في لوحته؛ فارغ: خادم لا يحدده */
+    val designHouse: String = "",
     val designFav: Set<String> = emptySet(),
     /** تصاميم رآها المستخدم في المكتبة: ما عداها يُعلَّم جديداً */
     val designSeen: Set<String> = emptySet(),
@@ -51,7 +52,7 @@ data class Session(
     val widgetClear: Boolean = true,
     /** أقسام القائمة الجانبية المفتوحة على صفحاتها */
     val menuOpen: Set<String> = emptySet(),
-    /** اختصارات النواة بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
+    /** اختصارات لوحة التحكم بترتيبها كما اختارها المستخدم؛ فارغة: الافتراضية */
     val quick: List<String> = emptyList(),
     /** خلفية الخريطة: صور القمر الصناعي بدل الخريطة، وإظهار أسماء الأجهزة والمواقع عليها */
     val mapSatellite: Boolean = false,
@@ -103,6 +104,7 @@ class SessionStore(context: Context, private val vault: Vault) {
             theme = p[K.theme]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.Light,
             design = p[K.design].orEmpty(),
             designNight = p[K.designNight]?.takeIf { it.isNotBlank() },
+            designHouse = p[K.designHouse].orEmpty(),
             designFav = p[K.designFav].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             widgetClear = p[K.widgetClear] != "0",
@@ -237,7 +239,12 @@ class SessionStore(context: Context, private val vault: Vault) {
         _state.update { it.copy(theme = mode, black = black) }
     }
 
-    /** [night] تصميم الوضع الداكن إن اختلف عن [day] */
+    suspend fun setDesignHouse(key: String) {
+        edit { it[K.designHouse] = key }
+        _state.update { it.copy(designHouse = key) }
+    }
+
+    /** [night] تصميم الوضع الداكن إن اختلف عن [day]؛ و[day] فارغ: التصميم الافتراضي */
     suspend fun setDesigns(day: String, night: String?) {
         val other = night?.takeIf { it != day }
         edit {
@@ -334,6 +341,7 @@ class SessionStore(context: Context, private val vault: Vault) {
         val theme = "theme"
         val design = "design"
         val designNight = "design_night"
+        val designHouse = "design_house"
         val designFav = "design_fav"
         val designSeen = "design_seen"
         val widgetClear = "widget_clear"

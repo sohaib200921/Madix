@@ -47,7 +47,6 @@ import com.madixnexus.desktop.compat.BackHandler
 import com.madixnexus.desktop.core.Chime
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.dots
-import com.madixnexus.desktop.core.map.Spot
 import com.madixnexus.desktop.core.os.KeepAwake
 import com.madixnexus.desktop.core.os.LocalWindowState
 import com.madixnexus.desktop.data.ControlAlert
@@ -90,11 +89,11 @@ import com.madixnexus.desktop.ui.rememberLoader
 import com.madixnexus.desktop.ui.shell.LocalFocusMode
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 // ---------------------------------------------------------------------
 // غرفة التحكم: الشبكة كلها حية في شاشة واحدة كما في الموقع.
@@ -303,7 +302,7 @@ private class Kpi(
 /** الأرقام الكبرى بترتيب الموقع، وأولها المتصلون */
 private fun kpis(d: ControlRoom, currency: String, c: Palette): List<Kpi> = buildList {
     val offline = d.routers.total - d.routers.online
-    add(Kpi(Lucide.Activity, "المتصلون الآن", Fmt.int(d.online.total), tint = c.primary, feet = listOf("Hot Spot" to Fmt.int(d.online.hotspot), "PPP" to Fmt.int(d.online.ppp))))
+    add(Kpi(Lucide.Activity, "المتصلون الآن", Fmt.int(d.online.total), tint = c.primary, feet = listOf("هوتسبوت" to Fmt.int(d.online.hotspot), "PPPoE" to Fmt.int(d.online.ppp))))
     d.money?.let { m ->
         add(Kpi(Lucide.Banknote, "مبيعات الكروت اليوم", Fmt.money(m.sales, currency), tint = c.success, feet = listOf("الكروت" to Fmt.int(m.cards), "المحصّل" to Fmt.money(m.collected, currency))))
     }
@@ -346,7 +345,7 @@ private fun OnlineCard(d: ControlRoom, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.Bottom) {
             FitText(Fmt.int(d.online.total), Theme.t.hero, c.text, Modifier.weight(1f))
             Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Figure(Fmt.int(d.online.hotspot), "Hot Spot")
+                Figure(Fmt.int(d.online.hotspot), "هوتسبوت")
                 Figure(Fmt.int(d.online.ppp), "PPP")
             }
         }
@@ -525,7 +524,7 @@ private fun LineLine(l: ControlLine, onClick: () -> Unit) {
             Text(st.label, style = Theme.t.label, color = st.color)
             // خط لم يُفحص بعد لا سرعة له ولا ping
             val known = l.state in setOf("up", "degraded", "down")
-            if (known) Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { Fmt.ltr("${Fmt.one(it)} ms") }).dots(), style = Theme.t.caption, color = c.textDim)
+            if (known) Text(listOfNotNull(Fmt.bps(l.bps), l.rtt?.let { Fmt.measure(Fmt.one(it), "ms") }).dots(), style = Theme.t.caption, color = c.textDim)
         }
     }
 }

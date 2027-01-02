@@ -146,10 +146,10 @@ import com.madixnexus.desktop.ui.friendly
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.modeFor
-import java.time.Year
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
+import java.time.Year
 
 /*
  * شاشة الدخول: الشعار واسم المنتج فوق الجليد، وتحتهما بطاقة زجاجية واحدة تتبدّل خطواتها بداخلها
@@ -291,7 +291,7 @@ fun LoginScreen() {
     val recovery = rememberSaveable(saver = Recovery.Saver) { Recovery() }
     // رابط «نسيت كلمة المرور؟» يظهر فقط حين تكون الاستعادة متاحة على الخادم. وخادم أقدم من 2.10.0 استعادته من صفحة الموقع
     val info by produceState<Info?>(null, s.server) {
-        value = runCatching { app.repo.info(Endpoint(s.server, null, null), root = true) }.getOrNull()
+        value = app.auth.greeting(s.server)
     }
     val channels = info?.recovery ?: listOf("phone", "email")
 

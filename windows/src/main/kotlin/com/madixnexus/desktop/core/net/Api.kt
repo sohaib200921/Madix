@@ -2,6 +2,7 @@ package com.madixnexus.desktop.core.net
 
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.AppJson
+import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.bool
 import com.madixnexus.desktop.core.obj
 import com.madixnexus.desktop.core.str
@@ -257,7 +258,8 @@ class ApiClient(private val endpoint: () -> Endpoint) {
                 429 -> "محاولات كثيرة. حاول بعد قليل."
                 else -> "تعذّر تنفيذ الطلب."
             }
-            throw ApiException(r.code, message, errors, obj)
+            // تصل جاهزة للعرض أينما عُرضت: بترتيبها الصحيح وبأسمائها العربية
+            throw ApiException(r.code, Fmt.prose(message), errors.mapValues { Fmt.prose(it.value) }, obj)
         }
         return obj
     }

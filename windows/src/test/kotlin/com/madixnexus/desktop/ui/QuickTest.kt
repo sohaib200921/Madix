@@ -1,6 +1,5 @@
 package com.madixnexus.desktop.ui
 
-import com.madixnexus.desktop.TestContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.madixnexus.desktop.AppContainer
+import com.madixnexus.desktop.TestContext
 import com.madixnexus.desktop.core.store.PlainVault
 import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
@@ -40,7 +40,7 @@ private val AllFeatures = setOf(
     "whatif", "maintenance", "field", "employees", "audit", "jobs", "assistant", "telegram", "system_settings", "server", "billing", "support", "smart_import",
 )
 
-/** اختصارات النواة: الافتراضية بأكثرها استعمالاً، والمختارة بترتيبها وضمن الصلاحيات */
+/** اختصارات لوحة التحكم: الافتراضية بأكثرها استعمالاً، والمختارة بترتيبها وضمن الصلاحيات */
 @Window(400, 860)
 class QuickTest {
 
@@ -52,7 +52,7 @@ class QuickTest {
 
     @Test
     fun defaultsStartWithTheMostUsed() {
-        assertEquals(listOf("بيع", "فحص كرت", "توليد", "مشترك", "MikroTik", "زيارة", "مهمة", "استيراد ذكي", "بحث"), names(owner))
+        assertEquals(listOf("بيع", "فحص كرت", "توليد", "مشترك"), names(owner))
         assertEquals(listOf("بحث"), names(worker()))
         assertEquals(listOf("MikroTik", "زيارة", "بحث"), names(worker("routers.view", "maintenance.work")))
     }
@@ -85,13 +85,13 @@ class QuickSheetTest {
     @get:Rule val compose = WindowRule()
 
     @Test
-    fun choosingArrangesTheOrb() {
+    fun choosingArrangesTheRow() {
         val context = TestContext.app
         val app = AppContainer(context, PlainVault())
         runBlocking {
             app.session.signIn("http://127.0.0.1:9", "net", "t", UserInfo(isOwner = true), NetworkInfo(name = "شبكة"), "owner")
             app.session.updateFeatures(3, AllFeatures)
-            // العجلة ممتلئة: كل ما تتسع له، وليس بينها «التنبيهات»
+            // الصف ممتلئ: كل ما يتسع له، وليس بينها «التنبيهات»
             app.session.setQuick(quickCatalog(app.session.current, LightPalette).flatMap { it.items }.map { it.label }.filter { it != "التنبيهات" }.take(QuickMax))
         }
         val full = app.session.current.quick

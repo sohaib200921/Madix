@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.os.Prefs
+import com.madixnexus.desktop.core.store.ThemeMode
 import com.madixnexus.desktop.ui.components.Backdrop
 import com.madixnexus.desktop.ui.components.CardShape
 import com.madixnexus.desktop.ui.components.Ices
@@ -27,7 +28,6 @@ import com.madixnexus.desktop.ui.components.rememberBeat
 import com.madixnexus.desktop.ui.theme.Designs
 import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.MadixTheme
-import com.madixnexus.desktop.core.store.ThemeMode
 import org.jetbrains.skiko.GraphicsApi
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,9 +68,11 @@ class EffectsTest {
         assertFalse(Effects.light)
         Effects.drawnBy(GraphicsApi.SOFTWARE_FAST)
         assertTrue(Effects.light)
+        // الزجاج صور محفوظة في الأصل، ولا يُحسب حياً إلا لمن اختار ذلك
+        assertTrue(Effects.still)
         // الاختيار بيد المستخدم
         Effects.choose(Effects.Choice.Full)
-        assertFalse(Effects.light)
+        assertFalse(Effects.light || Effects.still)
         Effects.choose(Effects.Choice.Light)
         Effects.drawnBy(GraphicsApi.DIRECT3D)
         assertTrue(Effects.light)

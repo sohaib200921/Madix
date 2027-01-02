@@ -84,7 +84,7 @@ data class TgLinksPage(
 @Serializable
 data class SettingsSection(
     val key: String = "",
-    val title: String = "",
+    val title: Prose = "",
     val icon: String = "",
     val fields: List<SettingField> = emptyList(),
     val badge: SettingBadge? = null,

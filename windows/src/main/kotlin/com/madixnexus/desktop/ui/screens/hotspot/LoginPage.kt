@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import com.madixnexus.desktop.core.os.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +67,7 @@ import com.madixnexus.desktop.core.Share
 import com.madixnexus.desktop.core.dots
 import com.madixnexus.desktop.core.net.Download
 import com.madixnexus.desktop.core.net.Upload
+import com.madixnexus.desktop.core.os.LocalContext
 import com.madixnexus.desktop.data.ActionResult
 import com.madixnexus.desktop.data.CustomFile
 import com.madixnexus.desktop.data.CustomPage
@@ -167,7 +167,7 @@ private fun roleIcon(role: String): ImageVector = when (role) {
 
 internal fun roleLabel(role: String): String = RoleLabels[role] ?: "ملف"
 
-internal fun kb(bytes: Long): String = "${Fmt.one(bytes / 1024.0)}KB"
+internal fun kb(bytes: Long): String = Fmt.measure(Fmt.one(bytes / 1024.0), "KB")
 
 // النماذج ----------------------------------------------------------------
 
@@ -594,7 +594,7 @@ fun LoginPageScreen(tab: String? = null) {
                 }
                 item(key = "cards") {
                     SwitchPanel(Lucide.CreditCard, "البطاقات", vm.showPrices, { vm.showPrices = it }) {
-                        if (vm.cards.isEmpty()) Text("لا توجد بطاقات تظهر في Hot Spot.", style = Theme.t.body, color = c.textDim)
+                        if (vm.cards.isEmpty()) Text("لا توجد بطاقات تظهر في الهوتسبوت.", style = Theme.t.body, color = c.textDim)
                         vm.cards.forEach { card -> key(card.id) { ReadyCardRow(card) { change -> vm.card(card.id, change) } } }
                         run.err("cards")?.let { ErrLine(it) }
                     }
@@ -665,7 +665,7 @@ fun LoginPageScreen(tab: String? = null) {
     }
     if (askRead) {
         Confirm(
-            "قراءة الصفحة", "قراءة مجلد صفحة Hot Spot من جهاز MikroTik بدل ملفات صفحتي الحالية؟", confirm = "قراءة", icon = Lucide.CloudDownload,
+            "قراءة الصفحة", "قراءة مجلد صفحة الهوتسبوت من جهاز MikroTik بدل ملفات صفحتي الحالية؟", confirm = "قراءة", icon = Lucide.CloudDownload,
             onDismiss = { askRead = false },
         ) {
             askRead = false
@@ -704,7 +704,7 @@ fun LoginPageScreen(tab: String? = null) {
             header = {
                 Banner(
                     Lucide.TriangleAlert,
-                    if (deploy) "تُستبدل صفحة Hot Spot على أجهزة MikroTik المحددة." else "تعود صفحة Hot Spot السابقة على أجهزة MikroTik المحددة.",
+                    if (deploy) "تُستبدل صفحة الهوتسبوت على أجهزة MikroTik المحددة." else "تعود صفحة الهوتسبوت السابقة على أجهزة MikroTik المحددة.",
                     c.warning,
                 )
             },
@@ -765,7 +765,7 @@ private fun SizeMeter(label: String, used: Long, max: Long, modifier: Modifier) 
     }
     Glass(modifier, padding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
         Text(label, style = Theme.t.label, color = c.textDim)
-        Text("${kb(used)} / ${max / 1024}KB", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = if (f > 1f) c.danger else c.text)
+        Text(Fmt.measure("${Fmt.one(used / 1024.0)} / ${max / 1024}", "KB"), style = Theme.t.caption, color = if (f > 1f) c.danger else c.text)
         Spacer(Modifier.height(8.dp))
         Meter(f, color = tint)
     }
@@ -1015,7 +1015,7 @@ private fun FilesPanel(
 ) {
     val c = Theme.c
     Panel(Lucide.Folder, "المجلد", trailing = {
-        Text("${p.files.size} / ${p.maxFiles} · ${kb(p.bytes)}", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim)
+        Text("${Fmt.ltr("${p.files.size} / ${p.maxFiles}")} · ${kb(p.bytes)}", style = Theme.t.caption, color = c.textDim)
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionChip("الأصلية", Lucide.Download, { onZip("orig") }, enabled = run.busy == null)

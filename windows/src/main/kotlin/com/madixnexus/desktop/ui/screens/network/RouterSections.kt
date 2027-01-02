@@ -124,7 +124,7 @@ internal fun InterfacesTab(id: Long, name: String?) {
                 Figures(
                     Triple("${Fmt.int(list.count { it.running })}/${Fmt.int(list.size)}", "يعمل", c.success),
                     Triple(Fmt.int(list.count { it.disabled }), "معطّل", if (list.any { it.disabled }) c.danger else c.textFaint),
-                    Triple(list.firstOrNull { it.wan }?.name ?: "—", "WAN", c.accent),
+                    Triple(list.firstOrNull { it.wan }?.name ?: "—", "الإنترنت", c.accent),
                 )
             }
             if (list.isEmpty()) item(key = "empty") { EmptyState(Lucide.EthernetPort, "لا توجد منافذ") }
@@ -162,7 +162,7 @@ private fun IfaceRow(i: RouterIface, canToggle: Boolean, onToggle: () -> Unit, o
     }
     LiveRow(
         i.name, Lucide.EthernetPort, tint, dim = i.disabled,
-        subtitle = listOfNotNull(i.type.ifBlank { null }, i.mac, i.comment.ifBlank { null }).dots(),
+        subtitle = listOfNotNull(i.type.ifBlank { null }?.let(Fmt::ifaceType), i.mac, i.comment.ifBlank { null }).dots(),
         actions = if (canToggle && !i.dynamic) ({
             when {
                 i.disabled -> MiniAction(Lucide.Play, "تشغيل", c.success, onClick = onToggle)
@@ -171,7 +171,7 @@ private fun IfaceRow(i: RouterIface, canToggle: Boolean, onToggle: () -> Unit, o
             }
         }) else null,
         tags = {
-            if (i.wan) Tag("WAN", c.accent, icon = Lucide.Globe)
+            if (i.wan) Tag("الإنترنت", c.accent, icon = Lucide.Globe)
             when {
                 i.disabled -> Tag("معطّل", c.danger)
                 i.running -> Tag("يعمل", c.success)
@@ -226,7 +226,7 @@ private fun QueueRow(r: RouterQueue) {
         r.name, Lucide.Gauge, if (busy) c.accent else c.textDim, dim = r.disabled,
         subtitle = r.target.ifBlank { null },
         tags = {
-            r.maxLimit?.takeIf { it.isNotBlank() }?.let { Tag(it, c.info, icon = Lucide.Gauge) }
+            r.maxLimit?.takeIf { it.isNotBlank() }?.let { Tag(Fmt.limits(it), c.info, icon = Lucide.Gauge) }
             Tag(Fmt.bps(r.rateDown), c.accent, icon = Lucide.ArrowDown)
             Tag(Fmt.bps(r.rateUp), c.violet, icon = Lucide.ArrowUp)
             Tag("${Fmt.bytes(r.bytesDown)} · ${Fmt.bytes(r.bytesUp)}", c.textDim, icon = Lucide.ArrowUpDown)
@@ -258,7 +258,7 @@ internal fun NeighborsTab(id: Long, name: String?) {
                         tags = {
                             if (n.`interface`.isNotBlank()) Tag(n.`interface`, c.accent, icon = Lucide.EthernetPort)
                             listOfNotNull(n.platform, n.board).dots().ifBlank { null }?.let { Tag(it, c.violet, icon = Lucide.Router) }
-                            n.version?.let { Tag(it, c.textDim) }
+                            n.version?.let { Tag(Fmt.version(it), c.textDim) }
                             n.uptime?.let { Tag(it, c.success, icon = Lucide.Clock) }
                         },
                     )
@@ -336,7 +336,7 @@ internal fun ToolsTab(id: Long, name: String?) {
 
     Screen(sectionTitle("tools"), subtitle = name, refreshing = load.refreshing, onRefresh = { loader.refresh() }) {
         item(key = "ping") {
-            Panel(Lucide.Activity, "اختبار الاتصال (Ping) من جهاز MikroTik") { PingContent(id) }
+            Panel(Lucide.Activity, "اختبار الاتصال من جهاز MikroTik") { PingContent(id) }
         }
         item(key = "services-title") { SectionTitle("خدمات جهاز MikroTik") }
         loaded(load, { loader.refresh() }, skeleton = 2, skeletonHeight = 70.dp) { d ->
@@ -447,7 +447,7 @@ internal fun FilesTab(id: Long, name: String?) {
                         subtitle = f.created?.let { Fmt.device(it) },
                         actions = if (f.removable) ({ MiniAction(Lucide.Trash2, "حذف", c.danger) { remove = f } }) else null,
                         tags = {
-                            if (f.type.isNotBlank()) Tag(Fmt.ltr(f.type), c.textDim)
+                            if (f.type.isNotBlank()) Tag(Fmt.fileType(f.type), c.textDim)
                             (f.sizeText ?: f.size?.let { Fmt.bytes(it) })?.let { Tag(it, c.accent, icon = Lucide.HardDrive) }
                         },
                     )
@@ -466,7 +466,7 @@ internal fun FilesTab(id: Long, name: String?) {
 }
 
 // ---------------------------------------------------------------------
-// الاستيراد: مستخدمو Hot Spot إلى كروت، وحسابات PPP إلى مشتركين
+// الاستيراد: مستخدمو الهوتسبوت إلى كروت، وحسابات PPPoE إلى مشتركين
 // ---------------------------------------------------------------------
 
 @Composable
@@ -509,7 +509,7 @@ internal fun ImportTab(id: Long, name: String?) {
     ) {
         loaded(load, { loader.refresh() }, skeletonHeight = 90.dp) { t ->
             if (kinds.size > 1) item(key = "seg") {
-                Segmented(listOf("مستخدمو Hot Spot ← كروت", "حسابات PPP ← مشتركون"), seg, { seg = it })
+                Segmented(listOf("مستخدمو الهوتسبوت ← كروت", "حسابات PPPoE ← مشتركون"), seg, { seg = it })
             }
             if (kinds.isEmpty()) {
                 item(key = "none") { EmptyState(Lucide.Download, "لا توجد عناصر للاستيراد") }
@@ -520,7 +520,7 @@ internal fun ImportTab(id: Long, name: String?) {
             run.err("map")?.let { e -> item(key = "err") { Banner(Lucide.CircleAlert, e, c.danger) } }
             when {
                 profiles.isEmpty() -> item(key = "empty") {
-                    EmptyState(Lucide.Users, if (kind == "ppp") "لا توجد حسابات PPP غير مُدارة." else "لا يوجد مستخدمو Hot Spot محليون غير مُدارين.")
+                    EmptyState(Lucide.Users, if (kind == "ppp") "لا توجد حسابات PPPoE غير مُدارة." else "لا يوجد مستخدمو هوتسبوت محليون غير مُدارين.")
                 }
                 targets.isEmpty() -> item(key = "no-targets") {
                     EmptyState(Lucide.Layers, if (kind == "ppp") "لا توجد باقات اشتراك." else "لا توجد باقات.")
@@ -570,7 +570,7 @@ private fun ImportProfileRow(p: ProfileCount, kind: String, targets: List<IdName
 }
 
 // ---------------------------------------------------------------------
-// التجهيز: سكربت الجهاز، مفتاح الربط، وملفات ربط Hot Spot
+// التجهيز: سكربت الجهاز، مفتاح الربط، وملفات ربط الهوتسبوت
 // ---------------------------------------------------------------------
 
 @Composable
@@ -614,7 +614,7 @@ internal fun SetupTab(id: Long, name: String?) {
                 }
             }
             item(key = "hotspot") {
-                Panel(Lucide.Wifi, "ملفات ربط Hot Spot") {
+                Panel(Lucide.Wifi, "ملفات ربط الهوتسبوت") {
                     InfoRow("رابط النظام", d.panel.ifBlank { "—" }, mono = true, onClick = if (d.panel.isNotBlank()) ({ copy(d.panel) }) else null)
                     InfoRow("مجلد الصفحات", d.dir.ifBlank { "—" }, mono = true)
                     Spacer(Modifier.height(12.dp))
@@ -638,7 +638,7 @@ internal fun SetupTab(id: Long, name: String?) {
         }
     }
     if (regenerate) {
-        Confirm("تجديد المفتاح", message = "تجديد المفتاح يوقف ربط صفحة Hot Spot الحالية حتى تُنشر الملفات مجدداً. متابعة؟", confirm = "تجديد", danger = true, icon = Lucide.KeyRound, onDismiss = { regenerate = false }) {
+        Confirm("تجديد المفتاح", message = "تجديد المفتاح يوقف ربط صفحة الهوتسبوت الحالية حتى تُنشر الملفات مجدداً. متابعة؟", confirm = "تجديد", danger = true, icon = Lucide.KeyRound, onDismiss = { regenerate = false }) {
             regenerate = false
             run.run("key", onDone = { loader.refresh(silent = true) }) { app.repo.routerKey(id) }
         }
@@ -735,10 +735,10 @@ internal fun HotspotTab(id: Long, name: String?) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatTile(
-                            Lucide.Wifi, "خوادم Hot Spot", Fmt.int(d.servers.size), c.primary, Modifier.weight(1f),
+                            Lucide.Wifi, "خوادم الهوتسبوت", Fmt.int(d.servers.size), c.primary, Modifier.weight(1f),
                             foot = d.servers.mapNotNull { it.`interface` }.take(3).joinToString("، ").ifBlank { "—" },
                         )
-                        StatTile(Lucide.Activity, "متصلو Hot Spot", Fmt.int(d.activeUsers), c.success, Modifier.weight(1f), foot = "المتصلون") {
+                        StatTile(Lucide.Activity, "متصلو الهوتسبوت", Fmt.int(d.activeUsers), c.success, Modifier.weight(1f), foot = "المتصلون") {
                             nav.navigate(RouterTabR(id, "active", name))
                         }
                     }
@@ -819,8 +819,8 @@ internal fun HotspotTab(id: Long, name: String?) {
                     }
                 }
             }
-            item(key = "servers-title") { SectionTitle("خوادم Hot Spot") }
-            if (d.servers.isEmpty()) item(key = "servers-empty") { EmptyState(Lucide.WifiOff, "لا يوجد خادم Hot Spot") }
+            item(key = "servers-title") { SectionTitle("خوادم الهوتسبوت") }
+            if (d.servers.isEmpty()) item(key = "servers-empty") { EmptyState(Lucide.WifiOff, "لا يوجد خادم هوتسبوت") }
             d.servers.forEachIndexed { i, s ->
                 item(key = "s$i") {
                     LiveRow(
@@ -843,7 +843,7 @@ internal fun HotspotTab(id: Long, name: String?) {
         val title = when (mode) {
             "custom" -> "نشر صفحتي على $label؟"
             "ready" -> "نشر الصفحة الجاهزة على $label؟"
-            else -> "إرجاع صفحة Hot Spot السابقة على $label؟"
+            else -> "إرجاع صفحة الهوتسبوت السابقة على $label؟"
         }
         Confirm(title, confirm = if (mode == "restore") "استرجاع" else "نشر", icon = if (mode == "restore") Lucide.Undo2 else Lucide.CloudUpload, onDismiss = { ask = null }) {
             ask = null

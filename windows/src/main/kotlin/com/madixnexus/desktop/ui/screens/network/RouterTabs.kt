@@ -92,13 +92,13 @@ import kotlinx.coroutines.delay
 
 /** أقسام الجهاز بترتيب الموقع وتسمياته */
 val RouterSections: Map<String, Pair<String, ImageVector>> = linkedMapOf(
-    "hotspot" to ("Hot Spot" to Lucide.Wifi),
+    "hotspot" to ("الهوتسبوت" to Lucide.Wifi),
     "active" to ("المتصلون" to Lucide.Activity),
     "hosts" to ("الأجهزة" to Lucide.Smartphone),
     "users" to ("المستخدمون المحليون" to Lucide.Users),
-    "ppp" to ("PPP" to Lucide.Cable),
+    "ppp" to ("PPPoE" to Lucide.Cable),
     "bindings" to ("ربط الأجهزة" to Lucide.Link),
-    "walled" to ("Walled Garden" to Lucide.Shield),
+    "walled" to ("المواقع المسموحة" to Lucide.Shield),
     "interfaces" to ("المنافذ" to Lucide.EthernetPort),
     "queues" to ("السرعات" to Lucide.Gauge),
     "neighbors" to ("الأجهزة المجاورة" to Lucide.RadioTower),
@@ -241,12 +241,12 @@ private fun ActiveTab(id: Long, name: String?) {
         loaded(load, { loader.refresh() }, skeletonHeight = 110.dp) { d ->
             item(key = "figures") {
                 Figures(
-                    Triple(Fmt.int(d.hotspot.size), "Hot Spot", c.accent),
-                    Triple(Fmt.int(d.ppp.size), "PPP", c.violet),
+                    Triple(Fmt.int(d.hotspot.size), "هوتسبوت", c.accent),
+                    Triple(Fmt.int(d.ppp.size), "PPPoE", c.violet),
                     Triple(Fmt.bytes(d.hotspot.sumOf { it.down }), "تنزيل الجلسات", c.success),
                 )
             }
-            item(key = "seg") { Segmented(listOf("Hot Spot", "PPP"), seg, { seg = it }) }
+            item(key = "seg") { Segmented(listOf("هوتسبوت", "PPPoE"), seg, { seg = it }) }
             item(key = "search") { SearchBox(q, { q = it }) }
             if (seg == 0) {
                 val rows = d.hotspot.distinctBy { it.id }.filter { matches(q, it.user, it.mac, it.address, it.device) }
@@ -338,7 +338,7 @@ private fun HostsTab(id: Long, name: String?) {
                     Triple(Fmt.int(d.leases.size), "DHCP", c.info),
                 )
             }
-            item(key = "seg") { Segmented(listOf("Hot Spot (${d.hosts.size})", "DHCP (${d.leases.size})"), seg, { seg = it }) }
+            item(key = "seg") { Segmented(listOf("هوتسبوت (${d.hosts.size})", "DHCP (${d.leases.size})"), seg, { seg = it }) }
             item(key = "search") { SearchBox(q, { q = it }) }
             if (seg == 0) {
                 val rows = d.hosts.distinctBy { it.id }.filter { matches(q, it.name, it.mac, it.address) }
@@ -524,7 +524,7 @@ private fun AddUserSheet(id: Long, profiles: List<String>, onDismiss: () -> Unit
                 time, { v -> time = v.filter { it.isDigit() }.take(5) }, "مدة الاستخدام",
                 listOf("m" to "دقيقة", "h" to "ساعة", "d" to "يوم", "w" to "أسبوع"), unit, { unit = it }, Modifier.weight(1f), icon = Lucide.Clock,
             )
-            Field(gb, { v -> gb = amountInput(v, 7) }, "الحجم (GB)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
+            Field(gb, { v -> gb = amountInput(v, 7) }, "الحجم (غيغابايت)", Modifier.weight(0.8f), keyboard = KeyboardType.Decimal, ltr = true)
         }
         Spacer(Modifier.height(12.dp))
         Field(mac, { v -> mac = v.uppercase().filter { it.isLetterOrDigit() || it == ':' || it == '-' }.take(17) }, "عنوان MAC", icon = Lucide.Binary, ltr = true)

@@ -107,7 +107,7 @@ fun HotspotScreen() {
     RefreshOnReturn { loader.refresh(silent = true) }
 
     Screen(
-        "ربط Hot Spot",
+        "ربط الهوتسبوت",
         subtitle = load.data?.panel?.takeIf { it.isNotBlank() }?.let { Fmt.ltr(it.substringAfter("://").trimEnd('/')) },
         refreshing = load.refreshing, onRefresh = { loader.refresh() },
         actions = { if (load.data?.can?.log == true) RoundIcon(Lucide.List, { nav.navigate(LoginLogR()) }, label = "سجل الدخول") },
@@ -252,7 +252,7 @@ private fun Shortcuts(d: HotspotHub, onOpen: (Any) -> Unit) {
         add(Shortcut("صفحة الدخول", Lucide.LayoutTemplate, c.primary, LoginPageR))
         if (d.can.ads) add(Shortcut("إعلانات الصفحة", Lucide.Megaphone, c.violet, HotspotAdsR))
         if (d.can.log) add(Shortcut("سجل الدخول", Lucide.LogIn, c.info, LoginLogR(), "${Fmt.int(d.stats.total)} اليوم"))
-        if (d.can.settings) add(Shortcut("إعدادات Hot Spot", Lucide.SlidersHorizontal, c.accent, ModuleSettingsR("hotspot"), "مهلة ${Fmt.int(d.config.timeout)} ثانية"))
+        if (d.can.settings) add(Shortcut("إعدادات الهوتسبوت", Lucide.SlidersHorizontal, c.accent, ModuleSettingsR("hotspot"), "مهلة ${Fmt.int(d.config.timeout)} ثانية"))
     }
     Grid(items, even = true) { s, m ->
         Glass(m, onClick = { onOpen(s.route) }, tint = s.tint) {

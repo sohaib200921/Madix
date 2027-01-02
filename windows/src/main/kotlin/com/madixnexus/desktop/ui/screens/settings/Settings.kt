@@ -200,9 +200,8 @@ fun SettingsScreen() {
     if (logout) LogoutConfirm { logout = false }
 }
 
-/** تأكيد الخروج، من الإعدادات ومن القائمة الجانبية */
 @Composable
-internal fun LogoutConfirm(onDismiss: () -> Unit) {
+private fun LogoutConfirm(onDismiss: () -> Unit) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     val unsent = app.field.state.collectAsState().value.visits.size
@@ -270,14 +269,12 @@ private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
     return background(p.glass, shape).border(1.dp, if (p.dark) p.stroke else Color.White.copy(alpha = 0.75f), shape)
 }
 
-/** النافذة مصغّرة بألوان [p]: القائمة الجانبية وزرها، ولوح كبير وبلاطتان. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
+/** النافذة مصغّرة بألوان [p]: القائمة الجانبية، ولوح كبير وبلاطتان. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
 @Composable
 internal fun Mock(p: Palette, modifier: Modifier, hero: Rich? = null) {
     Row(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Column(Modifier.weight(0.34f).fillMaxHeight().mockPane(p, 7.dp).padding(5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
-            repeat(4) { i -> Box(Modifier.fillMaxWidth().height(4.dp).background(if (i == 0) p.primary else p.textFaint.copy(alpha = 0.4f), CircleShape)) }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(10.dp).background(p.action, CircleShape))
+            repeat(7) { i -> Box(Modifier.fillMaxWidth(if (i == 0 || i % 3 > 0) 1f else 0.7f).align(Alignment.Start).height(4.dp).background(if (i == 0) p.primary else p.textFaint.copy(alpha = 0.4f), CircleShape)) }
         }
         Column(Modifier.weight(0.66f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val top = if (hero == null) Modifier.mockPane(p, 8.dp) else Modifier.background(Brush.verticalGradient(hero.ramp), RoundedCornerShape(8.dp))

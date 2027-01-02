@@ -107,7 +107,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         if (s.can("lines.view") && f("lines")) add(NavItem("خطوط الإنترنت", Lucide.Globe, LinesR, keys = "الإنترنت الخط"))
         if (s.can("links.view") && f("links")) add(NavItem("جودة الروابط", Lucide.Signal, LinksR, keys = "الإشارة الرابط اللاسلكي"))
         if (s.can("map.view") && f("sites")) add(NavItem("الأبراج والمواقع", Lucide.RadioTower, SitesR))
-        if (s.can("radius.manage") && f("radius")) add(NavItem("RADIUS (User Manager)", Lucide.ShieldCheck, RadiusR, keys = "User Manager راديوس السيرفر"))
+        if (s.can("radius.manage") && f("radius")) add(NavItem("راديوس", Lucide.ShieldCheck, RadiusR, keys = "RADIUS User Manager السيرفر"))
     }
     val tools = buildList {
         if (s.can("routers.cables") && f("cables")) add(NavItem("فحص الكابلات", Lucide.Cable, CablesR()))
@@ -171,12 +171,12 @@ fun desktopNav(s: Session): List<NavGroup> {
     val hotspot = buildList {
         if (f("hotspot_admin")) {
             if (s.can("hotspot.manage")) {
-                add(NavItem("ربط Hot Spot", Lucide.Wifi, HotspotR))
+                add(NavItem("ربط الهوتسبوت", Lucide.Wifi, HotspotR, keys = "Hot Spot"))
                 add(NavItem("صفحة الدخول", Lucide.LayoutTemplate, LoginPageR))
             }
             if (s.can("hotspot.log")) add(NavItem("سجل الدخول", Lucide.ListChecks, LoginLogR()))
             if (s.can("hotspot.ads")) add(NavItem("إعلانات الصفحة", Lucide.Megaphone, HotspotAdsR))
-            if (s.can("settings.manage") && f("module_settings")) add(NavItem("إعدادات Hot Spot", Lucide.Settings, ModuleSettingsR("hotspot")))
+            if (s.can("settings.manage") && f("module_settings")) add(NavItem("إعدادات الهوتسبوت", Lucide.Settings, ModuleSettingsR("hotspot"), keys = "Hot Spot"))
         }
     }
     val sms = buildList {
@@ -224,7 +224,7 @@ fun desktopNav(s: Session): List<NavGroup> {
         NavGroup("المخزون", inventory, dept = true, icon = Lucide.Warehouse),
         NavGroup("المشتركون", subs, dept = true, icon = Lucide.Users),
         NavGroup("المبيعات والمالية", money, dept = true, icon = Lucide.ShoppingCart),
-        NavGroup("Hot Spot", hotspot, dept = true, icon = Lucide.Wifi),
+        NavGroup("الهوتسبوت", hotspot, dept = true, icon = Lucide.Wifi),
         NavGroup("الرسائل النصية", sms, dept = true, icon = Lucide.Send),
         NavGroup("بوت تيليجرام", telegram, dept = true, icon = Lucide.Bot),
         NavGroup("التقارير", reports, dept = true, icon = Lucide.ChartColumn),

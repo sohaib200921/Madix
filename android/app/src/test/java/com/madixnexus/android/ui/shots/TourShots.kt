@@ -773,7 +773,10 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         return openers.filterKeys { "windows" in only || it in only }.map { (name, way) -> name to from.getValue(way.substringBefore('>')) }
     }
 
-    private fun design() = Designs.of(System.getenv("TOUR_DESIGN"))
+    /** التصميم المصوَّر الآن */
+    private var shown by mutableStateOf(Designs.Ice)
+
+    private fun designs() = System.getenv("TOUR_DESIGN").let { if (it == "all") Designs.all else it.orEmpty().split(',').map(Designs::of) }
 
     protected fun tour(mode: ThemeMode, asked: Boolean = false) {
         val only = System.getenv("TOUR_ONLY")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
@@ -783,77 +786,81 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         // شاشات متجاورة في كل جزء، فالمتشابهة منها تُحمَّل مرة واحدة
         val list = if (part == null) all else all.chunked((all.size + Parts - 1) / Parts).getOrNull(part).orEmpty()
         if (list.isEmpty()) return
-        // TOUR_DESIGN=teal: الجولة نفسها بتصميم آخر من مكتبة التصاميم
-        val design = design()
-        // ما تعرضه الإعدادات والمكتبة على أنه المختار: الوضع والتصميم المصوَّران
-        runBlocking {
-            app.session.setTheme(mode)
-            app.session.setDesigns(design.key, null)
-        }
+        // TOUR_DESIGN=teal,ruby: الجولة نفسها بتصاميم أخرى من مكتبة التصاميم، وall كلها
+        val designs = designs()
+        shown = designs.first()
         var current by mutableStateOf(list.first())
         compose.setContent {
             CompositionLocalProvider(LocalApp provides app, LocalNav provides rememberNavController(), LocalTiles provides tiles) {
                 // كما في جذر التطبيق: خلفية واحدة والصفحات فوقها
-                MadixTheme(mode, design = design) { Backdrop { key(current.first) { Alone(current.second) } } }
+                MadixTheme(mode, design = shown) { Backdrop { key(current.first) { Alone(current.second) } } }
             }
         }
-        // التصميم الأول بلا لاحقة، وغيره في مجلد باسمه: light-teal
-        val folder = mode.name.lowercase() + if (design == Designs.Ice) "" else "-${design.key}"
-        val cut = StringBuilder()
-        val mixed = StringBuilder()
-        val piled = StringBuilder()
-        val missing = StringBuilder()
-        list.forEach { screen ->
-            val source = if (windows) openers.getValue(screen.first).substringBefore('>') else screen.first
-            if (screen.first == "field-draft") runBlocking {
-                val part = app.repo.fieldTasks().items.first()
-                app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = part.id, itemName = part.name, unit = part.unit, qty = "1"))
-                app.field.saveDraftPhoto(3, sitePhoto())
+        designs.forEach { one ->
+            // ما تعرضه الإعدادات والمكتبة على أنه المختار: الوضع والتصميم المصوَّران
+            runBlocking {
+                app.session.setTheme(mode)
+                app.session.setDesigns(one.key, null)
             }
-            // المفضلة في شاشة واحدة من المكتبة
-            if (source.startsWith("design")) runBlocking {
-                app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
-            }
-            // الإشعارات تعمل في صفحتها، ودعوة تشغيلها لمن لم يُسأل بعد
-            runBlocking { app.session.setPush { PushPrefs(on = source == "notify", asked = source != "push-first", quiet = true) } }
-            if (source in Canned && !offline) moveTo(managed.value.url("/").toString().trimEnd('/'))
-            current = screen
-            settle()
-            // نافذة لم تُفتح لا توقف الجولة: تُسجَّل وتُصوَّر الشاشة كما بقيت
-            if (windows) runCatching { interact(screen.first) }.onFailure { missing.appendLine("${screen.first}: ${it.message.orEmpty().lineSequence().first().take(160)}") }
-            // بلا اتصال: ما يُضغط عليه قد لا يصل، فتُصوَّر الشاشة كما بقيت
-            else if (offline) { val _ = runCatching { interact(screen.first) } }
-            else interact(screen.first)
-            if (windows && compose.onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.appendLine("${screen.first}: بلا نافذة")
-            // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
-            if (screen.first in setOf("invoice", "print", "print-filter", "designer")) {
-                Thread.sleep(2500)
+            shown = one
+            // التصميم الأول بلا لاحقة، وغيره في مجلد باسمه: light-teal
+            val folder = mode.name.lowercase() + if (one == Designs.Ice) "" else "-${one.key}"
+            val cut = StringBuilder()
+            val mixed = StringBuilder()
+            val piled = StringBuilder()
+            val missing = StringBuilder()
+            list.forEach { screen ->
+                val source = if (windows) openers.getValue(screen.first).substringBefore('>') else screen.first
+                if (screen.first == "field-draft") runBlocking {
+                    val part = app.repo.fieldTasks().items.first()
+                    app.field.saveDraft(3, Visit(task = 3, note = "البطاريات سليمة، واستُبدلت واحدة.", item = part.id, itemName = part.name, unit = part.unit, qty = "1"))
+                    app.field.saveDraftPhoto(3, sitePhoto())
+                }
+                // المفضلة في شاشة واحدة من المكتبة
+                if (source.startsWith("design")) runBlocking {
+                    app.session.setDesignFav(Designs.Teal.key, source == "designs-next")
+                }
+                // الإشعارات تعمل في صفحتها، ودعوة تشغيلها لمن لم يُسأل بعد
+                runBlocking { app.session.setPush { PushPrefs(on = source == "notify", asked = source != "push-first", quiet = true) } }
+                if (source in Canned && !offline) moveTo(managed.value.url("/").toString().trimEnd('/'))
+                current = screen
                 settle()
+                // نافذة لم تُفتح لا توقف الجولة: تُسجَّل وتُصوَّر الشاشة كما بقيت
+                if (windows) runCatching { interact(screen.first) }.onFailure { missing.appendLine("${screen.first}: ${it.message.orEmpty().lineSequence().first().take(160)}") }
+                // بلا اتصال: ما يُضغط عليه قد لا يصل، فتُصوَّر الشاشة كما بقيت
+                else if (offline) { val _ = runCatching { interact(screen.first) } }
+                else interact(screen.first)
+                if (windows && compose.onAllNodes(isRoot()).fetchSemanticsNodes().size < 2) missing.appendLine("${screen.first}: بلا نافذة")
+                // معاينة الفاتورة والطباعة والمصمم تُرسم خارج خيط الواجهة
+                if (screen.first in setOf("invoice", "print", "print-filter", "designer")) {
+                    Thread.sleep(2500)
+                    settle()
+                }
+                compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
+                if (screen.first == "quick-turn") compose.onNodeWithContentDescription("الاختصارات").performTouchInput { cancel() }
+                if (System.getenv("TOUR_TEXTS") != null) File("build/shots/$place/$folder/${screen.first}.tsv").writeText(places())
+                val texts = compose.texts()
+                // سطر واحد لكل ملاحظة: كتل الأوامر طويلة
+                fun StringBuilder.note(s: String) = appendLine("${screen.first}: ${s.replace('\n', ' ').take(180)}")
+                texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.note(it) }
+                texts.mapNotNull(::brokenWord).distinct().forEach { cut.note("[كلمة مكسورة] $it") }
+                hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
+                texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
+                // هاتف المعاينة المصغّر مرسوم فيه القائمة فوق الصفحة، بلا طبقة تفصلهما
+                if (screen.first != "designs-menu") compose.overlaps().distinct().forEach { piled.note(it) }
+                if (source in Canned && !offline) moveTo(LocalServer.URL)
             }
-            compose.onRoot().captureRoboImage("build/shots/$place/$folder/${screen.first}.png")
-            if (screen.first == "quick-turn") compose.onNodeWithContentDescription("الاختصارات").performTouchInput { cancel() }
-            if (System.getenv("TOUR_TEXTS") != null) File("build/shots/$place/$folder/${screen.first}.tsv").writeText(places())
-            val texts = compose.texts()
-            // سطر واحد لكل ملاحظة: كتل الأوامر طويلة
-            fun StringBuilder.note(s: String) = appendLine("${screen.first}: ${s.replace('\n', ' ').take(180)}")
-            texts.filter(::cutOff).map { it.layoutInput.text.text }.distinct().forEach { cut.note(it) }
-            texts.mapNotNull(::brokenWord).distinct().forEach { cut.note("[كلمة مكسورة] $it") }
-            hiddenValues().distinct().forEach { cut.note("[حقل] $it") }
-            texts.mapNotNull(::outOfOrder).distinct().forEach { mixed.note(it) }
-            // هاتف المعاينة المصغّر مرسوم فيه القائمة فوق الصفحة، بلا طبقة تفصلهما
-            if (screen.first != "designs-menu") compose.overlaps().distinct().forEach { piled.note(it) }
-            if (source in Canned && !offline) moveTo(LocalServer.URL)
+            // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
+            // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
+            File("build/shots/$place/$folder").mkdirs()
+            val tail = part?.let { "-${it + 1}" }.orEmpty()
+            File("build/shots/$place/$folder/truncated$tail.txt").writeText(cut.toString())
+            // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
+            File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
+            // نص مرسوم فوق نص في الصفحة نفسها: يجب أن يبقى فارغاً
+            File("build/shots/$place/$folder/overlap$tail.txt").writeText(piled.toString())
+            if (windows) File("build/shots/$place/$folder/missing$tail.txt").writeText(missing.toString())
         }
-        // النصوص المقطوعة بنقاط (…) للمراجعة: بعضها مقصود في القوائم الطويلة
-        // بلا تسجيل الصور (تشغيل الاختبارات العادي) لا يُنشأ المجلد
-        File("build/shots/$place/$folder").mkdirs()
-        val tail = part?.let { "-${it + 1}" }.orEmpty()
-        File("build/shots/$place/$folder/truncated$tail.txt").writeText(cut.toString())
-        // كلمات لاتينية وأرقام انقلب ترتيبها داخل السطر العربي
-        File("build/shots/$place/$folder/order$tail.txt").writeText(mixed.toString())
-        // نص مرسوم فوق نص في الصفحة نفسها: يجب أن يبقى فارغاً
-        File("build/shots/$place/$folder/overlap$tail.txt").writeText(piled.toString())
-        if (windows) File("build/shots/$place/$folder/missing$tail.txt").writeText(missing.toString())
     }
 
     /** التطبيق كله وقت تجربة التصميم الآخر، وفوقه شريط التجربة */
@@ -1033,7 +1040,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
             compose.waitForIdle()
         }
         if (name == "design-trial") {
-            app.looks.start(Designs.all.first { it != design() }, dark = app.session.current.theme != ThemeMode.Light)
+            app.looks.start(Designs.all.first { it != shown }, dark = app.session.current.theme != ThemeMode.Light)
             settle()
             return
         }
@@ -1046,7 +1053,7 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
         }
         // باقة من وسط الباقات الملوّنة
         if (name == "cards-pick") {
-            if (design().board?.pile in listOf(Pile.Deck, Pile.Fan, Pile.Slide)) {
+            if (shown.board?.pile in listOf(Pile.Deck, Pile.Fan, Pile.Slide)) {
                 // الرزمة: تُقلَّب إلى التالية ثم تُختار. وسط الشاشة للتي في الأمام
                 fun front() = compose.onAllNodes(hasText("باقة") and hasClickAction()).let { all ->
                     val middle = compose.onRoot().fetchSemanticsNode().size.width / 2f
@@ -1058,12 +1065,12 @@ abstract class Tour(private val place: String, private val offline: Boolean = fa
                 return settle()
             }
             // أعلى البطاقة: ما تحته قد تغطيه بطاقة أخرى
-            if (design().board != null) compose.onAllNodes(hasText("أسبوع") and hasClickAction())[0].performTouchInput { click(Offset(centerX, 24.dp.toPx())) }
+            if (shown.board != null) compose.onAllNodes(hasText("أسبوع") and hasClickAction())[0].performTouchInput { click(Offset(centerX, 24.dp.toPx())) }
             return settle()
         }
         if (name.startsWith("subs-import-")) return sorted(name.removePrefix("subs-import-"))
         // خيار السرعة فوق الرسم، في تصميم خياراته ظاهرة. ومنه تُفتح نافذتها حيث لا مربع لها
-        val tabs = design().board?.takeIf { it.tabs }
+        val tabs = shown.board?.takeIf { it.tabs }
         if (name == "home-speed") return if (tabs != null) tap("السرعة") else Unit
         val steps = if (name == "dash-traffic" && tabs != null && Block.Money in tabs.blocks) "السرعة>السرعة الآن" else taps[name]
         // خطوات متتابعة بينها >

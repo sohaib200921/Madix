@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.compat.BackHandler
+import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.AppIcon
 import com.madixnexus.desktop.ui.components.Backdrop
@@ -98,10 +99,10 @@ import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.IceCards
 import com.madixnexus.desktop.ui.theme.IceNightCards
 import com.madixnexus.desktop.ui.theme.Theme
-import java.util.Locale
-import kotlin.math.absoluteValue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.absoluteValue
 
 private class Topic(val title: String, val line: String)
 
@@ -333,7 +334,7 @@ private fun BoxScope.NetworkScene(pace: Pace, shown: Boolean) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("429", style = Theme.t.number, color = c.text)
                 Spacer(Modifier.width(5.dp))
-                Text("Mbps", style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 3.dp))
+                Text(Fmt.unitName("Mbps"), style = Theme.t.label, color = c.textDim, modifier = Modifier.padding(bottom = 3.dp))
             }
         }
     }

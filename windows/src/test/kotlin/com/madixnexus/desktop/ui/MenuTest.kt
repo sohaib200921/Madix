@@ -27,15 +27,15 @@ class MenuTest {
             NavItem("أجهزة MikroTik", Lucide.Router, RoutersR(), keys = "راوتر مايكروتك"),
             NavItem("خطوط الإنترنت", Lucide.Globe, LinesR, keys = "الخط المزود"),
         )),
-        NavGroup("أدوات الشبكة", listOf(NavItem("RADIUS", Lucide.ShieldCheck, RadiusR, keys = "User Manager راديوس السيرفر"))),
+        NavGroup("أدوات الشبكة", listOf(NavItem("راديوس", Lucide.ShieldCheck, RadiusR, keys = "RADIUS User Manager السيرفر"))),
     )
 
     private fun find(q: String) = navFilter(groups, searchNorm(q).split(' ').filter { it.isNotEmpty() }).flatMap { it.items }.map { it.label }
 
     @Test
     fun searchMatchesNamesKeywordsAndGroups() {
-        assertEquals(listOf("RADIUS"), find("راديوس"))
-        assertEquals(listOf("RADIUS"), find("user manager"))
+        assertEquals(listOf("راديوس"), find("radius"))
+        assertEquals(listOf("راديوس"), find("user manager"))
         assertEquals(listOf("أجهزة MikroTik"), find("مايكروتك"))
         assertEquals(listOf("خطوط الإنترنت"), find("انترنت"))
         assertEquals(3, find("الشبكة").size)
@@ -43,12 +43,12 @@ class MenuTest {
     }
 
     private val newPages = setOf(
-        "غرفة التحكم", "خطوط الإنترنت", "جودة الروابط", "مسارات الشبكة", "RADIUS", "مركز المتابعة", "الدخول إلى الأجهزة",
+        "غرفة التحكم", "خطوط الإنترنت", "جودة الروابط", "مسارات الشبكة", "راديوس", "مركز المتابعة", "الدخول إلى الأجهزة",
         "الشبكة الآمنة", "العمولات والأهداف", "الفواتير والعقود", "حاسبة «لو»",
     )
     private val features = setOf("control", "lines", "links", "metro", "radius", "operations", "logins", "filter", "commissions", "bills", "whatif")
 
-    private fun pages(s: Session) = desktopNav(s).flatMap { it.items }.map { it.label.substringBefore(" (User") }.toSet()
+    private fun pages(s: Session) = desktopNav(s).flatMap { it.items }.map { it.label }.toSet()
 
     @Test
     fun ownerSeesNewPagesOnlyWhenTheServerHasThem() {
@@ -74,7 +74,7 @@ class MenuTest {
         assertEquals("ناقصة من القائمة", emptySet<Any>(), all - routes.toSet())
         assertEquals(
             listOf(
-                "أدوات الشبكة", "الكروت", "المخزون", "المشتركون", "المبيعات والمالية", "Hot Spot", "الرسائل النصية", "بوت تيليجرام", "التقارير", "الإدارة", "المنصة",
+                "أدوات الشبكة", "الكروت", "المخزون", "المشتركون", "المبيعات والمالية", "الهوتسبوت", "الرسائل النصية", "بوت تيليجرام", "التقارير", "الإدارة", "المنصة",
                 "إعدادات التطبيق",
             ),
             menu.filter { it.dept }.map { it.title },

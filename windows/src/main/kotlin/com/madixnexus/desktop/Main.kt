@@ -59,6 +59,12 @@ import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.dayDesign
 import com.madixnexus.desktop.ui.theme.nightDesign
 import com.madixnexus.desktop.ui.widget.CardWindows
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import java.awt.AWTEvent
 import java.awt.Dimension
 import java.awt.Frame
@@ -67,12 +73,6 @@ import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
 import java.util.Locale
 import javax.swing.SwingUtilities
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 /** مقاس النافذة وموضعها كما تركها المستخدم */
 private class WindowMemory(private val prefs: Prefs) {
@@ -198,6 +198,9 @@ private suspend fun refresh(app: AppContainer) {
         if (app.session.current.signedIn) {
             app.auth.refreshFeatures()
             app.auth.refreshIdentity()
+        } else if (app.session.current.intro) {
+            // أول فتح: الصفحات التعريفية قبل شاشة الدخول، وهي التي تسأل المنصة في كل فتح بعده
+            app.auth.greeting(app.session.current.server)
         }
     }
 }

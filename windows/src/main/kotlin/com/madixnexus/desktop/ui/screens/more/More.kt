@@ -96,7 +96,7 @@ fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
         if (s.can("map.view") && f("map")) add(Module("الخريطة", Lucide.Map, c.accent, MapR()))
         if (s.can("map.view") && f("sites")) add(Module("الأبراج والمواقع", Lucide.RadioTower, c.primary, SitesR))
         if (s.can("map.view") && f("metro")) add(Module("مسارات الشبكة", Lucide.Waypoints, c.violet, MetroR(), keys = "اتجاه التغذية مختبر السعة الأبراج"))
-        if (s.can("radius.manage") && f("radius")) add(Module("RADIUS", Lucide.ShieldCheck, c.success, RadiusR, keys = "User Manager راديوس السيرفر"))
+        if (s.can("radius.manage") && f("radius")) add(Module("راديوس", Lucide.ShieldCheck, c.success, RadiusR, keys = "RADIUS User Manager السيرفر"))
     }
     val tools = buildList {
         // تبويبات مركز المتابعة تأتي من الخادم حسب صلاحيات الموظف
@@ -128,13 +128,13 @@ fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
     }
     val hotspot = buildList {
         if (s.can("hotspot.manage") && f("hotspot_admin")) {
-            add(Module("ربط Hot Spot", Lucide.Wifi, c.primary, HotspotR))
+            add(Module("ربط الهوتسبوت", Lucide.Wifi, c.primary, HotspotR, keys = "Hot Spot"))
             add(Module("صفحة الدخول", Lucide.LayoutTemplate, c.violet, LoginPageR))
         }
         if (s.can("hotspot.log") && f("hotspot_admin")) add(Module("سجل الدخول", Lucide.LogIn, c.info, LoginLogR()))
         if (s.can("hotspot.ads") && f("hotspot_admin")) add(Module("الإعلانات", Lucide.Megaphone, c.warning, HotspotAdsR))
         if (s.can("settings.manage") && f("module_settings") && f("hotspot_admin")) {
-            add(Module("إعدادات Hot Spot", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("hotspot")))
+            add(Module("إعدادات الهوتسبوت", Lucide.SlidersHorizontal, c.textDim, ModuleSettingsR("hotspot"), keys = "Hot Spot"))
         }
     }
     val subs = buildList {
@@ -180,7 +180,7 @@ fun modulesFor(s: Session, c: Palette): List<ModuleGroup> {
         if (s.can("support.use") && f("support")) add(Module("الدعم", Lucide.LifeBuoy, c.info, SupportR, badge = "support"))
     }
     return listOf(
-        ModuleGroup("الشبكة", network), ModuleGroup("أدوات الشبكة", tools), ModuleGroup("الكروت", cards), ModuleGroup("Hot Spot", hotspot), ModuleGroup("المشتركون", subs),
+        ModuleGroup("الشبكة", network), ModuleGroup("أدوات الشبكة", tools), ModuleGroup("الكروت", cards), ModuleGroup("الهوتسبوت", hotspot), ModuleGroup("المشتركون", subs),
         ModuleGroup("المالية", money), ModuleGroup("التشغيل", ops), ModuleGroup("الإدارة", admin), ModuleGroup("المنصة", platform),
     ).filter { it.items.isNotEmpty() }
 }

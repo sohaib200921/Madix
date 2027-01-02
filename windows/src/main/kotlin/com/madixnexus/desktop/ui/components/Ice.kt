@@ -49,6 +49,8 @@ import com.madixnexus.desktop.gfx.withTranslation
 import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Mist
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -56,8 +58,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * خلفية التطبيق: طيّات ضوء بلون الجليد، ثابتة والصفحات تمرّ فوقها. تُرسم مرة لكل مقاس ووضع في صورة،
@@ -163,7 +163,7 @@ val LocalOnGlass = staticCompositionLocalOf { false }
 internal fun Scenic(mist: Mist?, content: @Composable BoxScope.() -> Unit) {
     val dark = Theme.c.dark
     val outer = LocalScene.current
-    val key = mist?.let { iceKey(LocalWindowInfo.current.containerSize, dark, PageSurface(), it)?.copy(full = Effects.light) }
+    val key = mist?.let { iceKey(LocalWindowInfo.current.containerSize, dark, PageSurface(), it)?.copy(full = Effects.still) }
     val scene = remember(key) { key?.let { Scene(Ices.ready(it)) } }
     LaunchedEffect(key) { if (key != null && scene != null && scene.ice == null) scene.ice = withContext(Dispatchers.Default) { Ices.make(key) } }
     CompositionLocalProvider(LocalScene provides (scene ?: outer)) {
@@ -198,7 +198,7 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, size: IntSiz
     val skin = Theme.c.skin
     val flat = page.black || skin.solid != null && skin.mist == null
     val ground = Theme.c.bg
-    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page, skin.mist)?.copy(full = Effects.light)
+    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page, skin.mist)?.copy(full = Effects.still)
     val scene = remember(key) { Scene(key?.let(Ices::ready)) }
     val shown = remember(key) { Animatable(if (scene.ice != null) 1f else 0f) }
     LaunchedEffect(key) {

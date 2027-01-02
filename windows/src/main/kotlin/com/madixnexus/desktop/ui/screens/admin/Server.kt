@@ -29,8 +29,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.core.Fmt
-import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.Os
 import com.madixnexus.desktop.data.ServerStatus
 import com.madixnexus.desktop.data.TgChat
 import com.madixnexus.desktop.ui.Every
@@ -405,10 +405,10 @@ private fun agoShort(sec: Long): String = when {
 }
 
 /** حجم بالميغابايت كما يرسله المحرك */
-private fun size(mb: Double): String = if (mb >= 1024) "${Fmt.one(mb / 1024)} GB" else "${mb.roundToInt()} MB"
+private fun size(mb: Double): String = if (mb >= 1024) Fmt.measure(Fmt.one(mb / 1024), "GB") else Fmt.measure(mb.roundToInt().toString(), "MB")
 
 private fun pair(used: Double, total: Double): String =
-    Fmt.ltr(if (total >= 1024) "${Fmt.one(used / 1024)} / ${Fmt.one(total / 1024)} GB" else "${used.roundToInt()} / ${total.roundToInt()} MB")
+    if (total >= 1024) Fmt.measure("${Fmt.one(used / 1024)} / ${Fmt.one(total / 1024)}", "GB") else Fmt.measure("${used.roundToInt()} / ${total.roundToInt()}", "MB")
 
 /** «10.11.6-MariaDB-0+deb12u1» تصير «MariaDB 10.11.6» */
 private fun dbVersion(raw: String): String =

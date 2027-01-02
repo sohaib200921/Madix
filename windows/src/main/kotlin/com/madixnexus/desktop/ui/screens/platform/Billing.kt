@@ -39,9 +39,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.compat.ActivityResultContracts
 import com.madixnexus.desktop.compat.rememberLauncherForActivityResult
-import androidx.compose.ui.unit.sp
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Launch
 import com.madixnexus.desktop.core.Picked
@@ -581,7 +581,7 @@ private fun ReceiptPicker(file: Upload?, reading: Boolean, error: String?, onPic
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(file.name, style = Theme.t.bodyStrong.copy(textDirection = TextDirection.Ltr), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${Fmt.one(file.bytes.size / 1024.0 / 1024.0)} MB", style = Theme.t.caption.copy(textDirection = TextDirection.Ltr), color = c.textDim)
+                    Text(Fmt.measure(Fmt.one(file.bytes.size / 1024.0 / 1024.0), "MB"), style = Theme.t.caption, color = c.textDim)
                 }
                 Box(Modifier.size(36.dp).clip(CircleShape).pressable(onClick = onRemove), contentAlignment = Alignment.Center) {
                     Icon(Lucide.X, "إزالة", tint = c.textDim, modifier = Modifier.size(18.dp))

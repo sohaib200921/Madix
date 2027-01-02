@@ -30,7 +30,7 @@ abstract class HomeDoors : HomeStage() {
             }
         }
         val doors = listOf(
-            "المتصلون الآن" to listOf("المتصلون الآن"), "حركة الإنترنت" to listOf("Mbps", "السرعة>السرعة الآن"), "أجهزة MikroTik" to listOf("أجهزة MikroTik"),
+            "المتصلون الآن" to listOf("المتصلون الآن"), "حركة الإنترنت" to listOf("ميغابت", "السرعة>السرعة الآن"), "أجهزة MikroTik" to listOf("أجهزة MikroTik"),
             "الكروت" to listOf("نشطة"), "المشتركون" to listOf("إجمالي المشتركين"), "المال اليوم" to listOf("مبيعات اليوم", "المبيعات"),
         )
         val shut = mutableListOf<String>()

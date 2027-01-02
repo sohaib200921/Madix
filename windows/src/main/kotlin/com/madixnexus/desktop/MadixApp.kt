@@ -21,6 +21,7 @@ import com.madixnexus.desktop.core.store.Session
 import com.madixnexus.desktop.core.store.SessionStore
 import com.madixnexus.desktop.core.store.Vault
 import com.madixnexus.desktop.data.Repo
+import com.madixnexus.desktop.ui.Memory
 import com.madixnexus.desktop.ui.notify.Landing
 import com.madixnexus.desktop.ui.notify.Notices
 import com.madixnexus.desktop.ui.notify.Toaster
@@ -29,7 +30,6 @@ import com.madixnexus.desktop.ui.opening.Opening
 import com.madixnexus.desktop.ui.theme.Looks
 import com.madixnexus.desktop.ui.theme.dayDesign
 import com.madixnexus.desktop.ui.widget.Widgets
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 
 /** الاعتماديات المشتركة للتطبيق (حقن يدوي بسيط) */
 class AppContainer internal constructor(val context: Context, vault: Vault, passkeys: Passkeys = WindowsPasskeys(), toaster: Toaster? = null) {
@@ -58,6 +59,19 @@ class AppContainer internal constructor(val context: Context, vault: Vault, pass
     /** التصميم المعروض، وتجربته قبل اعتماده */
     val looks = Looks(session)
     val platform = PlatformState(context, session, repo, scope)
+
+    init {
+        // التصميم الافتراضي يصل مع أول رد: ينتظر شاشة الإقلاع فلا تتبدل ألوانها وهي تتحرك
+        auth.onInfo = { info ->
+            scope.launch {
+                opening.await()
+                looks.house(info.designs?.windows.orEmpty())
+            }
+        }
+    }
+
+    /** آخر ما عُرض في الصفحات */
+    val memory = Memory()
 
     /** بلاطات الخريطة، تُنشأ عند أول فتح للخريطة */
     val tiles: TileStore by lazy {
@@ -80,7 +94,7 @@ class AppContainer internal constructor(val context: Context, vault: Vault, pass
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     /** يُبث بعد تغيير يمس القوائم المفتوحة (مثل التراجع عن حذف) فتتحدث بصمت */
     val changes: SharedFlow<Unit> = _changes
-    fun changed() { _changes.tryEmit(Unit) }
+    fun changed() { memory.clear(); _changes.tryEmit(Unit) }
 
     /** أول فتح للتطبيق في هذا التشغيل: يحدّث أقسام الخادم وبيانات الموظف مرة واحدة */
     var opened = false
@@ -141,7 +155,7 @@ class AppContainer internal constructor(val context: Context, vault: Vault, pass
 
     init {
         // تبديل الحساب أو الشبكة أو الخروج: لكل حساب مهامه وزياراته
-        scope.launch { session.state.filter { it.loaded }.map { it.fieldOwner() }.distinctUntilChanged().collect { field.open(it) } }
+        scope.launch { session.state.filter { it.loaded }.map { it.fieldOwner() }.distinctUntilChanged().collect { memory.clear(); field.open(it) } }
         scope.launch { field.sent.collect { changed() } }
         push.start()
         widgets.start()

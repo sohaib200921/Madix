@@ -67,7 +67,7 @@ import com.madixnexus.desktop.ui.theme.on
 // أو أقسام لكل منها حقوله (الانقطاعات)
 // ---------------------------------------------------------------------
 
-private val ModuleTitles = mapOf("cards" to "إعدادات الكروت", "subscribers" to "إعدادات المشتركين", "hotspot" to "إعدادات Hot Spot")
+private val ModuleTitles = mapOf("cards" to "إعدادات الكروت", "subscribers" to "إعدادات المشتركين", "hotspot" to "إعدادات الهوتسبوت")
 
 class SettingsFormModel : ViewModel() {
     var ready = false

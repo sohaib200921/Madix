@@ -94,10 +94,10 @@ fun Modifier.window(shape: Shape, sink: Dp = 0.dp, shade: Boolean = false): Modi
 
 /**
  * ما بداخله يُرى من خلف زجاج بقدر [depth]: مموّه وعليه لون الخلفية. صفر كما هو، وواحد كله.
- * [bare]: ما بداخله شفاف فوق الخلفية، فتتموّه هي معه. و[cover] ما تغطيه الخلفية منه، وإلا فما يناسب الوضع.
+ * [cover]: ما تغطيه الخلفية منه، وإلا فما يناسب الوضع.
  */
-fun Modifier.hazy(shape: Shape = RectangleShape, bare: Boolean = false, cover: Float = Float.NaN, depth: () -> Float): Modifier =
-    this then HazeElement(shape, bare, cover, depth) then Modifier.graphicsLayer {
+fun Modifier.hazy(shape: Shape = RectangleShape, cover: Float = Float.NaN, depth: () -> Float): Modifier =
+    this then HazeElement(shape, cover, depth) then Modifier.graphicsLayer {
         val d = depth().coerceIn(0f, 1f)
         val r = blurRadius(HazeSigma.toPx() * d)
         renderEffect = if (LiveBlur && d > 0f) BlurEffect(r, r, TileMode.Clamp) else null
@@ -106,7 +106,7 @@ fun Modifier.hazy(shape: Shape = RectangleShape, bare: Boolean = false, cover: F
     }
 
 /** تمويه ما يُرسم حياً: يُحسب من جديد في كل صورة، فلا يُستعمل حيث يرسم المعالج */
-internal val LiveBlur get() = !Effects.light
+internal val LiveBlur get() = !Effects.still
 
 private val HazeSigma = 11.dp
 
@@ -304,7 +304,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     private var ramp: Shader? = null
     private var rampFor: Any? = null
 
-    // للتأثيرات الخفيفة: طلاء السطح محفوظاً، وما رُسم له
+    // طلاء السطح محفوظاً، وما رُسم له
     private var baked: Bitmap? = null
     private var bakedFor: Any? = null
 
@@ -333,7 +333,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         val page = ice?.takeIf { palette.skin.mist != null }
         // ما رُسم يُعاد كما هو مع كل صورة للنافذة: ما خلف السطح يتبع مكانه، وما عداه صورة واحدة تُنسخ
         val m = margin(dp, onGlass, shade)
-        val whole = if (!Effects.light) null else listOf(key, palette, onGlass, tint, shade).let { now ->
+        val whole = if (!Effects.still) null else listOf(key, palette, onGlass, tint, shade).let { now ->
             if (now != bakedFor) {
                 bakedFor = now
                 baked = bake(f, m) { to ->
@@ -371,7 +371,7 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
             ice != null -> f.fill(
                 canvas,
                 paint {
-                    shader = if (f.round && !Effects.light) Lens.over(ice, at, f, pane.bezel * dp, pane.bend * dp) else ice.hazeAt(at)
+                    shader = if (f.round && !Effects.still) Lens.over(ice, at, f, pane.bezel * dp, pane.bend * dp) else ice.hazeAt(at)
                 },
             )
             look.solid != null && !onGlass -> f.fill(canvas, paint { color = look.solid })
@@ -612,11 +612,10 @@ private class VeilNode(var fade: Dp, var bottom: Boolean, var strength: () -> Fl
 // ما تحت النوافذ، وأسطح النوافذ نفسها
 // ---------------------------------------------------------------------
 
-private data class HazeElement(val shape: Shape, val bare: Boolean, val cover: Float, val depth: () -> Float) : ModifierNodeElement<HazeNode>() {
-    override fun create() = HazeNode(shape, bare, cover, depth)
+private data class HazeElement(val shape: Shape, val cover: Float, val depth: () -> Float) : ModifierNodeElement<HazeNode>() {
+    override fun create() = HazeNode(shape, cover, depth)
     override fun update(node: HazeNode) {
         node.shape = shape
-        node.bare = bare
         node.cover = cover
         node.depth = depth
         node.invalidateDraw()
@@ -627,7 +626,7 @@ private data class HazeElement(val shape: Shape, val bare: Boolean, val cover: F
     }
 }
 
-private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, var depth: () -> Float) : Placed() {
+private class HazeNode(var shape: Shape, var cover: Float, var depth: () -> Float) : Placed() {
     /** ما بداخله مموّهاً، محسوباً على ربع مقاسه */
     private fun ContentDrawScope.blurred(): Shader {
         val w = max(1, (size.width / SMALLER).roundToInt())
@@ -653,7 +652,6 @@ private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, va
             if (solid != null && (palette.skin.mist == null || ice == null)) f.fill(canvas, paint { color = palette.bg.copy(alpha = strength * d).toArgb() })
             else if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
         }
-        if (bare) ground(1f)
         // بلا تمويه حي: تُرسم الصفحة مصغّرة وتُموَّه مرة، وتظهر فوق الواضحة حتى تحل محلها
         val still = if (LiveBlur) null else blurred()
         if (still == null || d < 1f) drawContent()

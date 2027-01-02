@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -376,6 +377,10 @@ internal fun MainNav(nav: NavHostController = rememberNavController()) {
     val groups = remember(s.user, s.features) { desktopNav(s) }
     // أول صفحة تُحدَّد مرة عند الدخول؛ تغيّر الصلاحيات بعدها يحدّث القائمة ولا يعيد بناء التنقل
     val start = remember { startRoute(groups) }
+    DisposableEffect(nav) {
+        Calm.watch(nav.visibleEntries)
+        onDispose { Calm.forget(nav.visibleEntries) }
+    }
     CompositionLocalProvider(LocalNav provides nav) {
         Box(Modifier.fillMaxSize()) {
             DesktopShell(nav, groups) { Pages(nav, start) }

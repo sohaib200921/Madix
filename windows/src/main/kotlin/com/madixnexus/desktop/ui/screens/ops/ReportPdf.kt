@@ -1,28 +1,28 @@
 package com.madixnexus.desktop.ui.screens.ops
 
-import com.madixnexus.desktop.core.os.Context
-import com.madixnexus.desktop.gfx.Bitmap
-import com.madixnexus.desktop.gfx.Canvas
-import com.madixnexus.desktop.gfx.DashPathEffect
-import com.madixnexus.desktop.gfx.Paint
-import com.madixnexus.desktop.gfx.Path
-import com.madixnexus.desktop.gfx.RectF
-import com.madixnexus.desktop.gfx.Typeface
-import com.madixnexus.desktop.gfx.Layout
-import com.madixnexus.desktop.gfx.TextPaint
 import androidx.compose.runtime.getValue
-import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.core.Fmt
 import com.madixnexus.desktop.core.Pdf
 import com.madixnexus.desktop.core.PdfCanvas
 import com.madixnexus.desktop.core.PdfFonts
 import com.madixnexus.desktop.core.dots
+import com.madixnexus.desktop.core.os.Context
 import com.madixnexus.desktop.data.FullReport
 import com.madixnexus.desktop.data.ReportChart
 import com.madixnexus.desktop.data.ReportColumn
 import com.madixnexus.desktop.data.ReportNote
 import com.madixnexus.desktop.data.ReportStat
 import com.madixnexus.desktop.data.ReportTable
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.Canvas
+import com.madixnexus.desktop.gfx.DashPathEffect
+import com.madixnexus.desktop.gfx.Layout
+import com.madixnexus.desktop.gfx.Paint
+import com.madixnexus.desktop.gfx.Path
+import com.madixnexus.desktop.gfx.RectF
+import com.madixnexus.desktop.gfx.TextPaint
+import com.madixnexus.desktop.gfx.Typeface
+import com.madixnexus.desktop.gfx.withClip
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -180,11 +180,12 @@ private fun PdfCanvas.drawFoot(doc: ReportDoc, page: Int, pages: Int) {
     if (pages > 1) {
         text("صفحة ${page + 1} من $pages", LEFT + WIDTH * 0.36f, FOOT_TEXT, WIDTH * 0.2f, 7.5f, FAINT, align = Layout.Alignment.ALIGN_CENTER, maxLines = 1)
     }
-    val powered = "Powered by"
-    val pw = measure(powered, 7.5f)
-    text(powered, LEFT, FOOT_TEXT + 0.5f, pw + 2f, 7.5f, MUTED, rtl = false)
-    mark(LEFT + pw + 4f, FOOT_TEXT, 10f)
-    text("Madix Nexus", LEFT + pw + 17f, FOOT_TEXT + 0.5f, 80f, 7.5f, TEXT2, fonts.bold, rtl = false)
+    val name = "Madix Nexus"
+    val nw = measure(name, 7.5f, fonts.bold)
+    text(name, LEFT, FOOT_TEXT + 0.5f, nw + 2f, 7.5f, TEXT2, fonts.bold, rtl = false)
+    mark(LEFT + nw + 4f, FOOT_TEXT, 10f)
+    val by = "بواسطة"
+    text(by, LEFT + nw + 17f, FOOT_TEXT + 0.5f, measure(by, 7.5f) + 2f, 7.5f, MUTED)
 }
 
 // ---------------------------------------------------------------------

@@ -139,7 +139,7 @@ fun RadiusScreen() {
 
 
     Screen(
-        "RADIUS", subtitle = "User Manager", refreshing = load.refreshing, onRefresh = { reload(silent = false) },
+        "راديوس", refreshing = load.refreshing, onRefresh = { reload(silent = false) },
         actions = {
             if (manage && load.data?.enabled == true) {
                 RoundIcon(Lucide.Activity, { run.run("test", onDone = { reload() }) { app.repo.radiusTest() } }, tint = if (run.isBusy("test")) c.textFaint else c.text, label = "فحص الاتصال")
@@ -189,8 +189,8 @@ private fun RadiusStats(d: RadiusInfo, columns: Int) {
                 foot = if (d.enabled && d.downSince != null) Fmt.ago(d.downSince) else null,
             )
         },
-        { m -> StatTile(Lucide.Ticket, "كروت في User Manager", Fmt.int(st.cards), c.primary, m) },
-        { m -> StatTile(Lucide.Users, "مشتركون في User Manager", Fmt.int(st.subscribers), c.info, m) },
+        { m -> StatTile(Lucide.Ticket, "كروت على السيرفر", Fmt.int(st.cards), c.primary, m) },
+        { m -> StatTile(Lucide.Users, "مشتركون على السيرفر", Fmt.int(st.subscribers), c.info, m) },
         { m -> StatTile(Lucide.Clock, "بانتظار الرفع", Fmt.int(st.pending), if (st.pending > 0) c.warning else c.textDim, m) },
     )
     TileRows(tiles, columns)
@@ -218,7 +218,7 @@ private fun RadiusRouters(d: RadiusInfo, vm: RadiusModel, manage: Boolean, nasEr
     }
 }
 
-private val RouterCols = listOf("الجهاز" to 1.5f, "عبر RADIUS" to 0.75f, "عنوانه كما يراه السيرفر" to 1.35f, "الحالة" to 1.1f)
+private val RouterCols = listOf("الجهاز" to 1.5f, "عبر راديوس" to 0.75f, "عنوانه كما يراه السيرفر" to 1.35f, "الحالة" to 1.1f)
 
 @Composable
 private fun RadiusRouterRow(r: RadiusRouter, isServer: Boolean, vm: RadiusModel, manage: Boolean, error: String?) {
@@ -339,10 +339,10 @@ private fun AddrInput(value: String, onChange: (String) -> Unit, placeholder: St
 private fun RadiusSettings(d: RadiusInfo, vm: RadiusModel, manage: Boolean, err: (String) -> String?, busy: Boolean, onSave: () -> Unit) {
     val c = Theme.c
     Panel(Lucide.ShieldCheck, "الإعدادات") {
-        ToggleRow("تشغيل RADIUS", vm.enabled, { if (manage) vm.enabled = it }, icon = Lucide.Power)
+        ToggleRow("تشغيل راديوس", vm.enabled, { if (manage) vm.enabled = it }, icon = Lucide.Power)
         Spacer(Modifier.height(12.dp))
         Picker(
-            "سيرفر User Manager", d.routers, d.routers.firstOrNull { it.id == vm.serverId }, RadiusRouter::name, { vm.serverId = it.id },
+            "سيرفر راديوس (User Manager)", d.routers, d.routers.firstOrNull { it.id == vm.serverId }, RadiusRouter::name, { vm.serverId = it.id },
             icon = Lucide.Server, error = err("server_id"), allowNone = "—", onNone = { vm.serverId = null },
         )
         Spacer(Modifier.height(12.dp))

@@ -222,7 +222,7 @@ private fun OnlineChart(d: Dashboard, x: DashDetails?, now: PulseView, height: D
         PulseView.Speed -> live.map { (it.rx + it.tx).toDouble() }
     }
     val labels = if (now == PulseView.Day) d.online24.map { if (':' in it.hour) it.hour else "${it.hour}:00" } else live.map { clock.minusMinutes(it.ago.toLong()).format(hm) }
-    val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> Fmt.ltr("$n $u") } else Fmt.int(v) }
+    val say = { v: Double -> if (now == PulseView.Speed) Fmt.rate(v.toLong()).let { (n, u) -> "$n\u00A0$u" } else Fmt.int(v) }
     if (bars) PulseBars(values, labels, height = height, key = now, capsules = capsules, format = say) else PulseChart(values, labels, height = height, key = now, flow = true, format = say)
 }
 
@@ -386,7 +386,7 @@ internal fun Legend(list: List<Portion>, modifier: Modifier = Modifier) {
     }
 }
 
-private fun rateOf(bps: Long) = Fmt.rate(bps).let { (v, u) -> Fmt.ltr("$v $u") }
+private fun rateOf(bps: Long) = Fmt.rate(bps).let { (v, u) -> "$v\u00A0$u" }
 
 /** السرعة عدداً كبيراً ووحدتها بجانبه */
 @Composable
@@ -596,7 +596,7 @@ private fun Twin(all: Facts, money: Boolean = false) {
         if (!money && all.speed != null && x != null) add(
             all.speed to {
                 val (up, unit) = Fmt.rate(x.tx)
-                Share("رفع ${Fmt.ltr("$up $unit")}", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
+                Share("رفع $up\u00A0$unit", x.rx.toFloat() / (x.rx + x.tx).coerceAtLeast(1))
             },
         )
         add(all.cards to { if (money && all.stock > 0) Share("من ${ofCards(all.stock)}", all.left.toFloat() / all.stock) })

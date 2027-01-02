@@ -248,8 +248,6 @@ internal fun typeIcon(type: String): ImageVector = when (type) {
     "tamper" -> Lucide.ShieldAlert
     "cable" -> Lucide.Cable
     "heavy_usage" -> Lucide.Gauge
-    "lines" -> Lucide.Globe
-    "link_quality" -> Lucide.Signal
     "system" -> Lucide.Settings
     "messages" -> Lucide.MessageCircle
     else -> Lucide.Bell

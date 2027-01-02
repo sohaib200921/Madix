@@ -1,8 +1,5 @@
 package com.madixnexus.desktop.ui.shell
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -38,10 +34,8 @@ import com.madixnexus.desktop.compat.LocalBack
 import com.madixnexus.desktop.compat.Shortcuts
 import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.components.LocalPageWidth
-import com.madixnexus.desktop.ui.components.hazy
+import com.madixnexus.desktop.ui.components.PageRefresh
 import com.madixnexus.desktop.ui.nav.ModuleSettingsR
-import com.madixnexus.desktop.ui.nav.SettingsR
-import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -83,7 +77,7 @@ val LocalFocusMode = staticCompositionLocalOf { FocusMode() }
 internal val LocalNavStats = staticCompositionLocalOf { NavStats() }
 
 /**
- * هيكل التطبيق على الكمبيوتر: القائمة الجانبية الزجاجية الدائمة على اليمين، والصفحة المفتوحة بجانبها، وعجلة الاختصارات فوقهما.
+ * هيكل التطبيق على الكمبيوتر: القائمة الجانبية الزجاجية الدائمة على اليمين، والصفحة المفتوحة بجانبها.
  * فتح صفحة من القائمة يبدأ سجلاً جديداً للرجوع (كتنقل الموقع)، وما يُفتح من داخلها يرجع بـ Esc أو زر الرجوع.
  */
 @Composable
@@ -104,36 +98,18 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
         }
     }
 
-    var quick by remember { mutableStateOf(false) }
-    var arranging by remember { mutableStateOf(false) }
-    val haze by animateFloatAsState(if (quick) 1f else 0f, tween(if (quick) 340 else 240), label = "haze")
-    // صفحة فُتحت من إشعار أو من بطاقة: تظهر هي، لا ما كان مفتوحاً فوق التي قبلها
-    LaunchedEffect(pages.lastOrNull()?.id) {
-        quick = false
-        arranging = false
-    }
-    // شريط التجربة يختفي ما دامت العجلة مفتوحة
-    LaunchedEffect(quick) { app.looks.covered = quick }
-    DisposableEffect(Unit) { onDispose { app.looks.covered = false } }
-
     // الرجوع خطوة داخل القسم المفتوح؛ ما فوق الصفحة (نافذة، تحديد، بحث) يسجّل رجوعه بعد هذا فيأخذه أولاً
     BackHandler(enabled = pages.size > 1) { nav.popBackStack() }
 
-    // اختصارات لوحة المفاتيح: Ctrl+K للبحث في القائمة، وCtrl+J لعجلة الاختصارات، وAlt+← للرجوع
+    // اختصارات لوحة المفاتيح: Ctrl+K للبحث في القائمة، وAlt+← للرجوع، وF5 أو Ctrl+R لتحديث الصفحة
     val back = LocalBack.current
     DisposableEffect(nav) {
         Shortcuts.handler = { e ->
             when {
                 e.type != KeyEventType.KeyDown -> false
-                e.isCtrlPressed && e.key == Key.K -> {
-                    quick = false
-                    runCatching { searchFocus.requestFocus() }.isSuccess
-                }
-                e.isCtrlPressed && e.key == Key.J -> {
-                    quick = !quick
-                    true
-                }
+                e.isCtrlPressed && e.key == Key.K -> runCatching { searchFocus.requestFocus() }.isSuccess
                 e.isAltPressed && e.key == Key.DirectionLeft -> back.dispatch()
+                e.key == Key.F5 || e.isCtrlPressed && e.key == Key.R -> PageRefresh.run()
                 else -> false
             }
         }
@@ -182,27 +158,11 @@ fun DesktopShell(nav: NavHostController, groups: List<NavGroup>, content: @Compo
     }
 
     val focus = remember { FocusMode() }
-    var orb by remember { mutableStateOf(Offset.Unspecified) }
-    val c = Theme.c
-    val picks = remember(s.user, s.features, s.quick, c) { quickActions(s, c) }
-    Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize().hazy(bare = true) { haze }) {
-            if (!focus.on) Sidebar(
-                groups = groups, active = active, stats = stats, searchFocus = searchFocus, orbOpen = quick,
-                actions = SidebarActions(open = { open(it.route) }, account = { open(SettingsR) }, quick = { quick = true }),
-                onOrbPlaced = { orb = it },
-            )
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                CompositionLocalProvider(LocalPageWidth provides maxWidth, LocalFocusMode provides focus, LocalNavStats provides stats) { content() }
-            }
+    Row(Modifier.fillMaxSize()) {
+        if (!focus.on) Sidebar(groups, active, stats, searchFocus) { open(it.route) }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            CompositionLocalProvider(LocalPageWidth provides maxWidth, LocalFocusMode provides focus, LocalNavStats provides stats) { content() }
         }
-        QuickActions(
-            quick, picks, orb,
-            onOpen = { m -> nav.navigate(m.route) { launchSingleTop = true } },
-            onArrange = { quick = false; arranging = true },
-            onDismiss = { quick = false },
-        )
-        if (arranging) QuickSheet { arranging = false }
     }
 }
 
@@ -214,10 +174,7 @@ internal fun ShellStill(route: Any?, content: @Composable () -> Unit) {
     val groups = remember(s.user, s.features) { desktopNav(s) }
     val active = remember(groups, route) { groups.flatMap { it.items }.firstOrNull { it.route == route } }
     Row(Modifier.fillMaxSize()) {
-        Sidebar(
-            groups = groups, active = active, stats = LocalNavStats.current, searchFocus = remember { FocusRequester() },
-            actions = remember { SidebarActions(open = {}, account = {}, quick = {}) },
-        )
+        Sidebar(groups, active, LocalNavStats.current, remember { FocusRequester() }) {}
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             CompositionLocalProvider(LocalPageWidth provides maxWidth) { content() }
         }

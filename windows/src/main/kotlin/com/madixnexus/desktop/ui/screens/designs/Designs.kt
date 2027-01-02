@@ -93,16 +93,18 @@ import com.madixnexus.desktop.ui.theme.Design
 import com.madixnexus.desktop.ui.theme.Designs
 import com.madixnexus.desktop.ui.theme.Theme
 import com.madixnexus.desktop.ui.theme.dayDesign
+import com.madixnexus.desktop.ui.theme.houseDesign
 import com.madixnexus.desktop.ui.theme.isDark
 import com.madixnexus.desktop.ui.theme.modeFor
 import com.madixnexus.desktop.ui.theme.modeWith
 import com.madixnexus.desktop.ui.theme.newDesigns
 import com.madixnexus.desktop.ui.theme.nightDesign
-import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
+import com.madixnexus.desktop.ui.theme.ownDesign
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------
 // مكتبة التصاميم: كل تصميم على نافذة حيّة ببيانات المستخدم، وتجربته على التطبيق كله، واعتماده لوضع أو للوضعين
@@ -221,6 +223,15 @@ fun DesignsScreen() {
                 SettingRow(Lucide.Sun, "الوضع الفاتح", subtitle = s.dayDesign.name, tint = c.warning, inset = 14.dp, onClick = { picking = false })
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.Moon, "الوضع الداكن", subtitle = s.nightDesign.name, tint = c.violet, inset = 14.dp, onClick = { picking = true })
+                // من اختار بنفسه يعود إلى ما اختاره المسؤول، ويتبعه كلما تغيّر
+                val house = s.houseDesign?.takeIf { s.ownDesign }
+                if (house != null) {
+                    Hairline(Modifier.padding(horizontal = 14.dp))
+                    SettingRow(Lucide.RotateCcw, "العودة إلى التصميم الافتراضي", subtitle = house.name, tint = c.accent, inset = 14.dp, onClick = {
+                        val undo = app.looks.follow()
+                        notice.show("تم اعتماد التصميم الافتراضي.", action = "تراجع") { undo() }
+                    })
+                }
             }
         }
     }
@@ -353,6 +364,7 @@ private fun Name(design: Design, s: Session, fresh: Boolean, trying: Boolean, on
                     day -> Tag("الوضع الفاتح", c.warning, icon = Lucide.Sun)
                     night -> Tag("الوضع الداكن", c.violet, icon = Lucide.Moon)
                 }
+                if (s.houseDesign == d) Tag("الافتراضي", c.accent)
                 if (trying) Tag("تجربة", c.info)
                 if (fresh) Tag("جديد", c.primary)
             }
