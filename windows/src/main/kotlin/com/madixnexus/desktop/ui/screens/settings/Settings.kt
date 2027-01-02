@@ -272,11 +272,11 @@ private fun Modifier.mockPane(p: Palette, radius: Dp): Modifier {
 /** النافذة مصغّرة بألوان [p]: القائمة الجانبية، ولوح كبير وبلاطتان. و[hero] اللوح الملوّن في التصاميم التي لها واحد */
 @Composable
 internal fun Mock(p: Palette, modifier: Modifier, hero: Rich? = null) {
-    Row(modifier.fillMaxHeight().background(ground(p)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Column(Modifier.weight(0.34f).fillMaxHeight().mockPane(p, 7.dp).padding(5.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
+    Row(modifier.fillMaxHeight().background(ground(p))) {
+        Column(Modifier.weight(0.34f).fillMaxHeight().mockPane(p, 0.dp).padding(horizontal = 6.dp, vertical = 9.dp), Arrangement.spacedBy(5.dp), Alignment.CenterHorizontally) {
             repeat(7) { i -> Box(Modifier.fillMaxWidth(if (i == 0 || i % 3 > 0) 1f else 0.7f).align(Alignment.Start).height(4.dp).background(if (i == 0) p.primary else p.textFaint.copy(alpha = 0.4f), CircleShape)) }
         }
-        Column(Modifier.weight(0.66f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(0.66f).fillMaxHeight().padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             val top = if (hero == null) Modifier.mockPane(p, 8.dp) else Modifier.background(Brush.verticalGradient(hero.ramp), RoundedCornerShape(8.dp))
             val ink = hero?.palette ?: p
             Column(Modifier.fillMaxWidth().weight(1f).then(top).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

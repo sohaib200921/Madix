@@ -53,6 +53,17 @@ class SessionStoreTest {
         assertEquals("token-2", after.current.token)
     }
 
+    /** صفحة تغيّر اسمها: الاختصار والقسم المفتوح المحفوظان باسمها السابق يبقيان */
+    @Test
+    fun renamedPagesKeepTheirShortcuts() = runBlocking {
+        val store = SessionStore(context, PlainVault()).apply { load() }
+        store.setQuick(listOf("بيع", "RADIUS", "ربط Hot Spot"))
+        store.setMenuOpen(setOf("Hot Spot", "الكروت"))
+        val again = SessionStore(context, PlainVault()).apply { load() }.current
+        assertEquals(listOf("بيع", "راديوس", "ربط الهوتسبوت"), again.quick)
+        assertEquals(setOf("الهوتسبوت", "الكروت"), again.menuOpen)
+    }
+
     /** ضغطات سريعة ورا بعضها: لا تضيع واحدة، ويُحفظ آخر ما اختير */
     @Test
     fun quickChangesAreAllKeptInOrder() = runBlocking {

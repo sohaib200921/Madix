@@ -82,6 +82,13 @@ data class Session(
     fun has(feature: String): Boolean = feature in features
 }
 
+/** صفحات تغيّر اسمها: ما حُفظ باسمها السابق (اختصار، قسم مفتوح) يبقى لصاحبه */
+private val Renamed = mapOf(
+    "RADIUS" to "راديوس", "Hot Spot" to "الهوتسبوت", "ربط Hot Spot" to "ربط الهوتسبوت", "إعدادات Hot Spot" to "إعدادات الهوتسبوت",
+)
+
+private fun today(name: String) = Renamed[name] ?: name
+
 class SessionStore(context: Context, private val vault: Vault) {
     private val prefs = context.prefs("madix")
     private val _state = MutableStateFlow(Session())
@@ -108,8 +115,8 @@ class SessionStore(context: Context, private val vault: Vault) {
             designFav = p[K.designFav].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             designSeen = p[K.designSeen].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),
             widgetClear = p[K.widgetClear] != "0",
-            menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-            quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() },
+            menuOpen = p[K.menuOpen]?.split('\n')?.filter { it.isNotBlank() }?.map(::today)?.toSet() ?: emptySet(),
+            quick = p[K.quick].orEmpty().split('\n').filter { it.isNotBlank() }.map(::today),
             mapSatellite = p[K.mapBase] == "satellite",
             mapLabels = p[K.mapLabels] != "0",
             mapHidden = p[K.mapHidden].orEmpty().split(',').filter { it.isNotEmpty() }.toSet(),

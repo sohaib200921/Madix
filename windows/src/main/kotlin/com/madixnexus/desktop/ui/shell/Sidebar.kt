@@ -39,6 +39,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -87,11 +90,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
 import com.madixnexus.desktop.BuildConfig
 import com.madixnexus.desktop.core.Fmt
@@ -102,8 +107,8 @@ import com.madixnexus.desktop.ui.LocalApp
 import com.madixnexus.desktop.ui.brand.brandMark
 import com.madixnexus.desktop.ui.components.EmptyState
 import com.madixnexus.desktop.ui.components.Glass
-import com.madixnexus.desktop.ui.components.GlassBox
 import com.madixnexus.desktop.ui.components.LocalNotice
+import com.madixnexus.desktop.ui.components.LocalOnGlass
 import com.madixnexus.desktop.ui.components.NoticeKind
 import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.SearchBox
@@ -123,11 +128,12 @@ import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** عرض القائمة الجانبية مع هامشها حول زجاجها */
-val SidebarWidth = 304.dp
-private val Edge = 14.dp
+/** عرض القائمة الجانبية، وهي ملتصقة بحواف النافذة */
+val SidebarWidth = 292.dp
 
-private val PanelShape = RoundedCornerShape(30.dp)
+/** ما يمتد من لوحها وراء حواف النافذة: حدّه وظله هناك لا يظهران، ويبقى حدّه من جهة الصفحة */
+private val Beyond = 8.dp
+
 private val RowShape = RoundedCornerShape(16.dp)
 
 private val RowPad = 7.dp
@@ -139,7 +145,7 @@ private val LeafHeight = 40.dp
 /** بداية أيقونة الصفحة داخل قسمها */
 private val LeafStart = RowPad + TileSize + 6.dp
 
-/** القائمة الجانبية الدائمة: لوح زجاج بطول النافذة فيه بطاقة الشبكة بأرقامها الحية والبحث وكل الصفحات بأقسامها */
+/** القائمة الجانبية الدائمة: لوح زجاج ملتصق بطرف النافذة من أعلاها إلى أسفلها، فيه بطاقة الشبكة بأرقامها الحية والبحث وكل الصفحات بأقسامها */
 @Composable
 fun Sidebar(groups: List<NavGroup>, active: NavItem?, stats: NavStats, searchFocus: FocusRequester, modifier: Modifier = Modifier, onOpen: (NavItem) -> Unit) {
     val app = LocalApp.current
@@ -163,8 +169,9 @@ fun Sidebar(groups: List<NavGroup>, active: NavItem?, stats: NavStats, searchFoc
         if (g !in app.session.current.menuOpen) app.session.setMenuOpen(app.session.current.menuOpen + g)
     }
 
-    Column(modifier.width(SidebarWidth).fillMaxHeight().padding(start = Edge, top = Edge, bottom = 8.dp)) {
-        GlassBox(Modifier.weight(1f).fillMaxWidth(), PanelShape) {
+    Box(modifier.width(SidebarWidth).fillMaxHeight().zIndex(1f)) {
+        Box(Modifier.matchParentSize().beyond(Beyond).glass(RectangleShape))
+        CompositionLocalProvider(LocalOnGlass provides true) {
             Column(Modifier.fillMaxSize()) {
                 NetworkCard(s, stats, Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp)) { r -> groups.flatMap { it.items }.firstOrNull { it.route == r }?.let(go) }
                 SearchBox(
@@ -208,11 +215,17 @@ fun Sidebar(groups: List<NavGroup>, active: NavItem?, stats: NavStats, searchFoc
                         }
                     }
                 }
+                Footer(Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, bottom = 9.dp))
             }
         }
-        Spacer(Modifier.height(7.dp))
-        Footer(Modifier.align(Alignment.CenterHorizontally))
     }
+}
+
+/** لوح أكبر من مكانه بقدر [by] من أعلى ومن أسفل ومن طرف النافذة */
+private fun Modifier.beyond(by: Dp) = layout { panel, room ->
+    val d = by.roundToPx()
+    val p = panel.measure(Constraints.fixed(room.maxWidth + d, room.maxHeight + 2 * d))
+    layout(room.maxWidth, room.maxHeight) { p.placeRelative(-d, -d) }
 }
 
 /** أفضل نتيجة لـ Enter في بحث القائمة: الاسم المطابق تماماً، ثم ما يبدأ بالبحث، ثم أول نتيجة */
