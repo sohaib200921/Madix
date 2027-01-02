@@ -1,11 +1,5 @@
 package com.madixnexus.desktop.ui.screens.auth
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +52,7 @@ import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Tone
 import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.rememberBeat
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlinx.coroutines.launch
@@ -108,8 +103,7 @@ fun LockScreen() {
     }
     BackHandler { minimizeWindow() }
 
-    val t = rememberInfiniteTransition(label = "lock")
-    val pulse by t.animateFloat(0f, 1f, infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "pulse")
+    val pulse by rememberBeat(2200, rest = 0.45f)
     val name = s.user?.name?.ifBlank { null } ?: s.lastUsername
 
     Backdrop {

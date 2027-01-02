@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.madixnexus.desktop.ui.components.LocalPageSurface
 import com.madixnexus.desktop.ui.components.PageTexture
 import com.madixnexus.desktop.ui.components.Scenery
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Theme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -43,7 +45,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------------
 // شاشة الإقلاع: نقطة في وسط الشاشة تكبر فتصير الشعار، والجليد يرتفع من تحته، ثم تنفتح من قلبه عدسة على الصفحة.
@@ -125,6 +126,7 @@ class Opening {
         ready = true
         repeat(2) { withFrameNanos { } }
         coroutineScope {
+            val pace = launch { watch() }
             val logo = launch { run(EXIT) }
             val touch = launch {
                 snapshotFlow { hurried }.first { it }
@@ -133,9 +135,24 @@ class Opening {
             }
             logo.join()
             if (hurried) touch.join() else touch.cancelAndJoin()
+            pace.cancelAndJoin()
         }
         run(END)
         end()
+    }
+
+    /** يقيس سرعة الجهاز على حركة تعمل أصلاً: لا صورة تُرسم لأجله */
+    private suspend fun watch() {
+        val gaps = ArrayList<Float>()
+        try {
+            var last = withFrameNanos { it }
+            while (true) withFrameNanos {
+                gaps += (it - last) / 1e6f
+                last = it
+            }
+        } finally {
+            Effects.measured(gaps)
+        }
     }
 
     private suspend fun run(to: Float, speed: Float = 1f) {
@@ -146,7 +163,9 @@ class Opening {
 /** يعرض [content] من خلف شاشة الإقلاع ما دامت تعمل؛ و[running] خطأ يبقيها واقفة على لحظتها */
 @Composable
 internal fun OpeningStage(opening: Opening, running: Boolean = true, content: @Composable () -> Unit) {
-    val playing = opening.playing
+    // جهاز لا يلحق بالحركة يُفتح على الصفحة مباشرة: إقلاع متقطع يبدو تعليقاً
+    val playing = opening.playing && !Effects.light
+    if (opening.playing && !playing) LaunchedEffect(opening) { opening.end() }
     val scenery = if (playing) rememberScenery() else null
     val plan = if (playing) rememberPlan() else null
     if (playing && running) {

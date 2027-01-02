@@ -189,6 +189,9 @@ open class Paint(flags: Int = 0) {
     var isFakeBoldText = false
     var shader: Shader? = null
     var maskFilter: BlurMaskFilter? = null
+
+    /** ما يمرّ به المرسوم كله قبل أن يصل (تمويه صورة) */
+    var effect: RenderEffect? = null
     var xfermode: PorterDuffXfermode? = null
     var colorFilter: org.jetbrains.skia.ColorFilter? = null
 
@@ -198,7 +201,7 @@ open class Paint(flags: Int = 0) {
         color = o.color; style = o.style; strokeWidth = o.strokeWidth; strokeCap = o.strokeCap; strokeJoin = o.strokeJoin
         isAntiAlias = o.isAntiAlias; isFilterBitmap = o.isFilterBitmap; pathEffect = o.pathEffect; textSize = o.textSize
         typeface = o.typeface; textAlign = o.textAlign; letterSpacing = o.letterSpacing; fontFeatureSettings = o.fontFeatureSettings
-        shader = o.shader; maskFilter = o.maskFilter; xfermode = o.xfermode; colorFilter = o.colorFilter; isDither = o.isDither
+        shader = o.shader; maskFilter = o.maskFilter; effect = o.effect; xfermode = o.xfermode; colorFilter = o.colorFilter; isDither = o.isDither
     }
 
     internal fun sk(): org.jetbrains.skia.Paint = org.jetbrains.skia.Paint().also {
@@ -216,6 +219,7 @@ open class Paint(flags: Int = 0) {
         if (isDither) it.isDither = true
         shader?.let { s -> it.shader = s.sk() }
         maskFilter?.let { m -> it.maskFilter = m.sk }
+        effect?.let { e -> it.imageFilter = e.sk }
         xfermode?.let { x -> it.blendMode = x.mode.sk }
         colorFilter?.let { f -> it.colorFilter = f }
     }
@@ -302,6 +306,11 @@ class Bitmap internal constructor(val sk: org.jetbrains.skia.Bitmap) {
     fun asImageBitmap(): ImageBitmap = sk.asComposeImageBitmap()
 
     fun image(): Image = Image.makeFromBitmap(sk)
+
+    /** اكتمل رسمها: [image] بعدها هي نفسها بلا نسخة في كل مرة */
+    fun keep() {
+        val _ = sk.setImmutable()
+    }
 
     companion object {
         /** صورة من نقاط ARGB جاهزة */

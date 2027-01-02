@@ -46,6 +46,7 @@ import com.madixnexus.desktop.gfx.bounds
 import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.scale
 import com.madixnexus.desktop.gfx.withTranslation
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Mist
 import com.madixnexus.desktop.ui.theme.Theme
 import java.util.concurrent.ConcurrentHashMap
@@ -103,6 +104,8 @@ class Ice internal constructor(sharp: Bitmap, soft: Bitmap, val size: Size) {
 internal data class IceKey(
     val width: Int, val height: Int, val dark: Boolean, val plain: Boolean, val folds: Boolean, val tint: Color,
     val hue: Color = Color.Unspecified, val black: Boolean = false, val mist: Mist? = null,
+    /** بمقاس الشاشة نقطة بنقطة: تُنسخ كما هي ولا يمدّها المعالج مع كل رسم */
+    val full: Boolean = false,
 )
 
 internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface, mist: Mist? = null): IceKey? = when {
@@ -117,6 +120,9 @@ internal fun iceKey(size: IntSize, dark: Boolean, page: PageSurface, mist: Mist?
 /** الخلفيات المرسومة، مشتركة بين الشاشات ومعاينات مكتبة التصاميم */
 internal object Ices {
     private const val KEPT = 5
+
+    /** ما هو بمقاس الشاشة كبير: الحالي والذي قبله */
+    private const val KEPT_FULL = 2
     private val made = ConcurrentHashMap<IceKey, Ice>()
     private val order = ArrayDeque<IceKey>()
 
@@ -132,6 +138,7 @@ internal object Ices {
         made[key] = it
         order.addLast(key)
         while (order.size > KEPT) made.remove(order.removeFirst())
+        order.filter { it.full }.dropLast(KEPT_FULL).forEach { old -> order.remove(old); made.remove(old) }
     }
 }
 
@@ -156,7 +163,7 @@ val LocalOnGlass = staticCompositionLocalOf { false }
 internal fun Scenic(mist: Mist?, content: @Composable BoxScope.() -> Unit) {
     val dark = Theme.c.dark
     val outer = LocalScene.current
-    val key = mist?.let { iceKey(LocalWindowInfo.current.containerSize, dark, PageSurface(), it) }
+    val key = mist?.let { iceKey(LocalWindowInfo.current.containerSize, dark, PageSurface(), it)?.copy(full = Effects.light) }
     val scene = remember(key) { key?.let { Scene(Ices.ready(it)) } }
     LaunchedEffect(key) { if (key != null && scene != null && scene.ice == null) scene.ice = withContext(Dispatchers.Default) { Ices.make(key) } }
     CompositionLocalProvider(LocalScene provides (scene ?: outer)) {
@@ -191,7 +198,7 @@ fun Backdrop(modifier: Modifier = Modifier, solid: Boolean = false, size: IntSiz
     val skin = Theme.c.skin
     val flat = page.black || skin.solid != null && skin.mist == null
     val ground = Theme.c.bg
-    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page, skin.mist)
+    val key = if (flat) null else iceKey(size ?: LocalWindowInfo.current.containerSize, dark, page, skin.mist)?.copy(full = Effects.light)
     val scene = remember(key) { Scene(key?.let(Ices::ready)) }
     val shown = remember(key) { Animatable(if (scene.ice != null) 1f else 0f) }
     LaunchedEffect(key) {
@@ -387,7 +394,8 @@ private fun drawIce(key: IceKey): Ice {
     if (key.mist != null) painter.mist(canvas, key.mist) else painter.ground(canvas)
     if (key.folds) painter.folds(canvas, painter.folds)
     val soft = soften(sharp, 9f * painter.unit, if (key.dark || key.mist?.silk != null) 1.15f else 1.5f, if (key.dark) 64f else null)
-    return Ice(sharp, soft, Size(key.width.toFloat(), key.height.toFloat()))
+    fun fit(b: Bitmap) = if (key.full) b.scale(key.width, key.height).also { it.keep() } else b
+    return Ice(fit(sharp), fit(soft), Size(key.width.toFloat(), key.height.toFloat()))
 }
 
 /** الخلفية المموّهة وحدها، لما يُرسم خارج شاشات التطبيق (بطاقات الشاشة الرئيسية): لا تُحفظ بين الخلفيات */

@@ -57,6 +57,7 @@ import com.madixnexus.desktop.ui.components.Pane
 import com.madixnexus.desktop.ui.components.Scene
 import com.madixnexus.desktop.ui.components.Scenery
 import com.madixnexus.desktop.ui.components.glass
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlin.math.cos
 import kotlin.math.exp
@@ -260,7 +261,7 @@ private class Glyph {
 }
 
 /** من الضباب إلى الوضوح (من أندرويد 12)، وقبله ظهور وحده */
-private fun mist(radius: Float) = if (radius > 0.3f) BlurEffect(radius, radius, TileMode.Decal) else null
+private fun mist(radius: Float) = if (radius > 0.3f && !Effects.light) BlurEffect(radius, radius, TileMode.Decal) else null
 
 private const val NAME = "Madix Nexus"
 

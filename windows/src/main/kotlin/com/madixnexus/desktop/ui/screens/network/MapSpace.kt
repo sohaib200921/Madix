@@ -4,14 +4,9 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -114,10 +109,9 @@ import com.madixnexus.desktop.ui.components.glass
 import com.madixnexus.desktop.ui.components.gleam
 import com.madixnexus.desktop.ui.components.motionAllowed
 import com.madixnexus.desktop.ui.components.pressable
+import com.madixnexus.desktop.ui.components.rememberBeat
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Theme
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -126,6 +120,9 @@ import kotlin.math.hypot
 import kotlin.math.log2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** ميل الخريطة ثلاثية الأبعاد واتجاهها، ويبقيان عند العودة للصفحة. [open] ما اختاره المستخدم */
 @Stable
@@ -357,7 +354,7 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
     val c = Theme.c
     val density = LocalDensity.current
     val cam = stage.cam
-    val pulse by rememberInfiniteTransition(label = "space").animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "pulse")
+    val pulse by rememberBeat(1800, rest = 0.45f)
     val filter = remember(c.dark, c.bg, base) { mapFilter(c, base) }
     val back = mapBack(c)
     val icons = rememberMarkIcons()
@@ -379,7 +376,7 @@ internal fun MapSpaceCanvas(space: MapSpace, stage: MapStage, scene: Scene, pain
     val shown by rememberUpdatedState(paint)
 
     val motion = motionAllowed()
-    val flowing = motion && MapLayer.Links !in paint.hidden && scene.links.any { it.bps > 0 }
+    val flowing = motion && !Effects.light && MapLayer.Links !in paint.hidden && scene.links.any { it.bps > 0 }
     var clock by remember { mutableLongStateOf(0L) }
     LaunchedEffect(flowing) { while (flowing) withInfiniteAnimationFrameMillis { clock = it } }
 

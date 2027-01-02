@@ -4,14 +4,9 @@ import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.DecayAnimationSpec
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateDecay
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -111,8 +106,10 @@ import com.madixnexus.desktop.data.MapSub
 import com.madixnexus.desktop.gfx.Bitmap
 import com.madixnexus.desktop.ui.components.Status
 import com.madixnexus.desktop.ui.components.motionAllowed
+import com.madixnexus.desktop.ui.components.rememberBeat
 import com.madixnexus.desktop.ui.icons.Lucide
 import com.madixnexus.desktop.ui.notify.Links
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Theme
 import kotlin.math.abs
@@ -560,8 +557,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
     val c = Theme.c
     val density = LocalDensity.current
     val cam = stage.cam
-    val pulse = rememberInfiniteTransition(label = "map")
-    val p by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "p")
+    val p by rememberBeat(1800, rest = 0.45f)
     // مواضع الأسماء المرسومة، للضغط عليها
     val labelHits = remember { ArrayList<Pair<Rect, Mark>>() }
     val measurer = rememberTextMeasurer()
@@ -596,7 +592,7 @@ internal fun MapCanvas(stage: MapStage, scene: Scene, paint: MapPaint, base: Map
 
     // نقاط المرور: تتحرك ما دام على الروابط مرور وتركها المستخدم تتحرك من إعدادات هاتفه
     val motion = motionAllowed()
-    val flowing = motion && paint.replay == null && MapLayer.Links !in paint.hidden && scene.links.any { it.bps > 0 }
+    val flowing = motion && !Effects.light && paint.replay == null && MapLayer.Links !in paint.hidden && scene.links.any { it.bps > 0 }
     var clock by remember { mutableLongStateOf(0L) }
     LaunchedEffect(flowing) { while (flowing) withInfiniteAnimationFrameMillis { clock = it } }
 

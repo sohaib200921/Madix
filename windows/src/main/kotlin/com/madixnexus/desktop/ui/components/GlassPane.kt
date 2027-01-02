@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.draw
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -30,24 +31,33 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.madixnexus.desktop.gfx.Bitmap
+import com.madixnexus.desktop.gfx.BitmapShader
 import com.madixnexus.desktop.gfx.BlurMaskFilter
+import com.madixnexus.desktop.gfx.Canvas
 import com.madixnexus.desktop.gfx.ComposeShader
 import com.madixnexus.desktop.gfx.LinearGradient
+import com.madixnexus.desktop.gfx.Matrix
 import com.madixnexus.desktop.gfx.Paint
 import com.madixnexus.desktop.gfx.PorterDuff
+import com.madixnexus.desktop.gfx.RenderEffect
 import com.madixnexus.desktop.gfx.RuntimeShader
 import com.madixnexus.desktop.gfx.Shader
 import com.madixnexus.desktop.gfx.asAndroidPath
+import com.madixnexus.desktop.gfx.createBitmap
 import com.madixnexus.desktop.gfx.nativeCanvas
 import com.madixnexus.desktop.gfx.withClip
 import com.madixnexus.desktop.gfx.withSave
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Glass
 import com.madixnexus.desktop.ui.theme.LocalPalette
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Solid
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -77,10 +87,10 @@ fun Modifier.veil(fade: Dp, bottom: Boolean = false, strength: () -> Float = { 1
 fun Modifier.frost(shape: Shape): Modifier = this then FrostElement(shape, clear = false, sink = 0.dp, shade = false)
 
 /**
- * سطح النوافذ: زجاج يشفّ عمّا خلفه، وما خلفه مموّه أصلاً ([hazy]). قبل أندرويد 12 لا تمويه، فهو جليد مصنفر.
+ * سطح النوافذ: زجاج يشفّ عمّا خلفه، وما خلفه مموّه أصلاً ([hazy]).
  * [sink] ما ينزل منه تحت أسفل الشاشة فلا يظهر له حد هناك، و[shade] ظله حوله.
  */
-fun Modifier.window(shape: Shape, sink: Dp = 0.dp, shade: Boolean = false): Modifier = this then FrostElement(shape, LiveBlur, sink, shade)
+fun Modifier.window(shape: Shape, sink: Dp = 0.dp, shade: Boolean = false): Modifier = this then FrostElement(shape, clear = true, sink, shade)
 
 /**
  * ما بداخله يُرى من خلف زجاج بقدر [depth]: مموّه وعليه لون الخلفية. صفر كما هو، وواحد كله.
@@ -95,10 +105,13 @@ fun Modifier.hazy(shape: Shape = RectangleShape, bare: Boolean = false, cover: F
         clip = d > 0f
     }
 
-/** تمويه ما يُرسم حياً متاح من أندرويد 12 */
-internal const val LiveBlur = true
+/** تمويه ما يُرسم حياً: يُحسب من جديد في كل صورة، فلا يُستعمل حيث يرسم المعالج */
+internal val LiveBlur get() = !Effects.light
 
 private val HazeSigma = 11.dp
+
+/** تصغير ما يُموَّه مرة واحدة */
+private const val SMALLER = 4f
 
 // ---------------------------------------------------------------------
 // ألوان الزجاج في كل وضع
@@ -107,8 +120,8 @@ private val HazeSigma = 11.dp
 internal class Look(
     val fill: IntArray, val lit: IntArray, val rim: IntArray, val gloss: Int, val pool: Int,
     val shade: Color, val shadeAlpha: Float, val frost: IntArray, val solid: Int? = null,
-    // النوافذ: لون زجاجها، ثم ما يغطي ما تحتها من لون الخلفية (مموّهاً، وبلا تمويه) ومن الظل
-    val pane: IntArray, val cover: Float, val bareCover: Float, val dusk: Color,
+    // النوافذ: لون زجاجها، ثم ما يغطي ما تحتها من لون الخلفية ومن الظل
+    val pane: IntArray, val cover: Float, val dusk: Color,
 )
 
 private fun white(a: Float) = Color.White.copy(alpha = a).toArgb()
@@ -120,7 +133,7 @@ internal val LightLook = Look(
     gloss = white(0.75f), pool = white(0.34f),
     shade = Color(0xFF0A3278), shadeAlpha = 0.46f,
     frost = intArrayOf(white(0.80f), white(0.66f), white(0.72f)),
-    pane = intArrayOf(white(0.78f), white(0.58f), white(0.66f)), cover = 0.44f, bareCover = 0.84f, dusk = Color(0x1A0B2B66),
+    pane = intArrayOf(white(0.78f), white(0.58f), white(0.66f)), cover = 0.44f, dusk = Color(0x1A0B2B66),
 )
 internal val DarkLook = Look(
     fill = intArrayOf(white(0.115f), white(0.045f), white(0.07f)),
@@ -129,7 +142,7 @@ internal val DarkLook = Look(
     gloss = white(0.20f), pool = white(0.04f),
     shade = Color.Black, shadeAlpha = 0.62f,
     frost = intArrayOf(Color(0xE6152847).toArgb(), Color(0xEB0D1B36).toArgb(), Color(0xEB0F1F3D).toArgb()),
-    pane = intArrayOf(Color(0xB81C335C).toArgb(), Color(0xC20E1D3B).toArgb(), Color(0xBD142547).toArgb()), cover = 0.42f, bareCover = 0.84f, dusk = Color(0x4D000814),
+    pane = intArrayOf(Color(0xB81C335C).toArgb(), Color(0xC20E1D3B).toArgb(), Color(0xBD142547).toArgb()), cover = 0.42f, dusk = Color(0x4D000814),
 )
 internal val BlackLook = Look(
     fill = intArrayOf(white(0.10f), white(0.055f), white(0.07f)),
@@ -139,7 +152,7 @@ internal val BlackLook = Look(
     shade = Color.Black, shadeAlpha = 0f,
     frost = intArrayOf(Color(0xFF141A26).toArgb(), Color(0xFF0C1019).toArgb(), Color(0xFF0E131D).toArgb()),
     solid = Color.Black.toArgb(),
-    pane = intArrayOf(Color(0xD61A2130).toArgb(), Color(0xE00E131D).toArgb(), Color(0xDB131924).toArgb()), cover = 0f, bareCover = 0f, dusk = Color(0x99000000),
+    pane = intArrayOf(Color(0xD61A2130).toArgb(), Color(0xE00E131D).toArgb(), Color(0xDB131924).toArgb()), cover = 0f, dusk = Color(0x99000000),
 )
 
 internal val Palette.black get() = dark && bg == Color.Black
@@ -155,12 +168,12 @@ private val OwnBlack = ConcurrentHashMap<Glass, Look>()
 /** الزجاج نفسه بصبغة تصميمه: بياضه وظله في الفاتح، ولون نوافذه في الداكن. وفي الأسود يغمق فوق السواد */
 private fun Look.toned(g: Glass, dark: Boolean): Look {
     // نوافذه أكثر بياضاً: ما خلفها ملوّن، فلا يتسخ بما يمرّ وراءها
-    if (!dark) return Look(g.milk.map(::white).toIntArray(), lit, rim, gloss, pool, g.shade, shadeAlpha, frost, solid, intArrayOf(white(0.86f), white(0.72f), white(0.78f)), 0.54f, bareCover, g.shade.copy(alpha = 0.10f))
+    if (!dark) return Look(g.milk.map(::white).toIntArray(), lit, rim, gloss, pool, g.shade, shadeAlpha, frost, solid, intArrayOf(white(0.86f), white(0.72f), white(0.78f)), 0.54f, g.shade.copy(alpha = 0.10f))
     fun night(like: IntArray, black: Float) = IntArray(like.size) { i -> lerp(g.night[i], Color.Black, black).copy(alpha = Color(like[i]).alpha).toArgb() }
     val deep = if (solid == null) 0f else 0.45f
     // المختار أهدأ قليلاً: صفحته ملوّنة، وفوقه كلمة بلون التصميم
     val chosen = if (solid == null) IntArray(lit.size) { i -> Color(lit[i]).let { it.copy(alpha = it.alpha * 0.8f) }.toArgb() } else lit
-    return Look(fill, chosen, rim, gloss, pool, shade, shadeAlpha, night(frost, deep), solid, night(pane, deep), cover, bareCover, dusk)
+    return Look(fill, chosen, rim, gloss, pool, shade, shadeAlpha, night(frost, deep), solid, night(pane, deep), cover, dusk)
 }
 
 private val FillStops = floatArrayOf(0f, 0.6f, 1f)
@@ -277,6 +290,9 @@ private class GlassNode(var shape: Shape, var pane: Pane, var tint: Color, var s
     }
 }
 
+/** أكبر طلاء يُحفظ، بالنقاط */
+private const val BAKED_MOST = 3_000_000L
+
 /** رسم لوح الزجاج نفسه: ما تحت محتواه، ثم الحد اللامع فوقه */
 private class PanePainter(private val shape: Shape, private val pane: Pane) {
     private var figure: Cut? = null
@@ -287,6 +303,10 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     private var gloss: Shader? = null
     private var ramp: Shader? = null
     private var rampFor: Any? = null
+
+    // للتأثيرات الخفيفة: طلاء السطح محفوظاً، وما رُسم له
+    private var baked: Bitmap? = null
+    private var bakedFor: Any? = null
 
     private fun prepare(scope: DrawScope, size: Size, look: Look, lit: Boolean): Cut {
         val dp = scope.density
@@ -309,14 +329,49 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
         val f = prepare(scope, size, look, lit = pane.bright && (tint == Color.Unspecified || !palette.dark))
         val dp = scope.density
         val canvas = scope.drawContext.canvas.nativeCanvas
-        palette.skin.solid?.let { return plain(canvas, f, it, palette, ice?.takeIf { _ -> palette.skin.mist != null }?.clearAt(at), onGlass, tint, shade, dp) }
+        val solid = palette.skin.solid
+        val page = ice?.takeIf { palette.skin.mist != null }
+        // ما رُسم يُعاد كما هو مع كل صورة للنافذة: ما خلف السطح يتبع مكانه، وما عداه صورة واحدة تُنسخ
+        val m = margin(dp, onGlass, shade)
+        val whole = if (!Effects.light) null else listOf(key, palette, onGlass, tint, shade).let { now ->
+            if (now != bakedFor) {
+                bakedFor = now
+                baked = bake(f, m) { to ->
+                    if (solid != null) plain(to, f, solid, palette, null, onGlass, tint, shade, dp, hollow = true) else coat(to, f, look, palette, null, Offset.Zero, onGlass, tint, shade, dp, hollow = true)
+                }
+            }
+            baked
+        }
+        if (whole != null) {
+            when {
+                solid == null -> ice?.let { f.fill(canvas, paint { shader = it.hazeAt(at) }) }
+                solid.card.alpha < 1f && !onGlass && page != null -> f.fill(canvas, paint { shader = page.clearAt(at) })
+            }
+            canvas.drawBitmap(whole, -m, -m, paint { })
+            return
+        }
+        if (solid != null) plain(canvas, f, solid, palette, page?.clearAt(at), onGlass, tint, shade, dp) else coat(canvas, f, look, palette, ice, at, onGlass, tint, shade, dp)
+    }
+
+    /** طلاء السطح صورةً بهامش [m] لظله، وnull لما هو أكبر من أن يُحفظ */
+    private fun bake(f: Cut, m: Float, draw: (com.madixnexus.desktop.gfx.Canvas) -> Unit): Bitmap? {
+        val w = ceil(f.size.width + 2 * m).toInt()
+        val h = ceil(f.size.height + 2 * m).toInt()
+        if (w.toLong() * h > BAKED_MOST) return null
+        return createBitmap(w, h).also { b -> draw(Canvas(b).apply { translate(m, m) }); b.keep() }
+    }
+
+    /** ما يبلغه الظل خارج السطح، نقاطاً صحيحة كي تُنسخ الصورة في مكانها بلا تنعيم */
+    private fun margin(dp: Float, onGlass: Boolean, shade: Boolean) = ceil((if (!shade) 1f else if (onGlass || pane == Pane.Round) 14f else 76f) * dp)
+
+    private fun coat(canvas: com.madixnexus.desktop.gfx.Canvas, f: Cut, look: Look, palette: Palette, ice: Ice?, at: Offset, onGlass: Boolean, tint: Color, shade: Boolean, dp: Float, hollow: Boolean = ice == null) {
         // الظل: عريض تحت البطاقة، وخفيف حولها. ما على زجاج لا يلقي ظلاً عريضاً
-        if (shade) shadow(canvas, f, look.shade, look.shadeAlpha, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = ice == null)
+        if (shade) shadow(canvas, f, look.shade, look.shadeAlpha, dp, wide = !onGlass && pane != Pane.Round, lift = pane.lift, hollow = hollow)
         when {
             ice != null -> f.fill(
                 canvas,
                 paint {
-                    shader = if (f.round) Lens.over(ice, at, f, pane.bezel * dp, pane.bend * dp) else ice.hazeAt(at)
+                    shader = if (f.round && !Effects.light) Lens.over(ice, at, f, pane.bezel * dp, pane.bend * dp) else ice.hazeAt(at)
                 },
             )
             look.solid != null && !onGlass -> f.fill(canvas, paint { color = look.solid })
@@ -328,10 +383,10 @@ private class PanePainter(private val shape: Shape, private val pane: Pane) {
     }
 
     /** السطح المصمت: ظله، ثم لونه حسب مكانه ونوعه، ثم مسحة لون حالته */
-    private fun plain(canvas: com.madixnexus.desktop.gfx.Canvas, f: Cut, solid: Solid, palette: Palette, page: Shader?, onCard: Boolean, tint: Color, shade: Boolean, dp: Float) {
+    private fun plain(canvas: com.madixnexus.desktop.gfx.Canvas, f: Cut, solid: Solid, palette: Palette, page: Shader?, onCard: Boolean, tint: Color, shade: Boolean, dp: Float, hollow: Boolean = false) {
         val sheer = solid.card.alpha < 1f
         val ring = ringed(solid, tint)
-        if (shade && !ring && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = sheer)
+        if (shade && !ring && (!onCard || pane == Pane.Thumb)) shadow(canvas, f, solid.shade, solid.shadeAlpha, dp, wide = !onCard && pane != Pane.Round, lift = pane.lift, hollow = sheer || hollow)
         // البطاقة الشفافة تُرى منها الصفحة، لا ما يمرّ تحتها
         if (sheer && !onCard && page != null) f.fill(canvas, paint { shader = page })
         val body = when {
@@ -573,6 +628,18 @@ private data class HazeElement(val shape: Shape, val bare: Boolean, val cover: F
 }
 
 private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, var depth: () -> Float) : Placed() {
+    /** ما بداخله مموّهاً، محسوباً على ربع مقاسه */
+    private fun ContentDrawScope.blurred(): Shader {
+        val w = max(1, (size.width / SMALLER).roundToInt())
+        val h = max(1, (size.height / SMALLER).roundToInt())
+        val small = createBitmap(w, h)
+        draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(small.asImageBitmap()).apply { scale(w / size.width, h / size.height) }, size) { this@blurred.drawContent() }
+        small.keep()
+        val r = blurRadius(HazeSigma.toPx() / SMALLER)
+        val soft = createBitmap(w, h).also { Canvas(it).drawBitmap(small, 0f, 0f, Paint().apply { effect = RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP) }); it.keep() }
+        return BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(size.width / w, size.height / h) }) }
+    }
+
     override fun ContentDrawScope.draw() {
         val d = depth().coerceIn(0f, 1f)
         if (d <= 0f || size.minDimension <= 0f) return drawContent()
@@ -587,9 +654,11 @@ private class HazeNode(var shape: Shape, var bare: Boolean, var cover: Float, va
             else if (ice != null) f.fill(canvas, paint { shader = ice.hazeAt(at); alpha = (strength * d * 255).roundToInt() })
         }
         if (bare) ground(1f)
-        drawContent()
-        // بلا تمويه يُقرأ ما تحت النافذة من خلفها: تغطيه الخلفية أكثر
-        ground(if (!LiveBlur) look.bareCover else if (!cover.isNaN()) cover else solid?.cover ?: look.cover)
+        // بلا تمويه حي: تُرسم الصفحة مصغّرة وتُموَّه مرة، وتظهر فوق الواضحة حتى تحل محلها
+        val still = if (LiveBlur) null else blurred()
+        if (still == null || d < 1f) drawContent()
+        still?.let { f.fill(canvas, paint { shader = it; alpha = (d * 255).roundToInt() }) }
+        ground(if (!cover.isNaN()) cover else solid?.cover ?: look.cover)
         val dusk = solid?.dusk ?: look.dusk
         f.fill(canvas, paint { color = dusk.copy(alpha = dusk.alpha * d).toArgb() })
     }

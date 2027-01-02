@@ -189,6 +189,7 @@ import com.madixnexus.desktop.ui.nav.YearReviewR
 import com.madixnexus.desktop.ui.screens.cards.bytes
 import com.madixnexus.desktop.ui.screens.network.LocalTiles
 import com.madixnexus.desktop.ui.theme.Designs
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.Type
 import com.madixnexus.desktop.ui.widget.WidgetKind
@@ -278,6 +279,8 @@ internal class Tour(private val part: Int) {
         val list = all.chunked((all.size + Parts - 1) / Parts).getOrNull(part).orEmpty()
         if (list.isEmpty()) return
         val design = Designs.of(System.getenv("TOUR_DESIGN"))
+        // TOUR_LIGHT: الجولة نفسها بالتأثيرات الخفيفة، لمقارنتها بالكاملة
+        if (System.getenv("TOUR_LIGHT") != null) Effects.choose(Effects.Choice.Light)
         runBlocking {
             app.session.setTheme(mode)
             app.session.setDesigns(design.key, null)

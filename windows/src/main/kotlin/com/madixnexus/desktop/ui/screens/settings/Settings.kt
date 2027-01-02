@@ -53,6 +53,7 @@ import com.madixnexus.desktop.ui.components.Hairline
 import com.madixnexus.desktop.ui.components.LocalNav
 import com.madixnexus.desktop.ui.components.LocalNotice
 import com.madixnexus.desktop.ui.components.Screen
+import com.madixnexus.desktop.ui.components.Segmented
 import com.madixnexus.desktop.ui.components.SettingRow
 import com.madixnexus.desktop.ui.components.Sheet
 import com.madixnexus.desktop.ui.components.Switch
@@ -74,6 +75,7 @@ import com.madixnexus.desktop.ui.screens.admin.Avatar
 import com.madixnexus.desktop.ui.shell.QuickSheet
 import com.madixnexus.desktop.ui.shell.quickActions
 import com.madixnexus.desktop.ui.theme.Design
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Palette
 import com.madixnexus.desktop.ui.theme.Rich
 import com.madixnexus.desktop.ui.theme.Theme
@@ -121,6 +123,12 @@ fun SettingsScreen() {
                 }
                 Hairline(Modifier.padding(horizontal = 14.dp))
                 SettingRow(Lucide.SwatchBook, "مكتبة التصاميم", subtitle = listOf(s.dayDesign.name, s.nightDesign.name).distinct().dots(), tint = c.accent, inset = 14.dp, onClick = { nav.navigate(DesignsR) })
+                Hairline(Modifier.padding(horizontal = 14.dp))
+                SettingRow(Lucide.Gauge, "تأثيرات العرض", tint = c.info, inset = 14.dp, trailing = null)
+                Segmented(
+                    Effects.Choice.entries.map { it.label }, Effects.choice.ordinal, { Effects.choose(Effects.Choice.entries[it]) },
+                    Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp).fillMaxWidth(),
+                )
             }
         }
         item(key = "menu") {

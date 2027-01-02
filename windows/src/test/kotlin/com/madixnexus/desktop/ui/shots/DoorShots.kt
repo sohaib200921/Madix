@@ -176,7 +176,7 @@ abstract class DoorPictures {
 
     /** الرسم البرمجي بطيء على نافذة كاملة: تُقدَّم الحركة بخطوات واسعة لا لقطة لقطة */
     private fun until(what: String, met: () -> Boolean) {
-        val end = System.currentTimeMillis() + 40_000
+        val end = System.currentTimeMillis() + 150_000
         ui.waitForIdle()
         while (!met()) {
             check(System.currentTimeMillis() < end) { "لم يظهر «$what»" }

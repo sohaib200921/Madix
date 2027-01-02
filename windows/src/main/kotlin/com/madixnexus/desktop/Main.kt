@@ -12,11 +12,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -52,6 +52,7 @@ import com.madixnexus.desktop.ui.notify.Tap
 import com.madixnexus.desktop.ui.shell.MadixTray
 import com.madixnexus.desktop.ui.shell.TrayItem
 import com.madixnexus.desktop.ui.shell.trayAvailable
+import com.madixnexus.desktop.ui.theme.Effects
 import com.madixnexus.desktop.ui.theme.Looked
 import com.madixnexus.desktop.ui.theme.MadixTheme
 import com.madixnexus.desktop.ui.theme.Theme
@@ -214,6 +215,7 @@ fun main(args: Array<String>) {
 
     val app = createApp(context)
     val memory = WindowMemory(context.prefs("window"))
+    Effects.load(context.prefs("window"))
     val back = BackDispatcher()
     val desk = Desk(app, shown = message.isEmpty())
 
@@ -301,6 +303,7 @@ private fun MainWindow(app: AppContainer, context: Context, memory: WindowMemory
         },
     ) {
         DisposableEffect(window) {
+            Effects.drawnBy(window.renderApi)
             window.minimumSize = Dimension(WindowMemory.MIN_W.toInt(), WindowMemory.MIN_H.toInt())
             Dialogs.frame = window
             // زر الفأرة الخلفي (الجانبي) يرجع كما في المتصفح
@@ -325,6 +328,13 @@ private fun MainWindow(app: AppContainer, context: Context, memory: WindowMemory
             snapshotFlow { Triple(state.size, state.position, state.placement) }.collectLatest { (s, p, pl) ->
                 delay(600)
                 memory.save(s, p, pl)
+            }
+        }
+        // كرت الشاشة قد يتعذر بعد أول رسم أو يتغير (شاشة بعيدة، بطارية): يُراجَع ما دامت النافذة مفتوحة
+        LaunchedEffect(window) {
+            while (true) {
+                Effects.drawnBy(window.renderApi)
+                delay(2_000)
             }
         }
         // ظهرت النافذة: لا شاشة نظام قبلها تُنتظر

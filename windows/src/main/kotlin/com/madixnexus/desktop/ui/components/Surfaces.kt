@@ -1,12 +1,6 @@
 package com.madixnexus.desktop.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -119,17 +113,16 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier, pulse: Boolean = fals
         Box(modifier.size(size).clip(CircleShape).background(dot))
         return
     }
-    val t = rememberInfiniteTransition(label = "pulse")
-    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "p")
-    Box(modifier.size(size * 2.4f), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(size * (1f + 1.4f * p))
-                .clip(CircleShape)
-                .background(dot.copy(alpha = 0.35f * (1f - p))),
-        )
-        Box(Modifier.size(size).clip(CircleShape).background(dot))
-    }
+    val beat = rememberBeat(1600, rest = 0.45f)
+    val across = size
+    Box(
+        modifier.size(size * 2.4f).drawBehind {
+            val p = beat.value
+            val r = across.toPx() / 2
+            drawCircle(dot.copy(alpha = 0.35f * (1f - p)), r * (1f + 1.4f * p))
+            drawCircle(dot, r)
+        },
+    )
 }
 
 /** شفافية صف توقّف أو أُلغي: يبهت كله ويبقى مقروءاً */
