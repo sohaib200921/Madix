@@ -128,6 +128,11 @@ if (!$pdo->query('SELECT COUNT(*) FROM employee_passkeys WHERE employee_id = ' .
         $k->execute([$owner, hash('sha256', "demo-$i"), "demo-$i", '-', $name, $synced, $made, $used]);
     }
 }
+// صفحة المصروفات تفتح على الشهر الحالي: مصروف فيه في أي شهر شُغّلت
+if (!$pdo->query("SELECT COUNT(*) FROM expenses WHERE description = 'سولار للمولد' AND spent_on >= DATE_FORMAT(CURDATE(), '%Y-%m-01')")->fetchColumn()) {
+    $pdo->prepare('INSERT INTO expenses (category, amount, spent_on, description, created_by, created_at) VALUES (?,?,CURDATE(),?,?,NOW())')->execute(['fuel', 180, 'سولار للمولد', $owner]);
+}
+echo 'expenses: ', $count('expenses'), "\n";
 echo 'passkeys: ', $count('employee_passkeys'), "\n";
 
 // ---- مهمة تنتظر على جهاز المختبر، فيظهر «حذف المعلّقة». موعدها بعيد فلا تُنفَّذ
